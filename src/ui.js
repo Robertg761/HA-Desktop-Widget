@@ -2691,6 +2691,14 @@ function showRenameModal(entityId) {
     const hasCameraPreviewControl = getEntityDomain(entity.entity_id) === 'camera';
     const hasChartControl = isQuickAccessSensorChartApplicable(entity);
     const hasTrayControl = !!getRendererHost().capabilities?.supportsTray;
+    const desktopPinSupport = getDesktopPinSupportInfo(entity);
+    const desktopPinFamily = desktopPinSupport.supported ? desktopPinSupport.family : '';
+    const hasDesktopPinControl = !!desktopPinFamily;
+    // Climate, media and timer pins draw no icon of their own, so they have none to hide.
+    const hasDesktopPinIconControl =
+      hasDesktopPinControl && !['climate', 'media', 'timer'].includes(desktopPinFamily);
+    let currentPinTextSize = getDesktopPinTextSize(entityId);
+    let currentPinShowIcon = isDesktopPinIconShown(entityId);
     let currentValueSize = getQuickAccessTileValueSize(entityId);
     let currentCameraPreviewRefresh = getQuickAccessCameraPreviewRefresh(entityId);
     let currentChartType = getQuickAccessTileChartType(entityId);
@@ -2805,6 +2813,33 @@ function showRenameModal(entityId) {
             }
           </div>`
       : '';
+    const pinTextSizeOptionsMarkup = DESKTOP_PIN_TEXT_SIZE_LABELS.map(
+      (option) => `
+                <option value="${escapeHtmlAttribute(option.value)}"${option.value === currentPinTextSize ? ' selected' : ''}>${utils.escapeHtml(t(option.label))}</option>`
+    ).join('');
+    const desktopPinControlMarkup = hasDesktopPinControl
+      ? `
+          <div class="tile-pin-setting">
+            <div class="form-group">
+              <label for="tile-pin-text-size-select">${utils.escapeHtml(t('Pin text size'))}</label>
+              <select id="tile-pin-text-size-select" class="form-control">
+                ${pinTextSizeOptionsMarkup}
+              </select>
+              <div class="form-help">${utils.escapeHtml(t("Enlarges the name and reading on this tile's desktop pin."))}</div>
+            </div>
+            ${
+              hasDesktopPinIconControl
+                ? `<div class="form-group">
+              <label>
+                <input type="checkbox" id="tile-pin-icon-checkbox"${currentPinShowIcon ? ' checked' : ''} />
+                <span>${utils.escapeHtml(t('Show icon on pin'))}</span>
+              </label>
+              <div class="form-help">${utils.escapeHtml(t('Without the icon, the reading gets its space.'))}</div>
+            </div>`
+                : ''
+            }
+          </div>`
+      : '';
     const cameraPreviewOptionsMarkup = camera.CAMERA_PREVIEW_REFRESH_OPTIONS.map(
       (option) => `
                 <option value="${escapeHtmlAttribute(option.value)}"${option.value === currentCameraPreviewRefresh ? ' selected' : ''}>${utils.escapeHtml(t(option.label))}</option>`
@@ -2838,6 +2873,7 @@ function showRenameModal(entityId) {
           ${valueSizeControlMarkup}
           ${chartControlMarkup}
           ${cameraPreviewControlMarkup}
+          ${desktopPinControlMarkup}
           ${trayControlMarkup}
         </div>
         <div class="modal-footer">
@@ -2857,6 +2893,8 @@ function showRenameModal(entityId) {
     const gaugeRangeGroup = modal.querySelector('#tile-gauge-range-group');
     const gaugeMinInput = modal.querySelector('#tile-gauge-min-input');
     const gaugeMaxInput = modal.querySelector('#tile-gauge-max-input');
+    const pinTextSizeSelect = modal.querySelector('#tile-pin-text-size-select');
+    const pinIconCheckbox = modal.querySelector('#tile-pin-icon-checkbox');
     const trayCheckbox = modal.querySelector('#tile-tray-checkbox');
     const trayOptionsGroup = modal.querySelector('#tile-tray-options');
     const trayLabelInput = modal.querySelector('#tile-tray-label');
@@ -2946,6 +2984,8 @@ function showRenameModal(entityId) {
         chartTypeSelect,
         gaugeMinInput,
         gaugeMaxInput,
+        pinTextSizeSelect,
+        pinIconCheckbox,
         trayCheckbox,
         trayLabelInput,
         trayColorSelect,
@@ -2966,6 +3006,8 @@ function showRenameModal(entityId) {
       const authoritativeGaugeRange = getQuickAccessTileGaugeRange(entityId);
       const authoritativeTrayEnabled = isEntityInTray(entityId);
       const authoritativeTileColor = getQuickAccessTileColor(entityId);
+      const authoritativePinTextSize = getDesktopPinTextSize(entityId);
+      const authoritativePinShowIcon = isDesktopPinIconShown(entityId);
       const authoritativeTrayOptions = trayEntitySupport.normalizeTrayEntityOptions(
         state.CONFIG.trayEntities?.[entityId]
       );
@@ -2976,6 +3018,8 @@ function showRenameModal(entityId) {
         authoritativeChartType !== currentChartType ||
         !gaugeRangesEqual(authoritativeGaugeRange, currentGaugeRange) ||
         authoritativeTileColor !== currentTileColor ||
+        authoritativePinTextSize !== currentPinTextSize ||
+        authoritativePinShowIcon !== currentPinShowIcon ||
         authoritativeTrayEnabled !== currentTrayEnabled ||
         JSON.stringify(authoritativeTrayOptions) !== JSON.stringify(currentTrayOptions);
 
@@ -2998,6 +3042,8 @@ function showRenameModal(entityId) {
             authoritativeGaugeRange.max === null ? '' : String(authoritativeGaugeRange.max);
         }
         showSelectedTileColor(authoritativeTileColor);
+        if (pinTextSizeSelect) pinTextSizeSelect.value = authoritativePinTextSize;
+        if (pinIconCheckbox) pinIconCheckbox.checked = authoritativePinShowIcon;
         if (trayCheckbox) trayCheckbox.checked = authoritativeTrayEnabled;
         if (trayLabelInput) trayLabelInput.value = authoritativeTrayOptions.label || '';
         if (trayColorSelect) trayColorSelect.value = authoritativeTrayOptions.color || 'auto';
@@ -3009,6 +3055,8 @@ function showRenameModal(entityId) {
         currentChartType = authoritativeChartType;
         currentGaugeRange = authoritativeGaugeRange;
         currentTileColor = authoritativeTileColor;
+        currentPinTextSize = authoritativePinTextSize;
+        currentPinShowIcon = authoritativePinShowIcon;
         currentTrayEnabled = authoritativeTrayEnabled;
         currentTrayOptions = authoritativeTrayOptions;
       }
@@ -3040,6 +3088,21 @@ function showRenameModal(entityId) {
 
         if (selectedTileColor !== currentTileColor) {
           setQuickAccessTileColor(entityId, selectedTileColor, nextConfig);
+          changed = true;
+        }
+
+        const nextPinTextSize = hasDesktopPinControl
+          ? normalizeDesktopPinTextSize(pinTextSizeSelect?.value)
+          : currentPinTextSize;
+        if (nextPinTextSize !== currentPinTextSize) {
+          setDesktopPinTextSize(entityId, nextPinTextSize, nextConfig);
+          changed = true;
+        }
+        const nextPinShowIcon = hasDesktopPinIconControl
+          ? !!pinIconCheckbox?.checked
+          : currentPinShowIcon;
+        if (nextPinShowIcon !== currentPinShowIcon) {
+          setDesktopPinIconShown(entityId, nextPinShowIcon, nextConfig);
           changed = true;
         }
 
@@ -3160,6 +3223,14 @@ function showRenameModal(entityId) {
         }
         if (tileOptionsForReset?.chartType !== undefined) {
           setQuickAccessTileChartType(entityId, 'line', nextConfig);
+          changed = true;
+        }
+        if (tileOptionsForReset?.pinTextSize !== undefined) {
+          setDesktopPinTextSize(entityId, 'default', nextConfig);
+          changed = true;
+        }
+        if (tileOptionsForReset?.pinShowIcon !== undefined) {
+          setDesktopPinIconShown(entityId, true, nextConfig);
           changed = true;
         }
         if (
@@ -5978,6 +6049,65 @@ function applyQuickAccessTileColor(div, entityId, enabled = true) {
   Object.entries(style.properties).forEach(([name, value]) => div.style.setProperty(name, value));
   div.dataset.tileColor = style.color;
   div.dataset.tileColorTone = style.tone;
+}
+
+// A desktop pin's own text size and icon, from its tile's settings (#264). The text size scales
+// the pin's name, status line and reading; buttons keep their size so they still fit the pin.
+const DESKTOP_PIN_TEXT_SIZES = ['default', 'large', 'extra-large'];
+const DESKTOP_PIN_TEXT_SIZE_LABELS = [
+  { value: 'default', label: 'Normal' },
+  { value: 'large', label: 'Large' },
+  { value: 'extra-large', label: 'Extra large' },
+];
+
+function normalizeDesktopPinTextSize(value) {
+  return DESKTOP_PIN_TEXT_SIZES.includes(value) ? value : 'default';
+}
+
+function getDesktopPinTextSize(entityId) {
+  return normalizeDesktopPinTextSize(getQuickAccessTileOptions(entityId).pinTextSize);
+}
+
+function isDesktopPinIconShown(entityId) {
+  return getQuickAccessTileOptions(entityId).pinShowIcon !== false;
+}
+
+function setDesktopPinTextSize(entityId, textSize, targetConfig = state.CONFIG) {
+  const normalized = normalizeDesktopPinTextSize(textSize);
+  const tileOptions = ensureQuickAccessTileOptionsConfig(targetConfig);
+  if (normalized === 'default') {
+    if (tileOptions[entityId]) {
+      delete tileOptions[entityId].pinTextSize;
+      pruneQuickAccessTileOptionEntry(tileOptions, entityId);
+    }
+    return normalized;
+  }
+  tileOptions[entityId] = { ...(tileOptions[entityId] || {}), pinTextSize: normalized };
+  return normalized;
+}
+
+function setDesktopPinIconShown(entityId, shown, targetConfig = state.CONFIG) {
+  const tileOptions = ensureQuickAccessTileOptionsConfig(targetConfig);
+  if (shown) {
+    if (tileOptions[entityId]) {
+      delete tileOptions[entityId].pinShowIcon;
+      pruneQuickAccessTileOptionEntry(tileOptions, entityId);
+    }
+    return true;
+  }
+  tileOptions[entityId] = { ...(tileOptions[entityId] || {}), pinShowIcon: false };
+  return false;
+}
+
+// Marks the pin window's shell with its text size and icon choice; the stylesheet does the rest.
+function applyDesktopPinAppearanceOptions(entityId) {
+  const shell = document.getElementById('desktop-pin-app');
+  if (!shell) return;
+  const textSize = getDesktopPinTextSize(entityId);
+  if (textSize === 'default') delete shell.dataset.pinTextSize;
+  else shell.dataset.pinTextSize = textSize;
+  if (isDesktopPinIconShown(entityId)) delete shell.dataset.pinIcon;
+  else shell.dataset.pinIcon = 'hidden';
 }
 
 function pruneQuickAccessTileOptionEntry(tileOptions, entityId) {
@@ -10202,6 +10332,7 @@ function getDesktopPinLocaleKey() {
 }
 
 function renderDesktopPinnedTile(entityId, entity = null, options = {}) {
+  applyDesktopPinAppearanceOptions(entityId);
   renderDesktopPinTileInto({
     containerId: 'desktop-pin-content',
     emptyStateId: 'desktop-pin-empty',

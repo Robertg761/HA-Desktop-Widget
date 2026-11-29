@@ -2,7 +2,7 @@
   "locale": "hi",
   "displayName": "हिन्दी",
   "englishName": "Hindi",
-  "version": "1.2.87",
+  "version": "1.2.88",
   "minAppVersion": "3.4.1",
   "notes": "Hindi language pack for HA Desktop Widget.",
   "messages": {
@@ -2274,6 +2274,10 @@
     "Nothing needs you right now": "अभी किसी चीज़ को आपकी ज़रूरत नहीं है",
     "Lights left on, open doors and windows, running timers, low batteries and offline devices show up here.": "जली छूटी लाइटें, खुले दरवाज़े और खिड़कियाँ, चलते टाइमर, कम बैटरी और ऑफ़लाइन डिवाइस यहाँ दिखते हैं।",
     "Show the Right now page": "“अभी” पेज दिखाएँ",
-    "A page that fills itself with lights left on, open doors and windows, running timers, low batteries and offline devices.": "एक पेज जो अपने आप जली छूटी लाइटों, खुले दरवाज़ों और खिड़कियों, चलते टाइमरों, कम बैटरी और ऑफ़लाइन डिवाइसों से भर जाता है।"
+    "A page that fills itself with lights left on, open doors and windows, running timers, low batteries and offline devices.": "एक पेज जो अपने आप जली छूटी लाइटों, खुले दरवाज़ों और खिड़कियों, चलते टाइमरों, कम बैटरी और ऑफ़लाइन डिवाइसों से भर जाता है।",
+    "Pin text size": "पिन के टेक्स्ट का आकार",
+    "Enlarges the name and reading on this tile's desktop pin.": "इस टाइल के डेस्कटॉप पिन पर नाम और रीडिंग को बड़ा करता है।",
+    "Show icon on pin": "पिन पर आइकन दिखाएं",
+    "Without the icon, the reading gets its space.": "आइकन के बिना, रीडिंग को उसकी जगह मिलती है।"
   }
 }

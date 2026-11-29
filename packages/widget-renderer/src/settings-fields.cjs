@@ -93,6 +93,10 @@ const TILE_OPTIONS = {
   gaugeMin: 'number?',
   gaugeMax: 'number?',
   color: 'string',
+  // The tile's desktop pin (#264): its text size ('large' or 'extra-large'; left out for the
+  // default), and pinShowIcon false hides its icon (left out, the icon shows).
+  pinTextSize: 'string',
+  pinShowIcon: 'boolean',
 };
 const ALERT_RULE = {
   onStateChange: 'boolean',

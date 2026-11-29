@@ -22,6 +22,7 @@ describe('desktop pin IPC helpers', () => {
       frostedGlass: true,
       customEntityNames: { 'light.office': 'Desk Light' },
       customEntityIcons: { 'light.office': '💡' },
+      quickAccessTileOptions: { 'sensor.office': { pinTextSize: 'large', pinShowIcon: false } },
       profileSync: { cloudFilePath: '/Users/example/Private/sync.json' },
       globalHotkeys: { enabled: true },
       entityAlerts: { enabled: true },
@@ -36,6 +37,7 @@ describe('desktop pin IPC helpers', () => {
       frostedGlass: true,
       customEntityNames: { 'light.office': 'Desk Light' },
       customEntityIcons: { 'light.office': '💡' },
+      quickAccessTileOptions: { 'sensor.office': { pinTextSize: 'large', pinShowIcon: false } },
     });
     expect(JSON.stringify(result)).not.toContain('decrypted-secret');
     expect(JSON.stringify(result)).not.toContain('sync.json');

@@ -1125,7 +1125,12 @@ describe('stylesheet cascade regressions', () => {
   describe('desktop pin baseline (168x148)', () => {
     const viewport = { width: 168, height: 148 };
     const options = { viewport };
-    const toPx = (length) => parseFloat(length) * (String(length).endsWith('rem') ? 16 : 1);
+    // A pin's own text size (#264) multiplies some sizes: calc(<length> * <scale>).
+    const toPx = (length) => {
+      const scaled = /^calc\((\S+) \* ([\d.]+)\)$/.exec(String(length));
+      if (scaled) return toPx(scaled[1]) * Number(scaled[2]);
+      return parseFloat(length) * (String(length).endsWith('rem') ? 16 : 1);
+    };
     const panel = (family, extra = '') =>
       `<div class="desktop-pin-shell"><div class="desktop-pin-content">
         <div class="control-item desktop-pin-control desktop-pin-panel-control desktop-pin-${family}-control"
@@ -1175,6 +1180,28 @@ describe('stylesheet cascade regressions', () => {
       expect(
         resolvedValue(document.querySelector('.desktop-pin-light-shell'), 'padding', options)
       ).toBe('8px');
+    });
+
+    it("grows a pin's status line with the pin's text size, and not the labels in its controls", () => {
+      const pinWith = (textSize, family) =>
+        `<div class="desktop-pin-shell" data-pin-text-size="${textSize}">
+          <div class="control-item desktop-pin-control desktop-pin-panel-control desktop-pin-${family}-control" data-layout="compact">
+            <div class="desktop-pin-panel-status"></div><div class="desktop-pin-panel-stat-label"></div>
+          </div>
+        </div>`;
+      const px = (name) =>
+        toPx(resolvedValue(document.querySelector(`.${name}`), 'font-size', options));
+
+      render('desktop-pin-mode', pinWith('extra-large', 'sensor'));
+      expect(px('desktop-pin-panel-status')).toBeCloseTo(13.5);
+      expect(px('desktop-pin-panel-stat-label')).toBe(9);
+
+      render('desktop-pin-mode', pinWith('large', 'sensor'));
+      expect(px('desktop-pin-panel-status')).toBeCloseTo(11.25);
+
+      // A thermostat at its default size has no room to spare, so its text grows a little.
+      render('desktop-pin-mode', pinWith('extra-large', 'climate'));
+      expect(px('desktop-pin-panel-status')).toBeCloseTo(9.9);
     });
 
     it('never sets pin text below 9px, apart from the micro layout', () => {
