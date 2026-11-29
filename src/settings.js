@@ -1,5 +1,6 @@
 import { applyDesktopAppearance } from './desktop-appearance.js';
 import { getAlertStateSuggestions, normalizeAlertState } from './alert-rules.js';
+import alertPopup from './alert-popup.cjs';
 import { initializeSettingsSearch } from './settings-search.js';
 import { initializeSettingsFiles } from './settings-files-ui.js';
 import { createWindowDisplaySettings } from './window-display-settings.js';
@@ -9,7 +10,9 @@ import { clearFieldError, clearFieldErrors, showFieldError } from './field-error
 import { paginate, renderListPager } from './list-pager.js';
 import { linkSettingsHelpText, setDescribedByLine } from './settings-help-links.js';
 import state from './state.js';
+import configStore from './config-store.js';
 import log from './logger.js';
+import settingsFields from '@hadw/renderer/settings-fields.cjs';
 import websocket from './websocket.js';
 import {
   applyTheme,
@@ -24,14 +27,16 @@ import {
   suspendSeasonalColors,
   applyWindowEffects,
   isFrostedGlassAvailable,
+  copyTextToClipboard,
+} from './ui-utils.js';
+import {
   openDialog,
   closeDialog,
   disableControlsKeepingFocus,
   findFocusKey,
   showToast,
   showConfirm,
-  copyTextToClipboard,
-} from './ui-utils.js';
+} from './dialogs.js';
 import {
   cleanupHotkeyEventListeners,
   describeHotkeyFailure,
@@ -180,20 +185,6 @@ const personalizationSectionPersistTimers = new Map();
 const hydratedPersonalizationSections = new Set();
 const CUSTOM_THEME_ID_PREFIX = 'custom-';
 
-function applyPersistedConfigResponse(updatedConfig) {
-  if (!updatedConfig || updatedConfig.success === false || !updatedConfig.homeAssistant) {
-    throw new Error(updatedConfig?.error || t('The main process rejected the settings update'));
-  }
-
-  const persistentConfig = { ...updatedConfig };
-  delete persistentConfig.configRecovery;
-  delete persistentConfig.configRevision;
-  delete persistentConfig.persistenceWarnings;
-  delete persistentConfig.runtimeWarnings;
-  state.setConfig(persistentConfig);
-
-  return persistentConfig;
-}
 const CUSTOM_EDITOR_SCOPE_SELECTOR = [
   '#custom-color-picker',
   '#custom-color-r',
@@ -1345,18 +1336,12 @@ function persistCustomColorsImmediately() {
   if (!state.CONFIG) return;
 
   const customColors = getCustomColorsForSave();
-  state.CONFIG.ui = state.CONFIG.ui || {};
-  state.CONFIG.ui.customColors = customColors;
-
-  if (!window?.electronAPI?.updateConfig) return;
-
-  window.electronAPI
-    .updateConfig({
-      ui: {
-        ...state.CONFIG.ui,
-        customColors,
-      },
-    })
+  // The colors stay in place if they cannot be saved: Save and close tries again.
+  configStore
+    .update(
+      { ui: { ...state.CONFIG.ui, customColors } },
+      { optimistic: true, rollbackOnFailure: false }
+    )
     .catch((error) => {
       log.error('Failed to persist custom colors:', error);
       showToast(
@@ -2543,7 +2528,6 @@ function applyPersonalizationSectionState(section, toggle, isCollapsed, options 
 function persistPersonalizationSectionState(sectionId, isCollapsed) {
   if (!sectionId || !state.CONFIG) return;
 
-  state.CONFIG.ui = state.CONFIG.ui || {};
   const currentStates = getSavedPersonalizationSectionStates();
   const currentlyCollapsed = currentStates[sectionId] === true;
   if (currentlyCollapsed === isCollapsed) return;
@@ -2555,23 +2539,26 @@ function persistPersonalizationSectionState(sectionId, isCollapsed) {
     delete nextStates[sectionId];
   }
 
-  state.CONFIG.ui[PERSONALIZATION_SECTION_STATE_KEY] = nextStates;
+  // Held at once, and saved once the clicks settle.
+  void configStore.update(
+    (config) => {
+      config.ui = { ...config.ui, [PERSONALIZATION_SECTION_STATE_KEY]: nextStates };
+    },
+    { persist: false }
+  );
 
   if (personalizationSectionPersistTimers.has(sectionId)) {
     clearTimeout(personalizationSectionPersistTimers.get(sectionId));
   }
 
-  if (!window?.electronAPI?.updateConfig) return;
   const persistTimer = setTimeout(() => {
     personalizationSectionPersistTimers.delete(sectionId);
     const latestStates = getSavedPersonalizationSectionStates();
-    window.electronAPI
-      .updateConfig({
-        ui: {
-          ...state.CONFIG.ui,
-          [PERSONALIZATION_SECTION_STATE_KEY]: latestStates,
-        },
-      })
+    configStore
+      .update(
+        { ui: { ...state.CONFIG.ui, [PERSONALIZATION_SECTION_STATE_KEY]: latestStates } },
+        { optimistic: true, rollbackOnFailure: false }
+      )
       .catch((error) => {
         log.error('Failed to persist personalization section state:', error);
       });
@@ -3793,15 +3780,29 @@ function buildProfileSyncFilePathFromFolder(folderPath) {
   return `${normalizedFolder}${separator}${PROFILE_SYNC_DEFAULT_FILE_NAME}`;
 }
 
-function ensureProfileSyncConfig(targetConfig = state.CONFIG) {
-  targetConfig.profileSync = {
-    ...getDefaultProfileSyncConfig(),
-    ...(targetConfig.profileSync || {}),
-  };
-  targetConfig.profileSync.syncScope = normalizeProfileSyncScope(
-    targetConfig.profileSync.syncScope
-  );
-  return targetConfig.profileSync;
+function withProfileSyncDefaults(profileSync) {
+  const filled = { ...getDefaultProfileSyncConfig(), ...(profileSync || {}) };
+  filled.syncScope = normalizeProfileSyncScope(filled.syncScope);
+  return filled;
+}
+
+// Fills in profile sync's defaults: in `targetConfig` (a config being built), or else in the config
+// the renderer holds, which goes through the config store like any other change.
+function ensureProfileSyncConfig(targetConfig) {
+  if (targetConfig) {
+    targetConfig.profileSync = withProfileSyncDefaults(targetConfig.profileSync);
+    return targetConfig.profileSync;
+  }
+  const current = state.CONFIG.profileSync;
+  if (JSON.stringify(withProfileSyncDefaults(current)) !== JSON.stringify(current)) {
+    void configStore.update(
+      (config) => {
+        config.profileSync = withProfileSyncDefaults(config.profileSync);
+      },
+      { persist: false }
+    );
+  }
+  return state.CONFIG.profileSync;
 }
 
 function formatProfileSyncTimestamp(isoString) {
@@ -4862,7 +4863,7 @@ async function cancelPendingEncryptionChange() {
       showToast(result?.error || t('Failed to save sync passphrase.'), 'error', 3400);
       return;
     }
-    if (result.config) applyPersistedConfigResponse(result.config);
+    if (result.config) configStore.adopt(result.config);
     applyProfileSyncConfigToForm();
     if (result.status) updateProfileSyncStatusUi(result.status);
     showToast(t('Encryption change canceled.'), 'info', 2400);
@@ -5569,31 +5570,40 @@ function waitForLanguagePackRefresh() {
 
 async function persistLanguageSelection(nextLanguage) {
   const normalizedLanguage = String(nextLanguage || '').trim() || 'auto';
-  if (!window?.electronAPI?.updateConfig) {
-    throw new Error('Language updates are unavailable on this build.');
-  }
+  return configStore.update({ ui: { ...state.CONFIG.ui, language: normalizedLanguage } });
+}
 
-  state.CONFIG.ui = state.CONFIG.ui || {};
-  const nextUiConfig = {
-    ...state.CONFIG.ui,
-    language: normalizedLanguage,
-  };
-
-  const updatedConfig = await window.electronAPI.updateConfig({
-    ui: nextUiConfig,
+// The plain switches and lists the settings field registry binds to a setting: each shows what
+// the setting reads as, and saving stores it back by the registry's rules (a value it does not
+// offer saves the default; one a new config leaves unset stays unset until it is changed).
+function fillSettingControls(config) {
+  settingsFields.SETTING_CONTROLS.forEach(({ path, id, preview }) => {
+    const control = document.getElementById(id);
+    if (!control) return;
+    const value = settingsFields.settingValue(config, path);
+    if (control.type === 'checkbox') control.checked = !!value;
+    else control.value = value === undefined ? '' : String(value);
+    if (preview) control.onchange = previewAppearance;
   });
+}
 
-  if (updatedConfig) {
-    applyPersistedConfigResponse(updatedConfig);
-  } else {
-    state.CONFIG.ui = nextUiConfig;
-  }
-
-  return updatedConfig;
+/** Reads every bound control that is there and enabled into `config`, and returns it. */
+function readSettingControls(config) {
+  settingsFields.SETTING_CONTROLS.forEach(({ path, id }) => {
+    const control = document.getElementById(id);
+    if (!control || control.disabled) return;
+    settingsFields.storeSetting(
+      config,
+      path,
+      control.type === 'checkbox' ? !!control.checked : control.value
+    );
+  });
+  return config;
 }
 
 /**
- * Read the text size, contrast, density and tile glow controls on top of `ui`.
+ * Read the text size, contrast, density and tile glow controls, and every other plain ui control
+ * the settings field registry binds, on top of `ui`.
  *
  * These preview live like the window effects and persist only on Save. The readable preset
  * stands for both contrast flags, so they are left alone unless the preset was toggled.
@@ -5601,23 +5611,14 @@ async function persistLanguageSelection(nextLanguage) {
 function getAppearanceFromInputs(ui = state.CONFIG?.ui || {}) {
   const scale = document.getElementById('ui-scale-select');
   const preset = document.getElementById('readable-preset');
-  const density = document.getElementById('density-select');
-  const activeTileGlow = document.getElementById('active-tile-glow');
-  const pinSnap = document.getElementById('desktop-pin-snap');
-  const next = { ...ui };
+  const next = readSettingControls({ ui: { ...ui } }).ui;
   if (scale) next.scale = Number(scale.value) || 1;
   if (preset && preset.checked !== (!!ui.highContrast && !!ui.opaquePanels)) {
     next.highContrast = preset.checked;
     next.opaquePanels = preset.checked;
   }
-  if (density) next.density = density.value === 'compact' ? 'compact' : 'comfortable';
   const pinNameAlign = readPinNameAlignInput(ui);
   if (pinNameAlign) next.desktopPinNameAlign = pinNameAlign;
-  if (activeTileGlow) next.activeTileGlow = !!activeTileGlow.checked;
-  // Stored once turned off, so an untouched switch keeps following the default (on).
-  if (pinSnap && (!pinSnap.checked || Object.hasOwn(ui, 'desktopPinSnap'))) {
-    next.desktopPinSnap = !!pinSnap.checked;
-  }
   const seasonal = readSeasonalInputs(ui.seasonal);
   if (seasonal) next.seasonal = seasonal;
   return next;
@@ -5846,15 +5847,9 @@ function bindAppearanceSettingsUi() {
   labelUiScaleOptions();
   const scale = document.getElementById('ui-scale-select');
   const preset = document.getElementById('readable-preset');
-  const activeTileGlow = document.getElementById('active-tile-glow');
-  const densitySelect = document.getElementById('density-select');
   if (scale) scale.value = String(ui.scale || 1);
   if (preset) preset.checked = !!ui.highContrast && !!ui.opaquePanels;
-  if (activeTileGlow) activeTileGlow.checked = ui.activeTileGlow !== false;
-  const pinSnap = document.getElementById('desktop-pin-snap');
-  // Opt-out, like the glow: pins snap until someone turns it off.
-  if (pinSnap) pinSnap.checked = ui.desktopPinSnap !== false;
-  if (densitySelect) densitySelect.value = ui.density === 'compact' ? 'compact' : 'comfortable';
+  fillSettingControls(state.CONFIG || {});
   const pinNameAlign = document.getElementById('pin-name-align-select');
   pinNameAlignTouched = false;
   if (pinNameAlign) {
@@ -5862,7 +5857,7 @@ function bindAppearanceSettingsUi() {
     pinNameAlign.value = ui.desktopPinNameAlign || '';
     if (!pinNameAlign.value) pinNameAlign.value = getDefaultPinNameAlign();
   }
-  for (const control of [scale, preset, activeTileGlow, densitySelect].filter(Boolean)) {
+  for (const control of [scale, preset].filter(Boolean)) {
     control.onchange = previewAppearance;
   }
   if (pinNameAlign) {
@@ -6111,24 +6106,9 @@ function observeSettingsLocale() {
  * @param {Function} [uiHooks.renderPrimaryCards] - Fallback hook called after save to refresh primary cards.
  */
 // Settings profile sync can change on another computer while this form is open.
-const PROFILE_SYNCED_SETTINGS = [
-  'alwaysOnTop',
-  'hideOnBlur',
-  'opacity',
-  'frostedGlass',
-  'favoriteEntities',
-  'trayEntities',
-  'customEntityNames',
-  'customEntityIcons',
-  'tileSpans',
-  'quickAccessTileOptions',
-  'primaryCards',
-  'customTabs',
-  'comparisonGraphs',
-  'entityAlerts',
-  'selectedWeatherEntity',
-  'primaryMediaPlayer',
-];
+const PROFILE_SYNCED_SETTINGS = Object.values(settingsFields.SYNC_SECTION_FIELDS)
+  .flat()
+  .filter((key) => key !== 'ui');
 // The config the open form was filled from.
 let settingsFormBaseConfig = null;
 let windowDisplaySettings = null;
@@ -6142,6 +6122,7 @@ export function refreshWindowDisplaySettings() {
 // they change their pending value, so merely opening a picker counts as nothing.
 let settingsTouchedKeys = new Set();
 const SETTINGS_CONTROL_KEYS = [
+  ...settingsFields.SETTING_CONTROLS.map(({ id, path }) => [`#${id}`, [path]]),
   ['#always-on-top', ['alwaysOnTop']],
   ['#hide-on-blur', ['hideOnBlur']],
   ['#opacity-slider', ['opacity']],
@@ -6152,10 +6133,7 @@ const SETTINGS_CONTROL_KEYS = [
   ['#weather-override-select', ['ui.weatherOverride']],
   ['#language-select', ['ui.language']],
   ['#readable-preset', ['ui.highContrast', 'ui.opaquePanels']],
-  ['#density-select', ['ui.density']],
   ['#pin-name-align-select', ['ui.desktopPinNameAlign']],
-  ['#desktop-pin-snap', ['ui.desktopPinSnap']],
-  ['#active-tile-glow', ['ui.activeTileGlow']],
   ['#seasonal-settings', ['ui.seasonal']],
   ['#ui-scale-select', ['ui.scale']],
   ['#follow-omarchy', ['ui.followOmarchy']],
@@ -6246,7 +6224,6 @@ async function openSettings(uiHooks) {
     const hideOnBlur = document.getElementById('hide-on-blur');
     const opacitySlider = document.getElementById('opacity-slider');
     const frostedGlass = document.getElementById('frosted-glass');
-    const enableInteractionDebugLogs = document.getElementById('enable-interaction-debug-logs');
     const allowPrereleaseUpdates = document.getElementById('allow-prerelease-updates');
     const anonymousUsagePing = document.getElementById('anonymous-usage-ping');
     if (haUrl) haUrl.value = state.CONFIG.homeAssistant.url || '';
@@ -6362,11 +6339,7 @@ async function openSettings(uiHooks) {
     syncWeatherEffectsAvailability();
     hasDraftColorPreview = false;
 
-    state.CONFIG.ui = state.CONFIG.ui || {};
-    if (enableInteractionDebugLogs) {
-      enableInteractionDebugLogs.checked = !!state.CONFIG.ui.enableInteractionDebugLogs;
-    }
-    setPendingCustomColorList(state.CONFIG.ui.customColors || []);
+    setPendingCustomColorList(state.CONFIG.ui?.customColors || []);
     // Settings opens on the saved name, whatever the rename field held before.
     activeCustomManagementThemeId = null;
 
@@ -6840,7 +6813,7 @@ async function startHomeAssistantOAuthFromSettings() {
   setHomeAssistantOAuthStatus(t('Waiting for you to approve in your browser...'), 'pending');
   try {
     const result = await startHomeAssistantPairing(window.electronAPI, validation.url);
-    applyPersistedConfigResponse(result.config);
+    configStore.adopt(result.config);
     if (haUrl) haUrl.value = state.CONFIG.homeAssistant.url || validation.url;
     updateHomeAssistantAuthUi();
     showToast(t('Home Assistant authorization connected'), 'success', 2600);
@@ -6887,7 +6860,7 @@ async function disconnectHomeAssistantOAuthFromSettings() {
   setHomeAssistantOAuthBusy(true);
   try {
     const result = await window.electronAPI.disconnectHomeAssistantOAuth();
-    applyPersistedConfigResponse(result.config);
+    configStore.adopt(result.config);
     updateHomeAssistantAuthUi();
     // The warning is main-process English; it always means the remote revocation is unconfirmed.
     if (result.warning) {
@@ -7029,7 +7002,6 @@ async function persistSettings() {
     const hideOnBlur = document.getElementById('hide-on-blur');
     const opacitySlider = document.getElementById('opacity-slider');
     const frostedGlass = document.getElementById('frosted-glass');
-    const enableInteractionDebugLogs = document.getElementById('enable-interaction-debug-logs');
     const allowPrereleaseUpdates = document.getElementById('allow-prerelease-updates');
     const anonymousUsagePing = document.getElementById('anonymous-usage-ping');
     const languageSelect = document.getElementById('language-select');
@@ -7140,10 +7112,9 @@ async function persistSettings() {
     }
     nextConfig.ui.weatherOverride = weatherOverrideSelect ? weatherOverrideSelect.value : 'auto';
     nextConfig.ui.language = languageSelect?.value || nextConfig.ui.language || 'auto';
+    // Bound controls outside ui are read here; the ui ones are read with the rest of the look.
+    readSettingControls(nextConfig);
     nextConfig.ui = getAppearanceFromInputs(nextConfig.ui);
-    if (enableInteractionDebugLogs) {
-      nextConfig.ui.enableInteractionDebugLogs = !!enableInteractionDebugLogs.checked;
-    }
     nextConfig.updates = nextConfig.updates || {};
     if (allowPrereleaseUpdates) {
       nextConfig.updates.allowPrerelease = !!allowPrereleaseUpdates.checked;
@@ -7419,8 +7390,7 @@ async function persistSettings() {
     // Read before the touched keys are cleared below: the icons toast is about this save's edits,
     // not about whether any custom icon exists.
     const customIconsEdited = settingsTouchedKeys.has('customEntityIcons');
-    const updatedConfig = await window.electronAPI.updateConfig(nextConfig);
-    applyPersistedConfigResponse(updatedConfig);
+    await configStore.update(nextConfig);
     configPersisted = true;
     settingsFormBaseConfig = cloneConfigValue(state.CONFIG || {});
     settingsTouchedKeys = new Set();
@@ -7446,7 +7416,7 @@ async function persistSettings() {
           showToast(passphraseResult.warning, 'warning', 5000);
         }
         if (passphraseResult.config) {
-          applyPersistedConfigResponse(passphraseResult.config);
+          configStore.adopt(passphraseResult.config);
         }
         passphraseUpdatedThisSave = true;
 
@@ -7464,19 +7434,13 @@ async function persistSettings() {
           resolvedEncrypted !== persistedProfileSync.passphraseEncrypted
         ) {
           try {
-            const correctedConfig = JSON.parse(JSON.stringify(state.CONFIG));
-            correctedConfig.profileSync = correctedConfig.profileSync || {};
-            correctedConfig.profileSync.rememberPassphrase = resolvedRemembered;
-            correctedConfig.profileSync.passphraseEncrypted = resolvedEncrypted;
-            const correctedResult = await window.electronAPI.updateConfig(correctedConfig);
-            if (
-              !correctedResult ||
-              correctedResult.success === false ||
-              !correctedResult.homeAssistant
-            ) {
-              throw new Error(correctedResult?.error || 'Failed to persist passphrase metadata');
-            }
-            applyPersistedConfigResponse(correctedResult);
+            await configStore.update((config) => {
+              config.profileSync = {
+                ...config.profileSync,
+                rememberPassphrase: resolvedRemembered,
+                passphraseEncrypted: resolvedEncrypted,
+              };
+            });
           } catch (correctiveError) {
             log.error('Failed to persist updated passphrase metadata:', correctiveError);
           }
@@ -7484,7 +7448,7 @@ async function persistSettings() {
       } catch (passphraseError) {
         profileSyncCredentialOperationFailed = true;
         if (passphraseResult?.config) {
-          applyPersistedConfigResponse(passphraseResult.config);
+          configStore.adopt(passphraseResult.config);
         }
         if (passphraseResult?.status) {
           updateProfileSyncStatusUi(passphraseResult.status);
@@ -8006,6 +7970,127 @@ function populateAlertStateSuggestions(entity) {
   );
 }
 
+const {
+  DEFAULT_ALERT_POPUP_SECONDS,
+  isAlertPopupActionDomain,
+  normalizeAlertPopupConfig,
+  suggestAlertPopupActions,
+  suggestAlertPopupCamera,
+} = alertPopup;
+
+// The pop-up card's part of the alert dialog: a switch, and under it the camera, the two buttons
+// and how long the card stays. Built once with the rest of the advanced options.
+function addAlertPopupFields(group, addField) {
+  const row = document.createElement('div');
+  row.className = 'alert-switch-row alert-popup-switch-row';
+  const text = document.createElement('div');
+  text.className = 'alert-switch-text';
+  const label = document.createElement('label');
+  label.htmlFor = 'alert-popup-enabled';
+  const labelText = document.createElement('span');
+  labelText.dataset.alertLabelKey = 'Show a pop-up card';
+  label.append(labelText);
+  const help = document.createElement('div');
+  help.id = 'alert-popup-enabled-help';
+  help.className = 'form-help';
+  help.dataset.alertLabelKey =
+    'Opens a small card on your screen with a live camera view and buttons, instead of a system notification.';
+  text.append(label, help);
+  const toggle = document.createElement('input');
+  toggle.type = 'checkbox';
+  toggle.id = 'alert-popup-enabled';
+  toggle.setAttribute('aria-describedby', help.id);
+  row.append(text, toggle);
+  group.append(row);
+
+  const options = document.createElement('div');
+  options.id = 'alert-popup-options';
+  options.className = 'alert-popup-options';
+  group.append(options);
+  // addField appends to the group; the card's fields go in their own box under the switch.
+  [
+    addField('alert-popup-camera', 'Camera', 'select'),
+    addField('alert-popup-action-1', 'First button', 'select'),
+    addField('alert-popup-action-2', 'Second button', 'select'),
+    addField('alert-popup-seconds', 'Stays on screen for', 'select', [
+      ['15', '15 seconds'],
+      ['30', '30 seconds'],
+      ['60', '1 minute'],
+      ['120', '2 minutes'],
+      ['0', 'Until closed'],
+    ]),
+  ].forEach((input) => options.append(input.closest('label')));
+}
+
+// Fills a pop-up entity select: nothing first, then each entity by name. A saved choice that Home
+// Assistant does not list now stays as a choice under its id, so opening the dialog does not lose it.
+function populateAlertPopupEntitySelect(select, entities, selected, emptyKey) {
+  const choices = entities
+    .map((entity) => ({ value: entity.entity_id, name: utils.getEntityDisplayName(entity) }))
+    .sort((a, b) => compareNames(a.name, b.name));
+  if (selected && !choices.some((choice) => choice.value === selected)) {
+    choices.push({ value: selected, name: selected });
+  }
+  select.replaceChildren(
+    new Option(t(emptyKey), ''),
+    ...choices.map((choice) => new Option(choice.name, choice.value))
+  );
+  select.value = selected || '';
+}
+
+// What the dialog shows for a rule's card: its saved settings, or for a rule without a card yet,
+// a start that fits the entity (its own button, what is at the same place, and its camera).
+function fillAlertPopupFields(modal, entityId, alertConfig) {
+  const saved = normalizeAlertPopupConfig(alertConfig?.popup);
+  const entities = Object.values(state.STATES || {});
+  const popup = saved || {
+    enabled: false,
+    camera: suggestAlertPopupCamera(entityId, state.STATES),
+    actions: suggestAlertPopupActions(entityId, state.STATES),
+    seconds: DEFAULT_ALERT_POPUP_SECONDS,
+  };
+  modal.querySelector('#alert-popup-enabled').checked = popup.enabled;
+  populateAlertPopupEntitySelect(
+    modal.querySelector('#alert-popup-camera'),
+    entities.filter((entity) => entity.entity_id.startsWith('camera.')),
+    popup.camera,
+    'No camera'
+  );
+  const actionEntities = entities.filter((entity) =>
+    isAlertPopupActionDomain(entity.entity_id.split('.')[0])
+  );
+  ['#alert-popup-action-1', '#alert-popup-action-2'].forEach((id, index) => {
+    populateAlertPopupEntitySelect(
+      modal.querySelector(id),
+      actionEntities,
+      popup.actions[index] || '',
+      'No button'
+    );
+  });
+  modal.querySelector('#alert-popup-seconds').value = String(popup.seconds);
+  const sync = () => {
+    modal.querySelector('#alert-popup-options').hidden =
+      !modal.querySelector('#alert-popup-enabled').checked;
+  };
+  modal.querySelector('#alert-popup-enabled').onchange = sync;
+  sync();
+}
+
+// The card's settings as the dialog has them, or undefined for a rule that never had a card and
+// still does not: such a rule is saved as it was before cards existed.
+function readAlertPopupFields(modal, previous) {
+  const enabled = modal.querySelector('#alert-popup-enabled').checked;
+  if (!enabled && !previous) return undefined;
+  return normalizeAlertPopupConfig({
+    enabled,
+    camera: modal.querySelector('#alert-popup-camera').value,
+    actions: ['#alert-popup-action-1', '#alert-popup-action-2']
+      .map((id) => modal.querySelector(id).value)
+      .filter(Boolean),
+    seconds: Number(modal.querySelector('#alert-popup-seconds').value),
+  });
+}
+
 const ALERT_TIME_STEP_MINUTES = 15;
 
 // Quiet hours are picked from a list of times written in the Time format setting and the app's
@@ -8130,6 +8215,7 @@ function openAlertConfigModal(entityId) {
       addField('alert-quiet-enabled', 'Enable quiet hours', 'checkbox');
       addField('alert-quiet-start', 'Quiet hours start, local time', 'time');
       addField('alert-quiet-end', 'Quiet hours end, local time', 'time');
+      addAlertPopupFields(group, addField);
       addAlertFieldHelp(group);
       modal.querySelector('.modal-body').append(group);
     }
@@ -8161,6 +8247,7 @@ function openAlertConfigModal(entityId) {
       modal.querySelector('#alert-quiet-end'),
       alertConfig?.quietHours?.end || '07:00'
     );
+    fillAlertPopupFields(modal, entityId, alertConfig);
     const syncCondition = () => {
       stateChangeRadio.checked = condition.value === 'state-change';
       specificStateRadio.checked = condition.value === 'specific-state';
@@ -8283,6 +8370,11 @@ async function saveAlert() {
     ) {
       problems.push([quietEnd, t('Choose different start and end times for quiet hours.')]);
     }
+    const popup = readAlertPopupFields(
+      modal,
+      state.CONFIG.entityAlerts?.alerts?.[currentAlertEntity]?.popup
+    );
+    if (popup) alertConfig.popup = popup;
     if (problems.length) {
       clearFieldErrors(modal);
       problems.forEach(([field, message], index) =>
@@ -8295,11 +8387,10 @@ async function saveAlert() {
       );
       return;
     }
-    const nextConfig = JSON.parse(JSON.stringify(state.CONFIG));
-    nextConfig.entityAlerts = nextConfig.entityAlerts || { enabled: false, alerts: {} };
-    nextConfig.entityAlerts.alerts[currentAlertEntity] = alertConfig;
-    const updatedConfig = await window.electronAPI.updateConfig(nextConfig);
-    applyPersistedConfigResponse(updatedConfig);
+    await configStore.update((config) => {
+      config.entityAlerts = config.entityAlerts || { enabled: false, alerts: {} };
+      config.entityAlerts.alerts[currentAlertEntity] = alertConfig;
+    });
 
     closeAlertConfigModal();
     renderAlertsListInline();
@@ -8334,10 +8425,9 @@ async function removeAlert(entityId) {
     if (!confirmed) return;
 
     if (state.CONFIG.entityAlerts?.alerts[entityId]) {
-      const nextConfig = JSON.parse(JSON.stringify(state.CONFIG));
-      delete nextConfig.entityAlerts.alerts[entityId];
-      const updatedConfig = await window.electronAPI.updateConfig(nextConfig);
-      applyPersistedConfigResponse(updatedConfig);
+      await configStore.update((config) => {
+        delete config.entityAlerts.alerts[entityId];
+      });
       renderAlertsListInline();
 
       showToast(t('Alert removed'), 'success', 2000);
@@ -8662,24 +8752,29 @@ async function initializePopupHotkey() {
       toggleModeCheckbox.onchange = async () => {
         const previousValue = !!state.CONFIG.popupHotkeyToggleMode;
         const requestedValue = !!toggleModeCheckbox.checked;
-        let updatePersisted = false;
         const reenable = disableControlsKeepingFocus([toggleModeCheckbox]);
 
         try {
-          const updatedConfig = await window.electronAPI.updateConfig({
-            ...state.CONFIG,
-            popupHotkeyToggleMode: requestedValue,
-          });
-          applyPersistedConfigResponse(updatedConfig);
-          updatePersisted = true;
-          if (state.CONFIG.popupHotkey) {
-            const registrationResult = await window.electronAPI.registerPopupHotkey(
-              state.CONFIG.popupHotkey
-            );
-            if (registrationResult?.success !== true) {
-              throw new Error(registrationResult?.error || t('Failed to apply popup hotkey mode'));
+          // Registering the hotkey again puts the new mode in force; if it cannot, the saved
+          // mode goes back too.
+          await configStore.update(
+            (config) => {
+              config.popupHotkeyToggleMode = requestedValue;
+            },
+            {
+              apply: async (config) => {
+                if (!config.popupHotkey) return;
+                const registrationResult = await window.electronAPI.registerPopupHotkey(
+                  config.popupHotkey
+                );
+                if (registrationResult?.success !== true) {
+                  throw new Error(
+                    registrationResult?.error || t('Failed to apply popup hotkey mode')
+                  );
+                }
+              },
             }
-          }
+          );
           toggleModeCheckbox.checked = requestedValue;
           // showToast already imported at top
           showToast(
@@ -8693,16 +8788,8 @@ async function initializePopupHotkey() {
           );
         } catch (error) {
           log.error('Failed to save popup hotkey toggle mode setting:', error);
-          if (updatePersisted) {
-            try {
-              const restoredConfig = await window.electronAPI.updateConfig({
-                ...state.CONFIG,
-                popupHotkeyToggleMode: previousValue,
-              });
-              state.setConfig(restoredConfig);
-            } catch (rollbackError) {
-              log.error('Failed to restore popup hotkey toggle mode:', rollbackError);
-            }
+          if (error?.rollbackError) {
+            log.error('Failed to restore popup hotkey toggle mode:', error.rollbackError);
           }
           toggleModeCheckbox.checked = previousValue;
           const failureMessage = t('Error: {{error}}', {
@@ -8722,26 +8809,27 @@ async function initializePopupHotkey() {
       hideOnReleaseCheckbox.onchange = async () => {
         const previousValue = !!state.CONFIG.popupHotkeyHideOnRelease;
         const requestedValue = !!hideOnReleaseCheckbox.checked;
-        let updatePersisted = false;
         const reenable = disableControlsKeepingFocus([hideOnReleaseCheckbox]);
 
         try {
-          const updatedConfig = await window.electronAPI.updateConfig({
-            ...state.CONFIG,
-            popupHotkeyHideOnRelease: requestedValue,
-          });
-          applyPersistedConfigResponse(updatedConfig);
-          updatePersisted = true;
-          if (state.CONFIG.popupHotkey) {
-            const registrationResult = await window.electronAPI.registerPopupHotkey(
-              state.CONFIG.popupHotkey
-            );
-            if (registrationResult?.success !== true) {
-              throw new Error(
-                registrationResult?.error || t('Failed to apply popup hotkey behavior')
-              );
+          await configStore.update(
+            (config) => {
+              config.popupHotkeyHideOnRelease = requestedValue;
+            },
+            {
+              apply: async (config) => {
+                if (!config.popupHotkey) return;
+                const registrationResult = await window.electronAPI.registerPopupHotkey(
+                  config.popupHotkey
+                );
+                if (registrationResult?.success !== true) {
+                  throw new Error(
+                    registrationResult?.error || t('Failed to apply popup hotkey behavior')
+                  );
+                }
+              },
             }
-          }
+          );
           hideOnReleaseCheckbox.checked = requestedValue;
           // showToast already imported at top
           showToast(
@@ -8753,16 +8841,8 @@ async function initializePopupHotkey() {
           );
         } catch (error) {
           log.error('Failed to save popup hotkey setting:', error);
-          if (updatePersisted) {
-            try {
-              const restoredConfig = await window.electronAPI.updateConfig({
-                ...state.CONFIG,
-                popupHotkeyHideOnRelease: previousValue,
-              });
-              state.setConfig(restoredConfig);
-            } catch (rollbackError) {
-              log.error('Failed to restore popup hotkey release behavior:', rollbackError);
-            }
+          if (error?.rollbackError) {
+            log.error('Failed to restore popup hotkey release behavior:', error.rollbackError);
           }
           hideOnReleaseCheckbox.checked = previousValue;
           const failureMessage = t('Error: {{error}}', {
@@ -8797,7 +8877,12 @@ async function initializePopupHotkey() {
           input.value = '';
           input.placeholder = t('Not set');
           clearBtn.style.display = 'none';
-          state.CONFIG.popupHotkey = '';
+          void configStore.update(
+            (config) => {
+              config.popupHotkey = '';
+            },
+            { persist: false }
+          );
           // showToast already imported at top
           showToast(t('Popup hotkey cleared'), 'success');
           if (result.warning) {
@@ -8828,7 +8913,12 @@ async function initializePopupHotkey() {
             input.value = formatHotkey(hotkey);
             input.placeholder = formatHotkey(hotkey);
             clearBtn.style.display = 'inline-block';
-            state.CONFIG.popupHotkey = hotkey;
+            void configStore.update(
+              (config) => {
+                config.popupHotkey = hotkey;
+              },
+              { persist: false }
+            );
             // showToast already imported at top
             await refreshDesktopIntegration();
             showToast(
@@ -8922,7 +9012,12 @@ function startCapturingPopupHotkey() {
         }
         const clearBtn = document.getElementById('popup-hotkey-clear-btn');
         if (clearBtn) clearBtn.style.display = 'inline-block';
-        state.CONFIG.popupHotkey = hotkey;
+        void configStore.update(
+          (config) => {
+            config.popupHotkey = hotkey;
+          },
+          { persist: false }
+        );
         // showToast already imported at top
         await refreshDesktopIntegration();
         showToast(

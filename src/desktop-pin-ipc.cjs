@@ -30,6 +30,8 @@ function createDesktopPinRendererConfig(inputConfig) {
     frostedGlass: source.frostedGlass === true,
     customEntityNames: cloneJsonObject(source.customEntityNames),
     customEntityIcons: cloneJsonObject(source.customEntityIcons),
+    // Tile settings carry the pin's own text size and icon choice (#264).
+    quickAccessTileOptions: cloneJsonObject(source.quickAccessTileOptions),
   };
 }
 

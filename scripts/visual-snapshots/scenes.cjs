@@ -32,8 +32,10 @@
  */
 
 const {
+  ALERT_POPUP_ALERTS,
   PAGE_SETS,
   WINDOW_SIZE,
+  buildAlertPopupDevices,
   buildLandingLights,
   buildUnavailableDevices,
 } = require('./fixture.cjs');
@@ -109,6 +111,12 @@ const openArrivedDetails = (entityId) => async (ctx) => {
   await ctx.click(tileDetails(entityId));
 };
 const openClimate = (ctx) => ctx.click(tileDetails('climate.living_room'));
+// Which page is chosen is not a setting, so the runner cannot put it back: the teardown does.
+const showRightNow = async (ctx) => {
+  await ctx.click('.quick-access-tab-link[data-tab="right-now"]');
+  await ctx.waitForSelector('#right-now-summary');
+};
+const leaveRightNow = (ctx) => ctx.click('.quick-access-tab-link[data-tab="default"]');
 const openColourLight = (ctx) => ctx.click(tileDetails('light.colour_strip'));
 // The page being edited carries its rename, duplicate and delete buttons in the tab strip. However
 // long its name and however wordy Add page is in the interface's language, they have to lie inside
@@ -736,6 +744,13 @@ const fittedPinScene = (name, entityId, extra = {}) =>
     },
   });
 
+// A pin with its tile's own pin text size and icon choice (#264), whose buttons must all still fit.
+// A pin without buttons (a sensor) has none to check.
+const pinOptionsScene = (name, entityId, options, { buttons = true } = {}) =>
+  (buttons ? fittedPinScene : pinScene)(name, entityId, {
+    config: { ...pinsPage, quickAccessTileOptions: { [entityId]: options } },
+  });
+
 // A lamp that can only be switched on and off (a relay or a smart plug): no brightness to show.
 // The fixture's own lights all dim, and a light added to it would join every list of lights.
 const onOffLight = (now) => {
@@ -922,6 +937,54 @@ const TILE_NAMES_ALIGNED = `(() => {
   return rows.size > 0 && [...rows.values()].every((tops) => Math.max(...tops) - Math.min(...tops) <= 0.5);
 })()`;
 const NO_SIDEWAYS_SCROLL = `document.documentElement.scrollWidth <= innerWidth + 1`;
+// A pop-up alert card, opened the way a user's is: the alert rule's entity changes in Home
+// Assistant, the widget's alert rule asks for a card, and the card window appears in the corner of
+// the screen. The layout checks hold on any font: the buttons and the text stay inside the card.
+const ALERT_POPUP_LAYOUT = `(() => {
+  const card = document.querySelector('.alert-popup')?.getBoundingClientRect();
+  if (!card || card.width < 200) return 'no card';
+  const inside = (box) =>
+    box.left >= card.left - 0.5 && box.right <= card.right + 0.5 &&
+    box.top >= card.top - 0.5 && box.bottom <= card.bottom + 0.5;
+  const parts = [...document.querySelectorAll(
+    '.alert-popup-action, .alert-popup-title, .alert-popup-message, .alert-popup-close'
+  )].filter((node) => !node.closest('[hidden]'));
+  const out = parts.find((node) => !inside(node.getBoundingClientRect()));
+  if (out) return 'outside the card: ' + out.className;
+  const clipped = [...document.querySelectorAll('.alert-popup-action-label')]
+    .find((node) => node.scrollWidth > node.clientWidth + 1);
+  if (clipped) return 'cut off: ' + clipped.textContent;
+  return '';
+})()`;
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const alertPopupScene = (name, trigger, { ui, config, camera = false } = {}) => ({
+  name,
+  ui,
+  config: { entityAlerts: ALERT_POPUP_ALERTS, ...config },
+  extraStates: (now) => buildAlertPopupDevices(now),
+  setup: async (ctx) => {
+    // The alert rules see the new entities' first states before the change that fires one.
+    await pause(800);
+    ctx.changeStates({
+      add: buildAlertPopupDevices(new Date(), { ding: 'on', leak: 'on' }).filter(
+        (entity) => entity.entity_id === trigger
+      ),
+    });
+    const card = await ctx.waitForAlertPopup(trigger);
+    if (camera) {
+      const start = Date.now();
+      const hasPicture = `document.querySelector('.alert-popup-camera-frame')?.dataset.hasFrame === 'true'`;
+      while (!(await card.evaluate(hasPicture))) {
+        if (Date.now() - start > 10000) throw new Error('The alert card camera showed no picture');
+        await pause(250);
+      }
+    }
+    const problem = await card.evaluate(ALERT_POPUP_LAYOUT);
+    if (problem) throw new Error(`Layout check failed: alert card ${problem}`);
+    return { capture: card };
+  },
+});
+
 // The camera viewer's toolbar with its sound toggle: the status text and the buttons lie inside the
 // dialog, do not overlap (side by side, or the buttons wrapped under the text), and the status
 // text is not cut off.
@@ -1738,6 +1801,14 @@ async function openRestoreDashboard(ctx) {
 const scenes = [
   // The main view and the dialogs opened from it, dark and in English.
   { name: 'main-dark', setup: expectTilesLaidOut },
+  // The Right now page, worked out from the fixture home's states: what is on, open, low or offline.
+  { name: 'right-now', ui: { rightNowPage: true }, setup: showRightNow, teardown: leaveRightNow },
+  {
+    name: 'right-now-light',
+    ui: { theme: 'light', rightNowPage: true },
+    setup: showRightNow,
+    teardown: leaveRightNow,
+  },
   {
     name: 'popup-brightness',
     setup: async (ctx) => {
@@ -1750,6 +1821,14 @@ const scenes = [
   { name: 'edit-mode', setup: toggleEditMode },
   { name: 'settings', setup: (ctx) => openSettingsTab(ctx, 'general') },
   { name: 'settings-appearance', setup: (ctx) => openSettingsTab(ctx, 'personalization') },
+  // The Readability group, down to the desktop pin text size and icons.
+  {
+    name: 'settings-readability',
+    setup: async (ctx) => {
+      await openSettingsTab(ctx, 'personalization');
+      await revealInSettings(ctx, '#desktop-pin-icons');
+    },
+  },
   { name: 'dialog-manage-quick-access', setup: (ctx) => ctx.click('#manage-quick-controls-btn') },
   // A search that finds nothing: the message sits in the middle of a list that keeps its height.
   {
@@ -1838,6 +1917,45 @@ const scenes = [
     },
   },
 
+  // Pop-up alert cards: a doorbell with its gate camera, Unlock and Turn off, in both themes and
+  // in German (longer button words), and a leak sensor's short card with the water valve's Close.
+  alertPopupScene('alert-popup-doorbell', 'binary_sensor.front_gate_ding', { camera: true }),
+  alertPopupScene('alert-popup-doorbell-light', 'binary_sensor.front_gate_ding', {
+    camera: true,
+    ui: { theme: 'light' },
+  }),
+  alertPopupScene('de-alert-popup-doorbell', 'binary_sensor.front_gate_ding', {
+    camera: true,
+    ui: { language: 'de' },
+  }),
+  alertPopupScene('alert-popup-leak', 'binary_sensor.utility_room_leak'),
+  // The card follows the window's look as a desktop pin does: solid with frosted glass and full
+  // opacity off, and see-through at the lowest window opacity (the scenes above have the fixture's
+  // frosted glass at 95%). The tile colours scene gives the doorbell, the lock and the light colours
+  // of their own: the card's icon and glow wear the doorbell's, each button its own entity's.
+  alertPopupScene('alert-popup-doorbell-solid', 'binary_sensor.front_gate_ding', {
+    camera: true,
+    config: { frostedGlass: false, opacity: 1 },
+  }),
+  alertPopupScene('alert-popup-doorbell-see-through', 'binary_sensor.front_gate_ding', {
+    camera: true,
+    config: { opacity: 0.5 },
+  }),
+  alertPopupScene('alert-popup-doorbell-see-through-light', 'binary_sensor.front_gate_ding', {
+    camera: true,
+    ui: { theme: 'light' },
+    config: { opacity: 0.5 },
+  }),
+  alertPopupScene('alert-popup-tile-colours', 'binary_sensor.front_gate_ding', {
+    camera: true,
+    config: {
+      quickAccessTileOptions: {
+        'binary_sensor.front_gate_ding': { color: '#E57373' },
+        'lock.front_gate': { color: '#81C784' },
+        'light.front_gate': { color: '#FFB74D' },
+      },
+    },
+  }),
   // The camera viewer's toolbar: Snapshot and Live are a pair, and the one on screen is filled.
   {
     name: 'popup-camera-viewer',
@@ -3152,6 +3270,54 @@ const scenes = [
   pinScene('pin-large-climate', 'climate.bedroom', { ui: { scale: 1.5 } }),
   pinScene('pin-large-weather', 'weather.home', { ui: { scale: 1.5 } }),
   pinScene('pin-theme-light-climate', 'climate.bedroom', { ui: { theme: 'light' } }),
+  // A pin's own text size and icon from its tile's settings: the name, the line under it and the
+  // reading grow, the buttons keep their size, and a reading takes the room a hidden icon leaves.
+  pinOptionsScene('pin-text-large-light', 'light.desk_lamp', { pinTextSize: 'large' }),
+  pinOptionsScene('pin-text-extra-large-climate', 'climate.bedroom', {
+    pinTextSize: 'extra-large',
+  }),
+  pinOptionsScene('pin-text-extra-large-fan', 'fan.office', { pinTextSize: 'extra-large' }),
+  pinOptionsScene(
+    'pin-text-extra-large-sensor',
+    'sensor.office_temp',
+    {
+      pinTextSize: 'extra-large',
+    },
+    { buttons: false }
+  ),
+  pinOptionsScene(
+    'pin-no-icon-sensor',
+    'sensor.office_temp',
+    { pinShowIcon: false },
+    { buttons: false }
+  ),
+  pinOptionsScene(
+    'pin-text-extra-large-no-icon-sensor',
+    'sensor.office_temp',
+    {
+      pinTextSize: 'extra-large',
+      pinShowIcon: false,
+    },
+    { buttons: false }
+  ),
+  pinOptionsScene('pin-no-icon-light', 'light.desk_lamp', { pinShowIcon: false }),
+  // Settings > Readability sets every pin, and a tile's own choice wins over it.
+  pinScene('pin-all-pins-extra-large-no-icon-sensor', 'sensor.office_temp', {
+    ui: { desktopPinTextSize: 'extra-large', desktopPinIcons: false },
+  }),
+  pinScene('pin-all-pins-extra-large-tile-normal-sensor', 'sensor.office_temp', {
+    ui: { desktopPinTextSize: 'extra-large', desktopPinIcons: false },
+    config: {
+      ...pinsPage,
+      quickAccessTileOptions: {
+        'sensor.office_temp': { pinTextSize: 'normal', pinShowIcon: true },
+      },
+    },
+  }),
+  pinOptionsScene('pin-text-extra-large-no-icon-weather', 'weather.home', {
+    pinTextSize: 'extra-large',
+    pinShowIcon: false,
+  }),
   // The Readable preset reaches pin windows too: the power chip, the panel chips and the sliders.
   // Its outline is where the lamp's "100%" preset ran into its edge on Windows.
   fittedPinScene('readable-pin-light', 'light.desk_lamp', { ui: READABLE }),

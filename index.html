@@ -1506,6 +1506,42 @@
                 </div>
                 <div class="form-group setting-row">
                   <div class="setting-text">
+                    <label for="pin-text-size-select" data-i18n="Desktop pin text size"
+                      >Desktop pin text size</label
+                    >
+                    <p
+                      class="form-help"
+                      data-i18n="Enlarges the name and reading on every desktop pin. A tile's own settings can change it for its pin."
+                    >
+                      Enlarges the name and reading on every desktop pin. A tile's own settings can
+                      change it for its pin.
+                    </p>
+                  </div>
+                  <select id="pin-text-size-select">
+                    <option value="normal" data-i18n="Normal">Normal</option>
+                    <option value="large" data-i18n="Large">Large</option>
+                    <option value="extra-large" data-i18n="Extra large">Extra large</option>
+                  </select>
+                </div>
+                <div class="form-group setting-row">
+                  <div class="setting-text">
+                    <label for="desktop-pin-icons"
+                      ><span data-i18n="Show icons on desktop pins"
+                        >Show icons on desktop pins</span
+                      ></label
+                    >
+                    <p
+                      class="form-help"
+                      data-i18n="Without its icon, a pin's reading gets its space. A tile's own settings can change it for its pin."
+                    >
+                      Without its icon, a pin's reading gets its space. A tile's own settings can
+                      change it for its pin.
+                    </p>
+                  </div>
+                  <input type="checkbox" id="desktop-pin-icons" />
+                </div>
+                <div class="form-group setting-row">
+                  <div class="setting-text">
                     <label for="desktop-pin-snap"
                       ><span data-i18n="Snap desktop pins into line"
                         >Snap desktop pins into line</span
@@ -1734,6 +1770,31 @@
                       ></div>
                     </div>
                   </div>
+                </div>
+              </div>
+            </section>
+            <section class="settings-group">
+              <h4 class="settings-group-caption" data-i18n="Right now">Right now</h4>
+              <div class="settings-group-body">
+                <div class="form-group setting-row">
+                  <div class="setting-text">
+                    <label for="right-now-page" data-i18n="Show the Right now page"
+                      >Show the Right now page</label
+                    >
+                    <p
+                      class="form-help"
+                      id="right-now-page-help"
+                      data-i18n="A page that fills itself with lights left on, open doors and windows, running timers, low batteries and offline devices."
+                    >
+                      A page that fills itself with lights left on, open doors and windows, running
+                      timers, low batteries and offline devices.
+                    </p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    id="right-now-page"
+                    aria-describedby="right-now-page-help"
+                  />
                 </div>
               </div>
             </section>

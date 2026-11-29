@@ -810,7 +810,8 @@ textarea {
 .desktop-pin-light-glyph,
 .desktop-pin-fan-glyph,
 .desktop-pin-panel-glyph,
-.desktop-pin-scene-emoji {
+.desktop-pin-scene-emoji,
+.alert-popup-icon {
   font-family:
     'Material Design Icons', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
 }
@@ -880,8 +881,10 @@ body:not(.desktop-pin-mode):not(.frosted-glass) :is(.widget-header, .widget-cont
      floors are what it shows and larger pins grow from them. Captions get 9px, not the 7px
      "micro" step, which is unreadable at 1x. */
   --desktop-pin-caption-size: 0.5625rem;
-  --desktop-pin-name-size: clamp(12px, 2.5vw + 6px, 15px);
-  --desktop-pin-value-size: clamp(15px, 6vw + 5px, 32px);
+  /* A pin's own text size from its tile's settings (#264). It scales the name, the line under it
+     and the reading, not the buttons and the small labels in the controls, which still have to
+     fit the pin. */
+  --desktop-pin-text-scale: 1;
   /* The top highlight and the rim of the glass. Pins are dark glass in every theme, so these are
      not the theme's window and tile tokens, which turn bright and dark in the light theme. */
   --desktop-pin-shell-highlight: rgba(255, 255, 255, 0.1);
@@ -894,6 +897,487 @@ body:not(.desktop-pin-mode):not(.frosted-glass) :is(.widget-header, .widget-cont
   background:
     radial-gradient(circle at top left, rgba(var(--accent-rgb), 0.18), transparent 52%),
     linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02));
+}
+
+/* The name and reading sizes are worked out on the tile itself, so a tile can grow its text less
+   than the pin's text size asks (below). */
+.desktop-pin-shell,
+.desktop-pin-control {
+  --desktop-pin-name-size: calc(clamp(12px, 2.5vw + 6px, 15px) * var(--desktop-pin-text-scale));
+  --desktop-pin-value-size: calc(clamp(15px, 6vw + 5px, 32px) * var(--desktop-pin-text-scale));
+}
+
+.desktop-pin-shell[data-pin-text-size='large'] {
+  --desktop-pin-text-scale: 1.25;
+}
+
+.desktop-pin-shell[data-pin-text-size='extra-large'] {
+  --desktop-pin-text-scale: 1.5;
+}
+
+/* Lamp, weather and camera pins at their default size are full of controls: their text grows only
+   as far as the pin has room for, and the whole way once the pin is dragged bigger. A thermostat
+   is full at every size, and a media pin is short for its title, artist and buttons at any width,
+   so their text grows a little. */
+.desktop-pin-shell[data-pin-text-size='extra-large']
+  :is(.desktop-pin-light-control, .desktop-pin-weather-control, .desktop-pin-camera-control):is(
+    [data-layout='micro'],
+    [data-layout='compact']
+  ) {
+  --desktop-pin-text-scale: 1.25;
+}
+
+.desktop-pin-shell[data-pin-text-size]
+  :is(.desktop-pin-climate-control, .desktop-pin-media-control) {
+  --desktop-pin-text-scale: 1.1;
+}
+
+/* A lamp's name wraps to a second line at the usual size; bigger, it keeps to one and is cut, so
+   it does not push the brightness and presets out of the pin. The tile's tooltip has it whole. */
+.desktop-pin-shell[data-pin-text-size] .desktop-pin-light-name {
+  -webkit-line-clamp: 1;
+}
+
+/* With bigger text, the icon sits beside the reading, as on a fan, cover or weather pin, so the
+   taller reading still fits over the pin's buttons. A sensor pin has no buttons, and a camera pin's
+   reading is a caption, so those keep the icon above. */
+.desktop-pin-shell[data-pin-text-size]
+  .desktop-pin-panel-control:not(.desktop-pin-sensor-control)
+  .desktop-pin-panel-meter:not(.desktop-pin-camera-preview) {
+  grid-auto-flow: column;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* A pin whose tile settings hide its icon (#264). A reading that shared its box with the icon
+   takes the room it leaves. */
+.desktop-pin-shell[data-pin-icon='hidden']
+  :is(.desktop-pin-light-glyph, .desktop-pin-panel-glyph, .desktop-pin-fan-glyph) {
+  display: none;
+}
+
+.desktop-pin-shell[data-pin-icon='hidden'] .desktop-pin-light-topline {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.desktop-pin-shell[data-pin-icon='hidden'] .desktop-pin-panel-meter .desktop-pin-panel-value {
+  font-size: calc(var(--desktop-pin-value-size) * 1.35);
+}
+
+/* Pop-up alert cards (src/alert-popup-view.js): a window of their own, filled by one card. */
+body.alert-popup-mode {
+  background: transparent;
+  overflow: hidden;
+  margin: 0;
+}
+
+/* Frosted glass where the app draws it itself (Linux), as on a desktop pin: a light sheen over the
+   tinted panel. Windows and macOS draw no glass behind a card, as behind a pin, since their glass
+   is square and would show at the rounded corners; the card keeps the window opacity there. */
+body.alert-popup-mode.software-glass .alert-popup {
+  background:
+    radial-gradient(circle at top left, rgba(var(--accent-rgb), 0.16), transparent 55%),
+    linear-gradient(
+      160deg,
+      rgba(255, 255, 255, var(--software-acrylic-highlight-alpha, 0.08)),
+      rgba(255, 255, 255, 0) 38%
+    ),
+    rgba(
+      var(--window-bg-rgb),
+      max(var(--software-acrylic-bg-alpha, 0.55), var(--alert-popup-min-alpha))
+    );
+}
+
+body.alert-popup-mode > :not(.alert-popup-shell) {
+  display: none !important;
+}
+
+.alert-popup-shell {
+  width: 100vw;
+  height: 100vh;
+}
+
+.alert-popup {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 12px 12px 14px;
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+  font-family: var(--desktop-pin-ui-font, inherit);
+  color: var(--text-primary);
+  /* Window opacity shows through the card as it does through a desktop pin, down to a floor: the
+     card's text sits on its background, not on tiles, and over whatever window is under it, so
+     it never gets clearer than --alert-popup-min-alpha. */
+  --alert-popup-min-alpha: 0.72;
+  background:
+    radial-gradient(circle at top left, rgba(var(--accent-rgb), 0.16), transparent 55%),
+    rgba(
+      var(--window-bg-rgb),
+      max(var(--desktop-pin-window-opacity, 1), var(--alert-popup-min-alpha))
+    );
+  box-shadow:
+    inset 0 1px 0 var(--window-highlight),
+    inset 0 0 0 1px var(--tile-border-hover);
+  opacity: 0;
+  transform: translateX(24px);
+  transition:
+    opacity var(--duration-base) var(--ease-out),
+    transform var(--duration-base) var(--ease-emphasized);
+}
+
+.alert-popup.is-shown {
+  opacity: 1;
+  transform: none;
+}
+
+.alert-popup.is-shown.is-leaving {
+  opacity: 0;
+  transform: translateX(12px);
+  transition-duration: var(--duration-slow);
+}
+
+.alert-popup-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  min-height: 0;
+}
+
+.alert-popup button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.alert-popup button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.alert-popup-open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 2px;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: none;
+  text-align: start;
+}
+
+/* A card or button for an entity with a colour of its own (Tile settings > Tile color) wears it as
+   the entity's tile does: the --tile-* values the view puts on it (getTileColorStyle) become its
+   accent. The card's colour is the alerting entity's, for its icon and glow; each button wears its
+   own entity's. The Readable preset keeps its own palette. */
+body:not(.high-contrast) .alert-popup[data-tile-color],
+body:not(.high-contrast) .alert-popup-action[data-tile-color] {
+  --accent: var(--tile-accent);
+  --accent-rgb: var(--tile-accent-rgb);
+  --accent-hover: var(--tile-accent-hover-dark);
+  --on-accent: var(--tile-on-accent);
+  --accent-text: var(--tile-accent-text-dark);
+  --accent-bg: rgba(var(--tile-accent-rgb), 0.18);
+}
+
+body.theme-light:not(.high-contrast) .alert-popup[data-tile-color],
+body.theme-light:not(.high-contrast) .alert-popup-action[data-tile-color] {
+  --accent-hover: var(--tile-accent-hover-light);
+  --accent-text: var(--tile-accent-text-light);
+  --accent-bg: rgba(var(--tile-accent-rgb), 0.12);
+}
+
+.alert-popup-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-lg);
+  font-size: var(--font-size-icon);
+  color: var(--accent-text);
+  background: var(--accent-bg);
+}
+
+.alert-popup-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.alert-popup-title {
+  overflow: hidden;
+  font-size: var(--font-size-base);
+  font-weight: 650;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.alert-popup-message {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: var(--font-size-sm);
+  line-height: 1.3;
+  color: var(--text-secondary);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.alert-popup-time {
+  flex: none;
+  padding-top: 4px;
+  font-size: var(--font-size-sm);
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.alert-popup-close {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  font-size: var(--font-size-md);
+  color: var(--text-secondary);
+  background: transparent;
+}
+
+.alert-popup-close:hover,
+.alert-popup-open:hover {
+  background: var(--tile-bg-hover);
+}
+
+.alert-popup-camera {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: #000;
+}
+
+.alert-popup-camera[hidden],
+.alert-popup-actions[hidden],
+.alert-popup-progress[hidden] {
+  display: none;
+}
+
+.alert-popup-camera-frame {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--font-size-4xl);
+  color: rgba(255, 255, 255, 0.35);
+}
+
+.alert-popup-camera-snapshot,
+.alert-popup-camera-stream {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity var(--transition-base);
+}
+
+.alert-popup-camera-frame[data-tall='true'] img {
+  object-position: center 30%;
+}
+
+.alert-popup-camera-frame[data-has-frame='true'][data-source='snapshot']
+  .alert-popup-camera-snapshot,
+.alert-popup-camera-frame[data-source='stream'] .alert-popup-camera-stream {
+  opacity: 1;
+}
+
+.alert-popup-camera-status {
+  position: absolute;
+  inset: auto 10px 10px;
+  font-size: var(--font-size-sm);
+  color: rgba(255, 255, 255, 0.85);
+  text-align: center;
+}
+
+.alert-popup-camera-badge {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: var(--radius-full);
+  font-size: var(--font-size-xs-plus);
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.alert-popup-camera-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.7);
+}
+
+.alert-popup-camera-badge[data-live='true'] .alert-popup-camera-dot {
+  background: #ff4d4f;
+  box-shadow: 0 0 0 3px rgba(255, 77, 79, 0.25);
+}
+
+.alert-popup-camera-expand {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: inline-flex;
+  padding: 5px;
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-base);
+  color: #fff;
+  background: rgba(0, 0, 0, 0.55);
+  opacity: 0;
+  transition: opacity var(--transition-fast);
+}
+
+.alert-popup-camera:hover .alert-popup-camera-expand,
+.alert-popup-camera:focus-visible .alert-popup-camera-expand {
+  opacity: 1;
+}
+
+.alert-popup-actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+
+.alert-popup-action {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 42px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: var(--radius-lg);
+  color: var(--on-accent) !important;
+  background: var(--accent);
+  transition:
+    background-color var(--transition-fast),
+    opacity var(--transition-fast);
+}
+
+.alert-popup-action:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.alert-popup-action:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+.alert-popup-action[data-state='busy'] {
+  opacity: 0.7;
+}
+
+.alert-popup-action[data-state='done'] {
+  color: var(--on-accent) !important;
+  background: var(--success);
+}
+
+.alert-popup-action[data-state='error'] {
+  color: var(--text-primary) !important;
+  background: color-mix(in srgb, var(--error) 35%, transparent);
+}
+
+.alert-popup-action-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--font-size-base);
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.alert-popup-action-name {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: var(--font-size-xs-plus);
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.8;
+}
+
+/* The countdown: a hairline along the bottom that empties, held while the card is in use. */
+.alert-popup-progress {
+  position: absolute;
+  right: 18px;
+  bottom: 6px;
+  left: 18px;
+  height: 3px;
+  border-radius: var(--radius-xs);
+  background: rgba(var(--accent-rgb), 0.55);
+  transform-origin: left center;
+}
+
+[dir='rtl'] .alert-popup-progress {
+  transform-origin: right center;
+}
+
+.alert-popup-progress.is-running {
+  animation-name: alert-popup-countdown;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+.alert-popup:hover .alert-popup-progress,
+.alert-popup:focus-within .alert-popup-progress {
+  animation-play-state: paused;
+}
+
+@keyframes alert-popup-countdown {
+  from {
+    transform: scaleX(1);
+  }
+
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .alert-popup,
+  .alert-popup.is-shown.is-leaving {
+    transform: none;
+    transition: none;
+  }
+
+  /* The countdown bar stands full rather than snapping empty: the card still keeps its whole time,
+     on a timer of its own. Its class decides over the * of the reduced-motion block. */
+  .alert-popup-progress.is-running {
+    animation: none !important;
+  }
 }
 
 body.desktop-pin-mode {
@@ -1345,7 +1829,7 @@ body.desktop-pin-mode.desktop-pin-edit-mode.desktop-pin-compositor-placement
 
 .desktop-pin-light-meter-value {
   font-family: var(--desktop-pin-display-font);
-  font-size: clamp(20px, 5vw, 32px);
+  font-size: calc(clamp(20px, 5vw, 32px) * var(--desktop-pin-text-scale, 1));
   font-weight: 800;
   line-height: 1.1;
   letter-spacing: -0.05em;
@@ -1548,7 +2032,7 @@ body.desktop-pin-mode.desktop-pin-edit-mode.desktop-pin-compositor-placement
 }
 
 .desktop-pin-light-control[data-layout='micro'] .desktop-pin-light-name {
-  font-size: var(--font-size-xs);
+  font-size: calc(var(--font-size-xs) * var(--desktop-pin-text-scale, 1));
   -webkit-line-clamp: 1;
 }
 
@@ -1577,7 +2061,7 @@ body.desktop-pin-mode.desktop-pin-edit-mode.desktop-pin-compositor-placement
 }
 
 .desktop-pin-light-control[data-layout='micro'] .desktop-pin-light-meter-value {
-  font-size: var(--font-size-sm);
+  font-size: calc(var(--font-size-sm) * var(--desktop-pin-text-scale, 1));
   letter-spacing: -0.02em;
 }
 
@@ -1623,7 +2107,7 @@ body.desktop-pin-mode.desktop-pin-edit-mode.desktop-pin-compositor-placement
 
 .desktop-pin-light-control:is([data-layout='compact'], [data-layout='balanced'])
   .desktop-pin-light-meter-value {
-  font-size: clamp(16px, 4.3vw, 20px);
+  font-size: calc(clamp(16px, 4.3vw, 20px) * var(--desktop-pin-text-scale, 1));
   letter-spacing: -0.03em;
 }
 
@@ -1690,7 +2174,7 @@ body.desktop-pin-mode.desktop-pin-edit-mode.desktop-pin-compositor-placement
 
 .desktop-pin-light-state-value {
   font-family: var(--desktop-pin-display-font);
-  font-size: clamp(20px, 5vw, 32px);
+  font-size: calc(clamp(20px, 5vw, 32px) * var(--desktop-pin-text-scale, 1));
   font-weight: 800;
   line-height: 1.2;
   letter-spacing: -0.01em;
@@ -1903,6 +2387,11 @@ body[data-pin-name-align='center'] .desktop-pin-panel-topline > :not(.desktop-pi
   text-transform: uppercase;
 }
 
+.desktop-pin-panel-status,
+.desktop-pin-light-status {
+  font-size: calc(var(--desktop-pin-caption-size) * var(--desktop-pin-text-scale, 1));
+}
+
 .desktop-pin-panel-status {
   margin-top: 2px;
   overflow: hidden;
@@ -1937,8 +2426,12 @@ body[data-pin-name-align='center'] .desktop-pin-panel-topline > :not(.desktop-pi
   line-height: 1.2;
 }
 
+.desktop-pin-climate-target-value {
+  font-size: calc(clamp(15px, 6vw + 5px, 22px) * var(--desktop-pin-text-scale, 1));
+}
+
 .desktop-pin-panel-kpi {
-  font-size: clamp(14px, 4vw, 18px);
+  font-size: calc(clamp(14px, 4vw, 18px) * var(--desktop-pin-text-scale, 1));
   line-height: 1.25;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2276,7 +2769,7 @@ body[data-pin-name-align='center'] .desktop-pin-panel-topline > :not(.desktop-pi
 .desktop-pin-media-artist {
   font-family: var(--desktop-pin-ui-font);
   color: rgba(var(--desktop-pin-ink-rgb), 0.7);
-  font-size: var(--font-size-xs-plus);
+  font-size: calc(var(--font-size-xs-plus) * var(--desktop-pin-text-scale, 1));
   line-height: 1.3;
 }
 
@@ -2692,7 +3185,7 @@ body[data-pin-name-align='center'] .desktop-pin-panel-topline > :not(.desktop-pi
 }
 
 .desktop-pin-panel-control[data-layout='micro'] .desktop-pin-panel-name {
-  font-size: var(--font-size-xs);
+  font-size: calc(var(--font-size-xs) * var(--desktop-pin-text-scale, 1));
 }
 
 .desktop-pin-panel-control[data-layout='micro'] .desktop-pin-panel-status {
@@ -2715,7 +3208,7 @@ body[data-pin-name-align='center'] .desktop-pin-panel-topline > :not(.desktop-pi
 
 .desktop-pin-panel-control[data-layout='micro'] .desktop-pin-panel-kpi,
 .desktop-pin-panel-control[data-layout='micro'] .desktop-pin-panel-value {
-  font-size: var(--font-size-sm);
+  font-size: calc(var(--font-size-sm) * var(--desktop-pin-text-scale, 1));
 }
 
 /* Timer tile: the countdown is the tile. The name sits above it as a quiet label so
@@ -2749,7 +3242,7 @@ body[data-pin-name-align='center'] .desktop-pin-panel-topline > :not(.desktop-pi
 .desktop-pin-timer-control[data-layout='micro'] .desktop-pin-timer-name {
   flex: 0 1 auto;
   min-width: 0;
-  font-size: clamp(8px, 2.6vw, 10px);
+  font-size: calc(clamp(8px, 2.6vw, 10px) * var(--desktop-pin-text-scale, 1));
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -2814,7 +3307,7 @@ body[data-pin-name-align='center'] .desktop-pin-panel-topline > :not(.desktop-pi
   max-width: 100%;
   overflow: hidden;
   font-family: var(--desktop-pin-display-font);
-  font-size: clamp(9px, 3vw, 12px);
+  font-size: calc(clamp(9px, 3vw, 12px) * var(--desktop-pin-text-scale, 1));
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: none;
@@ -6582,7 +7075,7 @@ body[data-accent-warm]:not(.high-contrast) {
   --dash-tile-wash-hover: var(--dash-tile-wash-warm-hover);
 }
 
-/* A Quick Access tile with a colour of its own (Tile settings > Tile color). ui-utils solves the
+/* A Quick Access tile with a colour of its own (Tile settings > Tile color). color-math.js solves the
    colour's accent values for both themes as --tile-* properties on the tile (getTileColorStyle),
    and here they become the tile's accent, so its lit wash and edge, its icon and the controls in it
    follow the colour as they follow the window's accent, with the same contrast. The Readable preset
@@ -9992,6 +10485,108 @@ body.theme-light:not(.high-contrast)
   text-wrap: balance;
 }
 
+/* The Right now page: its tab carries an icon, as it is not a page the person made. Above its
+   tiles a line counts what is on it; with nothing on it, that line says so in their place. */
+.quick-access-tabs .right-now-tab-link {
+  gap: var(--space-1);
+}
+
+.right-now-tab-icon {
+  display: inline-flex;
+  flex: none;
+  font-size: 1.15em;
+}
+
+/* The page is in an order of its own making, so a wide player's tile need not leave a hole. */
+#quick-controls.right-now-page {
+  /* Holds the tiles that fade out where they stood while the others slide into their places. */
+  position: relative;
+  grid-auto-flow: row dense;
+}
+
+.right-now-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+}
+
+.right-now-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.right-now-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border: 1px solid var(--tile-border);
+  border-radius: var(--radius-full);
+  background: var(--tile-bg);
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs-plus);
+  white-space: nowrap;
+}
+
+.right-now-chip-icon {
+  display: inline-flex;
+  color: var(--accent-text);
+}
+
+.right-now-chip-count {
+  color: var(--text-primary);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+/* What needs a hand rather than a switch-off reads in the warning colour. */
+.right-now-chip:is([data-group='battery'], [data-group='offline'], [data-group='unlocked'])
+  .right-now-chip-icon {
+  color: var(--warning-text);
+}
+
+.right-now-all-off {
+  margin-inline-start: auto;
+}
+
+.right-now-summary.is-empty {
+  display: block;
+  padding: var(--space-6) var(--space-4);
+  border: 1px dashed rgba(var(--accent-rgb), 0.35);
+  border-radius: var(--radius-tile);
+  text-align: center;
+}
+
+.right-now-empty-icon {
+  display: inline-flex;
+  margin-bottom: var(--space-2);
+  color: var(--accent-text);
+  font-size: var(--font-size-icon);
+}
+
+.right-now-empty-title {
+  margin: 0 0 var(--space-2);
+  color: var(--text-primary);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+}
+
+.right-now-empty-message {
+  margin: 0 auto;
+  max-width: 34ch;
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+  text-wrap: balance;
+}
+
 /* The server being reached, how the last Retry went, and the waiting bar sit under the copy. */
 .widget-state-host,
 .widget-state-note {
@@ -10190,7 +10785,7 @@ body.ha-offline :is(#quick-controls .control-item, .weather-card, .media-tile) {
   /* The stack itself must not eat clicks on the widget behind it; individual
      toasts opt back in below so they can be click-dismissed. */
   pointer-events: none;
-  /* layoutToasts (src/ui-utils.js) takes the stack back to where it rests and measures it there
+  /* layoutToasts (src/dialogs.js) takes the stack back to where it rests and measures it there
      at once. Under reduced motion the stylesheet gives every transition 0.01ms instead of none,
      which still starts one: the measurement read the place it was moved to before, and the stack
      was left over the connection panel it had been lifted clear of. It is placed, not animated. */
@@ -10400,7 +10995,7 @@ body.ha-offline :is(#quick-controls .control-item, .weather-card, .media-tile) {
   color: #1565c0;
 }
 
-/* Exit state. Applied by dismissToast() in src/ui-utils.js, which then waits
+/* Exit state. Applied by dismissToast() in src/dialogs.js, which then waits
    for animationend before removing the node. Under prefers-reduced-motion the
    global rule near the bottom of this file collapses the duration to 0.01ms,
    so the animationend still fires and the toast still leaves — it just does
@@ -10412,7 +11007,7 @@ body.ha-offline :is(#quick-controls .control-item, .weather-card, .media-tile) {
 }
 
 /* An older toast with no room beside the connection panel waits out of sight (layoutToasts in
-   src/ui-utils.js) and comes back once there is room. */
+   src/dialogs.js) and comes back once there is room. */
 .toast.toast-held {
   display: none;
 }
@@ -16895,7 +17490,7 @@ body.desktop-pin-mode .desktop-pin-panel-topline .desktop-pin-panel-kpi {
   max-width: 7em;
   color: rgba(255, 255, 255, 0.72);
   font-family: var(--desktop-pin-ui-font);
-  font-size: var(--font-size-xs-plus);
+  font-size: calc(var(--font-size-xs-plus) * var(--desktop-pin-text-scale, 1));
   font-weight: 600;
   letter-spacing: 0;
   line-height: 1.2;
