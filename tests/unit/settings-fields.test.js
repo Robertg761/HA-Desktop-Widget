@@ -68,6 +68,8 @@ const SAMPLES = {
   'ui.density': 'compact',
   'ui.desktopPinNameAlign': 'center',
   'ui.desktopPinSnap': false,
+  'ui.desktopPinTextSize': 'large',
+  'ui.desktopPinIcons': false,
   'ui.rightNowPage': false,
   'ui.activeTileGlow': false,
   'ui.highContrast': true,

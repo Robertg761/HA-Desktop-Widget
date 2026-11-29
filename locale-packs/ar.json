@@ -2277,7 +2277,14 @@
     "A page that fills itself with lights left on, open doors and windows, running timers, low batteries and offline devices.": "صفحة تملأ نفسها بالأضواء المتروكة مضاءة والأبواب والنوافذ المفتوحة والمؤقتات العاملة والبطاريات المنخفضة والأجهزة غير المتصلة.",
     "Pin text size": "حجم النص في العنصر المثبت",
     "Enlarges the name and reading on this tile's desktop pin.": "يكبّر الاسم والقراءة في العنصر المثبت على سطح المكتب لهذه البطاقة.",
-    "Show icon on pin": "إظهار الأيقونة في العنصر المثبت",
-    "Without the icon, the reading gets its space.": "من دون الأيقونة، تأخذ القراءة مكانها."
+    "Without the icon, the reading gets its space.": "من دون الأيقونة، تأخذ القراءة مكانها.",
+    "Same as all pins ({{setting}})": "مثل كل العناصر المثبتة ({{setting}})",
+    "Pin icon": "أيقونة العنصر المثبت",
+    "Pin icon: Shown": "ظاهرة",
+    "Pin icon: Hidden": "مخفية",
+    "Desktop pin text size": "حجم النص في العناصر المثبتة على سطح المكتب",
+    "Enlarges the name and reading on every desktop pin. A tile's own settings can change it for its pin.": "يكبّر الاسم والقراءة في كل العناصر المثبتة على سطح المكتب. يمكن لإعدادات البطاقة تغييره لعنصرها المثبت.",
+    "Show icons on desktop pins": "إظهار الأيقونات في العناصر المثبتة على سطح المكتب",
+    "Without its icon, a pin's reading gets its space. A tile's own settings can change it for its pin.": "من دون أيقونته، تأخذ قراءة العنصر المثبت مكانها. يمكن لإعدادات البطاقة تغييره لعنصرها المثبت."
   }
 }

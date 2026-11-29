@@ -2697,8 +2697,9 @@ function showRenameModal(entityId) {
     // Climate, media and timer pins draw no icon of their own, so they have none to hide.
     const hasDesktopPinIconControl =
       hasDesktopPinControl && !['climate', 'media', 'timer'].includes(desktopPinFamily);
-    let currentPinTextSize = getDesktopPinTextSize(entityId);
-    let currentPinShowIcon = isDesktopPinIconShown(entityId);
+    // The pin's own choices; '' follows Settings > Readability.
+    let currentPinTextSize = getDesktopPinTextSizeOverride(entityId);
+    let currentPinIcon = getDesktopPinIconOverride(entityId);
     let currentValueSize = getQuickAccessTileValueSize(entityId);
     let currentCameraPreviewRefresh = getQuickAccessCameraPreviewRefresh(entityId);
     let currentChartType = getQuickAccessTileChartType(entityId);
@@ -2813,10 +2814,34 @@ function showRenameModal(entityId) {
             }
           </div>`
       : '';
-    const pinTextSizeOptionsMarkup = DESKTOP_PIN_TEXT_SIZE_LABELS.map(
-      (option) => `
-                <option value="${escapeHtmlAttribute(option.value)}"${option.value === currentPinTextSize ? ' selected' : ''}>${utils.escapeHtml(t(option.label))}</option>`
-    ).join('');
+    const pinOptionMarkup = (value, label, current) => `
+                <option value="${escapeHtmlAttribute(value)}"${value === current ? ' selected' : ''}>${utils.escapeHtml(label)}</option>`;
+    const defaultPinTextSizeLabel =
+      DESKTOP_PIN_TEXT_SIZE_LABELS.find((option) => option.value === getDesktopPinDefaultTextSize())
+        ?.label || 'Normal';
+    const pinTextSizeOptionsMarkup = [
+      pinOptionMarkup(
+        '',
+        t('Same as all pins ({{setting}})', { setting: t(defaultPinTextSizeLabel) }),
+        currentPinTextSize
+      ),
+      ...DESKTOP_PIN_TEXT_SIZE_LABELS.map((option) =>
+        pinOptionMarkup(option.value, t(option.label), currentPinTextSize)
+      ),
+    ].join('');
+    const pinIconOptionsMarkup = [
+      pinOptionMarkup(
+        '',
+        t('Same as all pins ({{setting}})', {
+          setting: areDesktopPinIconsShownByDefault()
+            ? translateInContext('Pin icon: Shown', 'Shown')
+            : translateInContext('Pin icon: Hidden', 'Hidden'),
+        }),
+        currentPinIcon
+      ),
+      pinOptionMarkup('shown', translateInContext('Pin icon: Shown', 'Shown'), currentPinIcon),
+      pinOptionMarkup('hidden', translateInContext('Pin icon: Hidden', 'Hidden'), currentPinIcon),
+    ].join('');
     const desktopPinControlMarkup = hasDesktopPinControl
       ? `
           <div class="tile-pin-setting">
@@ -2830,10 +2855,10 @@ function showRenameModal(entityId) {
             ${
               hasDesktopPinIconControl
                 ? `<div class="form-group">
-              <label>
-                <input type="checkbox" id="tile-pin-icon-checkbox"${currentPinShowIcon ? ' checked' : ''} />
-                <span>${utils.escapeHtml(t('Show icon on pin'))}</span>
-              </label>
+              <label for="tile-pin-icon-select">${utils.escapeHtml(t('Pin icon'))}</label>
+              <select id="tile-pin-icon-select" class="form-control">
+                ${pinIconOptionsMarkup}
+              </select>
               <div class="form-help">${utils.escapeHtml(t('Without the icon, the reading gets its space.'))}</div>
             </div>`
                 : ''
@@ -2894,7 +2919,7 @@ function showRenameModal(entityId) {
     const gaugeMinInput = modal.querySelector('#tile-gauge-min-input');
     const gaugeMaxInput = modal.querySelector('#tile-gauge-max-input');
     const pinTextSizeSelect = modal.querySelector('#tile-pin-text-size-select');
-    const pinIconCheckbox = modal.querySelector('#tile-pin-icon-checkbox');
+    const pinIconSelect = modal.querySelector('#tile-pin-icon-select');
     const trayCheckbox = modal.querySelector('#tile-tray-checkbox');
     const trayOptionsGroup = modal.querySelector('#tile-tray-options');
     const trayLabelInput = modal.querySelector('#tile-tray-label');
@@ -2985,7 +3010,7 @@ function showRenameModal(entityId) {
         gaugeMinInput,
         gaugeMaxInput,
         pinTextSizeSelect,
-        pinIconCheckbox,
+        pinIconSelect,
         trayCheckbox,
         trayLabelInput,
         trayColorSelect,
@@ -3006,8 +3031,8 @@ function showRenameModal(entityId) {
       const authoritativeGaugeRange = getQuickAccessTileGaugeRange(entityId);
       const authoritativeTrayEnabled = isEntityInTray(entityId);
       const authoritativeTileColor = getQuickAccessTileColor(entityId);
-      const authoritativePinTextSize = getDesktopPinTextSize(entityId);
-      const authoritativePinShowIcon = isDesktopPinIconShown(entityId);
+      const authoritativePinTextSize = getDesktopPinTextSizeOverride(entityId);
+      const authoritativePinIcon = getDesktopPinIconOverride(entityId);
       const authoritativeTrayOptions = trayEntitySupport.normalizeTrayEntityOptions(
         state.CONFIG.trayEntities?.[entityId]
       );
@@ -3019,7 +3044,7 @@ function showRenameModal(entityId) {
         !gaugeRangesEqual(authoritativeGaugeRange, currentGaugeRange) ||
         authoritativeTileColor !== currentTileColor ||
         authoritativePinTextSize !== currentPinTextSize ||
-        authoritativePinShowIcon !== currentPinShowIcon ||
+        authoritativePinIcon !== currentPinIcon ||
         authoritativeTrayEnabled !== currentTrayEnabled ||
         JSON.stringify(authoritativeTrayOptions) !== JSON.stringify(currentTrayOptions);
 
@@ -3043,7 +3068,7 @@ function showRenameModal(entityId) {
         }
         showSelectedTileColor(authoritativeTileColor);
         if (pinTextSizeSelect) pinTextSizeSelect.value = authoritativePinTextSize;
-        if (pinIconCheckbox) pinIconCheckbox.checked = authoritativePinShowIcon;
+        if (pinIconSelect) pinIconSelect.value = authoritativePinIcon;
         if (trayCheckbox) trayCheckbox.checked = authoritativeTrayEnabled;
         if (trayLabelInput) trayLabelInput.value = authoritativeTrayOptions.label || '';
         if (trayColorSelect) trayColorSelect.value = authoritativeTrayOptions.color || 'auto';
@@ -3056,7 +3081,7 @@ function showRenameModal(entityId) {
         currentGaugeRange = authoritativeGaugeRange;
         currentTileColor = authoritativeTileColor;
         currentPinTextSize = authoritativePinTextSize;
-        currentPinShowIcon = authoritativePinShowIcon;
+        currentPinIcon = authoritativePinIcon;
         currentTrayEnabled = authoritativeTrayEnabled;
         currentTrayOptions = authoritativeTrayOptions;
       }
@@ -3092,17 +3117,17 @@ function showRenameModal(entityId) {
         }
 
         const nextPinTextSize = hasDesktopPinControl
-          ? normalizeDesktopPinTextSize(pinTextSizeSelect?.value)
+          ? DESKTOP_PIN_TEXT_SIZES.find((size) => size === pinTextSizeSelect?.value) || ''
           : currentPinTextSize;
         if (nextPinTextSize !== currentPinTextSize) {
-          setDesktopPinTextSize(entityId, nextPinTextSize, nextConfig);
+          setDesktopPinTextSizeOverride(entityId, nextPinTextSize, nextConfig);
           changed = true;
         }
-        const nextPinShowIcon = hasDesktopPinIconControl
-          ? !!pinIconCheckbox?.checked
-          : currentPinShowIcon;
-        if (nextPinShowIcon !== currentPinShowIcon) {
-          setDesktopPinIconShown(entityId, nextPinShowIcon, nextConfig);
+        const nextPinIcon = hasDesktopPinIconControl
+          ? ['shown', 'hidden'].find((value) => value === pinIconSelect?.value) || ''
+          : currentPinIcon;
+        if (nextPinIcon !== currentPinIcon) {
+          setDesktopPinIconOverride(entityId, nextPinIcon, nextConfig);
           changed = true;
         }
 
@@ -3226,11 +3251,11 @@ function showRenameModal(entityId) {
           changed = true;
         }
         if (tileOptionsForReset?.pinTextSize !== undefined) {
-          setDesktopPinTextSize(entityId, 'default', nextConfig);
+          setDesktopPinTextSizeOverride(entityId, '', nextConfig);
           changed = true;
         }
         if (tileOptionsForReset?.pinShowIcon !== undefined) {
-          setDesktopPinIconShown(entityId, true, nextConfig);
+          setDesktopPinIconOverride(entityId, '', nextConfig);
           changed = true;
         }
         if (
@@ -6051,31 +6076,53 @@ function applyQuickAccessTileColor(div, entityId, enabled = true) {
   div.dataset.tileColorTone = style.tone;
 }
 
-// A desktop pin's own text size and icon, from its tile's settings (#264). The text size scales
-// the pin's name, status line and reading; buttons keep their size so they still fit the pin.
-const DESKTOP_PIN_TEXT_SIZES = ['default', 'large', 'extra-large'];
+// A desktop pin's text size and icon (#264). Settings > Readability sets them for every pin
+// (ui.desktopPinTextSize, ui.desktopPinIcons) and a tile's own settings can override them for its
+// pin (pinTextSize, pinShowIcon in its tile options; left out, the pin follows Settings). The text
+// size scales the pin's name, status line and reading; buttons keep their size so they still fit.
+const DESKTOP_PIN_TEXT_SIZES = ['normal', 'large', 'extra-large'];
 const DESKTOP_PIN_TEXT_SIZE_LABELS = [
-  { value: 'default', label: 'Normal' },
+  { value: 'normal', label: 'Normal' },
   { value: 'large', label: 'Large' },
   { value: 'extra-large', label: 'Extra large' },
 ];
 
-function normalizeDesktopPinTextSize(value) {
-  return DESKTOP_PIN_TEXT_SIZES.includes(value) ? value : 'default';
+// The text size a tile chose for its pin, or '' when the pin follows Settings.
+function getDesktopPinTextSizeOverride(entityId) {
+  const value = getQuickAccessTileOptions(entityId).pinTextSize;
+  return DESKTOP_PIN_TEXT_SIZES.includes(value) ? value : '';
+}
+
+function getDesktopPinDefaultTextSize() {
+  const value = state.CONFIG?.ui?.desktopPinTextSize;
+  return DESKTOP_PIN_TEXT_SIZES.includes(value) ? value : 'normal';
 }
 
 function getDesktopPinTextSize(entityId) {
-  return normalizeDesktopPinTextSize(getQuickAccessTileOptions(entityId).pinTextSize);
+  return getDesktopPinTextSizeOverride(entityId) || getDesktopPinDefaultTextSize();
+}
+
+// 'shown' or 'hidden' when a tile chose for its pin, '' when the pin follows Settings.
+function getDesktopPinIconOverride(entityId) {
+  const value = getQuickAccessTileOptions(entityId).pinShowIcon;
+  if (value === true) return 'shown';
+  if (value === false) return 'hidden';
+  return '';
+}
+
+function areDesktopPinIconsShownByDefault() {
+  return state.CONFIG?.ui?.desktopPinIcons !== false;
 }
 
 function isDesktopPinIconShown(entityId) {
-  return getQuickAccessTileOptions(entityId).pinShowIcon !== false;
+  const override = getDesktopPinIconOverride(entityId);
+  return override ? override === 'shown' : areDesktopPinIconsShownByDefault();
 }
 
-function setDesktopPinTextSize(entityId, textSize, targetConfig = state.CONFIG) {
-  const normalized = normalizeDesktopPinTextSize(textSize);
+function setDesktopPinTextSizeOverride(entityId, textSize, targetConfig = state.CONFIG) {
+  const normalized = DESKTOP_PIN_TEXT_SIZES.includes(textSize) ? textSize : '';
   const tileOptions = ensureQuickAccessTileOptionsConfig(targetConfig);
-  if (normalized === 'default') {
+  if (!normalized) {
     if (tileOptions[entityId]) {
       delete tileOptions[entityId].pinTextSize;
       pruneQuickAccessTileOptionEntry(tileOptions, entityId);
@@ -6086,17 +6133,20 @@ function setDesktopPinTextSize(entityId, textSize, targetConfig = state.CONFIG) 
   return normalized;
 }
 
-function setDesktopPinIconShown(entityId, shown, targetConfig = state.CONFIG) {
+function setDesktopPinIconOverride(entityId, override, targetConfig = state.CONFIG) {
   const tileOptions = ensureQuickAccessTileOptionsConfig(targetConfig);
-  if (shown) {
+  if (override !== 'shown' && override !== 'hidden') {
     if (tileOptions[entityId]) {
       delete tileOptions[entityId].pinShowIcon;
       pruneQuickAccessTileOptionEntry(tileOptions, entityId);
     }
-    return true;
+    return '';
   }
-  tileOptions[entityId] = { ...(tileOptions[entityId] || {}), pinShowIcon: false };
-  return false;
+  tileOptions[entityId] = {
+    ...(tileOptions[entityId] || {}),
+    pinShowIcon: override === 'shown',
+  };
+  return override;
 }
 
 // Marks the pin window's shell with its text size and icon choice; the stylesheet does the rest.
@@ -6104,7 +6154,7 @@ function applyDesktopPinAppearanceOptions(entityId) {
   const shell = document.getElementById('desktop-pin-app');
   if (!shell) return;
   const textSize = getDesktopPinTextSize(entityId);
-  if (textSize === 'default') delete shell.dataset.pinTextSize;
+  if (textSize === 'normal') delete shell.dataset.pinTextSize;
   else shell.dataset.pinTextSize = textSize;
   if (isDesktopPinIconShown(entityId)) delete shell.dataset.pinIcon;
   else shell.dataset.pinIcon = 'hidden';

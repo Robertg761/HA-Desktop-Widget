@@ -2277,7 +2277,14 @@
     "A page that fills itself with lights left on, open doors and windows, running timers, low batteries and offline devices.": "Una página que se llena sola con las luces encendidas, las puertas y ventanas abiertas, los temporizadores en marcha, las baterías bajas y los dispositivos sin conexión.",
     "Pin text size": "Tamaño del texto del elemento anclado",
     "Enlarges the name and reading on this tile's desktop pin.": "Agranda el nombre y la lectura en el elemento anclado al escritorio de esta tarjeta.",
-    "Show icon on pin": "Mostrar el icono en el elemento anclado",
-    "Without the icon, the reading gets its space.": "Sin el icono, la lectura ocupa su espacio."
+    "Without the icon, the reading gets its space.": "Sin el icono, la lectura ocupa su espacio.",
+    "Same as all pins ({{setting}})": "Igual que todos los elementos anclados ({{setting}})",
+    "Pin icon": "Icono del elemento anclado",
+    "Pin icon: Shown": "Visible",
+    "Pin icon: Hidden": "Oculto",
+    "Desktop pin text size": "Tamaño del texto de los elementos anclados al escritorio",
+    "Enlarges the name and reading on every desktop pin. A tile's own settings can change it for its pin.": "Agranda el nombre y la lectura en todos los elementos anclados al escritorio. La configuración de una tarjeta puede cambiarlo para su elemento anclado.",
+    "Show icons on desktop pins": "Mostrar iconos en los elementos anclados al escritorio",
+    "Without its icon, a pin's reading gets its space. A tile's own settings can change it for its pin.": "Sin su icono, la lectura de un elemento anclado ocupa su espacio. La configuración de una tarjeta puede cambiarlo para su elemento anclado."
   }
 }

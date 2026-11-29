@@ -2277,7 +2277,14 @@
     "A page that fills itself with lights left on, open doors and windows, running timers, low batteries and offline devices.": "Une page qui se remplit d'elle-même avec les lumières restées allumées, les portes et fenêtres ouvertes, les minuteurs en cours, les batteries faibles et les appareils hors ligne.",
     "Pin text size": "Taille du texte de l'élément épinglé",
     "Enlarges the name and reading on this tile's desktop pin.": "Agrandit le nom et la valeur sur l'élément épinglé au bureau de cette vignette.",
-    "Show icon on pin": "Afficher l'icône sur l'élément épinglé",
-    "Without the icon, the reading gets its space.": "Sans l'icône, la valeur prend sa place."
+    "Without the icon, the reading gets its space.": "Sans l'icône, la valeur prend sa place.",
+    "Same as all pins ({{setting}})": "Comme tous les éléments épinglés ({{setting}})",
+    "Pin icon": "Icône de l'élément épinglé",
+    "Pin icon: Shown": "Affichée",
+    "Pin icon: Hidden": "Masquée",
+    "Desktop pin text size": "Taille du texte des éléments épinglés au bureau",
+    "Enlarges the name and reading on every desktop pin. A tile's own settings can change it for its pin.": "Agrandit le nom et la valeur sur chaque élément épinglé au bureau. Les réglages d'une vignette peuvent le changer pour son élément épinglé.",
+    "Show icons on desktop pins": "Afficher les icônes sur les éléments épinglés au bureau",
+    "Without its icon, a pin's reading gets its space. A tile's own settings can change it for its pin.": "Sans son icône, la valeur d'un élément épinglé prend sa place. Les réglages d'une vignette peuvent le changer pour son élément épinglé."
   }
 }

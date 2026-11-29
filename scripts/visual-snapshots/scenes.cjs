@@ -1821,6 +1821,14 @@ const scenes = [
   { name: 'edit-mode', setup: toggleEditMode },
   { name: 'settings', setup: (ctx) => openSettingsTab(ctx, 'general') },
   { name: 'settings-appearance', setup: (ctx) => openSettingsTab(ctx, 'personalization') },
+  // The Readability group, down to the desktop pin text size and icons.
+  {
+    name: 'settings-readability',
+    setup: async (ctx) => {
+      await openSettingsTab(ctx, 'personalization');
+      await revealInSettings(ctx, '#desktop-pin-icons');
+    },
+  },
   { name: 'dialog-manage-quick-access', setup: (ctx) => ctx.click('#manage-quick-controls-btn') },
   // A search that finds nothing: the message sits in the middle of a list that keeps its height.
   {
@@ -3293,6 +3301,19 @@ const scenes = [
     { buttons: false }
   ),
   pinOptionsScene('pin-no-icon-light', 'light.desk_lamp', { pinShowIcon: false }),
+  // Settings > Readability sets every pin, and a tile's own choice wins over it.
+  pinScene('pin-all-pins-extra-large-no-icon-sensor', 'sensor.office_temp', {
+    ui: { desktopPinTextSize: 'extra-large', desktopPinIcons: false },
+  }),
+  pinScene('pin-all-pins-extra-large-tile-normal-sensor', 'sensor.office_temp', {
+    ui: { desktopPinTextSize: 'extra-large', desktopPinIcons: false },
+    config: {
+      ...pinsPage,
+      quickAccessTileOptions: {
+        'sensor.office_temp': { pinTextSize: 'normal', pinShowIcon: true },
+      },
+    },
+  }),
   pinOptionsScene('pin-text-extra-large-no-icon-weather', 'weather.home', {
     pinTextSize: 'extra-large',
     pinShowIcon: false,

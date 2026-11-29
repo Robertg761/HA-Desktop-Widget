@@ -4563,12 +4563,15 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
     it("sets the tile's desktop pin text size and hides its icon, and a reset clears both", async () => {
       const modal = seedOfficeTemperatureTile();
       const textSize = modal.querySelector('#tile-pin-text-size-select');
-      const showIcon = modal.querySelector('#tile-pin-icon-checkbox');
-      expect(textSize.value).toBe('default');
-      expect(showIcon.checked).toBe(true);
+      const icon = modal.querySelector('#tile-pin-icon-select');
+      // Unset, the pin follows Settings, and the choice says what Settings has.
+      expect(textSize.value).toBe('');
+      expect(textSize.selectedOptions[0].textContent).toBe('Same as all pins (Normal)');
+      expect(icon.value).toBe('');
+      expect(icon.selectedOptions[0].textContent).toBe('Same as all pins (Shown)');
 
       textSize.value = 'extra-large';
-      showIcon.checked = false;
+      icon.value = 'hidden';
       modal.querySelector('#save-rename-btn').click();
       await Promise.resolve();
       await Promise.resolve();
@@ -4581,7 +4584,7 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
       ui.openTileSettings('sensor.office_temperature');
       const reopened = document.querySelector('.rename-modal');
       expect(reopened.querySelector('#tile-pin-text-size-select').value).toBe('extra-large');
-      expect(reopened.querySelector('#tile-pin-icon-checkbox').checked).toBe(false);
+      expect(reopened.querySelector('#tile-pin-icon-select').value).toBe('hidden');
       const confirm = jest.spyOn(dialogs, 'showConfirm').mockResolvedValue(true);
       reopened.querySelector('#reset-rename-btn').click();
       for (let i = 0; i < 6; i += 1) await Promise.resolve();
@@ -4590,7 +4593,31 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
       expect(state.CONFIG.quickAccessTileOptions['sensor.office_temperature']).toBeUndefined();
     });
 
-    it("marks a desktop pin's window with its tile's text size and icon choice", () => {
+    it('names the all-pins setting a tile follows, and keeps an explicit Normal or Shown', async () => {
+      state.setConfig({
+        ...state.CONFIG,
+        ui: { ...state.CONFIG.ui, desktopPinTextSize: 'large', desktopPinIcons: false },
+      });
+      const modal = seedOfficeTemperatureTile();
+      const textSize = modal.querySelector('#tile-pin-text-size-select');
+      const icon = modal.querySelector('#tile-pin-icon-select');
+      expect(textSize.selectedOptions[0].textContent).toBe('Same as all pins (Large)');
+      expect(icon.selectedOptions[0].textContent).toBe('Same as all pins (Hidden)');
+
+      // This pin stays Normal with its icon while every other pin is Large without one.
+      textSize.value = 'normal';
+      icon.value = 'shown';
+      modal.querySelector('#save-rename-btn').click();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(state.CONFIG.quickAccessTileOptions['sensor.office_temperature']).toEqual({
+        pinTextSize: 'normal',
+        pinShowIcon: true,
+      });
+    });
+
+    it("marks a desktop pin's window with its text size and icon, from Settings or its tile", () => {
       document.body.insertAdjacentHTML(
         'beforeend',
         '<div id="desktop-pin-app"><div id="desktop-pin-content"></div><div id="desktop-pin-empty"></div></div>'
@@ -4602,29 +4629,44 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
       };
       state.setStates({ [sensor.entity_id]: sensor });
       const shell = document.getElementById('desktop-pin-app');
-      try {
+      const render = (uiSettings, tileOptions) => {
+        state.setConfig({
+          ...state.CONFIG,
+          ui: {
+            ...state.CONFIG.ui,
+            desktopPinTextSize: undefined,
+            desktopPinIcons: undefined,
+            ...uiSettings,
+          },
+          quickAccessTileOptions: tileOptions ? { [sensor.entity_id]: tileOptions } : {},
+        });
         ui.renderDesktopPinnedTile(sensor.entity_id, sensor, { hasSnapshot: true });
+      };
+      try {
+        render({});
         expect(shell.dataset.pinTextSize).toBeUndefined();
         expect(shell.dataset.pinIcon).toBeUndefined();
 
-        state.setConfig({
-          ...state.CONFIG,
-          quickAccessTileOptions: {
-            [sensor.entity_id]: { pinTextSize: 'large', pinShowIcon: false },
-          },
-        });
-        ui.renderDesktopPinnedTile(sensor.entity_id, sensor, { hasSnapshot: true });
+        render({}, { pinTextSize: 'large', pinShowIcon: false });
         expect(shell.dataset.pinTextSize).toBe('large');
         expect(shell.dataset.pinIcon).toBe('hidden');
 
-        // An unknown size from a hand-edited config reads as the default.
-        state.setConfig({
-          ...state.CONFIG,
-          quickAccessTileOptions: { [sensor.entity_id]: { pinTextSize: 'huge' } },
-        });
-        ui.renderDesktopPinnedTile(sensor.entity_id, sensor, { hasSnapshot: true });
+        // Settings sets every pin; a tile's own choice wins over it, Normal and Shown included.
+        render({ desktopPinTextSize: 'extra-large', desktopPinIcons: false });
+        expect(shell.dataset.pinTextSize).toBe('extra-large');
+        expect(shell.dataset.pinIcon).toBe('hidden');
+        render(
+          { desktopPinTextSize: 'extra-large', desktopPinIcons: false },
+          { pinTextSize: 'normal', pinShowIcon: true }
+        );
         expect(shell.dataset.pinTextSize).toBeUndefined();
         expect(shell.dataset.pinIcon).toBeUndefined();
+
+        // An unknown size from a hand-edited config reads as the one Settings gives.
+        render({ desktopPinTextSize: 'large' }, { pinTextSize: 'huge' });
+        expect(shell.dataset.pinTextSize).toBe('large');
+        render({ desktopPinTextSize: 'huge' });
+        expect(shell.dataset.pinTextSize).toBeUndefined();
       } finally {
         shell.remove();
       }
