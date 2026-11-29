@@ -93,6 +93,10 @@ const TILE_OPTIONS = {
   gaugeMin: 'number?',
   gaugeMax: 'number?',
   color: 'string',
+  // The tile's desktop pin (#264): its own text size and whether it shows its icon. Left out, the
+  // pin follows ui.desktopPinTextSize and ui.desktopPinIcons.
+  pinTextSize: 'string',
+  pinShowIcon: 'boolean',
 };
 const ALERT_RULE = {
   onStateChange: 'boolean',
@@ -276,6 +280,21 @@ const FIELDS = [
   },
   // Unset follows the language's side, so it has no fixed default.
   { key: 'ui.desktopPinNameAlign', shape: oneOf('left', 'center', 'right') },
+  // Every desktop pin's text size and icon (#264); a tile's own settings can override them.
+  {
+    key: 'ui.desktopPinTextSize',
+    shape: oneOf('normal', 'large', 'extra-large'),
+    default: 'normal',
+    seeded: false,
+    control: 'pin-text-size-select',
+  },
+  {
+    key: 'ui.desktopPinIcons',
+    shape: 'boolean',
+    default: true,
+    seeded: false,
+    control: 'desktop-pin-icons',
+  },
   // Opt-out: pins snap until someone turns it off.
   {
     key: 'ui.desktopPinSnap',

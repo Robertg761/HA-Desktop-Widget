@@ -4560,6 +4560,142 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
       expect(button.getAttribute('aria-label')).toBe('Reorganize Quick Access');
     });
 
+    it("sets the tile's desktop pin text size and hides its icon, and a reset clears both", async () => {
+      const modal = seedOfficeTemperatureTile();
+      const textSize = modal.querySelector('#tile-pin-text-size-select');
+      const icon = modal.querySelector('#tile-pin-icon-select');
+      // Unset, the pin follows Settings, and the choice says what Settings has.
+      expect(textSize.value).toBe('');
+      expect(textSize.selectedOptions[0].textContent).toBe('Same as all pins (Normal)');
+      expect(icon.value).toBe('');
+      expect(icon.selectedOptions[0].textContent).toBe('Same as all pins (Shown)');
+
+      textSize.value = 'extra-large';
+      icon.value = 'hidden';
+      modal.querySelector('#save-rename-btn').click();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(state.CONFIG.quickAccessTileOptions['sensor.office_temperature']).toEqual({
+        pinTextSize: 'extra-large',
+        pinShowIcon: false,
+      });
+
+      ui.openTileSettings('sensor.office_temperature');
+      const reopened = document.querySelector('.rename-modal');
+      expect(reopened.querySelector('#tile-pin-text-size-select').value).toBe('extra-large');
+      expect(reopened.querySelector('#tile-pin-icon-select').value).toBe('hidden');
+      const confirm = jest.spyOn(dialogs, 'showConfirm').mockResolvedValue(true);
+      reopened.querySelector('#reset-rename-btn').click();
+      for (let i = 0; i < 6; i += 1) await Promise.resolve();
+      confirm.mockRestore();
+
+      expect(state.CONFIG.quickAccessTileOptions['sensor.office_temperature']).toBeUndefined();
+    });
+
+    it('names the all-pins setting a tile follows, and keeps an explicit Normal or Shown', async () => {
+      state.setConfig({
+        ...state.CONFIG,
+        ui: { ...state.CONFIG.ui, desktopPinTextSize: 'large', desktopPinIcons: false },
+      });
+      const modal = seedOfficeTemperatureTile();
+      const textSize = modal.querySelector('#tile-pin-text-size-select');
+      const icon = modal.querySelector('#tile-pin-icon-select');
+      expect(textSize.selectedOptions[0].textContent).toBe('Same as all pins (Large)');
+      expect(icon.selectedOptions[0].textContent).toBe('Same as all pins (Hidden)');
+
+      // This pin stays Normal with its icon while every other pin is Large without one.
+      textSize.value = 'normal';
+      icon.value = 'shown';
+      modal.querySelector('#save-rename-btn').click();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(state.CONFIG.quickAccessTileOptions['sensor.office_temperature']).toEqual({
+        pinTextSize: 'normal',
+        pinShowIcon: true,
+      });
+    });
+
+    it("marks a desktop pin's window with its text size and icon, from Settings or its tile", () => {
+      document.body.insertAdjacentHTML(
+        'beforeend',
+        '<div id="desktop-pin-app"><div id="desktop-pin-content"></div><div id="desktop-pin-empty"></div></div>'
+      );
+      const sensor = {
+        entity_id: 'sensor.office_temperature',
+        state: '21.4',
+        attributes: { friendly_name: 'Office Temperature', unit_of_measurement: '°C' },
+      };
+      state.setStates({ [sensor.entity_id]: sensor });
+      const shell = document.getElementById('desktop-pin-app');
+      const render = (uiSettings, tileOptions) => {
+        state.setConfig({
+          ...state.CONFIG,
+          ui: {
+            ...state.CONFIG.ui,
+            desktopPinTextSize: undefined,
+            desktopPinIcons: undefined,
+            ...uiSettings,
+          },
+          quickAccessTileOptions: tileOptions ? { [sensor.entity_id]: tileOptions } : {},
+        });
+        ui.renderDesktopPinnedTile(sensor.entity_id, sensor, { hasSnapshot: true });
+      };
+      try {
+        render({});
+        expect(shell.dataset.pinTextSize).toBeUndefined();
+        expect(shell.dataset.pinIcon).toBeUndefined();
+
+        render({}, { pinTextSize: 'large', pinShowIcon: false });
+        expect(shell.dataset.pinTextSize).toBe('large');
+        expect(shell.dataset.pinIcon).toBe('hidden');
+
+        // Settings sets every pin; a tile's own choice wins over it, Normal and Shown included.
+        render({ desktopPinTextSize: 'extra-large', desktopPinIcons: false });
+        expect(shell.dataset.pinTextSize).toBe('extra-large');
+        expect(shell.dataset.pinIcon).toBe('hidden');
+        render(
+          { desktopPinTextSize: 'extra-large', desktopPinIcons: false },
+          { pinTextSize: 'normal', pinShowIcon: true }
+        );
+        expect(shell.dataset.pinTextSize).toBeUndefined();
+        expect(shell.dataset.pinIcon).toBeUndefined();
+
+        // An unknown size from a hand-edited config reads as the one Settings gives.
+        render({ desktopPinTextSize: 'large' }, { pinTextSize: 'huge' });
+        expect(shell.dataset.pinTextSize).toBe('large');
+        render({ desktopPinTextSize: 'huge' });
+        expect(shell.dataset.pinTextSize).toBeUndefined();
+      } finally {
+        shell.remove();
+      }
+    });
+
+    it('offers no icon choice for a pin that draws no icon', () => {
+      const config = state.CONFIG;
+      config.favoriteEntities = ['climate.bedroom'];
+      state.setConfig(config);
+      state.setStates({
+        'climate.bedroom': {
+          entity_id: 'climate.bedroom',
+          state: 'cool',
+          attributes: {
+            friendly_name: 'Bedroom',
+            hvac_modes: ['off', 'cool', 'heat'],
+            temperature: 21,
+            current_temperature: 23.5,
+            supported_features: 1,
+          },
+        },
+      });
+      ui.renderActiveTab();
+      ui.openTileSettings('climate.bedroom');
+      const modal = document.querySelector('.rename-modal');
+      expect(modal.querySelector('#tile-pin-text-size-select')).not.toBeNull();
+      expect(modal.querySelector('#tile-pin-icon-checkbox')).toBeNull();
+    });
+
     it('switches a sensor tile to a gauge with a custom range from the settings modal', async () => {
       const modal = seedOfficeTemperatureTile();
       const chartSelect = modal.querySelector('#tile-chart-type-select');

@@ -881,8 +881,10 @@ body:not(.desktop-pin-mode):not(.frosted-glass) :is(.widget-header, .widget-cont
      floors are what it shows and larger pins grow from them. Captions get 9px, not the 7px
      "micro" step, which is unreadable at 1x. */
   --desktop-pin-caption-size: 0.5625rem;
-  --desktop-pin-name-size: clamp(12px, 2.5vw + 6px, 15px);
-  --desktop-pin-value-size: clamp(15px, 6vw + 5px, 32px);
+  /* A pin's own text size from its tile's settings (#264). It scales the name, the line under it
+     and the reading, not the buttons and the small labels in the controls, which still have to
+     fit the pin. */
+  --desktop-pin-text-scale: 1;
   /* The top highlight and the rim of the glass. Pins are dark glass in every theme, so these are
      not the theme's window and tile tokens, which turn bright and dark in the light theme. */
   --desktop-pin-shell-highlight: rgba(255, 255, 255, 0.1);
@@ -895,6 +897,71 @@ body:not(.desktop-pin-mode):not(.frosted-glass) :is(.widget-header, .widget-cont
   background:
     radial-gradient(circle at top left, rgba(var(--accent-rgb), 0.18), transparent 52%),
     linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02));
+}
+
+/* The name and reading sizes are worked out on the tile itself, so a tile can grow its text less
+   than the pin's text size asks (below). */
+.desktop-pin-shell,
+.desktop-pin-control {
+  --desktop-pin-name-size: calc(clamp(12px, 2.5vw + 6px, 15px) * var(--desktop-pin-text-scale));
+  --desktop-pin-value-size: calc(clamp(15px, 6vw + 5px, 32px) * var(--desktop-pin-text-scale));
+}
+
+.desktop-pin-shell[data-pin-text-size='large'] {
+  --desktop-pin-text-scale: 1.25;
+}
+
+.desktop-pin-shell[data-pin-text-size='extra-large'] {
+  --desktop-pin-text-scale: 1.5;
+}
+
+/* Lamp, weather and camera pins at their default size are full of controls: their text grows only
+   as far as the pin has room for, and the whole way once the pin is dragged bigger. A thermostat
+   is full at every size, and a media pin is short for its title, artist and buttons at any width,
+   so their text grows a little. */
+.desktop-pin-shell[data-pin-text-size='extra-large']
+  :is(.desktop-pin-light-control, .desktop-pin-weather-control, .desktop-pin-camera-control):is(
+    [data-layout='micro'],
+    [data-layout='compact']
+  ) {
+  --desktop-pin-text-scale: 1.25;
+}
+
+.desktop-pin-shell[data-pin-text-size]
+  :is(.desktop-pin-climate-control, .desktop-pin-media-control) {
+  --desktop-pin-text-scale: 1.1;
+}
+
+/* A lamp's name wraps to a second line at the usual size; bigger, it keeps to one and is cut, so
+   it does not push the brightness and presets out of the pin. The tile's tooltip has it whole. */
+.desktop-pin-shell[data-pin-text-size] .desktop-pin-light-name {
+  -webkit-line-clamp: 1;
+}
+
+/* With bigger text, the icon sits beside the reading, as on a fan, cover or weather pin, so the
+   taller reading still fits over the pin's buttons. A sensor pin has no buttons, and a camera pin's
+   reading is a caption, so those keep the icon above. */
+.desktop-pin-shell[data-pin-text-size]
+  .desktop-pin-panel-control:not(.desktop-pin-sensor-control)
+  .desktop-pin-panel-meter:not(.desktop-pin-camera-preview) {
+  grid-auto-flow: column;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* A pin whose tile settings hide its icon (#264). A reading that shared its box with the icon
+   takes the room it leaves. */
+.desktop-pin-shell[data-pin-icon='hidden']
+  :is(.desktop-pin-light-glyph, .desktop-pin-panel-glyph, .desktop-pin-fan-glyph) {
+  display: none;
+}
+
+.desktop-pin-shell[data-pin-icon='hidden'] .desktop-pin-light-topline {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.desktop-pin-shell[data-pin-icon='hidden'] .desktop-pin-panel-meter .desktop-pin-panel-value {
+  font-size: calc(var(--desktop-pin-value-size) * 1.35);
 }
 
 /* Pop-up alert cards (src/alert-popup-view.js): a window of their own, filled by one card. */
@@ -1762,7 +1829,7 @@ body.desktop-pin-mode.desktop-pin-edit-mode.desktop-pin-compositor-placement
 
 .desktop-pin-light-meter-value {
   font-family: var(--desktop-pin-display-font);
-  font-size: clamp(20px, 5vw, 32px);
+  font-size: calc(clamp(20px, 5vw, 32px) * var(--desktop-pin-text-scale, 1));
   font-weight: 800;
   line-height: 1.1;
   letter-spacing: -0.05em;
@@ -1965,7 +2032,7 @@ body.desktop-pin-mode.desktop-pin-edit-mode.desktop-pin-compositor-placement
 }
 
 .desktop-pin-light-control[data-layout='micro'] .desktop-pin-light-name {
-  font-size: var(--font-size-xs);
+  font-size: calc(var(--font-size-xs) * var(--desktop-pin-text-scale, 1));
   -webkit-line-clamp: 1;
 }
 
@@ -1994,7 +2061,7 @@ body.desktop-pin-mode.desktop-pin-edit-mode.desktop-pin-compositor-placement
 }
 
 .desktop-pin-light-control[data-layout='micro'] .desktop-pin-light-meter-value {
-  font-size: var(--font-size-sm);
+  font-size: calc(var(--font-size-sm) * var(--desktop-pin-text-scale, 1));
   letter-spacing: -0.02em;
 }
 
@@ -2040,7 +2107,7 @@ body.desktop-pin-mode.desktop-pin-edit-mode.desktop-pin-compositor-placement
 
 .desktop-pin-light-control:is([data-layout='compact'], [data-layout='balanced'])
   .desktop-pin-light-meter-value {
-  font-size: clamp(16px, 4.3vw, 20px);
+  font-size: calc(clamp(16px, 4.3vw, 20px) * var(--desktop-pin-text-scale, 1));
   letter-spacing: -0.03em;
 }
 
@@ -2107,7 +2174,7 @@ body.desktop-pin-mode.desktop-pin-edit-mode.desktop-pin-compositor-placement
 
 .desktop-pin-light-state-value {
   font-family: var(--desktop-pin-display-font);
-  font-size: clamp(20px, 5vw, 32px);
+  font-size: calc(clamp(20px, 5vw, 32px) * var(--desktop-pin-text-scale, 1));
   font-weight: 800;
   line-height: 1.2;
   letter-spacing: -0.01em;
@@ -2320,6 +2387,11 @@ body[data-pin-name-align='center'] .desktop-pin-panel-topline > :not(.desktop-pi
   text-transform: uppercase;
 }
 
+.desktop-pin-panel-status,
+.desktop-pin-light-status {
+  font-size: calc(var(--desktop-pin-caption-size) * var(--desktop-pin-text-scale, 1));
+}
+
 .desktop-pin-panel-status {
   margin-top: 2px;
   overflow: hidden;
@@ -2354,8 +2426,12 @@ body[data-pin-name-align='center'] .desktop-pin-panel-topline > :not(.desktop-pi
   line-height: 1.2;
 }
 
+.desktop-pin-climate-target-value {
+  font-size: calc(clamp(15px, 6vw + 5px, 22px) * var(--desktop-pin-text-scale, 1));
+}
+
 .desktop-pin-panel-kpi {
-  font-size: clamp(14px, 4vw, 18px);
+  font-size: calc(clamp(14px, 4vw, 18px) * var(--desktop-pin-text-scale, 1));
   line-height: 1.25;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2693,7 +2769,7 @@ body[data-pin-name-align='center'] .desktop-pin-panel-topline > :not(.desktop-pi
 .desktop-pin-media-artist {
   font-family: var(--desktop-pin-ui-font);
   color: rgba(var(--desktop-pin-ink-rgb), 0.7);
-  font-size: var(--font-size-xs-plus);
+  font-size: calc(var(--font-size-xs-plus) * var(--desktop-pin-text-scale, 1));
   line-height: 1.3;
 }
 
@@ -3109,7 +3185,7 @@ body[data-pin-name-align='center'] .desktop-pin-panel-topline > :not(.desktop-pi
 }
 
 .desktop-pin-panel-control[data-layout='micro'] .desktop-pin-panel-name {
-  font-size: var(--font-size-xs);
+  font-size: calc(var(--font-size-xs) * var(--desktop-pin-text-scale, 1));
 }
 
 .desktop-pin-panel-control[data-layout='micro'] .desktop-pin-panel-status {
@@ -3132,7 +3208,7 @@ body[data-pin-name-align='center'] .desktop-pin-panel-topline > :not(.desktop-pi
 
 .desktop-pin-panel-control[data-layout='micro'] .desktop-pin-panel-kpi,
 .desktop-pin-panel-control[data-layout='micro'] .desktop-pin-panel-value {
-  font-size: var(--font-size-sm);
+  font-size: calc(var(--font-size-sm) * var(--desktop-pin-text-scale, 1));
 }
 
 /* Timer tile: the countdown is the tile. The name sits above it as a quiet label so
@@ -3166,7 +3242,7 @@ body[data-pin-name-align='center'] .desktop-pin-panel-topline > :not(.desktop-pi
 .desktop-pin-timer-control[data-layout='micro'] .desktop-pin-timer-name {
   flex: 0 1 auto;
   min-width: 0;
-  font-size: clamp(8px, 2.6vw, 10px);
+  font-size: calc(clamp(8px, 2.6vw, 10px) * var(--desktop-pin-text-scale, 1));
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -3231,7 +3307,7 @@ body[data-pin-name-align='center'] .desktop-pin-panel-topline > :not(.desktop-pi
   max-width: 100%;
   overflow: hidden;
   font-family: var(--desktop-pin-display-font);
-  font-size: clamp(9px, 3vw, 12px);
+  font-size: calc(clamp(9px, 3vw, 12px) * var(--desktop-pin-text-scale, 1));
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: none;
@@ -17414,7 +17490,7 @@ body.desktop-pin-mode .desktop-pin-panel-topline .desktop-pin-panel-kpi {
   max-width: 7em;
   color: rgba(255, 255, 255, 0.72);
   font-family: var(--desktop-pin-ui-font);
-  font-size: var(--font-size-xs-plus);
+  font-size: calc(var(--font-size-xs-plus) * var(--desktop-pin-text-scale, 1));
   font-weight: 600;
   letter-spacing: 0;
   line-height: 1.2;

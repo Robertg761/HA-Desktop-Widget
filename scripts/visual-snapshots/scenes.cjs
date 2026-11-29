@@ -744,6 +744,13 @@ const fittedPinScene = (name, entityId, extra = {}) =>
     },
   });
 
+// A pin with its tile's own pin text size and icon choice (#264), whose buttons must all still fit.
+// A pin without buttons (a sensor) has none to check.
+const pinOptionsScene = (name, entityId, options, { buttons = true } = {}) =>
+  (buttons ? fittedPinScene : pinScene)(name, entityId, {
+    config: { ...pinsPage, quickAccessTileOptions: { [entityId]: options } },
+  });
+
 // A lamp that can only be switched on and off (a relay or a smart plug): no brightness to show.
 // The fixture's own lights all dim, and a light added to it would join every list of lights.
 const onOffLight = (now) => {
@@ -1814,6 +1821,14 @@ const scenes = [
   { name: 'edit-mode', setup: toggleEditMode },
   { name: 'settings', setup: (ctx) => openSettingsTab(ctx, 'general') },
   { name: 'settings-appearance', setup: (ctx) => openSettingsTab(ctx, 'personalization') },
+  // The Readability group, down to the desktop pin text size and icons.
+  {
+    name: 'settings-readability',
+    setup: async (ctx) => {
+      await openSettingsTab(ctx, 'personalization');
+      await revealInSettings(ctx, '#desktop-pin-icons');
+    },
+  },
   { name: 'dialog-manage-quick-access', setup: (ctx) => ctx.click('#manage-quick-controls-btn') },
   // A search that finds nothing: the message sits in the middle of a list that keeps its height.
   {
@@ -3255,6 +3270,54 @@ const scenes = [
   pinScene('pin-large-climate', 'climate.bedroom', { ui: { scale: 1.5 } }),
   pinScene('pin-large-weather', 'weather.home', { ui: { scale: 1.5 } }),
   pinScene('pin-theme-light-climate', 'climate.bedroom', { ui: { theme: 'light' } }),
+  // A pin's own text size and icon from its tile's settings: the name, the line under it and the
+  // reading grow, the buttons keep their size, and a reading takes the room a hidden icon leaves.
+  pinOptionsScene('pin-text-large-light', 'light.desk_lamp', { pinTextSize: 'large' }),
+  pinOptionsScene('pin-text-extra-large-climate', 'climate.bedroom', {
+    pinTextSize: 'extra-large',
+  }),
+  pinOptionsScene('pin-text-extra-large-fan', 'fan.office', { pinTextSize: 'extra-large' }),
+  pinOptionsScene(
+    'pin-text-extra-large-sensor',
+    'sensor.office_temp',
+    {
+      pinTextSize: 'extra-large',
+    },
+    { buttons: false }
+  ),
+  pinOptionsScene(
+    'pin-no-icon-sensor',
+    'sensor.office_temp',
+    { pinShowIcon: false },
+    { buttons: false }
+  ),
+  pinOptionsScene(
+    'pin-text-extra-large-no-icon-sensor',
+    'sensor.office_temp',
+    {
+      pinTextSize: 'extra-large',
+      pinShowIcon: false,
+    },
+    { buttons: false }
+  ),
+  pinOptionsScene('pin-no-icon-light', 'light.desk_lamp', { pinShowIcon: false }),
+  // Settings > Readability sets every pin, and a tile's own choice wins over it.
+  pinScene('pin-all-pins-extra-large-no-icon-sensor', 'sensor.office_temp', {
+    ui: { desktopPinTextSize: 'extra-large', desktopPinIcons: false },
+  }),
+  pinScene('pin-all-pins-extra-large-tile-normal-sensor', 'sensor.office_temp', {
+    ui: { desktopPinTextSize: 'extra-large', desktopPinIcons: false },
+    config: {
+      ...pinsPage,
+      quickAccessTileOptions: {
+        'sensor.office_temp': { pinTextSize: 'normal', pinShowIcon: true },
+      },
+    },
+  }),
+  pinOptionsScene('pin-text-extra-large-no-icon-weather', 'weather.home', {
+    pinTextSize: 'extra-large',
+    pinShowIcon: false,
+  }),
   // The Readable preset reaches pin windows too: the power chip, the panel chips and the sliders.
   // Its outline is where the lamp's "100%" preset ran into its edge on Windows.
   fittedPinScene('readable-pin-light', 'light.desk_lamp', { ui: READABLE }),

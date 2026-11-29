@@ -2,7 +2,7 @@
   "locale": "zh",
   "displayName": "简体中文",
   "englishName": "Chinese (Simplified)",
-  "version": "1.2.86",
+  "version": "1.2.87",
   "minAppVersion": "3.4.1",
   "notes": "Simplified Chinese language pack for HA Desktop Widget.",
   "messages": {
@@ -2274,6 +2274,17 @@
     "Nothing needs you right now": "此刻没有需要处理的事",
     "Lights left on, open doors and windows, running timers, low batteries and offline devices show up here.": "开着的灯、打开的门窗、正在运行的计时器、电量低的电池和离线设备会显示在这里。",
     "Show the Right now page": "显示“此刻”页面",
-    "A page that fills itself with lights left on, open doors and windows, running timers, low batteries and offline devices.": "一个会自动列出开着的灯、打开的门窗、正在运行的计时器、电量低的电池和离线设备的页面。"
+    "A page that fills itself with lights left on, open doors and windows, running timers, low batteries and offline devices.": "一个会自动列出开着的灯、打开的门窗、正在运行的计时器、电量低的电池和离线设备的页面。",
+    "Pin text size": "固定项文字大小",
+    "Enlarges the name and reading on this tile's desktop pin.": "放大此磁贴桌面固定项上的名称和读数。",
+    "Without the icon, the reading gets its space.": "不显示图标时，读数会占用它的空间。",
+    "Same as all pins ({{setting}})": "与所有固定项相同（{{setting}}）",
+    "Pin icon": "固定项图标",
+    "Pin icon: Shown": "显示",
+    "Pin icon: Hidden": "隐藏",
+    "Desktop pin text size": "桌面固定项文字大小",
+    "Enlarges the name and reading on every desktop pin. A tile's own settings can change it for its pin.": "放大每个桌面固定项上的名称和读数。磁贴自己的设置可以为其固定项更改此项。",
+    "Show icons on desktop pins": "在桌面固定项上显示图标",
+    "Without its icon, a pin's reading gets its space. A tile's own settings can change it for its pin.": "不显示图标时，固定项的读数会占用它的空间。磁贴自己的设置可以为其固定项更改此项。"
   }
 }
