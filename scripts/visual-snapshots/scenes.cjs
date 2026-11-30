@@ -716,6 +716,31 @@ async function expectPinButtonsFit(pin) {
   }
 }
 
+// No reading or name on a pin is cut short (#264): a reading too wide for its pin shrinks to fit,
+// and a name too wide at a bigger name size shrinks back towards its usual size.
+const PIN_TEXTS_FIT = `(() => {
+  const texts = [
+    ...document.querySelectorAll(
+      '.desktop-pin-panel-value:not(.desktop-pin-timer-readout), .desktop-pin-panel-kpi, ' +
+        '.desktop-pin-light-meter-value, .desktop-pin-light-state-value, ' +
+        '.desktop-pin-climate-target-value, .desktop-pin-panel-name, .desktop-pin-light-name'
+    ),
+  ].filter((text) => text.clientWidth > 0);
+  return texts.every((text) => {
+    if (text.scrollWidth > text.clientWidth + 1) return false;
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    const bounds = range.getBoundingClientRect();
+    return bounds.left >= -0.5 && bounds.right <= window.innerWidth + 0.5;
+  });
+})()`;
+
+async function expectPinTextsFit(pin) {
+  if (!(await pin.evaluate(PIN_TEXTS_FIT))) {
+    throw new Error('Layout check failed: a pin reading or name is cut short');
+  }
+}
+
 // A pin dragged a little bigger than the default 168x148, named for its size. Pins in that band ran
 // their bottom row off the tile and cut its labels to "C...", so the scene fails if that is back.
 // `shows` lists checks of the pin's own, [expression, what it says], for what it must still hold.
@@ -772,6 +797,60 @@ const onOffLight = (now) => {
 };
 // A page of the one entity a scene pins, for one the pins page does not hold: only Quick Access
 // entities can be pinned, and a second page keeps the tab strip the runner waits for.
+// A solar sensor as #264 pinned it, reading in the tens of kilowatts: wider than the temperature
+// the fixture's own sensor shows, which the Large text size with the icon hidden used to cut short.
+const solarSensor = (now) => {
+  const stamp = now.toISOString();
+  return [
+    {
+      entity_id: 'sensor.solar_production',
+      state: '14285.6',
+      attributes: {
+        friendly_name: 'Solar production',
+        unit_of_measurement: 'W',
+        device_class: 'power',
+        state_class: 'measurement',
+      },
+      last_changed: stamp,
+      last_updated: stamp,
+    },
+  ];
+};
+
+// The solar pin with its tile's own pin options and Settings > Readability's choices for every pin.
+// `resize` drags it to a new size, and the text `grows` names must be bigger after it; `state`
+// starts it on another reading, `after` changes something once it is open, and `shows` lists checks
+// of its own, [expression, what it says when it fails].
+const solarPinScene = (
+  name,
+  options = {},
+  ui = {},
+  { resize, grows, state, after, shows = [] } = {}
+) =>
+  pinScene(name, 'sensor.solar_production', {
+    config: {
+      ...pinPage('sensor.solar_production'),
+      quickAccessTileOptions: { 'sensor.solar_production': options },
+    },
+    extraStates: (now) => solarSensor(now).map((entity) => (state ? { ...entity, state } : entity)),
+    ui,
+    setup: async (ctx) => {
+      const pin = await ctx.openPin('sensor.solar_production');
+      const fontSize = `parseFloat(getComputedStyle(document.querySelector(${JSON.stringify(grows)})).fontSize)`;
+      const sizeBefore = grows ? await pin.evaluate(fontSize) : 0;
+      if (resize) await resizePin(ctx, 'sensor.solar_production', resize);
+      if (grows && !((await pin.evaluate(fontSize)) > sizeBefore)) {
+        throw new Error(`Layout check failed: ${grows} did not grow with its pin`);
+      }
+      if (after) await after(ctx);
+      await expectPinTextsFit(pin);
+      for (const [expression, says] of shows) {
+        if (!(await pin.evaluate(expression))) throw new Error(`Layout check failed: ${says}`);
+      }
+      return { capture: pin };
+    },
+  });
+
 const pinPage = (entityId) => ({
   customTabs: [
     { id: 'pins', name: 'Pins', entityIds: [entityId] },
@@ -1821,12 +1900,12 @@ const scenes = [
   { name: 'edit-mode', setup: toggleEditMode },
   { name: 'settings', setup: (ctx) => openSettingsTab(ctx, 'general') },
   { name: 'settings-appearance', setup: (ctx) => openSettingsTab(ctx, 'personalization') },
-  // The Readability group, down to the desktop pin text size and icons.
+  // The Readability group, at the desktop pin text size, name size and icons.
   {
     name: 'settings-readability',
     setup: async (ctx) => {
       await openSettingsTab(ctx, 'personalization');
-      await revealInSettings(ctx, '#desktop-pin-icons');
+      await revealInSettings(ctx, '#pin-name-size-select', 'center');
     },
   },
   { name: 'dialog-manage-quick-access', setup: (ctx) => ctx.click('#manage-quick-controls-btn') },
@@ -2058,6 +2137,14 @@ const scenes = [
   {
     name: 'dialog-tile-settings',
     setup: (ctx) => openTileSettings(ctx),
+  },
+  // The tile's own desktop pin text size, name size and icon (#264).
+  {
+    name: 'dialog-tile-settings-pin',
+    setup: async (ctx) => {
+      await openTileSettings(ctx);
+      await revealInSettings(ctx, '#tile-pin-icon-select', 'end');
+    },
   },
   { name: 'dialog-confirm-remove', setup: openRemoveConfirmation },
   {
@@ -3317,6 +3404,105 @@ const scenes = [
   pinOptionsScene('pin-text-extra-large-no-icon-weather', 'weather.home', {
     pinTextSize: 'extra-large',
     pinShowIcon: false,
+  }),
+  // A name with a size of its own (#264): the reading stays at its size under a bigger name, and a
+  // reading too wide for its pin shrinks to fit instead of losing its unit to an ellipsis.
+  solarPinScene('pin-solar-no-icon', { pinShowIcon: false }),
+  solarPinScene('pin-solar-large-no-icon', { pinShowIcon: false, pinTextSize: 'large' }),
+  solarPinScene('pin-solar-name-large-no-icon', { pinShowIcon: false, pinNameSize: 'large' }),
+  solarPinScene('pin-solar-name-large-icon', { pinNameSize: 'large' }),
+  solarPinScene('pin-solar-extra-large-no-icon', {
+    pinShowIcon: false,
+    pinTextSize: 'extra-large',
+  }),
+  solarPinScene(
+    'pin-solar-all-pins-name-extra-large',
+    {},
+    { desktopPinNameSize: 'extra-large', desktopPinIcons: false }
+  ),
+  solarPinScene(
+    'pin-solar-all-pins-name-large-tile-name-normal',
+    { pinNameSize: 'normal', pinTextSize: 'large' },
+    { desktopPinNameSize: 'large', desktopPinIcons: false }
+  ),
+  // Fitted for the pin's size: dragged bigger, the reading grows back to its full size; dragged to
+  // the smallest pin, it shrinks again. A reading that grows wider while the pin is open (a solar
+  // sensor at noon) is fitted as it arrives, without the pin being drawn again.
+  solarPinScene(
+    'pin-solar-extra-large-no-icon-280x200',
+    { pinShowIcon: false, pinTextSize: 'extra-large' },
+    {},
+    {
+      resize: { width: 280, height: 200 },
+      grows: '.desktop-pin-panel-value',
+    }
+  ),
+  solarPinScene(
+    'pin-solar-extra-large-no-icon-140x112',
+    { pinShowIcon: false, pinTextSize: 'extra-large', pinNameSize: 'extra-large' },
+    {},
+    { resize: { width: 140, height: 112 } }
+  ),
+  solarPinScene(
+    'pin-solar-large-no-icon-reading-grows',
+    { pinShowIcon: false, pinTextSize: 'large' },
+    {},
+    {
+      state: '842.1',
+      after: async (ctx) => {
+        ctx.changeStates({ add: solarSensor(new Date()) });
+        await ctx.sleep(900);
+      },
+      shows: [
+        [
+          `document.querySelector('.desktop-pin-panel-value').textContent.includes('14,285.6')`,
+          'the pin did not show the new reading',
+        ],
+      ],
+    }
+  ),
+  solarPinScene(
+    'pin-ar-solar-extra-large-no-icon',
+    { pinShowIcon: false, pinTextSize: 'extra-large', pinNameSize: 'large' },
+    { language: 'ar' }
+  ),
+  // Every family with the biggest name and text: buttons still fit, and so do names and readings.
+  pinOptionsScene('pin-name-text-extra-large-light', 'light.desk_lamp', {
+    pinTextSize: 'extra-large',
+    pinNameSize: 'extra-large',
+  }),
+  pinOptionsScene('pin-name-text-extra-large-climate', 'climate.bedroom', {
+    pinTextSize: 'extra-large',
+    pinNameSize: 'extra-large',
+  }),
+  pinOptionsScene('pin-name-text-extra-large-cover', 'cover.garage_door', {
+    pinTextSize: 'extra-large',
+    pinNameSize: 'extra-large',
+  }),
+  pinOptionsScene('pin-name-text-extra-large-media', 'media_player.kitchen_speaker', {
+    pinTextSize: 'extra-large',
+    pinNameSize: 'extra-large',
+  }),
+  pinOptionsScene('pin-name-text-extra-large-weather', 'weather.home', {
+    pinTextSize: 'extra-large',
+    pinNameSize: 'extra-large',
+  }),
+  pinOptionsScene('pin-name-extra-large-fan', 'fan.office', { pinNameSize: 'extra-large' }),
+  pinOptionsScene(
+    'pin-name-text-extra-large-timer',
+    'timer.laundry',
+    { pinTextSize: 'extra-large', pinNameSize: 'extra-large' },
+    { buttons: false }
+  ),
+  pinOptionsScene(
+    'pin-name-text-extra-large-camera',
+    'camera.driveway',
+    { pinTextSize: 'extra-large', pinNameSize: 'extra-large' },
+    { buttons: false }
+  ),
+  // A name too long for the pin at any size goes back to its usual size and keeps its ellipsis.
+  pinOptionsScene('pin-name-extra-large-light-long', 'light.upstairs_hallway_ceiling', {
+    pinNameSize: 'extra-large',
   }),
   // The Readable preset reaches pin windows too: the power chip, the panel chips and the sliders.
   // Its outline is where the lamp's "100%" preset ran into its edge on Windows.

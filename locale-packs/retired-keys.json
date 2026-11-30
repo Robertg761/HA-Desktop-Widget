@@ -1966,5 +1966,13 @@
   "Continue on GitHub Sponsors": {
     "retiredIn": "4.1.0",
     "reason": "Donate dialog now also offers card payments"
+  },
+  "Enlarges the name and reading on this tile's desktop pin.": {
+    "retiredIn": "4.2.2",
+    "reason": "Reworded when pin names got a size of their own (#264)"
+  },
+  "Enlarges the name and reading on every desktop pin. A tile's own settings can change it for its pin.": {
+    "retiredIn": "4.2.2",
+    "reason": "Reworded when pin names got a size of their own (#264)"
   }
 }

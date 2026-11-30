@@ -881,10 +881,11 @@ body:not(.desktop-pin-mode):not(.frosted-glass) :is(.widget-header, .widget-cont
      floors are what it shows and larger pins grow from them. Captions get 9px, not the 7px
      "micro" step, which is unreadable at 1x. */
   --desktop-pin-caption-size: 0.5625rem;
-  /* A pin's own text size from its tile's settings (#264). It scales the name, the line under it
-     and the reading, not the buttons and the small labels in the controls, which still have to
-     fit the pin. */
+  /* A pin's text size and name size, from Settings > Readability or its tile's settings (#264).
+     The text scale sizes the reading; the name scale sizes the name and the line under it. Neither
+     sizes the buttons and the small labels in the controls, which still have to fit the pin. */
   --desktop-pin-text-scale: 1;
+  --desktop-pin-name-scale: 1;
   /* The top highlight and the rim of the glass. Pins are dark glass in every theme, so these are
      not the theme's window and tile tokens, which turn bright and dark in the light theme. */
   --desktop-pin-shell-highlight: rgba(255, 255, 255, 0.1);
@@ -903,7 +904,8 @@ body:not(.desktop-pin-mode):not(.frosted-glass) :is(.widget-header, .widget-cont
    than the pin's text size asks (below). */
 .desktop-pin-shell,
 .desktop-pin-control {
-  --desktop-pin-name-size: calc(clamp(12px, 2.5vw + 6px, 15px) * var(--desktop-pin-text-scale));
+  --desktop-pin-name-base-size: clamp(12px, 2.5vw + 6px, 15px);
+  --desktop-pin-name-size: calc(var(--desktop-pin-name-base-size) * var(--desktop-pin-name-scale));
   --desktop-pin-value-size: calc(clamp(15px, 6vw + 5px, 32px) * var(--desktop-pin-text-scale));
 }
 
@@ -915,10 +917,18 @@ body:not(.desktop-pin-mode):not(.frosted-glass) :is(.widget-header, .widget-cont
   --desktop-pin-text-scale: 1.5;
 }
 
+.desktop-pin-shell[data-pin-name-size='large'] {
+  --desktop-pin-name-scale: 1.25;
+}
+
+.desktop-pin-shell[data-pin-name-size='extra-large'] {
+  --desktop-pin-name-scale: 1.5;
+}
+
 /* Lamp, weather and camera pins at their default size are full of controls: their text grows only
    as far as the pin has room for, and the whole way once the pin is dragged bigger. A thermostat
    is full at every size, and a media pin is short for its title, artist and buttons at any width,
-   so their text grows a little. */
+   so their text grows a little. The same goes for their names. */
 .desktop-pin-shell[data-pin-text-size='extra-large']
   :is(.desktop-pin-light-control, .desktop-pin-weather-control, .desktop-pin-camera-control):is(
     [data-layout='micro'],
@@ -927,14 +937,27 @@ body:not(.desktop-pin-mode):not(.frosted-glass) :is(.widget-header, .widget-cont
   --desktop-pin-text-scale: 1.25;
 }
 
+.desktop-pin-shell[data-pin-name-size='extra-large']
+  :is(.desktop-pin-light-control, .desktop-pin-weather-control, .desktop-pin-camera-control):is(
+    [data-layout='micro'],
+    [data-layout='compact']
+  ) {
+  --desktop-pin-name-scale: 1.25;
+}
+
 .desktop-pin-shell[data-pin-text-size]
   :is(.desktop-pin-climate-control, .desktop-pin-media-control) {
   --desktop-pin-text-scale: 1.1;
 }
 
+.desktop-pin-shell[data-pin-name-size]
+  :is(.desktop-pin-climate-control, .desktop-pin-media-control) {
+  --desktop-pin-name-scale: 1.1;
+}
+
 /* A lamp's name wraps to a second line at the usual size; bigger, it keeps to one and is cut, so
    it does not push the brightness and presets out of the pin. The tile's tooltip has it whole. */
-.desktop-pin-shell[data-pin-text-size] .desktop-pin-light-name {
+.desktop-pin-shell[data-pin-name-size] .desktop-pin-light-name {
   -webkit-line-clamp: 1;
 }
 
@@ -2032,7 +2055,7 @@ body.desktop-pin-mode.desktop-pin-edit-mode.desktop-pin-compositor-placement
 }
 
 .desktop-pin-light-control[data-layout='micro'] .desktop-pin-light-name {
-  font-size: calc(var(--font-size-xs) * var(--desktop-pin-text-scale, 1));
+  font-size: calc(var(--font-size-xs) * var(--desktop-pin-name-scale, 1));
   -webkit-line-clamp: 1;
 }
 
@@ -2387,9 +2410,10 @@ body[data-pin-name-align='center'] .desktop-pin-panel-topline > :not(.desktop-pi
   text-transform: uppercase;
 }
 
+/* The line under a pin's name grows with the name. */
 .desktop-pin-panel-status,
 .desktop-pin-light-status {
-  font-size: calc(var(--desktop-pin-caption-size) * var(--desktop-pin-text-scale, 1));
+  font-size: calc(var(--desktop-pin-caption-size) * var(--desktop-pin-name-scale, 1));
 }
 
 .desktop-pin-panel-status {
@@ -2760,8 +2784,9 @@ body[data-pin-name-align='center'] .desktop-pin-panel-topline > :not(.desktop-pi
 .desktop-pin-media-title {
   font-family: var(--desktop-pin-ui-font);
   color: rgba(var(--desktop-pin-ink-rgb), 0.96);
-  /* A step above the device's name, which it used to sit 1px over. */
-  font-size: calc(var(--desktop-pin-name-size) + 1px);
+  /* A step above the device's name at the same size, which it used to sit 1px over. What plays is
+     the media pin's reading, so it grows with the text size, not the name size. */
+  font-size: calc(var(--desktop-pin-name-base-size) * var(--desktop-pin-text-scale, 1) + 1px);
   font-weight: 700;
   line-height: 1.3;
 }
@@ -3185,7 +3210,7 @@ body[data-pin-name-align='center'] .desktop-pin-panel-topline > :not(.desktop-pi
 }
 
 .desktop-pin-panel-control[data-layout='micro'] .desktop-pin-panel-name {
-  font-size: calc(var(--font-size-xs) * var(--desktop-pin-text-scale, 1));
+  font-size: calc(var(--font-size-xs) * var(--desktop-pin-name-scale, 1));
 }
 
 .desktop-pin-panel-control[data-layout='micro'] .desktop-pin-panel-status {
@@ -3242,7 +3267,7 @@ body[data-pin-name-align='center'] .desktop-pin-panel-topline > :not(.desktop-pi
 .desktop-pin-timer-control[data-layout='micro'] .desktop-pin-timer-name {
   flex: 0 1 auto;
   min-width: 0;
-  font-size: calc(clamp(8px, 2.6vw, 10px) * var(--desktop-pin-text-scale, 1));
+  font-size: calc(clamp(8px, 2.6vw, 10px) * var(--desktop-pin-name-scale, 1));
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;

@@ -1109,8 +1109,10 @@ function buildConfig(haUrl) {
       activeTileGlow: true,
       // Unset, as on a new install: pin names start where the language's text starts.
       desktopPinNameAlign: null,
-      // Every pin at its usual text size and with its icon, but for the scenes that change them.
+      // Every pin at its usual text size, its name sized with it and with its icon, but for the scenes
+      // that change them.
       desktopPinTextSize: 'normal',
+      desktopPinNameSize: 'auto',
       desktopPinIcons: true,
       // Saved custom colours, which the scenes that show one bring and take away again.
       customColors: [],
