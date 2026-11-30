@@ -4888,6 +4888,8 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
         ui.fitDesktopPinTexts(document.getElementById('desktop-pin-content'));
         const fitted = parseFloat(value.style.fontSize);
         expect(value.dataset.pinTextFitted).toBe('true');
+        // Measured at once: the reduced-motion stylesheet's 0.01ms transition would ease each size.
+        expect(value.style.transitionProperty).toBe('none');
         expect(fitted).toBeLessThan(30);
         expect(fitted).toBeGreaterThanOrEqual(22.5);
         expect(value.scrollWidth).toBeLessThanOrEqual(151);

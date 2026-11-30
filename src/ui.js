@@ -7603,6 +7603,9 @@ function isDesktopPinTextCut(element, root) {
 }
 
 function fitDesktopPinText(element, { scaleProperty, floor }, root) {
+  // Each size is measured as soon as it is set. The reduced-motion stylesheet gives every element a
+  // 0.01ms transition, which would ease even that one, so the size read back would be the old one.
+  element.style.transitionProperty = 'none';
   element.style.removeProperty('font-size');
   delete element.dataset.pinTextFitted;
   // Hidden (a micro pin's status line) or not laid out yet: nothing to measure.
@@ -7641,13 +7644,15 @@ const desktopPinTextWatchers = new WeakMap();
 
 function watchDesktopPinTexts(container) {
   if (container === document || desktopPinTextWatchers.has(container)) return;
-  let frame = 0;
+  // A timer, not an animation frame: macOS holds back animation frames in a window other windows
+  // cover, and a pin on the desktop often is, so its reading stayed fitted to its old size.
+  let timer = 0;
   const refit = () => {
-    if (frame) return;
-    frame = requestAnimationFrame(() => {
-      frame = 0;
+    if (timer) return;
+    timer = setTimeout(() => {
+      timer = 0;
       if (container.isConnected) fitDesktopPinTexts(container);
-    });
+    }, 0);
   };
   const mutations =
     typeof MutationObserver === 'function'

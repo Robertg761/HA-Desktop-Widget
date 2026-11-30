@@ -735,9 +735,42 @@ const PIN_TEXTS_FIT = `(() => {
   });
 })()`;
 
+// What a failed check saw: each text's size and box, and the boxes around it.
+const PIN_TEXTS_REPORT = `JSON.stringify({
+  window: [innerWidth, innerHeight, devicePixelRatio],
+  texts: [...document.querySelectorAll(
+    '.desktop-pin-panel-value, .desktop-pin-panel-kpi, .desktop-pin-panel-name, .desktop-pin-panel-status'
+  )].map((text) => {
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    const box = (element) => {
+      const r = element.getBoundingClientRect();
+      return element.className + ' ' + [r.left, r.right].map((n) => n.toFixed(1)).join('-');
+    };
+    const ancestors = [];
+    for (let el = text.parentElement; el && el !== document.body; el = el.parentElement) ancestors.push(box(el));
+    const r = range.getBoundingClientRect();
+    return {
+      text: text.textContent,
+      font: getComputedStyle(text).fontSize,
+      inline: text.style.fontSize,
+      scroll: [text.scrollWidth, text.clientWidth],
+      range: [r.left.toFixed(1), r.right.toFixed(1)],
+      ancestors,
+    };
+  }),
+})`;
+
+// A pin window takes its size after its first draw, and its text is fitted again then, so the
+// check gives it a moment.
 async function expectPinTextsFit(pin) {
-  if (!(await pin.evaluate(PIN_TEXTS_FIT))) {
-    throw new Error('Layout check failed: a pin reading or name is cut short');
+  const start = Date.now();
+  while (!(await pin.evaluate(PIN_TEXTS_FIT))) {
+    if (Date.now() - start > 2000) {
+      console.log(await pin.evaluate(PIN_TEXTS_REPORT));
+      throw new Error('Layout check failed: a pin reading or name is cut short');
+    }
+    await pause(100);
   }
 }
 
@@ -836,6 +869,7 @@ const solarPinScene = (
     ui,
     setup: async (ctx) => {
       const pin = await ctx.openPin('sensor.solar_production');
+      await expectPinTextsFit(pin);
       const fontSize = `parseFloat(getComputedStyle(document.querySelector(${JSON.stringify(grows)})).fontSize)`;
       const sizeBefore = grows ? await pin.evaluate(fontSize) : 0;
       if (resize) await resizePin(ctx, 'sensor.solar_production', resize);
