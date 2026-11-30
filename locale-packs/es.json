@@ -2,7 +2,7 @@
   "locale": "es",
   "displayName": "Español",
   "englishName": "Spanish",
-  "version": "1.2.87",
+  "version": "1.2.88",
   "minAppVersion": "3.4.1",
   "notes": "Spanish language pack for HA Desktop Widget.",
   "messages": {
@@ -2285,6 +2285,13 @@
     "Desktop pin text size": "Tamaño del texto de los elementos anclados al escritorio",
     "Enlarges the name and reading on every desktop pin. A tile's own settings can change it for its pin.": "Agranda el nombre y la lectura en todos los elementos anclados al escritorio. La configuración de una tarjeta puede cambiarlo para su elemento anclado.",
     "Show icons on desktop pins": "Mostrar iconos en los elementos anclados al escritorio",
-    "Without its icon, a pin's reading gets its space. A tile's own settings can change it for its pin.": "Sin su icono, la lectura de un elemento anclado ocupa su espacio. La configuración de una tarjeta puede cambiarlo para su elemento anclado."
+    "Without its icon, a pin's reading gets its space. A tile's own settings can change it for its pin.": "Sin su icono, la lectura de un elemento anclado ocupa su espacio. La configuración de una tarjeta puede cambiarlo para su elemento anclado.",
+    "Desktop pin name size": "Tamaño del nombre de los elementos anclados al escritorio",
+    "The name at the top of every desktop pin can follow the text size or have a size of its own. A tile's own settings can change it for its pin.": "El nombre en la parte superior de cada elemento anclado al escritorio puede seguir el tamaño del texto o tener un tamaño propio. La configuración de una tarjeta puede cambiarlo para su elemento anclado.",
+    "Same as text size": "Igual que el tamaño del texto",
+    "Enlarges the reading on every desktop pin, and the name unless it has a size of its own. A tile's own settings can change it for its pin.": "Agranda la lectura en todos los elementos anclados al escritorio, y también el nombre si no tiene un tamaño propio. La configuración de una tarjeta puede cambiarlo para su elemento anclado.",
+    "Pin name size": "Tamaño del nombre del elemento anclado",
+    "The name at the top of this tile's desktop pin.": "El nombre en la parte superior del elemento anclado al escritorio de esta tarjeta.",
+    "Enlarges the reading on this tile's desktop pin, and the name unless it has a size of its own.": "Agranda la lectura en el elemento anclado al escritorio de esta tarjeta, y también el nombre si no tiene un tamaño propio."
   }
 }

@@ -93,9 +93,10 @@ const TILE_OPTIONS = {
   gaugeMin: 'number?',
   gaugeMax: 'number?',
   color: 'string',
-  // The tile's desktop pin (#264): its own text size and whether it shows its icon. Left out, the
-  // pin follows ui.desktopPinTextSize and ui.desktopPinIcons.
+  // The tile's desktop pin (#264): its own text size, name size and whether it shows its icon. Left
+  // out, the pin follows ui.desktopPinTextSize, ui.desktopPinNameSize and ui.desktopPinIcons.
   pinTextSize: 'string',
+  pinNameSize: 'string',
   pinShowIcon: 'boolean',
 };
 const ALERT_RULE = {
@@ -287,6 +288,15 @@ const FIELDS = [
     default: 'normal',
     seeded: false,
     control: 'pin-text-size-select',
+  },
+  // The name at the top of every pin (#264). 'auto' sizes it with the pin's text size; a size of its
+  // own lets a pin keep a small reading under a big name, or the other way round.
+  {
+    key: 'ui.desktopPinNameSize',
+    shape: oneOf('auto', 'normal', 'large', 'extra-large'),
+    default: 'auto',
+    seeded: false,
+    control: 'pin-name-size-select',
   },
   {
     key: 'ui.desktopPinIcons',

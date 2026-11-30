@@ -1182,11 +1182,16 @@ describe('stylesheet cascade regressions', () => {
       ).toBe('8px');
     });
 
-    it("grows a pin's status line with the pin's text size, and not the labels in its controls", () => {
-      const pinWith = (textSize, family) =>
-        `<div class="desktop-pin-shell" data-pin-text-size="${textSize}">
+    it("grows a pin's status line with the pin's name size, and not the labels in its controls", () => {
+      // The pin window marks its shell with both sizes; a name with no size of its own takes the
+      // text size (src/ui.js applyDesktopPinAppearanceOptions).
+      const pinWith = (textSize, family, nameSize = textSize) =>
+        `<div class="desktop-pin-shell" data-pin-text-size="${textSize}"${
+          nameSize === 'normal' ? '' : ` data-pin-name-size="${nameSize}"`
+        }>
           <div class="control-item desktop-pin-control desktop-pin-panel-control desktop-pin-${family}-control" data-layout="compact">
             <div class="desktop-pin-panel-status"></div><div class="desktop-pin-panel-stat-label"></div>
+            <div class="desktop-pin-panel-kpi"></div>
           </div>
         </div>`;
       const px = (name) =>
@@ -1202,6 +1207,17 @@ describe('stylesheet cascade regressions', () => {
       // A thermostat at its default size has no room to spare, so its text grows a little.
       render('desktop-pin-mode', pinWith('extra-large', 'climate'));
       expect(px('desktop-pin-panel-status')).toBeCloseTo(9.9);
+
+      // A name with a size of its own takes the line under it along, and leaves the reading be
+      // (#264): a big reading under a Normal name, and a Normal reading under a Large name.
+      const reading = () =>
+        resolvedValue(document.querySelector('.desktop-pin-panel-kpi'), 'font-size', options);
+      render('desktop-pin-mode', pinWith('extra-large', 'sensor', 'normal'));
+      expect(px('desktop-pin-panel-status')).toBe(9);
+      expect(reading()).toMatch(/\* 1\.5\)$/);
+      render('desktop-pin-mode', pinWith('normal', 'sensor', 'large'));
+      expect(px('desktop-pin-panel-status')).toBeCloseTo(11.25);
+      expect(reading()).toMatch(/\* 1\)$/);
     });
 
     it('never sets pin text below 9px, apart from the micro layout', () => {

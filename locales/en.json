@@ -1778,14 +1778,19 @@
   "Show the Right now page": "Show the Right now page",
   "A page that fills itself with lights left on, open doors and windows, running timers, low batteries and offline devices.": "A page that fills itself with lights left on, open doors and windows, running timers, low batteries and offline devices.",
   "Pin text size": "Pin text size",
-  "Enlarges the name and reading on this tile's desktop pin.": "Enlarges the name and reading on this tile's desktop pin.",
   "Without the icon, the reading gets its space.": "Without the icon, the reading gets its space.",
   "Same as all pins ({{setting}})": "Same as all pins ({{setting}})",
   "Pin icon": "Pin icon",
   "Pin icon: Shown": "Shown",
   "Pin icon: Hidden": "Hidden",
   "Desktop pin text size": "Desktop pin text size",
-  "Enlarges the name and reading on every desktop pin. A tile's own settings can change it for its pin.": "Enlarges the name and reading on every desktop pin. A tile's own settings can change it for its pin.",
   "Show icons on desktop pins": "Show icons on desktop pins",
-  "Without its icon, a pin's reading gets its space. A tile's own settings can change it for its pin.": "Without its icon, a pin's reading gets its space. A tile's own settings can change it for its pin."
+  "Without its icon, a pin's reading gets its space. A tile's own settings can change it for its pin.": "Without its icon, a pin's reading gets its space. A tile's own settings can change it for its pin.",
+  "Desktop pin name size": "Desktop pin name size",
+  "The name at the top of every desktop pin can follow the text size or have a size of its own. A tile's own settings can change it for its pin.": "The name at the top of every desktop pin can follow the text size or have a size of its own. A tile's own settings can change it for its pin.",
+  "Same as text size": "Same as text size",
+  "Enlarges the reading on every desktop pin, and the name unless it has a size of its own. A tile's own settings can change it for its pin.": "Enlarges the reading on every desktop pin, and the name unless it has a size of its own. A tile's own settings can change it for its pin.",
+  "Pin name size": "Pin name size",
+  "The name at the top of this tile's desktop pin.": "The name at the top of this tile's desktop pin.",
+  "Enlarges the reading on this tile's desktop pin, and the name unless it has a size of its own.": "Enlarges the reading on this tile's desktop pin, and the name unless it has a size of its own."
 }

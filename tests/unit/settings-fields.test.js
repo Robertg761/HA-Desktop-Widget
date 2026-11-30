@@ -69,6 +69,7 @@ const SAMPLES = {
   'ui.desktopPinNameAlign': 'center',
   'ui.desktopPinSnap': false,
   'ui.desktopPinTextSize': 'large',
+  'ui.desktopPinNameSize': 'extra-large',
   'ui.desktopPinIcons': false,
   'ui.rightNowPage': false,
   'ui.activeTileGlow': false,

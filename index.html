@@ -1511,13 +1511,33 @@
                     >
                     <p
                       class="form-help"
-                      data-i18n="Enlarges the name and reading on every desktop pin. A tile's own settings can change it for its pin."
+                      data-i18n="Enlarges the reading on every desktop pin, and the name unless it has a size of its own. A tile's own settings can change it for its pin."
                     >
-                      Enlarges the name and reading on every desktop pin. A tile's own settings can
-                      change it for its pin.
+                      Enlarges the reading on every desktop pin, and the name unless it has a size
+                      of its own. A tile's own settings can change it for its pin.
                     </p>
                   </div>
                   <select id="pin-text-size-select">
+                    <option value="normal" data-i18n="Normal">Normal</option>
+                    <option value="large" data-i18n="Large">Large</option>
+                    <option value="extra-large" data-i18n="Extra large">Extra large</option>
+                  </select>
+                </div>
+                <div class="form-group setting-row">
+                  <div class="setting-text">
+                    <label for="pin-name-size-select" data-i18n="Desktop pin name size"
+                      >Desktop pin name size</label
+                    >
+                    <p
+                      class="form-help"
+                      data-i18n="The name at the top of every desktop pin can follow the text size or have a size of its own. A tile's own settings can change it for its pin."
+                    >
+                      The name at the top of every desktop pin can follow the text size or have a
+                      size of its own. A tile's own settings can change it for its pin.
+                    </p>
+                  </div>
+                  <select id="pin-name-size-select">
+                    <option value="auto" data-i18n="Same as text size">Same as text size</option>
                     <option value="normal" data-i18n="Normal">Normal</option>
                     <option value="large" data-i18n="Large">Large</option>
                     <option value="extra-large" data-i18n="Extra large">Extra large</option>

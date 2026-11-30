@@ -2,7 +2,7 @@
   "locale": "de",
   "displayName": "Deutsch",
   "englishName": "German",
-  "version": "1.2.87",
+  "version": "1.2.88",
   "minAppVersion": "3.4.1",
   "notes": "German language pack for HA Desktop Widget.",
   "messages": {
@@ -2285,6 +2285,13 @@
     "Desktop pin text size": "Textgröße der Desktop-Pins",
     "Enlarges the name and reading on every desktop pin. A tile's own settings can change it for its pin.": "Vergrößert Namen und Messwert in jedem Desktop-Pin. Die Einstellungen einer Kachel können das für ihren Pin ändern.",
     "Show icons on desktop pins": "Symbole in Desktop-Pins anzeigen",
-    "Without its icon, a pin's reading gets its space. A tile's own settings can change it for its pin.": "Ohne Symbol bekommt der Messwert eines Pins dessen Platz. Die Einstellungen einer Kachel können das für ihren Pin ändern."
+    "Without its icon, a pin's reading gets its space. A tile's own settings can change it for its pin.": "Ohne Symbol bekommt der Messwert eines Pins dessen Platz. Die Einstellungen einer Kachel können das für ihren Pin ändern.",
+    "Desktop pin name size": "Namensgröße der Desktop-Pins",
+    "The name at the top of every desktop pin can follow the text size or have a size of its own. A tile's own settings can change it for its pin.": "Der Name oben in jedem Desktop-Pin kann der Textgröße folgen oder eine eigene Größe haben. Die Einstellungen einer Kachel können das für ihren Pin ändern.",
+    "Same as text size": "Wie die Textgröße",
+    "Enlarges the reading on every desktop pin, and the name unless it has a size of its own. A tile's own settings can change it for its pin.": "Vergrößert den Messwert in jedem Desktop-Pin und auch den Namen, solange er keine eigene Größe hat. Die Einstellungen einer Kachel können das für ihren Pin ändern.",
+    "Pin name size": "Namensgröße des Pins",
+    "The name at the top of this tile's desktop pin.": "Der Name oben im Desktop-Pin dieser Kachel.",
+    "Enlarges the reading on this tile's desktop pin, and the name unless it has a size of its own.": "Vergrößert den Messwert im Desktop-Pin dieser Kachel und auch den Namen, solange er keine eigene Größe hat."
   }
 }

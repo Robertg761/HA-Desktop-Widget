@@ -4693,7 +4693,236 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
       ui.openTileSettings('climate.bedroom');
       const modal = document.querySelector('.rename-modal');
       expect(modal.querySelector('#tile-pin-text-size-select')).not.toBeNull();
-      expect(modal.querySelector('#tile-pin-icon-checkbox')).toBeNull();
+      expect(modal.querySelector('#tile-pin-name-size-select')).not.toBeNull();
+      expect(modal.querySelector('#tile-pin-icon-select')).toBeNull();
+    });
+
+    it('offers no pin text, name or icon choice for a scene, whose name fills its pin', () => {
+      const config = state.CONFIG;
+      config.favoriteEntities = ['scene.movie_night'];
+      state.setConfig(config);
+      state.setStates({
+        'scene.movie_night': {
+          entity_id: 'scene.movie_night',
+          state: 'scening',
+          attributes: { friendly_name: 'Movie night' },
+        },
+      });
+      ui.renderActiveTab();
+      ui.openTileSettings('scene.movie_night');
+      const modal = document.querySelector('.rename-modal');
+      expect(modal.querySelector('#tile-pin-text-size-select')).toBeNull();
+      expect(modal.querySelector('#tile-pin-name-size-select')).toBeNull();
+      expect(modal.querySelector('#tile-pin-icon-select')).toBeNull();
+    });
+
+    it("sets the tile's own pin name size, says what it follows, and a reset clears it", async () => {
+      const modal = seedOfficeTemperatureTile();
+      const nameSize = modal.querySelector('#tile-pin-name-size-select');
+      // With no name size in Settings, a pin's name follows its own text size.
+      expect(nameSize.value).toBe('');
+      expect(nameSize.selectedOptions[0].textContent).toBe('Same as text size');
+      expect([...nameSize.options].map((option) => option.value)).toEqual([
+        '',
+        'normal',
+        'large',
+        'extra-large',
+      ]);
+
+      // A Normal reading under a Large name, as #264 asked for.
+      nameSize.value = 'large';
+      modal.querySelector('#save-rename-btn').click();
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(state.CONFIG.quickAccessTileOptions['sensor.office_temperature']).toEqual({
+        pinNameSize: 'large',
+      });
+
+      ui.openTileSettings('sensor.office_temperature');
+      const reopened = document.querySelector('.rename-modal');
+      expect(reopened.querySelector('#tile-pin-name-size-select').value).toBe('large');
+      const confirm = jest.spyOn(dialogs, 'showConfirm').mockResolvedValue(true);
+      reopened.querySelector('#reset-rename-btn').click();
+      for (let i = 0; i < 6; i += 1) await Promise.resolve();
+      confirm.mockRestore();
+      expect(state.CONFIG.quickAccessTileOptions['sensor.office_temperature']).toBeUndefined();
+    });
+
+    it('names the name size Settings gives every pin, and keeps an explicit Normal', async () => {
+      state.setConfig({
+        ...state.CONFIG,
+        ui: { ...state.CONFIG.ui, desktopPinNameSize: 'extra-large' },
+      });
+      const modal = seedOfficeTemperatureTile();
+      const nameSize = modal.querySelector('#tile-pin-name-size-select');
+      expect(nameSize.selectedOptions[0].textContent).toBe('Same as all pins (Extra large)');
+
+      nameSize.value = 'normal';
+      modal.querySelector('#save-rename-btn').click();
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(state.CONFIG.quickAccessTileOptions['sensor.office_temperature']).toEqual({
+        pinNameSize: 'normal',
+      });
+    });
+
+    it("marks a desktop pin's window with its name size, which follows its text size unless set", () => {
+      document.body.insertAdjacentHTML(
+        'beforeend',
+        '<div id="desktop-pin-app"><div id="desktop-pin-content"></div><div id="desktop-pin-empty"></div></div>'
+      );
+      const sensor = {
+        entity_id: 'sensor.office_temperature',
+        state: '21.4',
+        attributes: { friendly_name: 'Office Temperature', unit_of_measurement: '°C' },
+      };
+      state.setStates({ [sensor.entity_id]: sensor });
+      const shell = document.getElementById('desktop-pin-app');
+      const render = (uiSettings, tileOptions) => {
+        state.setConfig({
+          ...state.CONFIG,
+          ui: {
+            ...state.CONFIG.ui,
+            desktopPinTextSize: undefined,
+            desktopPinNameSize: undefined,
+            ...uiSettings,
+          },
+          quickAccessTileOptions: tileOptions ? { [sensor.entity_id]: tileOptions } : {},
+        });
+        ui.renderDesktopPinnedTile(sensor.entity_id, sensor, { hasSnapshot: true });
+      };
+      try {
+        render({});
+        expect(shell.dataset.pinNameSize).toBeUndefined();
+
+        // Unset or 'auto', the name grows with the pin's text size, from Settings or the tile.
+        render({ desktopPinTextSize: 'large' });
+        expect(shell.dataset.pinNameSize).toBe('large');
+        render(
+          { desktopPinTextSize: 'large', desktopPinNameSize: 'auto' },
+          {
+            pinTextSize: 'extra-large',
+          }
+        );
+        expect(shell.dataset.pinTextSize).toBe('extra-large');
+        expect(shell.dataset.pinNameSize).toBe('extra-large');
+
+        // A name size of its own leaves the reading where it is: #264's Normal reading under a
+        // Large name.
+        render({ desktopPinNameSize: 'large' });
+        expect(shell.dataset.pinTextSize).toBeUndefined();
+        expect(shell.dataset.pinNameSize).toBe('large');
+        render({ desktopPinTextSize: 'extra-large', desktopPinNameSize: 'normal' });
+        expect(shell.dataset.pinTextSize).toBe('extra-large');
+        expect(shell.dataset.pinNameSize).toBeUndefined();
+
+        // The tile's own name size wins over Settings and over the text size, Normal included.
+        render({ desktopPinNameSize: 'extra-large' }, { pinNameSize: 'normal' });
+        expect(shell.dataset.pinNameSize).toBeUndefined();
+        render({ desktopPinTextSize: 'extra-large' }, { pinNameSize: 'large' });
+        expect(shell.dataset.pinNameSize).toBe('large');
+
+        // Unknown sizes from a hand-edited config fall through to the next choice.
+        render({ desktopPinNameSize: 'large' }, { pinNameSize: 'huge' });
+        expect(shell.dataset.pinNameSize).toBe('large');
+        render({ desktopPinTextSize: 'large', desktopPinNameSize: 'huge' });
+        expect(shell.dataset.pinNameSize).toBe('large');
+      } finally {
+        shell.remove();
+      }
+    });
+
+    describe('fitting desktop pin text', () => {
+      // jsdom lays nothing out, so each text gets a box and a width for its characters at its font
+      // size, as Chromium would measure them.
+      const sensor = (value) => ({
+        entity_id: 'sensor.solar_production',
+        state: value,
+        attributes: { friendly_name: 'Solar production', unit_of_measurement: 'W' },
+      });
+      let shell;
+      let style;
+
+      beforeEach(() => {
+        document.body.insertAdjacentHTML(
+          'beforeend',
+          '<div id="desktop-pin-app"><div id="desktop-pin-content"></div><div id="desktop-pin-empty"></div></div>'
+        );
+        shell = document.getElementById('desktop-pin-app');
+        style = document.createElement('style');
+        style.textContent =
+          '.desktop-pin-panel-value { font-size: 30px; } .desktop-pin-panel-name { font-size: 20px; }';
+        document.head.appendChild(style);
+        state.setConfig({ ...state.CONFIG, quickAccessTileOptions: {} });
+      });
+
+      afterEach(() => {
+        shell.remove();
+        style.remove();
+      });
+
+      const lay = (element, boxWidth) => {
+        Object.defineProperty(element, 'clientWidth', { configurable: true, value: boxWidth });
+        Object.defineProperty(element, 'scrollWidth', {
+          configurable: true,
+          get: () =>
+            Math.max(
+              boxWidth,
+              Math.round(
+                element.textContent.length * parseFloat(getComputedStyle(element).fontSize) * 0.6
+              )
+            ),
+        });
+      };
+      const render = (entity) =>
+        ui.renderDesktopPinnedTile(entity.entity_id, entity, {
+          hasSnapshot: true,
+        });
+      const text = (selector) => document.querySelector(`#desktop-pin-content ${selector}`);
+
+      it('shrinks a reading too wide for its pin until it fits, and lets it grow back', () => {
+        render(sensor('14285.6'));
+        const value = text('.desktop-pin-panel-value');
+        // "14,285.6 W" needs 180px at 30px, in a 150px box: it fits at 25px.
+        lay(value, 150);
+        ui.fitDesktopPinTexts(document.getElementById('desktop-pin-content'));
+        const fitted = parseFloat(value.style.fontSize);
+        expect(value.dataset.pinTextFitted).toBe('true');
+        // Measured at once: the reduced-motion stylesheet's 0.01ms transition would ease each size.
+        expect(value.style.transitionProperty).toBe('none');
+        expect(fitted).toBeLessThan(30);
+        expect(fitted).toBeGreaterThanOrEqual(22.5);
+        expect(value.scrollWidth).toBeLessThanOrEqual(151);
+
+        // A reading that fits again gets its full size back.
+        value.textContent = '842 W';
+        ui.fitDesktopPinTexts(document.getElementById('desktop-pin-content'));
+        expect(value.style.fontSize).toBe('');
+        expect(value.dataset.pinTextFitted).toBeUndefined();
+      });
+
+      it('stops a reading at three quarters of its size and a name at its usual size', () => {
+        render(sensor('123456789012345.6'));
+        const value = text('.desktop-pin-panel-value');
+        const name = text('.desktop-pin-panel-name');
+        lay(value, 60);
+        lay(name, 60);
+        ui.fitDesktopPinTexts(document.getElementById('desktop-pin-content'));
+        // The reading is still too wide at its floor, so its ellipsis stays.
+        expect(parseFloat(value.style.fontSize)).toBe(22.5);
+        // The name is at its usual size (no name scale on this pin), so it is left as it was.
+        expect(name.style.fontSize).toBe('');
+        expect(name.dataset.pinTextFitted).toBeUndefined();
+      });
+
+      it('leaves alone text that is hidden or not laid out', () => {
+        render(sensor('14285.6'));
+        const value = text('.desktop-pin-panel-value');
+        ui.fitDesktopPinTexts(document.getElementById('desktop-pin-content'));
+        expect(value.style.fontSize).toBe('');
+        ui.fitDesktopPinTexts(null);
+        ui.fitDesktopPinTexts(document);
+      });
     });
 
     it('switches a sensor tile to a gauge with a custom range from the settings modal', async () => {

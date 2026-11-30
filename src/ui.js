@@ -2693,12 +2693,15 @@ function showRenameModal(entityId) {
     const hasTrayControl = !!getRendererHost().capabilities?.supportsTray;
     const desktopPinSupport = getDesktopPinSupportInfo(entity);
     const desktopPinFamily = desktopPinSupport.supported ? desktopPinSupport.family : '';
-    const hasDesktopPinControl = !!desktopPinFamily;
+    // A scene pin's name is all it shows, sized to fill the pin, and its icon is not hidden, so its
+    // tile has no pin text, name or icon choice that would change anything.
+    const hasDesktopPinControl = !!desktopPinFamily && desktopPinFamily !== 'scene';
     // Climate, media and timer pins draw no icon of their own, so they have none to hide.
     const hasDesktopPinIconControl =
       hasDesktopPinControl && !['climate', 'media', 'timer'].includes(desktopPinFamily);
     // The pin's own choices; '' follows Settings > Readability.
     let currentPinTextSize = getDesktopPinTextSizeOverride(entityId);
+    let currentPinNameSize = getDesktopPinNameSizeOverride(entityId);
     let currentPinIcon = getDesktopPinIconOverride(entityId);
     let currentValueSize = getQuickAccessTileValueSize(entityId);
     let currentCameraPreviewRefresh = getQuickAccessCameraPreviewRefresh(entityId);
@@ -2829,6 +2832,22 @@ function showRenameModal(entityId) {
         pinOptionMarkup(option.value, t(option.label), currentPinTextSize)
       ),
     ].join('');
+    // Unset in Settings, a pin's name grows with its own text size, so "Same as all pins" would say
+    // something it does not do.
+    const defaultPinNameSize = getDesktopPinDefaultNameSize();
+    const defaultPinNameSizeLabel = defaultPinNameSize
+      ? t('Same as all pins ({{setting}})', {
+          setting: t(
+            DESKTOP_PIN_TEXT_SIZE_LABELS.find((option) => option.value === defaultPinNameSize).label
+          ),
+        })
+      : t('Same as text size');
+    const pinNameSizeOptionsMarkup = [
+      pinOptionMarkup('', defaultPinNameSizeLabel, currentPinNameSize),
+      ...DESKTOP_PIN_TEXT_SIZE_LABELS.map((option) =>
+        pinOptionMarkup(option.value, t(option.label), currentPinNameSize)
+      ),
+    ].join('');
     const pinIconOptionsMarkup = [
       pinOptionMarkup(
         '',
@@ -2850,7 +2869,14 @@ function showRenameModal(entityId) {
               <select id="tile-pin-text-size-select" class="form-control">
                 ${pinTextSizeOptionsMarkup}
               </select>
-              <div class="form-help">${utils.escapeHtml(t("Enlarges the name and reading on this tile's desktop pin."))}</div>
+              <div class="form-help">${utils.escapeHtml(t("Enlarges the reading on this tile's desktop pin, and the name unless it has a size of its own."))}</div>
+            </div>
+            <div class="form-group">
+              <label for="tile-pin-name-size-select">${utils.escapeHtml(t('Pin name size'))}</label>
+              <select id="tile-pin-name-size-select" class="form-control">
+                ${pinNameSizeOptionsMarkup}
+              </select>
+              <div class="form-help">${utils.escapeHtml(t("The name at the top of this tile's desktop pin."))}</div>
             </div>
             ${
               hasDesktopPinIconControl
@@ -2919,6 +2945,7 @@ function showRenameModal(entityId) {
     const gaugeMinInput = modal.querySelector('#tile-gauge-min-input');
     const gaugeMaxInput = modal.querySelector('#tile-gauge-max-input');
     const pinTextSizeSelect = modal.querySelector('#tile-pin-text-size-select');
+    const pinNameSizeSelect = modal.querySelector('#tile-pin-name-size-select');
     const pinIconSelect = modal.querySelector('#tile-pin-icon-select');
     const trayCheckbox = modal.querySelector('#tile-tray-checkbox');
     const trayOptionsGroup = modal.querySelector('#tile-tray-options');
@@ -3010,6 +3037,7 @@ function showRenameModal(entityId) {
         gaugeMinInput,
         gaugeMaxInput,
         pinTextSizeSelect,
+        pinNameSizeSelect,
         pinIconSelect,
         trayCheckbox,
         trayLabelInput,
@@ -3032,6 +3060,7 @@ function showRenameModal(entityId) {
       const authoritativeTrayEnabled = isEntityInTray(entityId);
       const authoritativeTileColor = getQuickAccessTileColor(entityId);
       const authoritativePinTextSize = getDesktopPinTextSizeOverride(entityId);
+      const authoritativePinNameSize = getDesktopPinNameSizeOverride(entityId);
       const authoritativePinIcon = getDesktopPinIconOverride(entityId);
       const authoritativeTrayOptions = trayEntitySupport.normalizeTrayEntityOptions(
         state.CONFIG.trayEntities?.[entityId]
@@ -3044,6 +3073,7 @@ function showRenameModal(entityId) {
         !gaugeRangesEqual(authoritativeGaugeRange, currentGaugeRange) ||
         authoritativeTileColor !== currentTileColor ||
         authoritativePinTextSize !== currentPinTextSize ||
+        authoritativePinNameSize !== currentPinNameSize ||
         authoritativePinIcon !== currentPinIcon ||
         authoritativeTrayEnabled !== currentTrayEnabled ||
         JSON.stringify(authoritativeTrayOptions) !== JSON.stringify(currentTrayOptions);
@@ -3068,6 +3098,7 @@ function showRenameModal(entityId) {
         }
         showSelectedTileColor(authoritativeTileColor);
         if (pinTextSizeSelect) pinTextSizeSelect.value = authoritativePinTextSize;
+        if (pinNameSizeSelect) pinNameSizeSelect.value = authoritativePinNameSize;
         if (pinIconSelect) pinIconSelect.value = authoritativePinIcon;
         if (trayCheckbox) trayCheckbox.checked = authoritativeTrayEnabled;
         if (trayLabelInput) trayLabelInput.value = authoritativeTrayOptions.label || '';
@@ -3081,6 +3112,7 @@ function showRenameModal(entityId) {
         currentGaugeRange = authoritativeGaugeRange;
         currentTileColor = authoritativeTileColor;
         currentPinTextSize = authoritativePinTextSize;
+        currentPinNameSize = authoritativePinNameSize;
         currentPinIcon = authoritativePinIcon;
         currentTrayEnabled = authoritativeTrayEnabled;
         currentTrayOptions = authoritativeTrayOptions;
@@ -3121,6 +3153,13 @@ function showRenameModal(entityId) {
           : currentPinTextSize;
         if (nextPinTextSize !== currentPinTextSize) {
           setDesktopPinTextSizeOverride(entityId, nextPinTextSize, nextConfig);
+          changed = true;
+        }
+        const nextPinNameSize = hasDesktopPinControl
+          ? DESKTOP_PIN_TEXT_SIZES.find((size) => size === pinNameSizeSelect?.value) || ''
+          : currentPinNameSize;
+        if (nextPinNameSize !== currentPinNameSize) {
+          setDesktopPinNameSizeOverride(entityId, nextPinNameSize, nextConfig);
           changed = true;
         }
         const nextPinIcon = hasDesktopPinIconControl
@@ -3252,6 +3291,10 @@ function showRenameModal(entityId) {
         }
         if (tileOptionsForReset?.pinTextSize !== undefined) {
           setDesktopPinTextSizeOverride(entityId, '', nextConfig);
+          changed = true;
+        }
+        if (tileOptionsForReset?.pinNameSize !== undefined) {
+          setDesktopPinNameSizeOverride(entityId, '', nextConfig);
           changed = true;
         }
         if (tileOptionsForReset?.pinShowIcon !== undefined) {
@@ -6076,10 +6119,11 @@ function applyQuickAccessTileColor(div, entityId, enabled = true) {
   div.dataset.tileColorTone = style.tone;
 }
 
-// A desktop pin's text size and icon (#264). Settings > Readability sets them for every pin
-// (ui.desktopPinTextSize, ui.desktopPinIcons) and a tile's own settings can override them for its
-// pin (pinTextSize, pinShowIcon in its tile options; left out, the pin follows Settings). The text
-// size scales the pin's name, status line and reading; buttons keep their size so they still fit.
+// A desktop pin's text size, name size and icon (#264). Settings > Readability sets them for every
+// pin (ui.desktopPinTextSize, ui.desktopPinNameSize, ui.desktopPinIcons) and a tile's own settings
+// can override them for its pin (pinTextSize, pinNameSize, pinShowIcon in its tile options; left
+// out, the pin follows Settings). The text size scales the pin's reading, and its name and the line
+// under it unless the name has a size of its own; buttons keep their size so they still fit.
 const DESKTOP_PIN_TEXT_SIZES = ['normal', 'large', 'extra-large'];
 const DESKTOP_PIN_TEXT_SIZE_LABELS = [
   { value: 'normal', label: 'Normal' },
@@ -6100,6 +6144,28 @@ function getDesktopPinDefaultTextSize() {
 
 function getDesktopPinTextSize(entityId) {
   return getDesktopPinTextSizeOverride(entityId) || getDesktopPinDefaultTextSize();
+}
+
+// The name size a tile chose for its pin, or '' when the pin follows Settings.
+function getDesktopPinNameSizeOverride(entityId) {
+  const value = getQuickAccessTileOptions(entityId).pinNameSize;
+  return DESKTOP_PIN_TEXT_SIZES.includes(value) ? value : '';
+}
+
+// The name size Settings gives every pin, or '' when names follow each pin's text size ('auto').
+function getDesktopPinDefaultNameSize() {
+  const value = state.CONFIG?.ui?.desktopPinNameSize;
+  return DESKTOP_PIN_TEXT_SIZES.includes(value) ? value : '';
+}
+
+// The pin's own name size wins, then the one Settings gives every pin; without either, the name
+// grows with the pin's text size, as it did before names had a size of their own.
+function getDesktopPinNameSize(entityId) {
+  return (
+    getDesktopPinNameSizeOverride(entityId) ||
+    getDesktopPinDefaultNameSize() ||
+    getDesktopPinTextSize(entityId)
+  );
 }
 
 // 'shown' or 'hidden' when a tile chose for its pin, '' when the pin follows Settings.
@@ -6133,6 +6199,20 @@ function setDesktopPinTextSizeOverride(entityId, textSize, targetConfig = state.
   return normalized;
 }
 
+function setDesktopPinNameSizeOverride(entityId, nameSize, targetConfig = state.CONFIG) {
+  const normalized = DESKTOP_PIN_TEXT_SIZES.includes(nameSize) ? nameSize : '';
+  const tileOptions = ensureQuickAccessTileOptionsConfig(targetConfig);
+  if (!normalized) {
+    if (tileOptions[entityId]) {
+      delete tileOptions[entityId].pinNameSize;
+      pruneQuickAccessTileOptionEntry(tileOptions, entityId);
+    }
+    return normalized;
+  }
+  tileOptions[entityId] = { ...(tileOptions[entityId] || {}), pinNameSize: normalized };
+  return normalized;
+}
+
 function setDesktopPinIconOverride(entityId, override, targetConfig = state.CONFIG) {
   const tileOptions = ensureQuickAccessTileOptionsConfig(targetConfig);
   if (override !== 'shown' && override !== 'hidden') {
@@ -6149,13 +6229,17 @@ function setDesktopPinIconOverride(entityId, override, targetConfig = state.CONF
   return override;
 }
 
-// Marks the pin window's shell with its text size and icon choice; the stylesheet does the rest.
+// Marks the pin window's shell with its text size, name size and icon choice; the stylesheet does
+// the rest.
 function applyDesktopPinAppearanceOptions(entityId) {
   const shell = document.getElementById('desktop-pin-app');
   if (!shell) return;
   const textSize = getDesktopPinTextSize(entityId);
   if (textSize === 'normal') delete shell.dataset.pinTextSize;
   else shell.dataset.pinTextSize = textSize;
+  const nameSize = getDesktopPinNameSize(entityId);
+  if (nameSize === 'normal') delete shell.dataset.pinNameSize;
+  else shell.dataset.pinNameSize = nameSize;
   if (isDesktopPinIconShown(entityId)) delete shell.dataset.pinIcon;
   else shell.dataset.pinIcon = 'hidden';
 }
@@ -7458,6 +7542,138 @@ function fitDesktopPinClimateModes(root) {
 
 function fitDesktopPinRows(container) {
   container?.querySelectorAll?.('.desktop-pin-climate-control').forEach(fitDesktopPinClimateModes);
+  fitDesktopPinTexts(container);
+}
+
+// A reading too wide for its pin shrinks until it fits, where it was cut with an ellipsis (#264): a
+// solar pin's "4,285.6 W" at the Large text size with its icon hidden lost its unit. It shrinks no
+// further than three quarters of its size at the Normal text size, which keeps it readable; past
+// that the ellipsis comes back and the tile's tooltip has the whole reading. A name, and the line
+// under it, shrink back towards their Normal size but no smaller: a long name has always been cut,
+// and a Normal-sized name that is cut stays as it was. The text and name scales on the pin say how
+// big the Normal size is. The timer's countdown and the lamp's presets size themselves, and a media
+// pin's title and artist are cut like any long title, so those are left alone.
+const DESKTOP_PIN_FITTED_TEXTS = [
+  {
+    selector: [
+      '.desktop-pin-panel-value:not(.desktop-pin-timer-readout)',
+      '.desktop-pin-panel-kpi',
+      '.desktop-pin-light-meter-value',
+      '.desktop-pin-light-state-value',
+      '.desktop-pin-climate-target-value',
+    ].join(', '),
+    scaleProperty: '--desktop-pin-text-scale',
+    floor: 0.75,
+  },
+  {
+    selector: [
+      '.desktop-pin-panel-name',
+      '.desktop-pin-light-name',
+      '.desktop-pin-panel-status',
+      '.desktop-pin-light-status',
+    ].join(', '),
+    scaleProperty: '--desktop-pin-name-scale',
+    floor: 1,
+  },
+];
+// Below this a reading is hard to read on any screen, whatever its Normal size.
+const DESKTOP_PIN_FIT_MIN_FONT_PX = 9;
+const DESKTOP_PIN_FIT_STEP = 0.92;
+const DESKTOP_PIN_FIT_MAX_STEPS = 12;
+
+// Whether a pin's text is cut: wider than its own box (the ellipsis), more lines than its line
+// clamp shows, or running past a box around it (a reading beside its icon pushes past the meter).
+function isDesktopPinTextCut(element, root) {
+  if (element.scrollWidth > element.clientWidth + 1) return true;
+  const style = window.getComputedStyle(element);
+  const lineClamp = style.webkitLineClamp || style.getPropertyValue('-webkit-line-clamp');
+  if (lineClamp && lineClamp !== 'none' && element.scrollHeight > element.clientHeight + 1) {
+    return true;
+  }
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  const text = range.getBoundingClientRect?.();
+  if (!text?.width) return false;
+  for (let box = element.parentElement; box; box = box.parentElement) {
+    const bounds = box.getBoundingClientRect();
+    if (text.left < bounds.left - 0.5 || text.right > bounds.right + 0.5) return true;
+    if (box === root) break;
+  }
+  return false;
+}
+
+function fitDesktopPinText(element, { scaleProperty, floor }, root) {
+  // Each size is measured as soon as it is set. The reduced-motion stylesheet gives every element a
+  // 0.01ms transition, which would ease even that one, so the size read back would be the old one.
+  element.style.transitionProperty = 'none';
+  element.style.removeProperty('font-size');
+  delete element.dataset.pinTextFitted;
+  // Hidden (a micro pin's status line) or not laid out yet: nothing to measure.
+  if (!element.isConnected || !element.clientWidth || !isDesktopPinTextCut(element, root)) return;
+  const style = window.getComputedStyle(element);
+  const size = parseFloat(style.fontSize);
+  if (!Number.isFinite(size) || size <= 0) return;
+  const scale = parseFloat(style.getPropertyValue(scaleProperty)) || 1;
+  const minimum = Math.min(size, Math.max(DESKTOP_PIN_FIT_MIN_FONT_PX, (size / scale) * floor));
+  let next = size;
+  for (let step = 0; step < DESKTOP_PIN_FIT_MAX_STEPS && next > minimum; step += 1) {
+    next = Math.max(minimum, Math.floor(next * DESKTOP_PIN_FIT_STEP * 2) / 2);
+    element.style.fontSize = `${next}px`;
+    if (!isDesktopPinTextCut(element, root)) break;
+  }
+  if (next < size) element.dataset.pinTextFitted = 'true';
+  else element.style.removeProperty('font-size');
+}
+
+function fitDesktopPinTexts(container) {
+  if (!container?.querySelectorAll || typeof window === 'undefined') return;
+  watchDesktopPinTexts(container);
+  container.querySelectorAll('.control-item[data-desktop-pin]').forEach((root) => {
+    for (const texts of DESKTOP_PIN_FITTED_TEXTS) {
+      root.querySelectorAll(texts.selector).forEach((element) => {
+        fitDesktopPinText(element, texts, root);
+      });
+    }
+  });
+}
+
+// A pin's text changes between full draws too (a slider being dragged, a countdown), and its window
+// takes a new size after the pin is drawn for it, so a pin is fitted again whenever its text or
+// its size changes. Fitting only sets font sizes, which neither observer reports.
+const desktopPinTextWatchers = new WeakMap();
+
+function watchDesktopPinTexts(container) {
+  if (container === document || desktopPinTextWatchers.has(container)) return;
+  // A timer, not an animation frame: macOS holds back animation frames in a window other windows
+  // cover, and a pin on the desktop often is, so its reading stayed fitted to its old size.
+  let timer = 0;
+  const refit = () => {
+    if (timer) return;
+    timer = setTimeout(() => {
+      timer = 0;
+      if (container.isConnected) fitDesktopPinTexts(container);
+    }, 0);
+  };
+  const mutations =
+    typeof MutationObserver === 'function'
+      ? new MutationObserver((records) => {
+          // Fitting the text straight away keeps a cut reading from being painted once.
+          if (records.length) fitDesktopPinTexts(container);
+        })
+      : null;
+  mutations?.observe(container, { childList: true, characterData: true, subtree: true });
+  let lastSize = '';
+  const sizes =
+    typeof ResizeObserver === 'function'
+      ? new ResizeObserver(() => {
+          const size = `${container.clientWidth}x${container.clientHeight}`;
+          if (size === lastSize) return;
+          lastSize = size;
+          refit();
+        })
+      : null;
+  sizes?.observe(container);
+  desktopPinTextWatchers.set(container, { mutations, sizes });
 }
 
 // The pin's font swaps in after the first layout, and its names may be wider or narrower in it.
@@ -16650,6 +16866,7 @@ export {
   getWeatherEffectForState,
   handleDesktopPinActionRequest,
   renderDesktopPinnedTile,
+  fitDesktopPinTexts,
   getDesktopPinTickTargets,
   updateDesktopPinLiveDisplays,
   updateMediaTile,
