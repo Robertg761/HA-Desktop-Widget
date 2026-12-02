@@ -11,13 +11,14 @@
  *
  * Usage: node scripts/count-downloads.cjs [website/downloads.json]
  *   GH_TOKEN or GITHUB_TOKEN, when set, is sent to the API (higher rate limit).
+ *   GITHUB_REPOSITORY (set in Actions) names the repository; this one when it is unset.
  * Exits 1, leaving the file as it was, when GitHub cannot be read.
  */
 
 const fs = require('fs');
 const path = require('path');
 
-const REPO = 'Robertg761/HA-Desktop-Widget';
+const DEFAULT_REPO = 'Robertg761/HA-Desktop-Widget';
 const PER_PAGE = 100;
 const MAX_PAGES = 20;
 // Update checks fetch the Windows installer and the AppImage too, so this counts updates as well
@@ -33,7 +34,16 @@ function countPackageDownloads(releases) {
     .reduce((sum, asset) => sum + (asset.download_count || 0), 0);
 }
 
-async function fetchDownloadCount({ fetchImpl = fetch, token = '' } = {}) {
+/**
+ * Adds up package downloads across every release of `repo`, a page of 100 at a time.
+ * @param {object} [options]
+ * @param {typeof fetch} [options.fetchImpl]
+ * @param {string} [options.token] A GitHub token, for the higher rate limit; none when empty.
+ * @param {string} [options.repo] owner/name.
+ * @returns {Promise<number>}
+ * @throws When GitHub answers with an error, or there are more releases than it reads.
+ */
+async function fetchDownloadCount({ fetchImpl = fetch, token = '', repo = DEFAULT_REPO } = {}) {
   const headers = {
     Accept: 'application/vnd.github+json',
     'User-Agent': 'ha-desktop-widget-release',
@@ -41,7 +51,7 @@ async function fetchDownloadCount({ fetchImpl = fetch, token = '' } = {}) {
   };
   let total = 0;
   for (let page = 1; page <= MAX_PAGES; page += 1) {
-    const url = `https://api.github.com/repos/${REPO}/releases?per_page=${PER_PAGE}&page=${page}`;
+    const url = `https://api.github.com/repos/${repo}/releases?per_page=${PER_PAGE}&page=${page}`;
     const response = await fetchImpl(url, { headers });
     if (!response.ok) throw new Error(`GitHub answered ${response.status} for ${url}`);
     const releases = await response.json();
@@ -57,9 +67,20 @@ function formatDownloadsFile(downloads, now = new Date()) {
   return `${JSON.stringify({ downloads, countedOn: now.toISOString().slice(0, 10) }, null, 2)}\n`;
 }
 
-async function main(argv = process.argv.slice(2), env = process.env) {
+/**
+ * Counts the downloads and writes the file; the file is left as it was when counting fails.
+ * @param {string[]} [argv] The arguments: the file to write, website/downloads.json by default.
+ * @param {NodeJS.ProcessEnv} [env]
+ * @param {typeof fetch} [fetchImpl]
+ * @returns {Promise<void>}
+ */
+async function main(argv = process.argv.slice(2), env = process.env, fetchImpl = fetch) {
   const target = path.resolve(argv[0] || path.join(__dirname, '..', 'website', 'downloads.json'));
-  const downloads = await fetchDownloadCount({ token: env.GH_TOKEN || env.GITHUB_TOKEN || '' });
+  const downloads = await fetchDownloadCount({
+    fetchImpl,
+    token: env.GH_TOKEN || env.GITHUB_TOKEN || '',
+    repo: env.GITHUB_REPOSITORY || DEFAULT_REPO,
+  });
   fs.writeFileSync(target, formatDownloadsFile(downloads));
   console.log(`${downloads} package downloads written to ${target}`);
 }
@@ -71,4 +92,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { countPackageDownloads, fetchDownloadCount, formatDownloadsFile, PACKAGE };
+module.exports = { countPackageDownloads, fetchDownloadCount, formatDownloadsFile, main, PACKAGE };

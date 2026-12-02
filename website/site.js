@@ -134,11 +134,16 @@ export const getBeta = () => (betaRequest ||= Promise.all([getRelease(), getJson
 /* Downloads of the app's own packages across every release, counted when a stable release is
    recorded (scripts/count-downloads.cjs) rather than by fetching every release here: that was
    megabytes of JSON per visit, and it grew with each release. Null when the file is missing. */
-export const getDownloadCount = () =>
-  fetch('/downloads.json')
-    .then((r) => (r.ok ? r.json() : null))
-    .then((data) => (Number.isFinite(data?.downloads) && data.downloads > 0 ? data.downloads : null))
-    .catch(() => null);
+export async function getDownloadCount() {
+  try {
+    const response = await fetch('/downloads.json');
+    if (!response.ok) return null;
+    const { downloads } = await response.json();
+    return Number.isFinite(downloads) && downloads > 0 ? downloads : null;
+  } catch {
+    return null;
+  }
+}
 export const getStars = () => getJson('', (repo) => ({ stars: repo?.stargazers_count ?? null }));
 
 /* 7,190 reads "7,100+": a floor that stays true until the next fetch. */

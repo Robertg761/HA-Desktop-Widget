@@ -5,7 +5,9 @@ const {
   countPackageDownloads,
   fetchDownloadCount,
   formatDownloadsFile,
+  main,
 } = require('../../scripts/count-downloads.cjs');
+const os = require('os');
 
 const pkg = (name, count) => ({ name, download_count: count });
 const release = (assets, extra = {}) => ({ draft: false, assets, ...extra });
@@ -61,6 +63,26 @@ describe('counting downloads for the home page', () => {
   test('fails rather than write a count it could not finish', async () => {
     const { fetchImpl } = answering([page(100, 10)]);
     await expect(fetchDownloadCount({ fetchImpl })).rejects.toThrow('GitHub answered 403');
+  });
+
+  test('counts the repository Actions names, and writes nothing when it cannot count', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'downloads-'));
+    const target = path.join(dir, 'downloads.json');
+    const log = jest.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      const fork = answering([page(3, 5)]);
+      await main([target], { GITHUB_REPOSITORY: 'someone/fork' }, fork.fetchImpl);
+      expect(fork.requests[0].url).toContain('/repos/someone/fork/releases');
+      expect(JSON.parse(fs.readFileSync(target, 'utf8')).downloads).toBe(15);
+
+      const down = answering([]);
+      await expect(main([target], {}, down.fetchImpl)).rejects.toThrow('GitHub answered 403');
+      expect(down.requests[0].url).toContain('/repos/Robertg761/HA-Desktop-Widget/releases');
+      expect(JSON.parse(fs.readFileSync(target, 'utf8')).downloads).toBe(15);
+    } finally {
+      log.mockRestore();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   test('writes the count with the day it was taken', () => {
