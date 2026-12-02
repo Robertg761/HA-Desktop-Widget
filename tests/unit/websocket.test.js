@@ -762,18 +762,18 @@ describe('WebSocket Manager', () => {
       jest.useFakeTimers();
       try {
         const quick = wsManager.request({ type: 'get_services' });
-        const patient = wsManager.request({ type: 'get_states' }, { timeoutMs: 90000 });
+        const snapshot = wsManager.request({ type: 'get_states' }, { timeoutMs: 90000 });
         const settled = jest.fn();
-        patient.then(settled, settled);
+        snapshot.then(settled, settled);
 
         jest.advanceTimersByTime(15000);
         await expect(quick).rejects.toMatchObject({ code: 'timeout' });
         await Promise.resolve();
         expect(settled).not.toHaveBeenCalled();
-        expect(wsManager.pendingWs.has(patient.id)).toBe(true);
+        expect(wsManager.pendingWs.has(snapshot.id)).toBe(true);
 
         jest.advanceTimersByTime(75000);
-        await expect(patient).rejects.toMatchObject({ code: 'timeout' });
+        await expect(snapshot).rejects.toMatchObject({ code: 'timeout' });
       } finally {
         jest.useRealTimers();
       }
