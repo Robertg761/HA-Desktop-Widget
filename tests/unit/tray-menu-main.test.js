@@ -7,6 +7,7 @@ const path = require('path');
 const vm = require('vm');
 const { createMainConfigStore } = require('../helpers/main-config-store');
 const { getWindowDisplayState, formatWindowDisplayLabel } = require('../../src/window-display.cjs');
+const { createTrayQuickActions } = require('../../src/tray-quick-actions.cjs');
 
 const mainSource = fs.readFileSync(path.resolve(__dirname, '../../main.js'), 'utf8');
 
@@ -21,7 +22,15 @@ function sliceMain(startMarker, endMarker) {
 function loadTrayMenu({ isPackaged = true, isDev = false, alwaysOnTop = true } = {}) {
   const config = { alwaysOnTop };
   const store = createMainConfigStore(config);
+  const applyPinsHidden = jest.fn();
+  const applyHotkeysPaused = jest.fn();
   const context = {
+    applyPinsHidden,
+    applyHotkeysPaused,
+    trayQuickActions: createTrayQuickActions({ applyPinsHidden, applyHotkeysPaused }),
+    hasConfiguredDesktopPins: jest.fn(() => true),
+    hasConfiguredGlobalHotkeys: jest.fn(() => true),
+    restartApplication: jest.fn(async () => {}),
     app: { isPackaged },
     IS_DEV_MODE: isDev,
     config,
@@ -151,6 +160,58 @@ describe('the tray menu', () => {
     item.click();
     expect(context.showMainWindowFromTray).toHaveBeenCalled();
     expect(context.mainWindow.webContents.send).toHaveBeenCalledWith('open-support-development');
+  });
+
+  describe('quick actions', () => {
+    it('sits between the window items and Settings, with Restart Widget just above Quit', () => {
+      const menu = loadTrayMenu().buildTrayContextMenu();
+      const names = labels(menu);
+      const hide = names.indexOf('Hide Desktop Pins');
+      expect(names.slice(hide - 1, hide + 3)).toEqual([
+        '---',
+        'Hide Desktop Pins',
+        'Pause Hotkeys',
+        '---',
+      ]);
+      expect(names.slice(-2)).toEqual(['Restart Widget', 'Quit']);
+    });
+
+    it('hides the pins and pauses the hotkeys until unticked', () => {
+      const context = loadTrayMenu();
+      const menu = context.buildTrayContextMenu();
+      menu.find((item) => item.label === 'Hide Desktop Pins').click({ checked: true });
+      menu.find((item) => item.label === 'Pause Hotkeys').click({ checked: true });
+      expect(context.applyPinsHidden).toHaveBeenCalledWith(true);
+      expect(context.applyHotkeysPaused).toHaveBeenCalledWith(true);
+
+      const next = context.buildTrayContextMenu();
+      expect(next.find((item) => item.label === 'Hide Desktop Pins').checked).toBe(true);
+      expect(next.find((item) => item.label === 'Pause Hotkeys').checked).toBe(true);
+    });
+
+    it('greys out the switches when there are no pins or hotkeys', () => {
+      const context = loadTrayMenu();
+      context.hasConfiguredDesktopPins.mockReturnValue(false);
+      context.hasConfiguredGlobalHotkeys.mockReturnValue(false);
+      const menu = context.buildTrayContextMenu();
+      expect(menu.find((item) => item.label === 'Hide Desktop Pins').enabled).toBe(false);
+      expect(menu.find((item) => item.label === 'Pause Hotkeys').enabled).toBe(false);
+    });
+
+    it('restarts the widget, and a failed restart is only logged', async () => {
+      const context = loadTrayMenu();
+      context.restartApplication.mockRejectedValueOnce(new Error('spawn failed'));
+      context
+        .buildTrayContextMenu()
+        .find((item) => item.label === 'Restart Widget')
+        .click();
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(context.restartApplication).toHaveBeenCalledTimes(1);
+      expect(context.log.warn).toHaveBeenCalledWith(
+        'Failed to restart from the tray:',
+        'spawn failed'
+      );
+    });
   });
 
   describe('Always on Top', () => {

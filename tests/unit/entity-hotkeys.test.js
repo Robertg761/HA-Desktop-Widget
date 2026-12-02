@@ -252,6 +252,7 @@ describe('a hotkey an earlier version saved on an entity it cannot act on', () =
       portalShortcutsActive: false,
       hotkeyRecording: false,
       hasLegacyGlobalShortcutFallback: true,
+      trayQuickActions: { areHotkeysPaused: () => false },
       registeredEntityHotkeyAccelerators: new Set(),
       globalShortcut: { register: jest.fn(() => true), unregister: jest.fn() },
       mainWindow: { isDestroyed: () => false, webContents: { send: jest.fn() } },
@@ -339,6 +340,7 @@ describe('global hotkeys while a hotkey is being recorded', () => {
       mainT: (text) => text,
       portalShortcutsActive: portal,
       hotkeyRecording: false,
+      trayQuickActions: { areHotkeysPaused: () => false },
       hasLegacyGlobalShortcutFallback: true,
       usesLinuxPopupHotkeyBackend: linuxPopup,
       linuxPopupHotkeyController: {
@@ -425,6 +427,15 @@ describe('global hotkeys while a hotkey is being recorded', () => {
     expect(context.linuxPopupHotkeyController.unregister).toHaveBeenCalledTimes(1);
     setHotkeyRecording(false);
     expect(context.linuxPopupHotkeyController.register).toHaveBeenCalledWith('Ctrl+Shift+Space');
+  });
+
+  it('leaves the Linux popup hotkey free after a recording while hotkeys are paused from the tray', () => {
+    const { setHotkeyRecording, context } = mainWith({ linuxPopup: true });
+    context.trayQuickActions.areHotkeysPaused = () => true;
+    setHotkeyRecording(true);
+    setHotkeyRecording(false);
+    expect(context.linuxPopupHotkeyController.register).not.toHaveBeenCalled();
+    expect(context.globalShortcut.register).not.toHaveBeenCalled();
   });
 
   it('ignores desktop portal activations while recording, and acts on them afterwards', () => {

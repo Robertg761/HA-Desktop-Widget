@@ -1842,5 +1842,8 @@
   "All other devices were signed out.": "Alle anderen Geräte wurden abgemeldet.",
   "Drag to move": "Zum Verschieben ziehen",
   "Move to Page": "Auf Seite verschieben",
-  "Moved to {{page}}": "Nach {{page}} verschoben"
+  "Moved to {{page}}": "Nach {{page}} verschoben",
+  "Hide Desktop Pins": "Desktop-Pins ausblenden",
+  "Pause Hotkeys": "Tastenkürzel pausieren",
+  "Restart Widget": "Widget neu starten"
 }

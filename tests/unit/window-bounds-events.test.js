@@ -264,6 +264,7 @@ describe('desktop pin bounds on Linux', () => {
     const windows = [];
     const context = {
       ...baseContext(platform),
+      trayQuickActions: { arePinsHidden: () => false },
       config: {
         ui: { scale },
         desktopPins: { 'light.office': { x: 200, y: 120, width: 168, height: 148 } },

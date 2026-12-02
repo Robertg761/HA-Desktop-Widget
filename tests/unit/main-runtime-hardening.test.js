@@ -457,7 +457,7 @@ describe('main-process wiring safeguards', () => {
     const syncStart = mainSource.indexOf('function syncDesktopPinWindowsWithConfig(');
     const syncEnd = mainSource.indexOf('function applyMainWindowSettingSideEffects(', syncStart);
     const syncSource = mainSource.slice(syncStart, syncEnd);
-    expect(syncSource).toContain('if (desiredPins.length === 0)');
+    expect(syncSource).toContain('if (configuredPins.length === 0)');
     expect(syncSource).toContain('latestEntityStates.clear()');
     expect(syncSource).toContain('hasPublishedHaSnapshot = false');
 
