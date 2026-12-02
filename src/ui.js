@@ -132,6 +132,7 @@ import {
 } from './tab-navigation.js';
 import { duplicateQuickAccessView } from './page-duplication.js';
 import { releasePageUrl } from './update-thanks.js';
+import { createPressConfirmation } from './press-confirmation.js';
 import { getRendererHost } from '@hadw/renderer/host.js';
 import {
   COMPARISON_GRAPH_SPAN_OPTIONS,
@@ -8625,37 +8626,18 @@ function getDesktopPinToggleActionAriaLabel(entity) {
 // A pinned lock sits on the desktop, easy to hit by accident, and a pin window is too small for the
 // confirmation dialog a tile asks. Unlocking from one takes two presses: the first turns its button
 // into "Confirm" for a few seconds, and the second within them unlocks.
-const PIN_UNLOCK_CONFIRM_MS = 4000;
-const pinUnlockConfirmations = new WeakMap();
-
-function cancelPinUnlockConfirmation(button) {
-  const pending = pinUnlockConfirmations.get(button);
-  if (!pending) return;
-  clearTimeout(pending.timer);
-  pinUnlockConfirmations.delete(button);
-  delete button.dataset.confirming;
-  setDesktopPinButtonLabel(button, pending.label);
-  if (pending.ariaLabel) button.setAttribute('aria-label', pending.ariaLabel);
-}
-
-// Whether this press may unlock: only the second one, inside the window the first opened.
-function confirmPinUnlock(button) {
-  if (pinUnlockConfirmations.has(button)) {
-    cancelPinUnlockConfirmation(button);
-    return true;
-  }
-  const label = button.querySelector('.desktop-pin-panel-button-label')?.textContent ?? '';
-  const ariaLabel = button.getAttribute('aria-label') || '';
-  button.dataset.confirming = 'true';
-  setDesktopPinButtonLabel(button, t('Confirm'));
-  if (ariaLabel) button.setAttribute('aria-label', `${t('Confirm')}: ${ariaLabel}`);
-  pinUnlockConfirmations.set(button, {
-    label,
-    ariaLabel,
-    timer: setTimeout(() => cancelPinUnlockConfirmation(button), PIN_UNLOCK_CONFIRM_MS),
-  });
-  return false;
-}
+const pinUnlockConfirmation = createPressConfirmation({
+  ask(button) {
+    const label = button.querySelector('.desktop-pin-panel-button-label')?.textContent ?? '';
+    const ariaLabel = button.getAttribute('aria-label') || '';
+    setDesktopPinButtonLabel(button, t('Confirm'));
+    if (ariaLabel) button.setAttribute('aria-label', `${t('Confirm')}: ${ariaLabel}`);
+    return () => {
+      setDesktopPinButtonLabel(button, label);
+      if (ariaLabel) button.setAttribute('aria-label', ariaLabel);
+    };
+  },
+});
 
 function createDesktopPinToggleEntityControlElement(entity) {
   const domain = getEntityDomain(entity.entity_id);
@@ -8703,7 +8685,7 @@ function createDesktopPinToggleEntityControlElement(entity) {
   if (isSwitch) setDesktopPinPowerButtonState(action, isOn);
   bindDesktopPinButton(action, () => {
     const live = state.STATES?.[entity.entity_id] || entity;
-    if (isLock && live.state === 'locked' && !confirmPinUnlock(action)) return;
+    if (isLock && live.state === 'locked' && !pinUnlockConfirmation.confirm(action)) return;
     toggleEntity(live);
   });
 
@@ -8741,9 +8723,9 @@ function updateExistingDesktopPinToggleEntityControl(root, entity) {
     setDesktopPinPowerButtonState(action, isOn);
   } else if (action) {
     // Something changed the lock while its button asked to be confirmed: the question is stale.
-    if (!(isLock && isOn)) cancelPinUnlockConfirmation(action);
+    if (!(isLock && isOn)) pinUnlockConfirmation.cancel(action);
     // A button that is asking keeps asking until it is answered or times out.
-    if (!pinUnlockConfirmations.has(action)) {
+    if (!pinUnlockConfirmation.isAsking(action)) {
       setDesktopPinButtonLabel(action, getDesktopPinToggleVerb(entity));
       const ariaLabel = getDesktopPinToggleActionAriaLabel(entity);
       if (ariaLabel) action.setAttribute('aria-label', ariaLabel);

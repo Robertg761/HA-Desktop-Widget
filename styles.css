@@ -1328,7 +1328,7 @@ body.theme-light:not(.high-contrast) .alert-popup-action[data-tile-color] {
   background: var(--success);
 }
 
-.alert-popup-action[data-state='confirm'] {
+.alert-popup-action[data-confirming='true'] {
   color: var(--text-primary) !important;
   background: color-mix(in srgb, var(--warning) 45%, transparent);
 }

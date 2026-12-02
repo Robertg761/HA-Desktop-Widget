@@ -18,7 +18,7 @@ const doorbell = {
       domain: 'lock',
       service: 'unlock',
       label: 'Unlock',
-      confirm: 'Confirm unlock?',
+      confirm: true,
       name: 'Front Door',
     },
   ],
@@ -145,13 +145,16 @@ describe('a pop-up alert card', () => {
     const label = () => button.querySelector('.alert-popup-action-label').textContent;
     button.click();
     expect(send).not.toHaveBeenCalled();
-    expect(button.dataset.state).toBe('confirm');
+    expect(button.dataset.confirming).toBe('true');
     expect(label()).toBe('Confirm unlock?');
+    // A screen reader hears the question too.
+    expect(button.getAttribute('aria-label')).toBe('Confirm: Unlock: Front Door');
 
     // Left alone, it goes back to asking for a first press.
     jest.advanceTimersByTime(4000);
-    expect(button.dataset.state).toBe('');
+    expect(button.dataset.confirming).toBeUndefined();
     expect(label()).toBe('Unlock');
+    expect(button.getAttribute('aria-label')).toBe('Unlock: Front Door');
     button.click();
     expect(send).not.toHaveBeenCalled();
 

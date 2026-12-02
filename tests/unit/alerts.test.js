@@ -1089,8 +1089,6 @@ describe('alerts module', () => {
             entityId: 'lock.front_door',
             action: 'unlock',
             label: 'Unlock',
-            // Translated here; the card asks it before it unlocks.
-            confirm: 'Confirm unlock?',
             name: 'Front Door',
             color: '',
           },

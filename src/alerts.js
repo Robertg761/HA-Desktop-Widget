@@ -93,7 +93,6 @@ function getAlertPopupButtons(popup) {
         label: action.context
           ? translateInContext(action.context, t(action.label))
           : t(action.label),
-        ...(action.confirm ? { confirm: t(action.confirm) } : {}),
         name: getEntityDisplayName(entity),
         color: getTileColor(actionEntityId),
       };

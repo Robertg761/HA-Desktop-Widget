@@ -120,10 +120,8 @@ function getAlertPopupAction(entity) {
 
   if (domain === 'lock') {
     if (attributes.code_format) return null;
-    // The card appears unasked over whatever the user is clicking, so a stray click must not open
-    // the front door: Unlock asks first, as a click on the lock's tile does.
     return state === 'locked' || state === 'locking'
-      ? { ...action('unlock', 'Unlock'), confirm: 'Confirm unlock?' }
+      ? action('unlock', 'Unlock')
       : action('lock', 'Lock');
   }
   if (ON_OFF_DOMAINS.has(domain)) {
@@ -373,10 +371,10 @@ function sanitizeAlertPopupRequest(request) {
       action: action.action,
       label: cleanText(action.label, ALERT_POPUP_LABEL_LIMIT) || action.action,
       name: cleanText(action.name, ALERT_POPUP_TITLE_LIMIT),
-      // Asked by the main process, not the request: an unlock always asks first.
-      ...(action.action === 'unlock'
-        ? { confirm: cleanText(action.confirm, ALERT_POPUP_LABEL_LIMIT) || 'Confirm unlock?' }
-        : {}),
+      // The card's own rule, kept here where main checks every request: a card appears unasked
+      // over whatever the user is clicking, so any Unlock on it asks first (a tile asks only for
+      // a locked lock; see describeEntity's confirm). The card says the question itself.
+      ...(action.action === 'unlock' ? { confirm: true } : {}),
       // The button takes its entity's tile colour, as its tile does.
       ...(cleanColor(action.color) ? { color: cleanColor(action.color) } : {}),
     }));

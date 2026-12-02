@@ -17,6 +17,7 @@ import { createLineIcon, renderEntityIcon } from './entity-icons.js';
 import { getRendererHost } from '@hadw/renderer/host.js';
 import { prefersReducedMotion } from './motion.js';
 import { getTileColorStyle } from './color-math.js';
+import { createPressConfirmation } from './press-confirmation.js';
 
 // How often a camera that has no live stream gets a new snapshot instead.
 const SNAPSHOT_REFRESH_MS = 3000;
@@ -24,8 +25,6 @@ const SNAPSHOT_REFRESH_MS = 3000;
 const LEAVE_MS = 320;
 // A button that worked says so this long before it can be pressed again.
 const DONE_MS = 2500;
-// How long a button that asks first (Unlock) waits for the second press.
-const CONFIRM_MS = 4000;
 
 function element(tagName, className, attributes = {}) {
   const node = document.createElement(tagName);
@@ -293,22 +292,27 @@ function mountAlertPopup(container, popup, { send } = {}) {
   // Focus moving from one button to the next passes through the body for a moment.
   view.root.addEventListener('focusout', () => setTimeout(resumeCountdown, 0));
 
+  // The card appears unasked over whatever the user is clicking, so an Unlock on it asks first,
+  // the way a desktop pin's does.
+  const unlockConfirmation = createPressConfirmation({
+    ask(button) {
+      const label = button.querySelector('.alert-popup-action-label');
+      const text = label.textContent;
+      const ariaLabel = button.getAttribute('aria-label') || '';
+      label.textContent = t('Confirm unlock?');
+      if (ariaLabel) button.setAttribute('aria-label', `${t('Confirm')}: ${ariaLabel}`);
+      return () => {
+        label.textContent = text;
+        if (ariaLabel) button.setAttribute('aria-label', ariaLabel);
+      };
+    },
+  });
+
   const runAction = async (button, index, action) => {
     if (button.disabled) return;
     const label = button.querySelector('.alert-popup-action-label');
     // The first press asks; only a second one while it asks runs the action.
-    if (action.confirm && button.dataset.state !== 'confirm') {
-      button.dataset.state = 'confirm';
-      label.textContent = action.confirm;
-      clearTimeout(button.confirmTimer);
-      button.confirmTimer = setTimeout(() => {
-        if (!button.isConnected || button.dataset.state !== 'confirm') return;
-        button.dataset.state = '';
-        label.textContent = action.label;
-      }, CONFIRM_MS);
-      return;
-    }
-    clearTimeout(button.confirmTimer);
+    if (action.confirm && !unlockConfirmation.confirm(button)) return;
     button.disabled = true;
     button.dataset.state = 'busy';
     let result;
