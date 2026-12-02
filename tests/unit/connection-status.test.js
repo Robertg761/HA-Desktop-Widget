@@ -20,13 +20,16 @@ const {
   renderConnectionStatus,
 } = require('../../src/connection-status.js');
 
-// Every failure code src/ha-oauth.cjs can hand to the renderer.
+// Every failure code src/ha-oauth.cjs can hand to the renderer, with the Address check's, which
+// src/address-check.cjs declares for it.
 const OAUTH_CODES = [
   ...new Set(
-    fs
-      .readFileSync(path.resolve(__dirname, '../../src/ha-oauth.cjs'), 'utf8')
-      .match(/'OAUTH_[A-Z_]+'/g)
-      .map((code) => code.slice(1, -1))
+    ['../../src/ha-oauth.cjs', '../../src/address-check.cjs'].flatMap((file) =>
+      fs
+        .readFileSync(path.resolve(__dirname, file), 'utf8')
+        .match(/'OAUTH_[A-Z_]+'/g)
+        .map((code) => code.slice(1, -1))
+    )
   ),
 ];
 

@@ -9642,11 +9642,11 @@ describe('Settings + Config Integration', () => {
         [{ success: false, code: 'unreachable', status: 502 }, 'HTTP 502: check the URL and port.'],
         [
           { success: false, code: 'unreachable', error: 'net::ERR_CERT_AUTHORITY_INVALID' },
-          'The certificate is not trusted.',
+          "Home Assistant uses a certificate this computer doesn't trust. Use its http:// address on your network, or install the certificate.",
         ],
         [
           { success: false, code: 'unreachable', error: 'net::ERR_CERT_COMMON_NAME_INVALID' },
-          'The certificate is not trusted.',
+          "Home Assistant uses a certificate this computer doesn't trust. Use its http:// address on your network, or install the certificate.",
         ],
         [
           { success: false, code: 'unreachable', error: 'net::ERR_SSL_PROTOCOL_ERROR' },

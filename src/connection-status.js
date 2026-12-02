@@ -121,6 +121,32 @@ function describeHomeAssistantOAuthError(code) {
       return t('Could not start the local listener that receives the authorization. Try again.');
     case 'OAUTH_SERVER_UNREACHABLE':
       return t('Could not reach Home Assistant at that URL.');
+    // The Address check's other outcomes (src/address-check.cjs). Settings' connection test says
+    // the same for the same problem.
+    case 'OAUTH_SERVER_NOT_HOME_ASSISTANT':
+      return t(
+        "Something answers at that address, but it isn't Home Assistant. Check the address and port (usually 8123)."
+      );
+    case 'OAUTH_SERVER_CERTIFICATE_UNTRUSTED':
+      return t(
+        "Home Assistant uses a certificate this computer doesn't trust. Use its http:// address on your network, or install the certificate."
+      );
+    case 'OAUTH_SERVER_NEEDS_HTTPS':
+      return t(
+        'Home Assistant at that address uses https. Change http:// to https:// and try again.'
+      );
+    case 'OAUTH_SERVER_NEEDS_HTTP':
+      return t(
+        'Home Assistant at that address uses http. Change https:// to http:// and try again.'
+      );
+    case 'OAUTH_SERVER_TLS_FAILED':
+      return t(
+        'The secure connection failed. Check whether the URL should start with http:// or https://, and the port.'
+      );
+    case 'OAUTH_TOKEN_NOT_HOME_ASSISTANT':
+      return t(
+        'Something in front of Home Assistant, such as a proxy, access gateway or redirect, answered instead of it. Use an address that reaches Home Assistant directly.'
+      );
     case 'OAUTH_TOKEN_NETWORK':
       return t('Lost the connection to Home Assistant while finishing authorization. Try again.');
     case 'OAUTH_TOKEN_TIMEOUT':

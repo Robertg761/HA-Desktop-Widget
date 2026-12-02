@@ -112,6 +112,11 @@ the deep-module vocabulary: a **deep** module hides a lot of behaviour behind a 
   it has a dashboard (welcome, Home Assistant address, browser authorization, first page). The
   renderer calls `sync()` whenever the config may have changed, with its own reasons to stay
   hidden; the wizard decides whether to show and on which step.
+- **Address check** (`src/address-check.cjs`, run by `src/ha-oauth.cjs`): what the app learns about a
+  Home Assistant address before the browser opens to sign in. It asks `/auth/providers`, which
+  Home Assistant answers with JSON, follows redirects to the address sign-in will use, and tells
+  apart unreachable, not Home Assistant, an untrusted certificate, and http/https typed the wrong
+  way round. The First-run wizard and Settings word each outcome the same way.
 - **Dialogs** (`src/dialogs.js`): opening and closing dialogs, focus trapping and toasts.
 - **Colour maths** (`src/color-math.js`): pure colour and contrast helpers; never mocked in tests.
 
