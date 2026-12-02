@@ -1,16 +1,49 @@
-function inQuietHours(quietHours, date = new Date()) {
-  const parse = (value) => {
-    if (!/^\d{2}:\d{2}$/.test(value || '')) return NaN;
-    const hours = Number(value.slice(0, 2));
-    const minutes = Number(value.slice(3));
-    return hours < 24 && minutes < 60 ? hours * 60 + minutes : NaN;
-  };
-  const start = parse(quietHours?.start);
-  const end = parse(quietHours?.end);
+// A quiet hours time ("22:00") as minutes after midnight, or NaN when it is not one.
+function parseQuietTime(value) {
+  if (!/^\d{2}:\d{2}$/.test(value || '')) return NaN;
+  const hours = Number(value.slice(0, 2));
+  const minutes = Number(value.slice(3));
+  return hours < 24 && minutes < 60 ? hours * 60 + minutes : NaN;
+}
+
+// The start and end of quiet hours in minutes, or null when they are off or cannot be used.
+function getQuietWindow(quietHours) {
+  const start = parseQuietTime(quietHours?.start);
+  const end = parseQuietTime(quietHours?.end);
   if (!quietHours?.enabled || !Number.isFinite(start) || !Number.isFinite(end) || start === end)
-    return false;
+    return null;
+  return { start, end };
+}
+
+function inQuietHours(quietHours, date = new Date()) {
+  const hours = getQuietWindow(quietHours);
+  if (!hours) return false;
+  const { start, end } = hours;
   const minute = date.getHours() * 60 + date.getMinutes();
   return start < end ? minute >= start && minute < end : minute >= start || minute < end;
+}
+
+// The first time after `after` (epoch ms) that the local clock reads `minutes` after midnight.
+function nextLocalTime(minutes, after) {
+  const date = new Date(after);
+  date.setHours(Math.floor(minutes / 60), minutes % 60, 0, 0);
+  if (date.getTime() <= after) {
+    date.setDate(date.getDate() + 1);
+    date.setHours(Math.floor(minutes / 60), minutes % 60, 0, 0);
+  }
+  return date.getTime();
+}
+
+/**
+ * The quiet hours an alert held at `at` (epoch ms) fell in: when they end, and when the next ones
+ * start. Null when the rule has no quiet hours (they were turned off, or the rule is gone since).
+ * @returns {{ end: number, nextStart: number } | null}
+ */
+function getQuietHoursAfter(quietHours, at) {
+  const hours = getQuietWindow(quietHours);
+  if (!hours || !Number.isFinite(at)) return null;
+  const end = nextLocalTime(hours.end, at);
+  return { end, nextStart: nextLocalTime(hours.start, end) };
 }
 
 /**
@@ -167,7 +200,25 @@ function matchesAlert(rule, value) {
   return matchesTargetState(rule, value);
 }
 
-function createAlertEvaluator({ getConfig, notify, now = () => Date.now() }) {
+/**
+ * Whether a held alert is still true now: `entity` is still in the state a State Change rule saw it
+ * change to, or still meets a Specific State or threshold rule. `held` is its recent alerts entry,
+ * whose `state` is the raw state it was held for. A rule that is gone is judged by that state.
+ */
+function isHeldAlertStillTrue(rule, held, entity) {
+  if (!entity || typeof held?.state !== 'string') return false;
+  if (rule && !rule.onStateChange) return matchesAlert(rule, entity.state);
+  return entity.state === held.state;
+}
+
+/**
+ * Watches entities against the alert rules. `notify` tells about an alert; `hold`, when given, is
+ * handed an alert that went off during its rule's quiet hours instead, with the same arguments, so
+ * it can be listed and summarized when they end (the quiet hours summary). Holding follows the
+ * rule's cooldown and the outage limit as telling does, counted apart from it, so a night of
+ * holding never delays the first alert after quiet hours.
+ */
+function createAlertEvaluator({ getConfig, notify, hold, now = () => Date.now() }) {
   const records = new Map();
   let enabled;
   const makeRecord = (id, entity) => {
@@ -224,6 +275,8 @@ function createAlertEvaluator({ getConfig, notify, now = () => Date.now() }) {
           // rule: saving it again must not open the fifteen-minute limit to a flapping device.
           fresh.lastNotified = record.lastNotified;
           fresh.lastOutageNotified = record.lastOutageNotified;
+          fresh.lastHeld = record.lastHeld;
+          fresh.lastOutageHeld = record.lastOutageHeld;
           if (fresh.lastReal === undefined) fresh.lastReal = record.lastReal;
           // An outage still waiting to be told about starts its wait over, as after a reconnect:
           // the entity is offline and no state change will bring it up again.
@@ -290,7 +343,8 @@ function createAlertEvaluator({ getConfig, notify, now = () => Date.now() }) {
       if (hasReading(value)) record.lastReal = value;
     });
   };
-  // Tells about `rule` once its waiting period is over, unless quiet hours or a cooldown say no.
+  // Tells about `rule` once its waiting period is over, unless a cooldown says no; in quiet hours
+  // the alert is held instead.
   // `outage` is news of an entity gone offline, which has a waiting period and a limit of its own.
   const arm = (id, record, rule, previous, outage = false) => {
     // This wait, or this news, replaces any wait that was cut short.
@@ -301,17 +355,21 @@ function createAlertEvaluator({ getConfig, notify, now = () => Date.now() }) {
       const current = getConfig();
       if (!current?.enabled || signature !== JSON.stringify(current.alerts?.[id])) return;
       const cooldown = Math.max(0, Number(rule.cooldownSeconds) || 0) * 1000;
+      // Held alerts keep their own times, so the limits hold within the night and within the day.
+      const quiet = inQuietHours(rule.quietHours, new Date(now()));
+      const last = quiet ? 'lastHeld' : 'lastNotified';
+      const lastOutage = quiet ? 'lastOutageHeld' : 'lastOutageNotified';
       if (
-        inQuietHours(rule.quietHours, new Date(now())) ||
-        (record.lastNotified !== undefined && now() - record.lastNotified < cooldown) ||
+        (quiet && typeof hold !== 'function') ||
+        (record[last] !== undefined && now() - record[last] < cooldown) ||
         (outage &&
-          record.lastOutageNotified !== undefined &&
-          now() - record.lastOutageNotified < UNAVAILABLE_NOTIFY_INTERVAL_MS)
+          record[lastOutage] !== undefined &&
+          now() - record[lastOutage] < UNAVAILABLE_NOTIFY_INTERVAL_MS)
       )
         return;
-      record.lastNotified = now();
-      if (outage) record.lastOutageNotified = record.lastNotified;
-      notify(id, previous, record.previous, rule);
+      record[last] = now();
+      if (outage) record[lastOutage] = record[last];
+      (quiet ? hold : notify)(id, previous, record.previous, rule);
     };
     let delay = Math.min(86400, Math.max(0, Number(rule.durationSeconds) || 0)) * 1000;
     if (outage) delay = Math.max(delay, UNAVAILABLE_GRACE_MS);
@@ -369,7 +427,9 @@ function createAlertEvaluator({ getConfig, notify, now = () => Date.now() }) {
 export {
   UNAVAILABLE_GRACE_MS,
   UNAVAILABLE_NOTIFY_INTERVAL_MS,
+  getQuietHoursAfter,
   inQuietHours,
+  isHeldAlertStillTrue,
   matchesAlert,
   normalizeAlertState,
   getAlertStateSuggestions,

@@ -281,6 +281,30 @@ describe('profile-sync-core', () => {
       expect(plan.discardsRemote).toEqual([]);
     });
 
+    test('holds back a section this device keeps in a shape other devices cannot read', () => {
+      const plan = planSectionSync({
+        sectionKeys: keys,
+        localSections: { ...base, visualPersonalization: { opacity: 'faded' } },
+        remoteSections: remoteOf(base),
+        baseline: hashesFor(base),
+      });
+      expect(plan.push).toEqual([]);
+      expect(plan.heldBack).toEqual(['visualPersonalization']);
+      expect(plan.unchanged).toEqual(expect.arrayContaining(['visualPersonalization']));
+      expect(plan.discardsRemote).toEqual([]);
+    });
+
+    test('holds back a damaged section the file has no copy of yet', () => {
+      const plan = planSectionSync({
+        sectionKeys: keys,
+        localSections: { ...base, quickAccessLayout: { favoriteEntities: 'light.a' } },
+        remoteSections: remoteOf({ visualPersonalization: base.visualPersonalization }),
+        baseline: {},
+      });
+      expect(plan.heldBack).toEqual(['quickAccessLayout']);
+      expect(plan.push).not.toContain('quickAccessLayout');
+    });
+
     test('ignores clocks when only one side changed', () => {
       // This device's clock runs ahead, but it has not edited anything.
       const plan = planSectionSync({

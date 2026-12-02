@@ -2877,6 +2877,8 @@ function createProfileSyncEngine({
         forceSections: options.forceSections || null,
         now: runStartedMs,
       });
+      // The planner held back what this computer holds in a shape other computers cannot read.
+      const heldBack = [...plan.heldBack];
       const nextBaseline = {};
       // The edit time of each agreed version, which tells a stale copy of the file from an edit.
       const nextBaselineUpdatedAt = {};
@@ -2913,10 +2915,13 @@ function createProfileSyncEngine({
           const appliedHash = profileSyncCore.computeSectionHash(key, currentLocalSections[key]);
           if (appliedHash === plan.remoteHashes[key]) {
             agreeOnRemote(key, appliedHash);
-          } else {
+          } else if (profileSyncCore.hasValidSectionFields(key, currentLocalSections[key])) {
             // The file lacked fields this version keeps (an older writer), so the
             // applied section still differs; write it back so both sides agree.
             pushKeys.push(key);
+          } else {
+            // Fields the pull did not replace are still in a shape others cannot read.
+            heldBack.push(key);
           }
         });
       }
@@ -2947,6 +2952,7 @@ function createProfileSyncEngine({
           replacedLocal: plan.discardsLocal,
           replacedRemote: [],
           staleRemote: [],
+          heldBack,
         };
         updateProfileSyncStatus(
           'error',
@@ -3077,7 +3083,15 @@ function createProfileSyncEngine({
         // A stale copy was not an edit on another computer, so it is reported on its own.
         replacedRemote: plan.discardsRemote.filter((key) => !plan.staleRemote.includes(key)),
         staleRemote: plan.staleRemote,
+        // Not synced, and said so in Settings: see planSectionSync's heldBack.
+        heldBack,
       };
+      if (heldBack.length > 0) {
+        log.warn(
+          'Not syncing settings this computer holds in a shape other computers cannot read:',
+          heldBack.join(', ')
+        );
+      }
       updateProfileSyncStatus('success', '');
       setupProfileSyncInterval();
       profileSyncRuntime.inFlight = false;
@@ -3515,6 +3529,39 @@ function createProfileSyncEngine({
       return { success: true, ...(await getCloudSyncClient().openBilling()) };
     } catch (error) {
       return cloudSyncFailure(error);
+    }
+  }
+
+  async function listCloudSyncDevices() {
+    try {
+      return { success: true, devices: await getCloudSyncClient().listDevices() };
+    } catch (error) {
+      // A refused session has just been forgotten; Settings shows the signed-out state.
+      if (error?.code === 'CLOUD_SYNC_SIGNED_OUT') emitProfileSyncStatus();
+      return { ...cloudSyncFailure(error), devices: [] };
+    }
+  }
+
+  async function signOutCloudSyncDevice(deviceId) {
+    try {
+      const result = await getCloudSyncClient().signOutDevice(deviceId);
+      if (!getCloudSyncClient().getStoredAccount()) stopHostedProfileSyncAfterSignOut();
+      return { success: true, ...result, status: buildProfileSyncStatus() };
+    } catch (error) {
+      return cloudSyncFailure(error);
+    } finally {
+      emitProfileSyncStatus();
+    }
+  }
+
+  async function signOutOtherCloudSyncDevices() {
+    try {
+      const result = await getCloudSyncClient().signOutOtherDevices();
+      return { success: true, ...result, status: buildProfileSyncStatus() };
+    } catch (error) {
+      return cloudSyncFailure(error);
+    } finally {
+      emitProfileSyncStatus();
     }
   }
 
@@ -4556,6 +4603,9 @@ function createProfileSyncEngine({
     cloudSignOut: signOutOfCloudSync,
     cloudOpenBilling: openCloudSyncBilling,
     cloudDeleteAccount: deleteCloudSyncAccount,
+    cloudDevices: listCloudSyncDevices,
+    cloudSignOutDevice: signOutCloudSyncDevice,
+    cloudSignOutOtherDevices: signOutOtherCloudSyncDevices,
   };
 }
 

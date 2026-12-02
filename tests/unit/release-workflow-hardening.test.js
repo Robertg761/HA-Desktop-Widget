@@ -32,16 +32,68 @@ describe('release workflow hardening', () => {
     expect(release).toContain(
       'ref: refs/tags/${{ github.event.inputs.release_tag || github.ref_name }}'
     );
-    expect(release).toContain('release_sha: ${{ steps.release_meta.outputs.release_sha }}');
+    expect(release).toContain(
+      'release_sha: ${{ steps.release_meta.outputs.release_sha || steps.rehearsal_meta.outputs.release_sha }}'
+    );
     expect(release).toContain('$expectedWorkflowRef = "refs/tags/$releaseTag"');
     expect(release).toContain('$env:WORKFLOW_REF -ne $expectedWorkflowRef');
-    // Every build and the publish job; sync-version writes to main instead (see below).
+    // Every build, assembling the files and the publish job; sync-version writes to main instead
+    // (see below).
     expect(release.match(/ref: \$\{\{ needs\.validate\.outputs\.release_sha \}\}/g)).toHaveLength(
-      4
+      5
     );
     expect(release).toContain('git merge-base --is-ancestor "$tag_sha" "$main_head"');
     expect(release).toContain('"refs/tags/$RELEASE_TAG^{commit}"');
     expect(release).toContain('RELEASE_SHA: ${{ needs.validate.outputs.release_sha }}');
+  });
+
+  test('launches every downloadable file and checks the release file set before signing', () => {
+    // scripts/smoke-launch-release.cjs in each build job, before its files are uploaded.
+    for (const job of ['build', 'build-mac', 'build-linux']) {
+      const body = release.split(`\n  ${job}:\n`)[1].split(/\n {2}[a-z-]+:\n/)[0];
+      expect(body).toMatch(
+        /node scripts\/smoke-launch-release\.cjs dist "\$(env:)?RELEASE_VERSION"/
+      );
+      expect(body.indexOf('smoke-launch-release')).toBeLessThan(body.indexOf('upload-artifact'));
+    }
+    expect(release).toContain('sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0');
+
+    const check = 'node scripts/check-release-files.cjs release-files "$RELEASE_VERSION"';
+    const assemble = release.split('\n  assemble-release:\n')[1].split('\n  publish-release:\n')[0];
+    const publish = release.split('\n  publish-release:\n')[1].split('\n  sync-version:\n')[0];
+    expect(assemble).toContain(check);
+    expect(assemble).not.toContain('secrets.');
+    expect(assemble).not.toContain('environment:');
+    expect(publish.indexOf(check)).toBeGreaterThan(0);
+    expect(publish.indexOf(check)).toBeLessThan(publish.indexOf('sign-release-checksums.cjs'));
+  });
+
+  test('rehearses a release on packaging pull requests without signing or publishing', () => {
+    expect(release).toMatch(/\n {2}pull_request:\n {4}paths:\n/);
+    for (const path of [
+      '.github/workflows/release.yml',
+      'electron-builder.yml',
+      'package.json',
+      'scripts/smoke-launch-release.cjs',
+      'scripts/check-release-files.cjs',
+    ]) {
+      expect(release).toContain(`      - ${path}\n`);
+    }
+    expect(release).toContain(
+      "REHEARSAL: ${{ github.event_name == 'pull_request' || inputs.rehearsal == true }}"
+    );
+    // The jobs that sign, publish or push to main never run in a rehearsal.
+    const publish = release.split('\n  publish-release:\n')[1];
+    expect(publish).toMatch(
+      /^ {4}needs: \[validate, assemble-release\]\n {4}# .*\n {4}if: needs\.validate\.outputs\.rehearsal != 'true'\n/
+    );
+    const sync = release.split('\n  sync-version:\n')[1];
+    expect(sync).toContain("needs.validate.outputs.rehearsal != 'true' &&");
+    // A rehearsal never shares the publishing queue and refuses a release tag.
+    expect(release).toContain("format('release-rehearsal-{0}', github.head_ref || github.ref)");
+    expect(release).toContain('A rehearsal does not take a release tag');
+    // Without a rehearsal, every validation step still runs.
+    expect(release.match(/if: env\.REHEARSAL != 'true'/g)).toHaveLength(13);
   });
 
   test('promotes a beta by rebuilding its own commit as a signed stable release', () => {
@@ -66,6 +118,23 @@ describe('release workflow hardening', () => {
     expect(release).toContain('node scripts/sign-release-checksums.cjs release-files');
     expect(release).toContain('node scripts/record-promoted-release.cjs record "$RELEASE_TAG"');
     expect(release.split('sync-version:')[1]).toContain('ref: main');
+  });
+
+  test('starts CI on the release commit that sync-version pushes to main', () => {
+    // GITHUB_TOKEN pushes start no on-push workflow, and the nightly beta and Tag Release
+    // both refuse a main HEAD without a green CI run, so the job dispatches CI itself.
+    const syncVersion = release.split('sync-version:')[1];
+    expect(syncVersion).toMatch(
+      /permissions:\s*\n\s+contents: write\n(\s+#.*\n)*\s+actions: write/
+    );
+    expect(syncVersion).toContain('echo "pushed=true" >> "$GITHUB_OUTPUT"');
+    expect(syncVersion).toContain("if: steps.record.outputs.pushed == 'true'");
+    expect(syncVersion).toContain('gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main');
+    // The push has to come before the dispatch, or CI would check the commit before it.
+    expect(syncVersion.indexOf('git push origin HEAD:main')).toBeLessThan(
+      syncVersion.indexOf('gh workflow run ci.yml')
+    );
+    expect(ci).toMatch(/^on:\n(\s+.*\n)*?\s+workflow_dispatch:/m);
   });
 
   test('requires exact-SHA CI before either manual or nightly tag creation', () => {

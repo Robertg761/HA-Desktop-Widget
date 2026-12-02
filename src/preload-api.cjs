@@ -184,6 +184,9 @@ function createElectronApi(ipcRenderer, platform) {
     signOutOfCloudSync: () => invoke('cloud-sync-sign-out'),
     openCloudSyncBilling: () => invoke('cloud-sync-open-billing'),
     deleteCloudSyncAccount: () => invoke('cloud-sync-delete-account'),
+    listCloudSyncDevices: () => invoke('cloud-sync-list-devices'),
+    signOutCloudSyncDevice: (deviceId) => invoke('cloud-sync-sign-out-device', deviceId),
+    signOutOtherCloudSyncDevices: () => invoke('cloud-sync-sign-out-other-devices'),
 
     setOpacity: (opacity) => invokeChecked('set-opacity', opacity),
     previewWindowEffects: (effects) => invoke('preview-window-effects', effects),

@@ -204,12 +204,44 @@ describe('settings files', () => {
     expect(settings.ui.accent).toBeNull();
   });
 
+  // A Home Assistant profile an earlier version stored unchecked could leave such values behind,
+  // and the export, and every import preview (which exports the current config), then failed.
+  test('an export leaves out values of the wrong type instead of failing', () => {
+    const settings = projectPortableSettings(
+      {
+        customEntityNames: 'not a map',
+        quickAccessTileOptions: { 'light.a': { color: '#E57373', pinShowIcon: 'no' } },
+        ui: { highContrast: 'yes', density: 'compact' },
+      },
+      { fromConfig: true }
+    );
+    expect(settings.customEntityNames).toBeNull();
+    expect(settings.quickAccessTileOptions).toEqual({ 'light.a': { color: '#E57373' } });
+    expect(settings.ui.highContrast).toBeNull();
+    expect(settings.ui.density).toBe('compact');
+  });
+
   test('a file holding any of them is refused', () => {
     for (const [key, value] of Object.entries(drifted)) {
       expect(() => projectPortableSettings({ [key]: value })).toThrow(
         expect.objectContaining({ code: 'invalid_setting' })
       );
     }
+  });
+
+  test('a refused file names the setting that holds the unreadable value', () => {
+    expect(() => projectPortableSettings({ ui: { highContrast: 'yes' } })).toThrow(
+      expect.objectContaining({ code: 'invalid_setting', setting: 'ui.highContrast' })
+    );
+    expect(() =>
+      projectPortableSettings({
+        quickAccessTileOptions: { 'light.a': { pinShowIcon: 'no' } },
+      })
+    ).toThrow(
+      expect.objectContaining({
+        setting: expect.stringMatching(/^quickAccessTileOptions\.light\.a\.pinShowIcon$/),
+      })
+    );
   });
 
   test('the import preview lists every entity the file refers to, wherever it is kept', () => {

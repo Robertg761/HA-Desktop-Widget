@@ -131,27 +131,18 @@ let betaRequest;
 export const getBeta = () => (betaRequest ||= Promise.all([getRelease(), getJson('releases?per_page=10')])
   .then(([stable, list]) => pickBeta(stable, list)));
 
-/* Downloads of the app's own packages, across every release. Update checks fetch the Windows
-   installer and the AppImage too, so this counts updates as well as first installs. */
-const PACKAGE = /(Setup\.exe|Portable\.exe|\.dmg|-mac\.zip|\.AppImage|\.deb)$/;
-const countPage = (list) => ({
-  releases: Array.isArray(list) ? list.length : 0,
-  downloads: (Array.isArray(list) ? list : [])
-    .filter((r) => !r.draft)
-    .flatMap((r) => r.assets || [])
-    .filter((a) => PACKAGE.test(a.name))
-    .reduce((sum, a) => sum + (a.download_count || 0), 0),
-});
+/* Downloads of the app's own packages across every release, counted when a stable release is
+   recorded (scripts/count-downloads.cjs) rather than by fetching every release here: that was
+   megabytes of JSON per visit, and it grew with each release. Null when the file is missing. */
 export async function getDownloadCount() {
-  let total = 0;
-  // GitHub lists 100 releases a page; the project has a little over that.
-  for (let page = 1; page <= 5; page += 1) {
-    const counted = await getJson(`releases?per_page=100&page=${page}`, countPage);
-    if (!counted) return null;
-    total += counted.downloads;
-    if (counted.releases < 100) break;
+  try {
+    const response = await fetch('/downloads.json');
+    if (!response.ok) return null;
+    const { downloads } = await response.json();
+    return Number.isFinite(downloads) && downloads > 0 ? downloads : null;
+  } catch {
+    return null;
   }
-  return total;
 }
 export const getStars = () => getJson('', (repo) => ({ stars: repo?.stargazers_count ?? null }));
 

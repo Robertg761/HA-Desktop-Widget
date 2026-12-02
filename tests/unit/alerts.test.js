@@ -18,6 +18,11 @@ jest.mock('../../src/dialogs.js', () => ({
   showToast: jest.fn(),
 }));
 
+jest.mock('../../src/notifications.js', () => ({
+  ...jest.requireActual('../../src/notifications.js'),
+  openRecentAlerts: jest.fn(),
+}));
+
 jest.mock('../../src/utils.js', () => ({
   ...jest.requireActual('../../src/utils.js'),
   getStateDisplayLabel: jest.fn((rawState) => rawState),
@@ -1190,6 +1195,168 @@ describe('alerts module', () => {
     });
   });
 
+  describe('quiet hours', () => {
+    const recentAlerts = require('../../src/recent-alerts.js').default;
+    const { openRecentAlerts } = require('../../src/notifications.js');
+    const night = { enabled: true, start: '22:00', end: '07:00' };
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+      jest.setSystemTime(new Date(2026, 9, 4, 23, 30));
+      mockState.CONFIG = {
+        homeAssistant: { url: 'http://ha.local:8123', token: 'token' },
+        entityAlerts: {
+          enabled: true,
+          alerts: {
+            'cover.garage': { onSpecificState: true, targetState: 'open', quietHours: night },
+            'binary_sensor.doorbell': {
+              onSpecificState: true,
+              targetState: 'on',
+              quietHours: night,
+              popup: { enabled: true, camera: '', actions: [], seconds: 30 },
+            },
+          },
+        },
+      };
+      mockState.STATES = {
+        'cover.garage': {
+          entity_id: 'cover.garage',
+          state: 'closed',
+          attributes: { friendly_name: 'Garage door' },
+        },
+        'binary_sensor.doorbell': {
+          entity_id: 'binary_sensor.doorbell',
+          state: 'off',
+          attributes: { friendly_name: 'Doorbell' },
+        },
+      };
+      // The list is per server, so it is emptied once the server is known.
+      recentAlerts.clear();
+      alerts.initializeEntityAlerts();
+      alerts.startQuietHoursSummary();
+    });
+
+    afterEach(() => {
+      alerts.resetEntityAlerts();
+      jest.useRealTimers();
+    });
+
+    const change = (entityId, value) => {
+      mockState.STATES[entityId].state = value;
+      alerts.checkEntityAlerts(entityId, value);
+    };
+
+    it('holds the alert: listed, and shown nowhere', () => {
+      change('cover.garage', 'open');
+      change('binary_sensor.doorbell', 'on');
+      expect(showToast).not.toHaveBeenCalled();
+      expect(global.Notification.lastNotification).toBeNull();
+      expect(mockElectronAPI.showAlertPopup).not.toHaveBeenCalled();
+      expect(recentAlerts.list({ held: true })).toEqual([
+        expect.objectContaining({ entityId: 'binary_sensor.doorbell', state: 'on', held: true }),
+        expect.objectContaining({
+          entityId: 'cover.garage',
+          message: 'Garage door is now Open',
+          state: 'open',
+          held: true,
+        }),
+      ]);
+    });
+
+    it('sums up the night once when quiet hours end, naming what is still true', () => {
+      change('cover.garage', 'open');
+      jest.setSystemTime(new Date(2026, 9, 5, 2, 14));
+      change('binary_sensor.doorbell', 'on');
+      change('binary_sensor.doorbell', 'off');
+
+      jest.setSystemTime(new Date(2026, 9, 5, 6, 58, 30));
+      jest.advanceTimersByTime(60 * 1000);
+      expect(global.Notification.lastNotification).toBeNull();
+
+      jest.advanceTimersByTime(60 * 1000);
+      const { title, options, instance } = global.Notification.lastNotification;
+      expect(title).toBe('2 alerts during quiet hours');
+      expect(options.tag).toBe('ha-quiet-hours-summary');
+      const [first, second] = options.body.split('\n');
+      expect(first).toBe('Garage door is still Open');
+      expect(second).toMatch(/^Doorbell is now Detected at \d/);
+      expect(showToast).toHaveBeenCalledWith(
+        '2 alerts during quiet hours',
+        'info',
+        10000,
+        expect.objectContaining({ detail: options.body })
+      );
+      // Pop-up cards are not opened for held alerts, then or later.
+      expect(mockElectronAPI.showAlertPopup).not.toHaveBeenCalled();
+
+      instance.onclick();
+      return Promise.resolve().then(() => {
+        expect(mockElectronAPI.showWindow).toHaveBeenCalled();
+        showToast.mock.calls[0][3].actions[0].onClick();
+        expect(openRecentAlerts).toHaveBeenCalledWith({ held: true });
+
+        global.Notification.lastNotification = null;
+        jest.advanceTimersByTime(10 * 60 * 1000);
+        expect(global.Notification.lastNotification).toBeNull();
+      });
+    });
+
+    it('waits for the connection, and for alerts to be on', () => {
+      change('cover.garage', 'open');
+      alerts.suspendEntityAlerts();
+      jest.setSystemTime(new Date(2026, 9, 5, 7, 30));
+      jest.advanceTimersByTime(5 * 60 * 1000);
+      expect(global.Notification.lastNotification).toBeNull();
+
+      mockState.CONFIG.entityAlerts.enabled = false;
+      alerts.startQuietHoursSummary();
+      expect(global.Notification.lastNotification).toBeNull();
+
+      mockState.CONFIG.entityAlerts.enabled = true;
+      alerts.startQuietHoursSummary();
+      expect(global.Notification.lastNotification.title).toBe('1 alert during quiet hours');
+    });
+
+    it('counts the rest after three lines, and repeats as one line', () => {
+      const ids = ['a', 'b', 'c', 'd'].map((letter) => `binary_sensor.${letter}`);
+      ids.forEach((entityId) => {
+        mockState.CONFIG.entityAlerts.alerts[entityId] = {
+          onSpecificState: true,
+          targetState: 'on',
+          quietHours: night,
+        };
+        mockState.STATES[entityId] = { entity_id: entityId, state: 'off', attributes: {} };
+      });
+      alerts.initializeEntityAlerts();
+      let minute = 0;
+      const later = (entityId, value) => {
+        minute += 1;
+        jest.setSystemTime(new Date(2026, 9, 5, 1, minute));
+        change(entityId, value);
+      };
+      later('binary_sensor.a', 'on');
+      later('binary_sensor.b', 'on');
+      later('binary_sensor.c', 'on');
+      later('binary_sensor.d', 'on');
+      later('binary_sensor.a', 'off');
+      later('binary_sensor.a', 'on');
+      later('binary_sensor.a', 'off');
+      later('binary_sensor.b', 'off');
+
+      jest.setSystemTime(new Date(2026, 9, 5, 7, 0));
+      alerts.startQuietHoursSummary();
+      const { title, options } = global.Notification.lastNotification;
+      expect(title).toBe('5 alerts during quiet hours');
+      const lines = options.body.split('\n');
+      expect(lines).toEqual([
+        'binary_sensor.d is still Detected',
+        'binary_sensor.c is still Detected',
+        expect.stringMatching(/^binary_sensor\.a is now Detected, 2 times, last at \d/),
+        'And 1 more',
+      ]);
+    });
+  });
+
   describe('toggleAlerts', () => {
     beforeEach(() => {
       mockState.CONFIG = getMockConfig();
@@ -1315,6 +1482,7 @@ describe('alerts module', () => {
   describe('module exports', () => {
     it('should export all required functions', () => {
       expect(typeof alerts.initializeEntityAlerts).toBe('function');
+      expect(typeof alerts.startQuietHoursSummary).toBe('function');
       expect(typeof alerts.checkEntityAlerts).toBe('function');
       expect(typeof alerts.toggleAlerts).toBe('function');
       expect(typeof alerts.requestNotificationPermission).toBe('function');

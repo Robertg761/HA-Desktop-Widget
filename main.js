@@ -34,7 +34,7 @@ const log = require('electron-log');
 const pkg = require('./package.json');
 const {
   createSettingsFileController,
-  settingsFileErrorCode,
+  settingsFileFailure,
 } = require('./src/settings-file-controller.cjs');
 const {
   forgetInheritedAppImage,
@@ -133,6 +133,7 @@ const { configureMainLogging } = require('./src/main-logging.cjs');
 const {
   SMOKE_TEST_PROFILE_PREFIX,
   removeSmokeTestProfile,
+  writeSmokeTestResult,
 } = require('./src/smoke-test-profile.cjs');
 const { cloneProductionProfile } = require('./src/dev-profile-clone.cjs');
 const {
@@ -1500,6 +1501,16 @@ function finishSmokeTest(success, error = '') {
       const message = error || 'Packaged runtime smoke test failed';
       log.error(`HA_WIDGET_SMOKE_TEST_FAILED: ${message}`);
       console.error(`HA_WIDGET_SMOKE_TEST_FAILED: ${message}`);
+    }
+    const resultLine = success
+      ? 'HA_WIDGET_SMOKE_TEST_OK'
+      : `HA_WIDGET_SMOKE_TEST_FAILED: ${error || 'Packaged runtime smoke test failed'}`;
+    const written = writeSmokeTestResult(resultLine);
+    if (!written.success) {
+      success = false;
+      console.error(
+        `HA_WIDGET_SMOKE_TEST_FAILED: Could not write the result file: ${written.error}`
+      );
     }
     app.exit(success ? 0 : 1);
   });
@@ -7713,7 +7724,7 @@ ipcRoutes.handle('export-settings-file', async (sender) => {
   try {
     return { success: true, ...(await settingsFileController.exportSettings(sender.window)) };
   } catch (error) {
-    return { success: false, code: settingsFileErrorCode(error, 'export_failed') };
+    return settingsFileFailure(error, 'export_failed');
   }
 });
 
@@ -7724,7 +7735,7 @@ ipcRoutes.handle('preview-settings-import', async (sender) => {
       ...(await settingsFileController.previewImport(sender.window, sender.webContents.id)),
     };
   } catch (error) {
-    return { success: false, code: settingsFileErrorCode(error, 'import_failed') };
+    return settingsFileFailure(error, 'import_failed');
   }
 });
 
@@ -7735,7 +7746,7 @@ ipcRoutes.handle('apply-settings-import', async (sender, id) => {
       ...(await settingsFileController.applyImport(sender.webContents.id, id)),
     };
   } catch (error) {
-    return { success: false, code: settingsFileErrorCode(error, 'import_failed') };
+    return settingsFileFailure(error, 'import_failed');
   }
 });
 
@@ -7770,6 +7781,18 @@ ipcRoutes.handle('cloud-sync-open-billing', async () => {
 
 ipcRoutes.handle('cloud-sync-delete-account', async () => {
   return profileSyncEngine.cloudDeleteAccount();
+});
+
+ipcRoutes.handle('cloud-sync-list-devices', async () => {
+  return profileSyncEngine.cloudDevices();
+});
+
+ipcRoutes.handle('cloud-sync-sign-out-device', async (_sender, deviceId) => {
+  return profileSyncEngine.cloudSignOutDevice(typeof deviceId === 'string' ? deviceId : '');
+});
+
+ipcRoutes.handle('cloud-sync-sign-out-other-devices', async () => {
+  return profileSyncEngine.cloudSignOutOtherDevices();
 });
 
 ipcRoutes.handle('list-profile-sync-backups', async () => {

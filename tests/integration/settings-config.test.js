@@ -380,6 +380,13 @@ function createSettingsModalDOM() {
             <button type="button" id="profile-sync-cloud-delete">Delete</button>
           </div>
         </div>
+        <div id="profile-sync-cloud-devices" class="hidden">
+          <p id="profile-sync-cloud-devices-status" class="hidden"></p>
+          <ul id="profile-sync-cloud-devices-list"></ul>
+          <button type="button" id="profile-sync-cloud-sign-out-others" class="hidden">
+            Sign out all other devices
+          </button>
+        </div>
         <div id="profile-sync-folder-row">
           <input type="text" id="profile-sync-folder-path" />
           <button type="button" id="profile-sync-choose-folder">Choose Folder</button>
@@ -6047,6 +6054,76 @@ describe('Settings + Config Integration', () => {
         await flush();
         await flush();
         expect(mockElectronAPI.signOutOfCloudSync).toHaveBeenCalled();
+      });
+
+      test('lists signed-in devices and signs out one or all the others after asking', async () => {
+        mockElectronAPI.getCloudSyncAccount.mockResolvedValue(cloudAccount());
+        const devices = [
+          {
+            id: 'this-one',
+            name: 'Linux',
+            signedInAt: Date.UTC(2026, 10, 3),
+            lastUsedAt: Date.now(),
+            current: true,
+          },
+          {
+            id: 'lost-laptop',
+            name: 'Windows',
+            signedInAt: Date.UTC(2026, 9, 1),
+            lastUsedAt: Date.UTC(2026, 10, 20),
+            current: false,
+          },
+        ];
+        mockElectronAPI.listCloudSyncDevices.mockResolvedValue({ success: true, devices });
+        state.CONFIG.profileSync = buildProfileSync({ enabled: true, provider: 'hostedAccount' });
+        await settings.openSettings();
+        await flush();
+        await flush();
+
+        const row = document.getElementById('profile-sync-cloud-devices');
+        expect(row.classList.contains('hidden')).toBe(false);
+        const items = [...row.querySelectorAll('.profile-sync-device')];
+        expect(
+          items.map((item) => item.querySelector('.profile-sync-device-name').textContent)
+        ).toEqual(['LinuxThis computer', 'Windows']);
+        expect(items[1].querySelector('.profile-sync-device-when').textContent).toContain(
+          'Last used'
+        );
+        // This computer signs out with the account's own Sign out button, not from the list.
+        expect(items[0].querySelector('button')).toBeNull();
+
+        mockDialogs.showConfirm.mockResolvedValueOnce(false);
+        items[1].querySelector('button').click();
+        await flush();
+        expect(mockElectronAPI.signOutCloudSyncDevice).not.toHaveBeenCalled();
+
+        mockDialogs.showConfirm.mockResolvedValueOnce(true);
+        items[1].querySelector('button').click();
+        await flush();
+        await flush();
+        expect(mockElectronAPI.signOutCloudSyncDevice).toHaveBeenCalledWith('lost-laptop');
+
+        const others = document.getElementById('profile-sync-cloud-sign-out-others');
+        expect(others.classList.contains('hidden')).toBe(false);
+        mockDialogs.showConfirm.mockResolvedValueOnce(true);
+        mockElectronAPI.listCloudSyncDevices.mockResolvedValue({
+          success: true,
+          devices: [devices[0]],
+        });
+        others.click();
+        await flush();
+        await flush();
+        expect(mockElectronAPI.signOutOtherCloudSyncDevices).toHaveBeenCalled();
+        expect(others.classList.contains('hidden')).toBe(true);
+        expect(document.getElementById('profile-sync-cloud-devices-status').textContent).toBe(
+          'No other computers are signed in.'
+        );
+
+        // Switching to a folder hides the account's devices with the rest of Cloud Sync.
+        const provider = document.getElementById('profile-sync-provider');
+        provider.value = 'cloudFile';
+        provider.dispatchEvent(new Event('change'));
+        expect(row.classList.contains('hidden')).toBe(true);
       });
     });
 

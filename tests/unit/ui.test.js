@@ -9961,6 +9961,87 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
       }
     });
 
+    const smoke = (stateValue) => ({
+      entity_id: 'binary_sensor.hall_smoke',
+      state: stateValue,
+      attributes: { friendly_name: 'Hall smoke', device_class: 'smoke' },
+    });
+    const alarmDot = () => rightNowTab().querySelector('.right-now-alarm-dot');
+
+    it('puts alarms first in red and problems beside the batteries', async () => {
+      state.setStates({
+        ...homeStates(),
+        'binary_sensor.hall_smoke': smoke('on'),
+        'binary_sensor.printer_problem': {
+          entity_id: 'binary_sensor.printer_problem',
+          state: 'on',
+          attributes: { friendly_name: 'Printer', device_class: 'problem' },
+        },
+      });
+      ui.renderActiveTab();
+      rightNowTab().click();
+      await flush();
+
+      expect(tileIds()[0]).toBe('binary_sensor.hall_smoke');
+      const chips = [...document.querySelectorAll('#right-now-summary .right-now-chip')].map(
+        (chip) => [chip.dataset.group, chip.querySelector('.right-now-chip-label').textContent]
+      );
+      expect(chips).toEqual([
+        ['alarms', 'Alarms'],
+        ['on', 'On'],
+        ['open', 'Open'],
+        ['problems', 'Problems'],
+        ['battery', 'Low battery'],
+      ]);
+    });
+
+    it('lights a red dot on its tab while an alarm goes off, on any page', () => {
+      state.setStates({ ...homeStates(), 'binary_sensor.hall_smoke': smoke('on') });
+      ui.renderActiveTab();
+
+      expect(ui.isRightNowPageShowing()).toBe(false);
+      expect(alarmDot().textContent).toContain('1');
+      expect(alarmDot().querySelector('.sr-only').textContent).toBe('Alarms going off: 1');
+      expect(rightNowTab().title).toBe('Alarms going off: 1');
+      expect(rightNowTab().classList.contains('has-alarms')).toBe(true);
+    });
+
+    it('lights and clears the dot as alarms start and stop, without switching pages', () => {
+      ui.renderActiveTab();
+      expect(alarmDot()).toBeNull();
+
+      jest.useFakeTimers();
+      try {
+        state.setEntityState(smoke('on'));
+        ui.refreshRightNowPage(['binary_sensor.hall_smoke']);
+        jest.advanceTimersByTime(200);
+        expect(alarmDot()).not.toBeNull();
+        expect(ui.isRightNowPageShowing()).toBe(false);
+        expect(tileIds()).toEqual(['light.porch']);
+
+        state.setEntityState(smoke('off'));
+        ui.refreshRightNowPage(['binary_sensor.hall_smoke']);
+        jest.advanceTimersByTime(200);
+        expect(alarmDot()).toBeNull();
+        expect(rightNowTab().title).toBe('What is on, open or needs attention right now');
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('does not light the dot for a problem', () => {
+      state.setStates({
+        ...homeStates(),
+        'binary_sensor.printer_problem': {
+          entity_id: 'binary_sensor.printer_problem',
+          state: 'on',
+          attributes: { device_class: 'problem' },
+        },
+      });
+      ui.renderActiveTab();
+      expect(alarmDot()).toBeNull();
+    });
+
     it("hands reorganizing to the person's own page", async () => {
       ui.renderActiveTab();
       rightNowTab().click();
