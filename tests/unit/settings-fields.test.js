@@ -203,6 +203,23 @@ describe('settings files', () => {
     expect(settings.ui.accent).toBeNull();
   });
 
+  // A Home Assistant profile an earlier version stored unchecked could leave such values behind,
+  // and the export, and every import preview (which exports the current config), then failed.
+  test('an export leaves out values of the wrong type instead of failing', () => {
+    const settings = projectPortableSettings(
+      {
+        customEntityNames: 'not a map',
+        quickAccessTileOptions: { 'light.a': { color: '#E57373', pinShowIcon: 'no' } },
+        ui: { highContrast: 'yes', density: 'compact' },
+      },
+      { fromConfig: true }
+    );
+    expect(settings.customEntityNames).toBeNull();
+    expect(settings.quickAccessTileOptions).toEqual({ 'light.a': { color: '#E57373' } });
+    expect(settings.ui.highContrast).toBeNull();
+    expect(settings.ui.density).toBe('compact');
+  });
+
   test('a file holding any of them is refused', () => {
     for (const [key, value] of Object.entries(drifted)) {
       expect(() => projectPortableSettings({ [key]: value })).toThrow(

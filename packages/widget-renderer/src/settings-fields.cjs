@@ -443,12 +443,16 @@ function projectLeaf(value, shape, repair) {
   if (checked) {
     if (jsonType(value) === checked.json && checked.valid(value)) return value;
     if (!repair) throw invalidSetting();
-    if (!checked.repair) return DROP;
-    if (jsonType(value) === checked.json) return checked.repair(value);
-    throw invalidSetting();
+    if (!checked.repair || jsonType(value) !== checked.json) return DROP;
+    return checked.repair(value);
   }
   const name = names.find((candidate) => LEAVES[candidate].json === jsonType(value));
-  if (!name) throw invalidSetting();
+  // A value of the wrong type in this app's own config (put there by a Home Assistant profile an
+  // earlier version stored unchecked) is left out of an export rather than failing it.
+  if (!name) {
+    if (repair) return DROP;
+    throw invalidSetting();
+  }
   if (name === 'text') return truncateText(value);
   if (typeof value === 'string' && value.length > MAX_TEXT_LENGTH) throw invalidSetting();
   return value;
@@ -462,14 +466,20 @@ function projectShape(value, shape, repair) {
     throw invalidSetting();
   }
   if (shape.list) {
-    if (!Array.isArray(value)) throw invalidSetting();
+    if (!Array.isArray(value)) {
+      if (repair) return DROP;
+      throw invalidSetting();
+    }
     if (value.length > shape.max && !repair) throw invalidSetting();
     return value
       .slice(0, shape.max)
       .map((item) => projectShape(item, shape.list, repair))
       .filter((item) => item !== DROP);
   }
-  if (!isObject(value)) throw invalidSetting();
+  if (!isObject(value)) {
+    if (repair) return DROP;
+    throw invalidSetting();
+  }
   const entries = shape.map
     ? Object.entries(value)
     : Object.entries(value).filter(([key]) => Object.hasOwn(shape, key));
@@ -529,6 +539,35 @@ function projectPortableSettings(value, { fromConfig = false } = {}) {
   if (Object.hasOwn(settings, 'ui'))
     settings.ui = projectClearable(source.ui, UI_SHAPE, fromConfig);
   return settings;
+}
+
+// ---- Home Assistant profiles ----
+
+// The values of `record` this version knows, each left out unless it has its field's JSON type, which
+// is what profile sync on every other computer checks. A choice this version does not offer is kept,
+// as sync keeps it, for a later version that does; so are keys this version does not know.
+function repairKnownFields(record, shapes) {
+  if (!isObject(record)) return {};
+  return Object.fromEntries(
+    Object.entries(record).filter(
+      ([key, value]) =>
+        !Object.hasOwn(shapes, key) || value === null || matchesSyncShape(value, shapes[key])
+    )
+  );
+}
+
+/**
+ * The shared ui values of a profile Home Assistant sent, each of its type. Stored unchecked,
+ * a wrong-typed one (text where a switch belongs) read as damage to profile sync on every other
+ * computer, which then stopped syncing, and failed this computer's export and import.
+ */
+function repairProfileUi(ui) {
+  return repairKnownFields(ui, UI_SHAPE);
+}
+
+/** One entity's tile options from a profile Home Assistant sent, each of its type. */
+function repairProfileTileOptions(options) {
+  return repairKnownFields(options, TILE_OPTIONS);
 }
 
 // ---- Profile sync ----
@@ -722,6 +761,8 @@ module.exports = {
   LOCAL_ONLY_UI_KEYS,
   SETTING_CONTROLS,
   projectPortableSettings,
+  repairProfileUi,
+  repairProfileTileOptions,
   hasSyncShape,
   mapEntityIds,
   defaultSettings,

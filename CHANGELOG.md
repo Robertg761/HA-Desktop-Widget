@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Stop the popup hotkey mode settings from replacing your settings with an error after a failed save.
 - Show an error instead of a success message when clearing the weather override is not saved.
 - Stop an entity rename from saying it updated references to an entity you never used.
+- Check a profile Home Assistant sends before keeping it. A setting of the wrong type in it, such as text where a switch belongs, is now left out. Kept, it stopped settings sync on your other computers and made **Export** and **Import** fail with "Choose a valid HA Desktop Widget settings file". Settings this computer already holds in the wrong shape no longer reach the sync file, and export leaves them out instead of failing.
 
 ## [4.2.1] - 2026-11-21
 

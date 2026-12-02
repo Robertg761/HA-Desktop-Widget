@@ -2882,6 +2882,21 @@ function createProfileSyncEngine({
         forceSections: options.forceSections || null,
         now: runStartedMs,
       });
+      // What this computer holds must be readable where it is going: a section of the wrong
+      // shape reads as damage on every other computer, which then stops syncing it. Such a
+      // section stays here and the copy in the file stays as it is.
+      const unreadableLocal = plan.push.filter(
+        (key) => !profileSyncCore.hasValidSectionFields(key, localSections[key])
+      );
+      if (unreadableLocal.length > 0) {
+        log.warn(
+          'Not syncing settings this computer holds in a shape other computers cannot read:',
+          unreadableLocal.join(', ')
+        );
+        plan.push = plan.push.filter((key) => !unreadableLocal.includes(key));
+        plan.discardsRemote = plan.discardsRemote.filter((key) => !unreadableLocal.includes(key));
+        plan.unchanged.push(...unreadableLocal);
+      }
       const nextBaseline = {};
       // The edit time of each agreed version, which tells a stale copy of the file from an edit.
       const nextBaselineUpdatedAt = {};

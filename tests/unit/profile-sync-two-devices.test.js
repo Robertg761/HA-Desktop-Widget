@@ -102,6 +102,28 @@ describe('first enable on two computers', () => {
   });
 });
 
+describe('settings this computer holds in the wrong shape', () => {
+  // A Home Assistant profile an earlier version stored unchecked could leave one behind.
+  test('stay here, and do not stop the other computer syncing', async () => {
+    const { desktop, laptop } = await createSyncedPair();
+    desktop.edit((config) => {
+      config.ui = { ...config.ui, highContrast: 'yes' };
+      config.opacity = 0.7;
+      config.customEntityNames = { 'light.porch': 'Porch' };
+    });
+    await desktop.sync();
+    const { malformed } = await decodeFile();
+    expect(malformed).toEqual({});
+
+    await laptop.sync();
+    expect(laptop.status().lastSyncError || '').toBe('');
+    // The section holding the bad value waits; the others sync as usual.
+    expect(laptop.config.ui.highContrast).not.toBe('yes');
+    expect(laptop.config.opacity).not.toBe(0.7);
+    expect(laptop.config.customEntityNames).toEqual({ 'light.porch': 'Porch' });
+  });
+});
+
 describe('joining an encrypted file with different settings', () => {
   test('choosing the file’s settings leaves the file as it is', async () => {
     const desktop = createDevice('desktop', { syncing: false });
