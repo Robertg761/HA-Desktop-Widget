@@ -129,6 +129,7 @@ describe('paused hotkeys', () => {
       PORTAL_ENTITY_SHORTCUT_PREFIX: 'entity:',
       PORTAL_POPUP_SHORTCUT_ID: 'popup',
       portalShortcutsActive: portal,
+      hotkeyRecording: false,
       hasLegacyGlobalShortcutFallback: true,
       registeredEntityHotkeyAccelerators: new Set(),
       globalShortcut: { register: jest.fn(() => true), unregister: jest.fn() },

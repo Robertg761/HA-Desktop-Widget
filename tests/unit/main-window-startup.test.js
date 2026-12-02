@@ -154,6 +154,7 @@ function loadCreateWindow({
     wireWindowEffectsRefresh: jest.fn(),
     getPreviewFrostedGlassOverride: jest.fn(),
     invalidateHaConnectionState: jest.fn(),
+    rendererRecovery: { watchMainWindow: jest.fn() },
     requestTrayEntityIconRefresh: jest.fn(),
     profileSyncEngine: { emitStatus: jest.fn(), requestSync: jest.fn() },
     refreshLayerPlacement: jest.fn(),

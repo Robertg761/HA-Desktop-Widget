@@ -498,7 +498,7 @@ describe('main-process wiring safeguards', () => {
 
   it('backs up config before first write and blocks writes only after an unsafe load', () => {
     expect(mainSource).toContain('ensureConfigBackupBeforeFirstWrite');
-    expect(mainSource).toContain('configBackupCreatedThisRun');
+    expect(mainSource).toContain('configBackupSettledThisRun');
     // The store refuses writes while the load left a reason (tests/unit/main-config-store.test.js).
     expect(mainSource).toContain('configStore.load(next, { writeBlockedReason })');
     expect(mainSource).not.toContain('function hasMeaningfulConfigData');

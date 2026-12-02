@@ -79,8 +79,13 @@ function createMemoryFs() {
         unlink: async (target) => {
           files.delete(target);
         },
+        // The store fsyncs what it wrote before the rename; memory is as durable as it gets.
+        open: async () => ({ sync: async () => {}, close: async () => {} }),
       },
       mkdirSync: () => {},
+      openSync: () => 1,
+      fsyncSync: () => {},
+      closeSync: () => {},
       writeFileSync: (target, text) => write(target, text),
       renameSync: (from, to) => {
         files.set(to, files.get(from));
