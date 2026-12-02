@@ -2,7 +2,7 @@
   "locale": "fr",
   "displayName": "Français",
   "englishName": "French",
-  "version": "1.2.91",
+  "version": "1.2.92",
   "minAppVersion": "3.4.1",
   "notes": "French language pack for HA Desktop Widget.",
   "messages": {
@@ -2300,6 +2300,7 @@
     "Its window crashed several times in a few minutes, so it was not restarted again. Click to restart it.": "Sa fenêtre a planté plusieurs fois en quelques minutes, elle n'a donc pas été relancée. Cliquez pour la redémarrer.",
     "Its window crashed and could not be restarted. Click to try again.": "Sa fenêtre a planté et n'a pas pu être relancée. Cliquez pour réessayer.",
     "A desktop pin stopped working": "Un élément épinglé au bureau a cessé de fonctionner",
-    "The desktop pin for {{name}} crashed several times in a few minutes, so it was closed. Click to bring it back.": "L'élément épinglé au bureau pour {{name}} a planté plusieurs fois en quelques minutes, il a donc été fermé. Cliquez pour le rétablir."
+    "The desktop pin for {{name}} crashed several times in a few minutes, so it was closed. Click to bring it back.": "L'élément épinglé au bureau pour {{name}} a planté plusieurs fois en quelques minutes, il a donc été fermé. Cliquez pour le rétablir.",
+    "Confirm unlock?": "Confirmer le déverrouillage ?"
   }
 }

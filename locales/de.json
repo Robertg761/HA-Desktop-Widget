@@ -1800,5 +1800,6 @@
   "Its window crashed several times in a few minutes, so it was not restarted again. Click to restart it.": "Das Fenster ist innerhalb weniger Minuten mehrmals abgestürzt und wurde daher nicht erneut gestartet. Klicke hier, um es neu zu starten.",
   "Its window crashed and could not be restarted. Click to try again.": "Das Fenster ist abgestürzt und konnte nicht neu gestartet werden. Klicke hier, um es erneut zu versuchen.",
   "A desktop pin stopped working": "Ein Desktop-Pin funktioniert nicht mehr",
-  "The desktop pin for {{name}} crashed several times in a few minutes, so it was closed. Click to bring it back.": "Der Desktop-Pin für {{name}} ist innerhalb weniger Minuten mehrmals abgestürzt und wurde daher geschlossen. Klicke hier, um ihn zurückzuholen."
+  "The desktop pin for {{name}} crashed several times in a few minutes, so it was closed. Click to bring it back.": "Der Desktop-Pin für {{name}} ist innerhalb weniger Minuten mehrmals abgestürzt und wurde daher geschlossen. Klicke hier, um ihn zurückzuholen.",
+  "Confirm unlock?": "Entsperren bestätigen?"
 }
