@@ -1,3 +1,308 @@
 {
-  "exceptions": []
+  "exceptions": [
+    {
+      "ghsa": "GHSA-25mm-r35j-6hgm",
+      "package": "tar",
+      "affectedUpTo": "7.5.24",
+      "allowedVia": ["electron-builder"],
+      "reason": "Build tools only: node-gyp (via @electron/rebuild) and app-builder-lib extract Electron headers and builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8, which neither accepts yet.",
+      "added": "2026-12-02",
+      "expires": "2027-01-06",
+      "blockedBy": [
+        {
+          "package": "app-builder-lib",
+          "requires": "^7.5.7"
+        },
+        {
+          "package": "node-gyp",
+          "requires": "^7.5.7"
+        }
+      ]
+    },
+    {
+      "ghsa": "GHSA-3wwj-8j6r-q339",
+      "package": "tar",
+      "affectedUpTo": "7.5.24",
+      "allowedVia": ["electron-builder"],
+      "reason": "Build tools only: node-gyp (via @electron/rebuild) and app-builder-lib extract Electron headers and builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8, which neither accepts yet.",
+      "added": "2026-12-02",
+      "expires": "2027-01-06",
+      "blockedBy": [
+        {
+          "package": "app-builder-lib",
+          "requires": "^7.5.7"
+        },
+        {
+          "package": "node-gyp",
+          "requires": "^7.5.7"
+        }
+      ]
+    },
+    {
+      "ghsa": "GHSA-4pf9-5fpx-xmr6",
+      "package": "tar",
+      "affectedUpTo": "7.5.24",
+      "allowedVia": ["electron-builder"],
+      "reason": "Build tools only: node-gyp (via @electron/rebuild) and app-builder-lib extract Electron headers and builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8, which neither accepts yet.",
+      "added": "2026-12-02",
+      "expires": "2027-01-06",
+      "blockedBy": [
+        {
+          "package": "app-builder-lib",
+          "requires": "^7.5.7"
+        },
+        {
+          "package": "node-gyp",
+          "requires": "^7.5.7"
+        }
+      ]
+    },
+    {
+      "ghsa": "GHSA-6wwr-g865-f46r",
+      "package": "tar",
+      "affectedUpTo": "7.5.24",
+      "allowedVia": ["electron-builder"],
+      "reason": "Build tools only: node-gyp (via @electron/rebuild) and app-builder-lib extract Electron headers and builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8, which neither accepts yet.",
+      "added": "2026-12-02",
+      "expires": "2027-01-06",
+      "blockedBy": [
+        {
+          "package": "app-builder-lib",
+          "requires": "^7.5.7"
+        },
+        {
+          "package": "node-gyp",
+          "requires": "^7.5.7"
+        }
+      ]
+    },
+    {
+      "ghsa": "GHSA-72fp-85cc-g945",
+      "package": "tar",
+      "affectedUpTo": "7.5.24",
+      "allowedVia": ["electron-builder"],
+      "reason": "Build tools only: node-gyp (via @electron/rebuild) and app-builder-lib extract Electron headers and builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8, which neither accepts yet.",
+      "added": "2026-12-02",
+      "expires": "2027-01-06",
+      "blockedBy": [
+        {
+          "package": "app-builder-lib",
+          "requires": "^7.5.7"
+        },
+        {
+          "package": "node-gyp",
+          "requires": "^7.5.7"
+        }
+      ]
+    },
+    {
+      "ghsa": "GHSA-7c32-79xj-j3jp",
+      "package": "tar",
+      "affectedUpTo": "8.0.1",
+      "allowedVia": ["electron-builder"],
+      "reason": "Build tools only: node-gyp (via @electron/rebuild) and app-builder-lib extract Electron headers and builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8, which neither accepts yet.",
+      "added": "2026-12-02",
+      "expires": "2027-01-06",
+      "blockedBy": [
+        {
+          "package": "app-builder-lib",
+          "requires": "^7.5.7"
+        },
+        {
+          "package": "node-gyp",
+          "requires": "^7.5.7"
+        }
+      ]
+    },
+    {
+      "ghsa": "GHSA-98v3-7xjr-fg83",
+      "package": "tar",
+      "affectedUpTo": "7.5.24",
+      "allowedVia": ["electron-builder"],
+      "reason": "Build tools only: node-gyp (via @electron/rebuild) and app-builder-lib extract Electron headers and builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8, which neither accepts yet.",
+      "added": "2026-12-02",
+      "expires": "2027-01-06",
+      "blockedBy": [
+        {
+          "package": "app-builder-lib",
+          "requires": "^7.5.7"
+        },
+        {
+          "package": "node-gyp",
+          "requires": "^7.5.7"
+        }
+      ]
+    },
+    {
+      "ghsa": "GHSA-ffhw-4r4q-5cwv",
+      "package": "tar",
+      "affectedUpTo": "7.5.24",
+      "allowedVia": ["electron-builder"],
+      "reason": "Build tools only: node-gyp (via @electron/rebuild) and app-builder-lib extract Electron headers and builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8, which neither accepts yet.",
+      "added": "2026-12-02",
+      "expires": "2027-01-06",
+      "blockedBy": [
+        {
+          "package": "app-builder-lib",
+          "requires": "^7.5.7"
+        },
+        {
+          "package": "node-gyp",
+          "requires": "^7.5.7"
+        }
+      ]
+    },
+    {
+      "ghsa": "GHSA-gvrf-jx37-rjv5",
+      "package": "tar",
+      "affectedUpTo": "7.5.24",
+      "allowedVia": ["electron-builder"],
+      "reason": "Build tools only: node-gyp (via @electron/rebuild) and app-builder-lib extract Electron headers and builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8, which neither accepts yet.",
+      "added": "2026-12-02",
+      "expires": "2027-01-06",
+      "blockedBy": [
+        {
+          "package": "app-builder-lib",
+          "requires": "^7.5.7"
+        },
+        {
+          "package": "node-gyp",
+          "requires": "^7.5.7"
+        }
+      ]
+    },
+    {
+      "ghsa": "GHSA-hqgx-p3r3-2cfg",
+      "package": "tar",
+      "affectedUpTo": "7.5.24",
+      "allowedVia": ["electron-builder"],
+      "reason": "Build tools only: node-gyp (via @electron/rebuild) and app-builder-lib extract Electron headers and builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8, which neither accepts yet.",
+      "added": "2026-12-02",
+      "expires": "2027-01-06",
+      "blockedBy": [
+        {
+          "package": "app-builder-lib",
+          "requires": "^7.5.7"
+        },
+        {
+          "package": "node-gyp",
+          "requires": "^7.5.7"
+        }
+      ]
+    },
+    {
+      "ghsa": "GHSA-jmj2-9c5q-vw73",
+      "package": "tar",
+      "affectedUpTo": "7.5.24",
+      "allowedVia": ["electron-builder"],
+      "reason": "Build tools only: node-gyp (via @electron/rebuild) and app-builder-lib extract Electron headers and builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8, which neither accepts yet.",
+      "added": "2026-12-02",
+      "expires": "2027-01-06",
+      "blockedBy": [
+        {
+          "package": "app-builder-lib",
+          "requires": "^7.5.7"
+        },
+        {
+          "package": "node-gyp",
+          "requires": "^7.5.7"
+        }
+      ]
+    },
+    {
+      "ghsa": "GHSA-mhqm-9wj8-w7r4",
+      "package": "tar",
+      "affectedUpTo": "7.5.24",
+      "allowedVia": ["electron-builder"],
+      "reason": "Build tools only: node-gyp (via @electron/rebuild) and app-builder-lib extract Electron headers and builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8, which neither accepts yet.",
+      "added": "2026-12-02",
+      "expires": "2027-01-06",
+      "blockedBy": [
+        {
+          "package": "app-builder-lib",
+          "requires": "^7.5.7"
+        },
+        {
+          "package": "node-gyp",
+          "requires": "^7.5.7"
+        }
+      ]
+    },
+    {
+      "ghsa": "GHSA-mpg7-vg3p-wc3m",
+      "package": "tar",
+      "affectedUpTo": "7.5.24",
+      "allowedVia": ["electron-builder"],
+      "reason": "Build tools only: node-gyp (via @electron/rebuild) and app-builder-lib extract Electron headers and builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8, which neither accepts yet.",
+      "added": "2026-12-02",
+      "expires": "2027-01-06",
+      "blockedBy": [
+        {
+          "package": "app-builder-lib",
+          "requires": "^7.5.7"
+        },
+        {
+          "package": "node-gyp",
+          "requires": "^7.5.7"
+        }
+      ]
+    },
+    {
+      "ghsa": "GHSA-qv2w-fc3h-pm27",
+      "package": "tar",
+      "affectedUpTo": "7.5.24",
+      "allowedVia": ["electron-builder"],
+      "reason": "Build tools only: node-gyp (via @electron/rebuild) and app-builder-lib extract Electron headers and builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8, which neither accepts yet.",
+      "added": "2026-12-02",
+      "expires": "2027-01-06",
+      "blockedBy": [
+        {
+          "package": "app-builder-lib",
+          "requires": "^7.5.7"
+        },
+        {
+          "package": "node-gyp",
+          "requires": "^7.5.7"
+        }
+      ]
+    },
+    {
+      "ghsa": "GHSA-rgjp-p5j7-w36x",
+      "package": "tar",
+      "affectedUpTo": "7.5.24",
+      "allowedVia": ["electron-builder"],
+      "reason": "Build tools only: node-gyp (via @electron/rebuild) and app-builder-lib extract Electron headers and builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8, which neither accepts yet.",
+      "added": "2026-12-02",
+      "expires": "2027-01-06",
+      "blockedBy": [
+        {
+          "package": "app-builder-lib",
+          "requires": "^7.5.7"
+        },
+        {
+          "package": "node-gyp",
+          "requires": "^7.5.7"
+        }
+      ]
+    },
+    {
+      "ghsa": "GHSA-wpwg-r92p-fjjh",
+      "package": "tar",
+      "affectedUpTo": "7.5.24",
+      "allowedVia": ["electron-builder"],
+      "reason": "Build tools only: node-gyp (via @electron/rebuild) and app-builder-lib extract Electron headers and builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8, which neither accepts yet.",
+      "added": "2026-12-02",
+      "expires": "2027-01-06",
+      "blockedBy": [
+        {
+          "package": "app-builder-lib",
+          "requires": "^7.5.7"
+        },
+        {
+          "package": "node-gyp",
+          "requires": "^7.5.7"
+        }
+      ]
+    }
+  ]
 }

@@ -546,19 +546,19 @@ describe('the usocket dependency subtree that no longer ships', () => {
     .filter(Boolean)
     .sort();
 
-  // electron-builder hoists the production tree before it filters (app-builder-lib's
-  // node-module-collector/hoist.js), so a package nested under node-gyp in the lock file is matched
-  // at node_modules/<name>. A name is therefore safe to exclude only if nothing that ships has a
-  // package of that name, in whichever place the hoisting puts it.
-  it('excludes usocket and every package that only it needs, which package-lock.json says is these', () => {
-    expect(orphaned).toContain('node_modules/usocket');
-    expect(orphaned).toEqual(expect.arrayContaining(['node_modules/node-gyp', 'node_modules/tar']));
+  // dbus-next's optional usocket is the packages/usocket-stub workspace (a link in the lock file),
+  // which depends on nothing. The real usocket brought node-gyp, tar and their helpers into the
+  // production tree, and electron-builder.yml then had to exclude each of them by name.
+  it('excludes usocket, the only package that nothing else that ships needs, and it is the stand-in', () => {
+    expect(orphaned).toEqual(['node_modules/usocket']);
+    expect(locked['node_modules/usocket']).toEqual({
+      resolved: 'packages/usocket-stub',
+      link: true,
+    });
+    expect(locked['packages/usocket-stub'].dependencies).toBeUndefined();
     const orphanNames = [...new Set(orphaned.map(packageName))];
     expect(excludedFolders).toEqual(orphanNames.filter((name) => !shippedNames.has(name)).sort());
-    // semver is the one name both sides use (node-gyp's 7.8.5, electron-updater's 7.7.4). Which of
-    // the two hoisting puts at the top is not ours to rely on, so it is left in, 58 files. A new
-    // name here means a new case to look at, not a pattern to add.
-    expect(orphanNames.filter((name) => shippedNames.has(name))).toEqual(['semver']);
+    expect(excludedFolders).toEqual(['usocket']);
     // A nested orphan sits under another orphan, so excluding that parent cannot reach into a
     // package that ships, and its own top-level name is the only place the pattern has to cover.
     for (const entry of orphaned.filter((candidate) => !topLevel(candidate))) {
@@ -631,13 +631,9 @@ describe('the usocket dependency subtree that no longer ships', () => {
   itWithNodeModules('is not required by any dependency that ships', () => {
     const excluded = new Set(orphaned);
     const requirePattern = /(?:require\(\s*|from\s+|import\(\s*|import\s+)['"]([^'"]+)['"]/g;
-    // Two known requires of an excluded package, neither run by the app: dbus-next loads usocket
-    // for file descriptor passing, which the app turns off by connecting through a net socket;
-    // node-gyp-build/bin.js is the command-line tool its install script uses.
-    const allowed = new Set([
-      'node_modules/dbus-next/lib/connection.js -> usocket',
-      'node_modules/node-gyp-build/bin.js -> node-gyp',
-    ]);
+    // The one known require of an excluded package, not run by the app: dbus-next loads usocket
+    // for file descriptor passing, which the app turns off by connecting through a net socket.
+    const allowed = new Set(['node_modules/dbus-next/lib/connection.js -> usocket']);
     const found = [];
     const walk = (folder, owner) => {
       for (const child of fs.readdirSync(path.join(root, folder), { withFileTypes: true })) {
