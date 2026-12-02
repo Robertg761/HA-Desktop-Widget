@@ -19,9 +19,16 @@ export async function createSession(env, deps, userId, deviceName) {
   const token = `${SESSION_TOKEN_PREFIX}${randomToken(deps.crypto)}`;
   const now = deps.now();
   await env.DB.prepare(
-    'INSERT INTO sessions (token_hash, user_id, device_name, created_at, last_used_at) VALUES (?, ?, ?, ?, ?)'
+    'INSERT INTO sessions (token_hash, id, user_id, device_name, created_at, last_used_at) VALUES (?, ?, ?, ?, ?, ?)'
   )
-    .bind(await sha256Hex(deps.crypto, token), userId, deviceName || null, now, now)
+    .bind(
+      await sha256Hex(deps.crypto, token),
+      deps.crypto.randomUUID(),
+      userId,
+      deviceName || null,
+      now,
+      now
+    )
     .run();
   return token;
 }
@@ -36,7 +43,7 @@ export async function authenticate(request, env, deps) {
   if (!match || !match[1].startsWith(SESSION_TOKEN_PREFIX) || match[1].length > 128) return null;
   const tokenHash = await sha256Hex(deps.crypto, match[1]);
   const session = await env.DB.prepare(
-    'SELECT s.token_hash, s.user_id, s.last_used_at, u.email, u.created_at AS user_created_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?'
+    'SELECT s.token_hash, s.id, s.user_id, s.last_used_at, u.email, u.created_at AS user_created_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?'
   )
     .bind(tokenHash)
     .first();
@@ -54,6 +61,7 @@ export async function authenticate(request, env, deps) {
   }
   return {
     tokenHash,
+    sessionId: session.id,
     userId: session.user_id,
     email: session.email,
     userCreatedAt: session.user_created_at,

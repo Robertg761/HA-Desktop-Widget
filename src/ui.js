@@ -99,6 +99,8 @@ import pageNameRules from './page-names.cjs';
 import {
   RIGHT_NOW_PAGE_ID,
   buildRightNowPage,
+  classifyRightNowEntity,
+  findRightNowAlarms,
   isRightNowPageEnabled,
   mergeLingeringIds,
 } from './right-now.js';
@@ -132,6 +134,7 @@ import {
 } from './tab-navigation.js';
 import { duplicateQuickAccessView } from './page-duplication.js';
 import { releasePageUrl } from './update-thanks.js';
+import { createPressConfirmation } from './press-confirmation.js';
 import { getRendererHost } from '@hadw/renderer/host.js';
 import {
   COMPARISON_GRAPH_SPAN_OPTIONS,
@@ -689,6 +692,9 @@ let rightNowPage = null;
 const rightNowLingerUntil = new Map();
 let rightNowLingerTimer = null;
 let rightNowRefreshTimer = null;
+// Alarms going off, for the dot on the page's tab (see syncRightNowAlarmDot).
+let rightNowAlarmCount = 0;
+let rightNowAlarmTimer = null;
 // Long enough to see the switch-off land and to switch it back on.
 const RIGHT_NOW_LINGER_MS = 5000;
 const RIGHT_NOW_REFRESH_DELAY_MS = 150;
@@ -703,6 +709,8 @@ function loadRightNowRegistry() {
     .then((registry) => {
       rightNowRegistry = registry;
       if (isRightNowPageShowing()) renderQuickControls();
+      // A hidden or disabled alarm leaves the dot too, once the registry says so.
+      syncRightNowAlarmDot();
     })
     .catch((error) => {
       console.warn('[UI] Right now page is using states only:', error?.message || error);
@@ -715,7 +723,7 @@ function loadRightNowRegistry() {
 /** A renamed, hidden or re-assigned entity: the registry is read again when next needed. */
 function invalidateRightNowRegistry() {
   rightNowRegistry = null;
-  if (isRightNowPageShowing()) loadRightNowRegistry();
+  if (isRightNowPageShowing() || rightNowAlarmCount > 0) loadRightNowRegistry();
 }
 
 function computeRightNowPage() {
@@ -761,6 +769,7 @@ function getRightNowEntityIds() {
  * changed: a tile that stays is kept up to date like any other.
  */
 function refreshRightNowPage(changedEntityIds = []) {
+  scheduleRightNowAlarmDotSync(changedEntityIds);
   if (!isRightNowPageShowing() || !changedEntityIds.length || rightNowRefreshTimer) return;
   rightNowRefreshTimer = setTimeout(() => {
     rightNowRefreshTimer = null;
@@ -772,6 +781,57 @@ function refreshRightNowPage(changedEntityIds = []) {
       next.entityIds.every((id, index) => id === drawn[index]);
     if (!same) renderQuickControls();
   }, RIGHT_NOW_REFRESH_DELAY_MS);
+}
+
+// Only these can raise or clear an alarm (see right-now.js).
+function canChangeRightNowAlarms(entityId) {
+  return (
+    typeof entityId === 'string' &&
+    (entityId.startsWith('binary_sensor.') || entityId.startsWith('alarm_control_panel.'))
+  );
+}
+
+function scheduleRightNowAlarmDotSync(changedEntityIds = []) {
+  if (rightNowAlarmTimer || !changedEntityIds.some(canChangeRightNowAlarms)) return;
+  rightNowAlarmTimer = setTimeout(() => {
+    rightNowAlarmTimer = null;
+    syncRightNowAlarmDot();
+  }, RIGHT_NOW_REFRESH_DELAY_MS);
+}
+
+/**
+ * The red dot on the Right now tab: how many alarms are going off, on whichever page is shown, so
+ * a smoke or leak alarm is seen without opening the page. Nothing switches pages by itself. See
+ * docs/adr/0003-right-now-alarms-and-problems.md.
+ */
+function syncRightNowAlarmDot(button = document.querySelector('.right-now-tab-link')) {
+  const enabled = isRightNowPageEnabled(state.CONFIG);
+  rightNowAlarmCount = enabled ? findRightNowAlarms(state.STATES, rightNowRegistry).length : 0;
+  // Read once an alarm is seen, so a hidden or disabled one does not keep the dot lit.
+  if (rightNowAlarmCount > 0) loadRightNowRegistry();
+  if (!button) return;
+  let dot = button.querySelector('.right-now-alarm-dot');
+  button.classList.toggle('has-alarms', rightNowAlarmCount > 0);
+  if (!rightNowAlarmCount) {
+    dot?.remove();
+    button.title = t('What is on, open or needs attention right now');
+    return;
+  }
+  const text = t('Alarms going off: {{count}}', { count: formatNumber(rightNowAlarmCount) });
+  if (!dot) {
+    dot = document.createElement('span');
+    dot.className = 'right-now-alarm-dot';
+    const count = document.createElement('span');
+    count.className = 'right-now-alarm-dot-count';
+    count.setAttribute('aria-hidden', 'true');
+    const spoken = document.createElement('span');
+    spoken.className = 'sr-only';
+    dot.append(count, spoken);
+    button.appendChild(dot);
+  }
+  dot.querySelector('.right-now-alarm-dot-count').textContent = formatNumber(rightNowAlarmCount);
+  dot.querySelector('.sr-only').textContent = text;
+  button.title = text;
 }
 
 function notifyRightNowPageChanged() {
@@ -823,11 +883,13 @@ async function turnOffRightNowDevices(button) {
 }
 
 const RIGHT_NOW_SUMMARY_GROUPS = [
+  { group: 'alarms', label: 'Alarms', icon: 'siren' },
   { group: 'on', label: 'On', icon: 'lightbulb' },
   { group: 'media', label: 'Playing', icon: 'music' },
   { group: 'timers', label: 'Timers', icon: 'timer' },
   { group: 'open', label: 'Open', icon: 'door-open' },
   { group: 'unlocked', label: 'Unlocked', icon: 'lock-open' },
+  { group: 'problems', label: 'Problems', icon: 'circle-x' },
   { group: 'battery', label: 'Low battery', icon: 'battery' },
   { group: 'offline', label: 'Offline', icon: 'triangle-alert' },
 ];
@@ -870,7 +932,7 @@ function syncRightNowSummary(container, showing) {
     const message = document.createElement('p');
     message.className = 'right-now-empty-message';
     message.textContent = t(
-      'Lights left on, open doors and windows, running timers, low batteries and offline devices show up here.'
+      'Smoke and leak alarms, lights left on, open doors and windows, running timers, device problems, low batteries and offline devices show up here.'
     );
     summary.replaceChildren(icon, title, message);
     return;
@@ -1297,6 +1359,7 @@ function createRightNowTab({ active, stopId, panel }) {
   button.setAttribute('aria-controls', 'quick-controls');
   if (active) panel?.setAttribute('aria-labelledby', button.id);
   button.addEventListener('click', () => switchQuickAccessPage(RIGHT_NOW_PAGE_ID));
+  syncRightNowAlarmDot(button);
   tabEl.appendChild(button);
   return tabEl;
 }
@@ -2081,6 +2144,9 @@ function handleQuickAccessGridKeydown(event) {
 
   if (event.key === 'Enter' || event.key === ' ') {
     event.preventDefault();
+    // A held key repeats about 30 times a second: one press is one action, not a script run
+    // dozens of times or a cover flipping between open and stop.
+    if (event.repeat) return;
     if (event.shiftKey) {
       const entity = state.STATES?.[tile.dataset.entityId];
       if (entity && !shouldBlockInteraction(tile)) openEntityControls(entity);
@@ -3553,9 +3619,6 @@ function updateEntityInUI(entity, options = {}) {
       if (item.classList.contains('reorganize-mode')) {
         newControl.classList.add('reorganize-mode');
       }
-      if (item.classList.contains('camera-preview-tile')) {
-        camera.disposeCameraPreview(item);
-      }
       const focused = document.activeElement;
       const hadFocus = item.contains(focused);
       const focusedControl = hadFocus
@@ -3568,6 +3631,7 @@ function updateEntityInUI(entity, options = {}) {
           ].find((selector) => focused.matches(selector))
         : null;
       const wasActive = item.dataset.active === 'true';
+      releaseTile(item);
       item.replaceWith(newControl);
       if (isQuickAccessTile && !wasActive && newControl.dataset.active === 'true') {
         pulse(newControl.querySelector('.control-icon'));
@@ -3640,7 +3704,8 @@ function isQuickAccessTileActive(entity) {
 
 /**
  * A tile that must catch the eye whether or not the accent glow is on: an alarm that went off, a
- * lock that is jammed, a door that is unlocked. The look (a wash and an edge in the amber or red
+ * lock that is jammed, a door that is unlocked. A smoke, gas or leak sensor that is on is an alarm
+ * too, and a problem or tamper sensor that is on needs a look, as on the Right now page. The look (a wash and an edge in the amber or red
  * status colour, the icon and state line in it, and a badge on the icon) comes from data-attention
  * in the stylesheet.
  * @param {Object} entity - Home Assistant entity state object.
@@ -3650,6 +3715,11 @@ function getQuickAccessTileAttention(entity) {
   const domain = getEntityDomain(entity?.entity_id);
   const entityState = typeof entity?.state === 'string' ? entity.state.trim().toLowerCase() : '';
   if (domain === 'alarm_control_panel') return entityState === 'triggered' ? 'danger' : null;
+  if (domain === 'binary_sensor') {
+    const group = classifyRightNowEntity(entity);
+    if (group === 'alarms') return 'danger';
+    return group === 'problems' ? 'warning' : null;
+  }
   if (domain === 'lock') {
     return ['unlocked', 'unlocking', 'open', 'opening', 'jammed'].includes(entityState)
       ? 'warning'
@@ -4833,13 +4903,19 @@ function fitSensorTileValue(readout) {
 
 // Refits a reading when its tile's width changes (a resize, a different number of columns). The
 // height changes with the font size, so only a change of width counts, or fitting would loop.
+// Chromium's observer holds what it watches, and a readout holds its whole tile (the chart and
+// about a hundred nodes), so a tile that leaves the page has to be let go: where the widget removes
+// or replaces a tile (releaseSensorTileValueFit), and as the observer reports any other one leaving.
 const sensorValueFitObserver =
   typeof ResizeObserver === 'function'
     ? new ResizeObserver((entries) => {
         // Fitting changes layout, which an observer must not do while it is being delivered.
         requestAnimationFrame(() => {
           for (const { target } of entries) {
-            if (target.dataset.fitWidth !== String(target.clientWidth)) fitSensorTileValue(target);
+            if (!target.isConnected) sensorValueFitObserver.unobserve(target);
+            else if (target.dataset.fitWidth !== String(target.clientWidth)) {
+              fitSensorTileValue(target);
+            }
           }
         });
       })
@@ -4854,9 +4930,36 @@ if (typeof document !== 'undefined' && document.body && document.defaultView) {
   watchSensorValueFitInputs(document, refitSensorTileValues);
 }
 
+/**
+ * Refits a tile's reading whenever the tile's width changes; see sensorValueFitObserver.
+ * @param {Element} tile
+ */
 function observeSensorTileValueFit(tile) {
   const readout = tile?.querySelector('.control-sensor-readout');
   if (readout) sensorValueFitObserver?.observe(readout);
+}
+
+/**
+ * Lets go of everything the page keeps for a tile that is about to be removed or replaced: its
+ * camera preview (stream, timers, observer) and the observer that refits its readings. Both hold
+ * the whole tile, so a tile that skips this stays in memory after it leaves.
+ * @param {Element} tile
+ */
+function releaseTile(tile) {
+  camera.disposeCameraPreview(tile);
+  releaseSensorTileValueFit(tile);
+}
+
+/**
+ * Stops refitting the readings of a tile that is about to leave the page; see
+ * sensorValueFitObserver.
+ * @param {Element} tile
+ */
+function releaseSensorTileValueFit(tile) {
+  if (!sensorValueFitObserver || !tile?.querySelectorAll) return;
+  tile
+    .querySelectorAll('.control-sensor-readout')
+    .forEach((readout) => sensorValueFitObserver.unobserve(readout));
 }
 
 function mountSensorTileChart(tile, entity) {
@@ -8549,6 +8652,8 @@ function createDesktopPinSceneControlElement(entity) {
     // A tile being arranged only moves; pointer-events: none does not stop the keyboard.
     if (document.body.classList.contains('desktop-pin-edit-mode')) return;
     stopDesktopPinEvent(event, true);
+    // One press, one action, however long the key is held.
+    if (event.repeat) return;
     toggleEntity(state.STATES?.[entity.entity_id] || entity);
   });
 
@@ -8625,37 +8730,18 @@ function getDesktopPinToggleActionAriaLabel(entity) {
 // A pinned lock sits on the desktop, easy to hit by accident, and a pin window is too small for the
 // confirmation dialog a tile asks. Unlocking from one takes two presses: the first turns its button
 // into "Confirm" for a few seconds, and the second within them unlocks.
-const PIN_UNLOCK_CONFIRM_MS = 4000;
-const pinUnlockConfirmations = new WeakMap();
-
-function cancelPinUnlockConfirmation(button) {
-  const pending = pinUnlockConfirmations.get(button);
-  if (!pending) return;
-  clearTimeout(pending.timer);
-  pinUnlockConfirmations.delete(button);
-  delete button.dataset.confirming;
-  setDesktopPinButtonLabel(button, pending.label);
-  if (pending.ariaLabel) button.setAttribute('aria-label', pending.ariaLabel);
-}
-
-// Whether this press may unlock: only the second one, inside the window the first opened.
-function confirmPinUnlock(button) {
-  if (pinUnlockConfirmations.has(button)) {
-    cancelPinUnlockConfirmation(button);
-    return true;
-  }
-  const label = button.querySelector('.desktop-pin-panel-button-label')?.textContent ?? '';
-  const ariaLabel = button.getAttribute('aria-label') || '';
-  button.dataset.confirming = 'true';
-  setDesktopPinButtonLabel(button, t('Confirm'));
-  if (ariaLabel) button.setAttribute('aria-label', `${t('Confirm')}: ${ariaLabel}`);
-  pinUnlockConfirmations.set(button, {
-    label,
-    ariaLabel,
-    timer: setTimeout(() => cancelPinUnlockConfirmation(button), PIN_UNLOCK_CONFIRM_MS),
-  });
-  return false;
-}
+const pinUnlockConfirmation = createPressConfirmation({
+  ask(button) {
+    const label = button.querySelector('.desktop-pin-panel-button-label')?.textContent ?? '';
+    const ariaLabel = button.getAttribute('aria-label') || '';
+    setDesktopPinButtonLabel(button, t('Confirm'));
+    if (ariaLabel) button.setAttribute('aria-label', `${t('Confirm')}: ${ariaLabel}`);
+    return () => {
+      setDesktopPinButtonLabel(button, label);
+      if (ariaLabel) button.setAttribute('aria-label', ariaLabel);
+    };
+  },
+});
 
 function createDesktopPinToggleEntityControlElement(entity) {
   const domain = getEntityDomain(entity.entity_id);
@@ -8703,7 +8789,7 @@ function createDesktopPinToggleEntityControlElement(entity) {
   if (isSwitch) setDesktopPinPowerButtonState(action, isOn);
   bindDesktopPinButton(action, () => {
     const live = state.STATES?.[entity.entity_id] || entity;
-    if (isLock && live.state === 'locked' && !confirmPinUnlock(action)) return;
+    if (isLock && live.state === 'locked' && !pinUnlockConfirmation.confirm(action)) return;
     toggleEntity(live);
   });
 
@@ -8741,9 +8827,9 @@ function updateExistingDesktopPinToggleEntityControl(root, entity) {
     setDesktopPinPowerButtonState(action, isOn);
   } else if (action) {
     // Something changed the lock while its button asked to be confirmed: the question is stale.
-    if (!(isLock && isOn)) cancelPinUnlockConfirmation(action);
+    if (!(isLock && isOn)) pinUnlockConfirmation.cancel(action);
     // A button that is asking keeps asking until it is answered or times out.
-    if (!pinUnlockConfirmations.has(action)) {
+    if (!pinUnlockConfirmation.isAsking(action)) {
       setDesktopPinButtonLabel(action, getDesktopPinToggleVerb(entity));
       const ariaLabel = getDesktopPinToggleActionAriaLabel(entity);
       if (ariaLabel) action.setAttribute('aria-label', ariaLabel);
@@ -10280,7 +10366,7 @@ function renderQuickControls() {
       // Released while it is still on the page: Chromium keeps a loaded <img> that had its source
       // cleared after it was detached, and with it the whole tile (about a hundred nodes) for every
       // page switch.
-      camera.disposeCameraPreview(removed);
+      releaseTile(removed);
       container.removeChild(removed);
     });
     camera.pruneCameraPreviews();
@@ -10826,7 +10912,8 @@ function createControlElement(entity, options = {}) {
           return;
         if (event.key !== 'Enter' && event.key !== ' ') return;
         event.preventDefault();
-        if (shouldBlockInteraction(div)) return;
+        // One press, one action, however long the key is held.
+        if (event.repeat || shouldBlockInteraction(div)) return;
         const liveEntity = state.STATES?.[entity.entity_id] || entity;
         if (event.shiftKey) openEntityControls(liveEntity);
         else executeEntityPrimaryAction(liveEntity, { source: 'primary-card-keyboard' });
@@ -12686,9 +12773,18 @@ function showCalendarDetails(entity) {
 function setupPressAndHoldToggle(div, entity, onLongPress) {
   try {
     const liveEntity = () => state.STATES?.[entity.entity_id] || entity;
-    let pressTimer = null;
-    let longPressTriggered = false;
-    let shortPressHandled = false;
+    // The press in progress on this tile.
+    const press = {
+      // Whether the press being released started on this tile. A mouse has no implicit capture,
+      // so a press on another tile, the grid gap or a page tab released over this one reaches it
+      // as a pointerup too; a native button does not click then, and neither does a tile.
+      started: false,
+      // The long-press timer while it runs, and whether it fired.
+      timer: null,
+      longPressed: false,
+      // The release ran the action, so the click that follows must not run it again.
+      shortPressHandled: false,
+    };
 
     const startPress = (e) => {
       if (e && typeof e.button === 'number' && e.button !== 0) return;
@@ -12703,16 +12799,17 @@ function setupPressAndHoldToggle(div, entity, onLongPress) {
       if (blocked) {
         return;
       }
-      longPressTriggered = false;
-      shortPressHandled = false;
-      if (pressTimer) {
-        clearTimeout(pressTimer);
-        activePressTimers.delete(pressTimer);
+      press.started = true;
+      press.longPressed = false;
+      press.shortPressHandled = false;
+      if (press.timer) {
+        clearTimeout(press.timer);
+        activePressTimers.delete(press.timer);
       }
-      pressTimer = setTimeout(() => {
-        longPressTriggered = true;
-        activePressTimers.delete(pressTimer);
-        pressTimer = null;
+      press.timer = setTimeout(() => {
+        press.longPressed = true;
+        activePressTimers.delete(press.timer);
+        press.timer = null;
         emitUiDebug('quick_access.long_press', {
           entityId: entity.entity_id,
           domain: entity.entity_id.split('.')[0],
@@ -12720,25 +12817,28 @@ function setupPressAndHoldToggle(div, entity, onLongPress) {
         });
         onLongPress(liveEntity());
       }, 500);
-      activePressTimers.add(pressTimer);
+      activePressTimers.add(press.timer);
     };
 
     const cancelPress = () => {
       emitUiDebug('quick_access.pointer_cancel', {
         entityId: entity.entity_id,
-        hadActiveTimer: !!pressTimer,
+        hadActiveTimer: !!press.timer,
       });
-      if (pressTimer) {
-        clearTimeout(pressTimer);
-        activePressTimers.delete(pressTimer);
-        pressTimer = null;
+      press.started = false;
+      if (press.timer) {
+        clearTimeout(press.timer);
+        activePressTimers.delete(press.timer);
+        press.timer = null;
       }
     };
 
     const endPress = (e) => {
       if (e && typeof e.button === 'number' && e.button !== 0) return;
-      const wasLongPress = longPressTriggered;
+      // Read before cancelPress clears them.
+      const { started, longPressed: wasLongPress } = press;
       cancelPress();
+      if (!started) return;
       const blocked = shouldBlockInteraction(div);
       emitUiDebug('quick_access.pointer_up', {
         entityId: entity.entity_id,
@@ -12752,7 +12852,7 @@ function setupPressAndHoldToggle(div, entity, onLongPress) {
         return;
       }
 
-      shortPressHandled = true;
+      press.shortPressHandled = true;
       emitUiDebug('quick_access.short_press_toggle', {
         entityId: entity.entity_id,
         domain: entity.entity_id.split('.')[0],
@@ -12760,7 +12860,7 @@ function setupPressAndHoldToggle(div, entity, onLongPress) {
       });
       executeEntityPrimaryAction(liveEntity(), { source: 'quick-access-short-press' });
       setTimeout(() => {
-        shortPressHandled = false;
+        press.shortPressHandled = false;
       }, 0);
     };
 
@@ -12773,11 +12873,11 @@ function setupPressAndHoldToggle(div, entity, onLongPress) {
       emitUiDebug('quick_access.click', {
         entityId: entity.entity_id,
         blocked,
-        shortPressHandled,
-        longPressTriggered,
+        shortPressHandled: press.shortPressHandled,
+        longPressTriggered: press.longPressed,
         reorganizeMode: isReorganizeMode,
       });
-      if (shortPressHandled || blocked || longPressTriggered) {
+      if (press.shortPressHandled || blocked || press.longPressed) {
         e.preventDefault();
         e.stopPropagation();
         return;

@@ -194,3 +194,39 @@ describe('check-website-deploy', () => {
     expect(expectedHeaders(site)['content-security-policy']).toContain("script-src 'self'");
   });
 });
+
+describe('the Website deploy check workflow', () => {
+  const workflow = fs.readFileSync(
+    path.resolve(__dirname, '../../.github/workflows/website-deploy-check.yml'),
+    'utf8'
+  );
+  const triggers = workflow.slice(workflow.indexOf('\non:'), workflow.indexOf('\npermissions:'));
+
+  // The site is deployed by hand, so a check that also has to be started by hand never catches
+  // the deploy someone forgot.
+  test('runs by itself after a website change on main and once a day', () => {
+    expect(triggers).toMatch(/push:\n\s+branches: \[main\]\n\s+paths:\n\s+- 'website\/\*\*'/);
+    expect(triggers).toMatch(/schedule:\n\s+- cron: '\d+ \d+ \* \* \*'/);
+    expect(triggers).toContain('workflow_dispatch:');
+  });
+
+  // The wait for each event, read from the workflow's own expression so the numbers live there.
+  const waitSeconds = (eventName) => {
+    const expression = workflow.match(/WAIT_SECONDS: \$\{\{ (.+) \}\}/)[1];
+    // GitHub's && and || pick values as JavaScript's do, and its strings are single-quoted.
+    const pick = new Function('github', `return ${expression};`);
+    return Number(pick({ event_name: eventName }));
+  };
+
+  test('waits for a deploy after a push, checks once on schedule, and has time to wait', () => {
+    expect(waitSeconds('push')).toBeGreaterThan(waitSeconds('workflow_dispatch'));
+    expect(waitSeconds('workflow_dispatch')).toBeGreaterThan(0);
+    expect(waitSeconds('schedule')).toBe(0);
+    expect(workflow).toContain('run: node scripts/check-website-deploy.cjs --wait "$WAIT_SECONDS"');
+    // The longest wait, plus five minutes for the comparison itself.
+    const timeout = Number(workflow.match(/timeout-minutes: (\d+)/)[1]);
+    expect(timeout * 60).toBeGreaterThanOrEqual(waitSeconds('push') + 5 * 60);
+    // A daily run must not cancel a push run that is still waiting for its deploy.
+    expect(workflow).toContain('group: website-deploy-check-${{ github.event_name }}');
+  });
+});

@@ -279,6 +279,7 @@ function createRendererHarness() {
       const mockAlerts = {
         __esModule: true,
         initializeEntityAlerts: jest.fn(),
+        startQuietHoursSummary: jest.fn(),
         suspendEntityAlerts: jest.fn(),
         resetEntityAlerts: jest.fn(),
         checkEntityAlerts: jest.fn(),

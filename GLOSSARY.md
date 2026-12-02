@@ -12,14 +12,61 @@ the deep-module vocabulary: a **deep** module hides a lot of behaviour behind a 
   per-tile settings are **tile options**.
 - **Primary card**: the weather, time or media card above the pages.
 - **Desktop pin**: one entity in its own small window on the desktop.
+- **Right now page**: the page that builds itself from the live states, after the person's own
+  pages (`src/right-now.js`, setting `ui.rightNowPage`). It is not stored, and is made of **Right
+  now groups**, each with a chip above the tiles.
+- **Alarm** (Right now): a smoke, carbon monoxide, gas, heat, leak or safety binary sensor that is
+  on, or a triggered alarm panel. First on the Right now page, and counted by the red **alarm
+  dot** on its tab from any page. Not an alert: an alert comes from an alert rule the person set
+  up. See `docs/adr/0003-right-now-alarms-and-problems.md`.
+- **Problem** (Right now): a `problem` or `tamper` binary sensor that is on. It needs a look, like
+  a low battery, and does not light the alarm dot.
 - **Alert rule**: a condition on an entity that raises an alert (`entityAlerts.alerts[id]`).
 - **Pop-up card** (pop-up alert card): a small window an alert rule can open instead of a system
   notification, with a camera and up to two buttons (`popup` on the rule; `src/alert-popup*.cjs`,
   `src/alert-popup-view.js`). Its buttons are run by Entity Actions in the app window.
+- **Recent alerts**: the alerts this computer's alert rules raised in the last week (the newest
+  50), listed in the bell's **Alerts** tab so one that went off while nobody was looking can still
+  be read. Kept on this computer only, never synced. Not the same as Home Assistant's
+  **notifications**, which Home Assistant keeps until someone dismisses them and which have the
+  bell's other tab.
+- **Held alert**: an alert that went off during its rule's quiet hours. It is not shown (no toast,
+  system notification or pop-up card) but is listed in recent alerts, marked as held.
+- **Quiet hours summary**: the one notification shown when a rule's quiet hours end, counting the
+  alerts they held and naming those still true; it opens recent alerts at the held ones. A widget
+  that was not running then shows it when it next runs, until that rule's quiet hours start again.
+- **Still true**: a held alert whose entity is still in the condition it was held for: the state a
+  State Change rule saw it change to, or still meeting a Specific State or threshold rule.
+- **Unseen alerts**: recent alerts that arrived after the Alerts tab was last opened. The bell
+  counts them with Home Assistant's notifications.
 - **Profile** has three meanings; name which one:
   - **synced profile**: the document profile sync reads and writes, made of **sync sections**;
   - **HA profile**: the part of the config Home Assistant can push with `apply_profile`;
   - **profile folder**: the app's own data folder (`IS_ISOLATED_PROFILE`).
+
+## Cloud Sync
+
+- **Cloud Sync account**: a person's account on the hosted sync service, reached by signing in
+  with Google or GitHub. One account per verified email address.
+- **Signed-in device**: one sign-in to a **Cloud Sync account** on one computer. Signing in again
+  on the same computer makes a new one; it ends when signed out, when the account is deleted, or
+  after long disuse. The service calls it a session.
+  _Avoid_: session (in anything a user reads), login, computer
+- **Sign out a device**: end one **signed-in device** from any other, so that computer can no
+  longer read or write the synced profile. What it already downloaded stays on it.
+  _Avoid_: revoke, remove device, log out
+
+## Home Assistant companion
+
+- **Companion integration**: the optional Home Assistant custom integration (HA Desktop Widget
+  Companion) that lists the computers running the app and can show, hide, switch the page of, or
+  send an **HA profile** to each.
+- **Desktop ID**: the random ID that names one installation of the app to the companion
+  integration. Not shared by profile sync.
+- **Companion session**: one computer's live link with the companion integration over one
+  connection, from its registration and command subscription until either side ends it. Home
+  Assistant can end it without saying so; the app then registers again. _Avoid_: command link,
+  companion connection.
 
 ## Modules
 
@@ -46,6 +93,10 @@ the deep-module vocabulary: a **deep** module hides a lot of behaviour behind a 
   roles** allowed to call it (`main`, `desktop-pin`, `alert-popup`). A new kind of window is a new
   role.
 - **Login item** (`src/login-item.cjs`): start at login, with one adapter per platform.
+- **First-run wizard** (`src/first-run-wizard.js`): the steps a new install walks through before
+  it has a dashboard (welcome, Home Assistant address, browser authorization, first page). The
+  renderer calls `sync()` whenever the config may have changed, with its own reasons to stay
+  hidden; the wizard decides whether to show and on which step.
 - **Dialogs** (`src/dialogs.js`): opening and closing dialogs, focus trapping and toasts.
 - **Colour maths** (`src/color-math.js`): pure colour and contrast helpers; never mocked in tests.
 

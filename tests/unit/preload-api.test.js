@@ -118,6 +118,9 @@ describe('preload Electron API', () => {
       ['signOutOfCloudSync', [], 'cloud-sync-sign-out', []],
       ['openCloudSyncBilling', [], 'cloud-sync-open-billing', []],
       ['deleteCloudSyncAccount', [], 'cloud-sync-delete-account', []],
+      ['listCloudSyncDevices', [], 'cloud-sync-list-devices', []],
+      ['signOutCloudSyncDevice', ['device-1'], 'cloud-sync-sign-out-device', ['device-1']],
+      ['signOutOtherCloudSyncDevices', [], 'cloud-sync-sign-out-other-devices', []],
       [
         'restoreProfileSyncBackup',
         ['local-profile-1.json'],
@@ -153,6 +156,7 @@ describe('preload Electron API', () => {
       ['unregisterPopupHotkey', [], 'unregister-popup-hotkey', []],
       ['getPopupHotkey', [], 'get-popup-hotkey', []],
       ['isPopupHotkeyAvailable', [], 'is-popup-hotkey-available', []],
+      ['setHotkeyRecording', [true], 'set-hotkey-recording', [true]],
       [
         'setEntityAlert',
         ['sensor.temp', objectArg],

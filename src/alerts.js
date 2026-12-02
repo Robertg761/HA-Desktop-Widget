@@ -8,10 +8,13 @@ import {
   getEntityIcon,
   isTimerLikeSensor,
 } from './utils.js';
-import { formatStateName } from './format.js';
-import { t } from './i18n.js';
+import { formatClockTime, formatStateName } from './format.js';
+import { formatNumber, t } from './i18n.js';
 import { getConnectionIdentity } from './connection.js';
 import alertPopup from './alert-popup.cjs';
+import recentAlerts, { recentAlertsKey } from './recent-alerts.js';
+import { createQuietHoursSummary, quietHoursSummaryKey } from './quiet-hours-summary.js';
+import { openRecentAlerts } from './notifications.js';
 
 const { getAlertPopupAction, normalizeAlertPopupConfig } = alertPopup;
 
@@ -42,17 +45,30 @@ function formatAlertState(entityId, value) {
   return getEntityDisplayState({ ...entity, state: value, attributes });
 }
 
+// An alert's words: the entity's name, its states as the widget shows them, and the message.
+function describeAlert(entityId, previousState, newState, rule) {
+  const name = getEntityDisplayName(state.STATES[entityId]);
+  const states = {
+    previousState: formatAlertState(entityId, previousState),
+    newState: formatAlertState(entityId, newState),
+  };
+  const message = rule.onStateChange
+    ? t('{{name}} changed from {{previousState}} to {{newState}}', { name, ...states })
+    : t('{{name}} is now {{newState}}', { name, newState: states.newState });
+  return { name, states, message };
+}
+
 const evaluator = createAlertEvaluator({
   getConfig: () => state.CONFIG?.entityAlerts,
+  // An alert in its rule's quiet hours is only listed, for the quiet hours summary to tell about.
+  hold: (entityId, previousState, newState, rule) => {
+    const { message } = describeAlert(entityId, previousState, newState, rule);
+    recentAlerts.record({ entityId, message, state: newState, held: true });
+  },
   notify: (entityId, previousState, newState, rule) => {
-    const name = getEntityDisplayName(state.STATES[entityId]);
-    const states = {
-      previousState: formatAlertState(entityId, previousState),
-      newState: formatAlertState(entityId, newState),
-    };
-    const message = rule.onStateChange
-      ? t('{{name}} changed from {{previousState}} to {{newState}}', { name, ...states })
-      : t('{{name}} is now {{newState}}', { name, newState: states.newState });
+    const { name, states, message } = describeAlert(entityId, previousState, newState, rule);
+    // Every alert that goes off is listed in the bell's Alerts tab, however it was shown.
+    recentAlerts.record({ entityId, message, state: newState });
     const popup = normalizeAlertPopupConfig(rule.popup);
     if (popup?.enabled) {
       // The card names the entity in its title, so its text says only what happened.
@@ -159,8 +175,120 @@ function showEntityAlertPopup({ entityId, name, message, detail, popup }) {
   }
 }
 
+// How many held alerts the summary names; the rest are counted.
+const QUIET_HOURS_SUMMARY_LINES = 3;
+const QUIET_HOURS_SUMMARY_CHECK_MS = 60 * 1000;
+
+// One line about a group of held alerts for one entity: still true, or what happened and when.
+function describeHeldAlertGroup({ entityId, latest, count, stillTrue }) {
+  const entity = state.STATES?.[entityId];
+  if (stillTrue) {
+    return t('{{name}} is still {{state}}', {
+      name: getEntityDisplayName(entity),
+      state: formatAlertState(entityId, entity.state),
+    });
+  }
+  const time = formatClockTime(new Date(latest.at));
+  return count > 1
+    ? t('{{message}}, {{count}} times, last at {{time}}', {
+        message: latest.message,
+        count: formatNumber(count),
+        time,
+      })
+    : t('{{message}} at {{time}}', { message: latest.message, time });
+}
+
+const showHeldAlerts = () => {
+  try {
+    openRecentAlerts({ held: true });
+  } catch (error) {
+    console.error('Error opening recent alerts:', error);
+  }
+};
+
+/**
+ * The quiet hours summary: a system notification (when notifications are allowed) and a toast,
+ * both opening recent alerts at the held ones. Pop-up cards are never opened for held alerts.
+ */
+function showQuietHoursSummary({ count, groups }) {
+  const title =
+    count === 1
+      ? t('1 alert during quiet hours')
+      : t('{{count}} alerts during quiet hours', { count: formatNumber(count) });
+  const lines = groups.slice(0, QUIET_HOURS_SUMMARY_LINES).map(describeHeldAlertGroup);
+  if (groups.length > QUIET_HOURS_SUMMARY_LINES) {
+    lines.push(
+      t('And {{count}} more', { count: formatNumber(groups.length - QUIET_HOURS_SUMMARY_LINES) })
+    );
+  }
+  try {
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      const notification = new Notification(title, {
+        body: lines.join('\n'),
+        tag: 'ha-quiet-hours-summary',
+        requireInteraction: false,
+      });
+      notification.onclick = () => {
+        Promise.resolve(window.electronAPI?.showWindow?.())
+          .catch((error) => console.error('Error showing widget from summary:', error))
+          .finally(showHeldAlerts);
+      };
+    }
+  } catch (error) {
+    console.error('Error showing quiet hours summary:', error);
+  }
+  showToast(title, 'info', 10000, {
+    detail: lines.join('\n'),
+    actions: [{ id: 'show-held-alerts', label: t('Show alerts'), onClick: showHeldAlerts }],
+  });
+}
+
+const quietHoursSummary = createQuietHoursSummary({
+  recentAlerts,
+  getRules: () => state.CONFIG?.entityAlerts?.alerts,
+  getStates: () => state.STATES,
+  show: showQuietHoursSummary,
+  getStorageKey: () => quietHoursSummaryKey(recentAlertsKey(state.CONFIG)),
+});
+
+let quietHoursSummaryTimer = null;
+
+// Checks for a due summary now and every minute, while connected and alerts are on: whether a held
+// alert is still true is read from the entities as they are, which a dropped connection cannot say.
+function checkQuietHoursSummary() {
+  try {
+    if (!state.CONFIG?.entityAlerts?.enabled) return;
+    quietHoursSummary.check();
+  } catch (error) {
+    console.error('Error checking the quiet hours summary:', error);
+  }
+}
+
+/**
+ * Starts the quiet hours summary's checks. Called once Home Assistant's states have arrived, never
+ * from a config change alone: a summary judged against states from before a dropped connection
+ * could call a closed door still open. A dropped connection stops it.
+ */
+function startQuietHoursSummary() {
+  clearInterval(quietHoursSummaryTimer);
+  quietHoursSummaryTimer = setInterval(checkQuietHoursSummary, QUIET_HOURS_SUMMARY_CHECK_MS);
+  checkQuietHoursSummary();
+}
+
+function stopQuietHoursSummary() {
+  clearInterval(quietHoursSummaryTimer);
+  quietHoursSummaryTimer = null;
+}
+
 let alertConnection = null;
-function initializeEntityAlerts() {
+/**
+ * Starts the alert rules on the current states, or brings them up to date after a config save or
+ * a reconnect, keeping waits and cooldowns.
+ * @param {Object} [options]
+ * @param {string[]} [options.held] Entities whose state the widget holds itself rather than Home
+ *   Assistant reported (see haSession.keptFavoriteIds); they are not judged.
+ */
+function initializeEntityAlerts({ held = [] } = {}) {
   // Keyed on the connection identity rather than the raw token: a routine OAuth token refresh
   // must not cancel pending duration alerts or forget cooldowns.
   const connection = getConnectionIdentity(state.CONFIG);
@@ -168,17 +296,19 @@ function initializeEntityAlerts() {
     evaluator.reset(state.STATES || {});
     alertConnection = connection;
   } else {
-    evaluator.reconcile(state.STATES || {});
+    evaluator.reconcile(state.STATES || {}, { held });
   }
 }
 
 function suspendEntityAlerts() {
   evaluator.suspend();
+  stopQuietHoursSummary();
 }
 
 function resetEntityAlerts() {
   alertConnection = null;
   evaluator.reset();
+  stopQuietHoursSummary();
 }
 
 function checkEntityAlerts(entityId, newState) {
@@ -364,6 +494,7 @@ function requestNotificationPermission() {
 }
 
 export {
+  startQuietHoursSummary,
   suspendEntityAlerts,
   resetEntityAlerts,
   initializeEntityAlerts,

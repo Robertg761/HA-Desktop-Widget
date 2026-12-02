@@ -68,6 +68,43 @@ function createStore(options = {}) {
 }
 
 describe('config store', () => {
+  // A power cut on a filesystem that may order the rename first would otherwise leave config.json
+  // empty or garbage, and the widget would open on the first-run wizard.
+  it('puts the text on disk before it replaces config.json, saving or quitting', async () => {
+    const steps = [];
+    const recordingFs = {
+      ...fs,
+      fsyncSync: (fd) => {
+        steps.push('fsync');
+        return fs.fsyncSync(fd);
+      },
+      renameSync: (...args) => {
+        steps.push('rename');
+        return fs.renameSync(...args);
+      },
+      promises: {
+        ...fs.promises,
+        open: async (...args) => {
+          const handle = await fs.promises.open(...args);
+          return {
+            sync: async () => {
+              steps.push('fsync');
+              return handle.sync();
+            },
+            close: () => handle.close(),
+          };
+        },
+      },
+    };
+    const store = createStore({ fs: recordingFs });
+
+    await store.apply((current) => ({ ...current, theme: 'light' }), { origin: 'settings' });
+    expect(store.flushSync({ shutdown: false })).toEqual({ success: true });
+
+    expect(steps).toEqual(['fsync', 'rename', 'fsync', 'rename']);
+    expect(readFile().theme).toBe('light');
+  });
+
   it('writes an applied change to disk before resolving and keeps one config object', async () => {
     const store = createStore();
     const config = store.get();
@@ -410,6 +447,36 @@ describe('config store', () => {
     await settle();
     expect(readFile()).toMatchObject({ theme: 'light', window: { x: 3 } });
     expect(fs.readdirSync(tempDir)).toEqual(['config.json']);
+  });
+
+  // The store's own rollback path: at quit the config is written synchronously, and a write that
+  // fails there must leave the last good file and no half-written copy. Nothing else runs it.
+  it('reports a quit-time flush that fails and leaves no temp file behind', () => {
+    let failRename = true;
+    const errors = [];
+    const store = createStore({
+      fs: {
+        ...fs,
+        renameSync: (from, to) => {
+          if (failRename) throw new Error('EIO: i/o error, rename');
+          return fs.renameSync(from, to);
+        },
+      },
+      log: { error: (...args) => errors.push(args), warn: () => {}, info: () => {} },
+    });
+    fs.writeFileSync(filePath, JSON.stringify({ theme: 'saved before' }));
+
+    store.get().theme = 'light';
+    expect(store.flushSync()).toEqual({ success: false, error: 'EIO: i/o error, rename' });
+
+    // The last good config stays as it was, and the half-written copy is cleaned up.
+    expect(readFile()).toEqual({ theme: 'saved before' });
+    expect(fs.readdirSync(tempDir)).toEqual(['config.json']);
+    expect(errors).toEqual([['Failed to flush config synchronously:', expect.any(Error)]]);
+
+    failRename = false;
+    expect(store.flushSync()).toEqual({ success: true });
+    expect(readFile().theme).toBe('light');
   });
 
   it('runs the before-write hooks for background saves and says so', () => {

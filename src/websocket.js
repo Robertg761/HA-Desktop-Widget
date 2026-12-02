@@ -78,16 +78,35 @@ class WebSocketManager extends EventEmitter {
     this.healthTimer = setTimeout(() => {
       if (this.ws !== socket || !this.isAuthenticated) return;
       this.heartbeatId = this.wsId++;
-      this.healthTimer = setTimeout(
-        () => this.failConnection(socket, 'timeout'),
-        CONNECTION_TIMEOUT_MS
-      );
+      this.healthTimer = setTimeout(() => {
+        // Home Assistant queues the pong behind a result it is still sending, and a frame only
+        // arrives whole: a large instance's state download over a slow link can take minutes.
+        // A request given longer than the heartbeat is its own check on the server.
+        if (this.hasRequestOutlastingHeartbeat(socket)) {
+          this.scheduleHeartbeat(socket);
+          return;
+        }
+        this.failConnection(socket, 'timeout');
+      }, CONNECTION_TIMEOUT_MS);
       try {
         socket.send(JSON.stringify({ id: this.heartbeatId, type: 'ping' }));
       } catch {
         this.failConnection(socket);
       }
     }, HEARTBEAT_INTERVAL_MS);
+  }
+
+  /**
+   * Whether a request on this socket was given longer than the heartbeat allows (the first state
+   * download). While one is pending, its own timeout watches the server instead.
+   * @param {WebSocket} socket
+   * @returns {boolean}
+   */
+  hasRequestOutlastingHeartbeat(socket) {
+    for (const pending of this.pendingWs.values()) {
+      if (pending.socket === socket && pending.outlastsHeartbeat) return true;
+    }
+    return false;
   }
 
   // reason 'timeout' tells diagnostics the server stopped answering rather than closing.
@@ -230,14 +249,33 @@ class WebSocketManager extends EventEmitter {
 
   handleMessage(event, sourceSocket = this.ws) {
     if (!sourceSocket || sourceSocket !== this.ws) return;
+    let parsed;
     try {
-      const msg = JSON.parse(event.data);
+      parsed = JSON.parse(event.data);
+    } catch (error) {
+      log.error('Error processing WebSocket message:', error);
+      return;
+    }
+    // With coalesced messages on (see requestCoalescedMessages), one frame can carry a list of
+    // messages, sent in the order Home Assistant produced them.
+    const messages = Array.isArray(parsed) ? parsed : [parsed];
+    for (const msg of messages) {
+      // A message earlier in the frame can end this socket (a failed snapshot, a reconnect); the
+      // rest of the frame belonged to it.
+      if (sourceSocket !== this.ws) return;
+      this.dispatchMessage(msg, sourceSocket);
+    }
+  }
+
+  dispatchMessage(msg, sourceSocket) {
+    try {
+      if (!msg || typeof msg !== 'object') return;
       if (msg.type === 'pong' && this.heartbeatId !== null && msg.id === this.heartbeatId) {
         this.scheduleHeartbeat(sourceSocket);
         return;
       }
       // Respond to HA application-level heartbeat to keep the connection alive
-      if (msg && msg.type === 'ping' && sourceSocket.readyState === WebSocket.OPEN) {
+      if (msg.type === 'ping' && sourceSocket.readyState === WebSocket.OPEN) {
         try {
           sourceSocket.send(JSON.stringify({ type: 'pong' }));
         } catch (e) {
@@ -248,6 +286,8 @@ class WebSocketManager extends EventEmitter {
       if (msg.type === 'auth_ok') {
         this.isAuthenticated = true;
         this.scheduleHeartbeat(sourceSocket);
+        // Before anyone else hears of the login, so it is the first message after it.
+        this.requestCoalescedMessages();
       } else if (msg.type === 'auth_invalid') {
         this.isAuthenticated = false;
         this.clearHealthCheck();
@@ -274,6 +314,23 @@ class WebSocketManager extends EventEmitter {
     } catch (error) {
       log.error('Error processing WebSocket message:', error);
     }
+  }
+
+  // Asks Home Assistant to send the messages it has ready together in one frame, as its own
+  // frontend does. A state change storm (a scene, a restart, a busy energy dashboard) then costs
+  // one frame and one parse instead of hundreds. Home Assistant documents it as the first
+  // message after the login. A server too old to know it answers with an error and carries on
+  // sending one message a frame, which is still understood.
+  requestCoalescedMessages() {
+    this.request({ type: 'supported_features', features: { coalesce_messages: 1 } })
+      .then((response) => {
+        if (response?.success === false) {
+          log.debug('Home Assistant does not coalesce messages:', response.error || response);
+        }
+      })
+      .catch((error) => {
+        log.debug('Coalesced messages request failed:', error?.message || error);
+      });
   }
 
   /**
@@ -316,6 +373,8 @@ class WebSocketManager extends EventEmitter {
           reject,
           socket,
           timeoutId: null,
+          // The heartbeat waits for such a request: see scheduleHeartbeat.
+          outlastsHeartbeat: timeoutMs > HEARTBEAT_INTERVAL_MS + CONNECTION_TIMEOUT_MS,
         };
         this.pendingWs.set(id, pending);
         pending.timeoutId = setTimeout(() => {
@@ -354,7 +413,9 @@ class WebSocketManager extends EventEmitter {
         if (subscription.subscribeRequestId !== response.id) return;
         subscription.subscribeRequestId = null;
         if (!response.success) {
-          log.warn('WebSocket subscription request was not successful:', response);
+          if (subscription.onResult)
+            subscription.onResult({ success: false, error: response.error });
+          else log.warn('WebSocket subscription request was not successful:', response);
           return;
         }
 
@@ -365,14 +426,15 @@ class WebSocketManager extends EventEmitter {
 
         subscription.subscriptionId = response.id;
         this.messageSubscriptionHandlers.set(response.id, subscription);
+        subscription.onResult?.({ success: true });
       })
       .catch((error) => {
         if (subscription.subscribeRequestId === requestPromise.id) {
           subscription.subscribeRequestId = null;
         }
-        if (subscription.active) {
-          log.warn('WebSocket subscription request failed:', error);
-        }
+        if (!subscription.active) return;
+        if (subscription.onResult) subscription.onResult({ success: false, error });
+        else log.warn('WebSocket subscription request failed:', error);
       });
   }
 
@@ -394,7 +456,19 @@ class WebSocketManager extends EventEmitter {
     });
   }
 
-  subscribeMessage(payload, onEvent) {
+  /**
+   * Subscribes on this connection and again after every login, until the returned function is
+   * called.
+   *
+   * @param {Object} payload - The subscribe message, without its id.
+   * @param {Function} onEvent - Called with (event, message) for each event.
+   * @param {Object} [options]
+   * @param {Function} [options.onResult] - Called with `{success: true}` each time Home Assistant
+   *   accepts the subscription, or `{success: false, error}` each time it refuses it or the request
+   *   fails. Without it a failure is only logged, and the subscription waits for the next login.
+   * @returns {Function} Unsubscribes.
+   */
+  subscribeMessage(payload, onEvent, { onResult = null } = {}) {
     if (!payload || typeof payload.type !== 'string') {
       throw new Error('WebSocket subscription payload requires a type');
     }
@@ -407,6 +481,7 @@ class WebSocketManager extends EventEmitter {
       key,
       payload: { ...payload },
       onEvent,
+      onResult: typeof onResult === 'function' ? onResult : null,
       subscriptionId: null,
       subscribeRequestId: null,
       active: true,

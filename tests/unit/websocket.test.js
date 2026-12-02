@@ -23,6 +23,9 @@ class MockWebSocket extends EventEmitter {
     super();
     this.url = url;
     this.readyState = MockWebSocket.CONNECTING;
+    // Every frame sent, and the same without the coalesced-messages request that follows each
+    // login, which most tests are not about.
+    this.allSentMessages = [];
     this.sentMessages = [];
 
     // Simulate connection opening
@@ -38,7 +41,8 @@ class MockWebSocket extends EventEmitter {
     if (this.readyState !== MockWebSocket.OPEN) {
       throw new Error('WebSocket is not open');
     }
-    this.sentMessages.push(data);
+    this.allSentMessages.push(data);
+    if (JSON.parse(data).type !== 'supported_features') this.sentMessages.push(data);
   }
 
   close() {
@@ -161,6 +165,75 @@ describe('WebSocket Manager', () => {
       socket.simulateMessage({ type: 'pong', id: ping.id });
       jest.advanceTimersByTime(15000);
       expect(wsManager.isConnected()).toBe(false);
+    });
+
+    test('waits for a request given longer than the heartbeat, and checks again after it', async () => {
+      const socket = authenticate();
+      const closed = jest.fn();
+      wsManager.on('close', closed);
+      const slow = wsManager.request({ type: 'get_states' }, { timeoutMs: 90000 });
+      // Home Assistant has the pong queued behind the result it is still sending.
+      jest.advanceTimersByTime(60000);
+      expect(closed).not.toHaveBeenCalled();
+      expect(wsManager.isConnected()).toBe(true);
+
+      socket.simulateMessage({ id: slow.id, type: 'result', success: true, result: [] });
+      await expect(slow).resolves.toMatchObject({ success: true });
+      // With nothing long pending, an unanswered ping is an outage again.
+      jest.advanceTimersByTime(45000);
+      expect(closed).toHaveBeenCalledWith({ intentional: false, reason: 'timeout' });
+    });
+
+    test('does not wait for a usual request when the pong does not come', () => {
+      authenticate();
+      const closed = jest.fn();
+      wsManager.on('close', closed);
+      wsManager.request({ type: 'get_services' }).catch(() => {});
+      jest.advanceTimersByTime(45000);
+      expect(closed).toHaveBeenCalledWith({ intentional: false, reason: 'timeout' });
+    });
+
+    // A large instance over a slow link, or a loaded Raspberry Pi: its first state download used to
+    // be torn down by the heartbeat after about 45 s, said as a server that is down, and tried
+    // again from the start forever.
+    test('lets a state download that takes a minute finish, with the real session', async () => {
+      const { createHaSession } = require('../../src/ha-session.js');
+      const session = createHaSession({ transport: wsManager });
+      const snapshots = [];
+      session.on('snapshot', (snapshot) => snapshots.push(snapshot));
+      const closed = jest.fn();
+      wsManager.on('close', closed);
+      const socket = authenticate();
+      const sent = () => socket.sentMessages.map((raw) => JSON.parse(raw));
+      const getStates = sent().find((message) => message.type === 'get_states');
+      const getConfig = sent().find((message) => message.type === 'get_config');
+      expect(getStates).toBeDefined();
+
+      jest.advanceTimersByTime(60000);
+      expect(closed).not.toHaveBeenCalled();
+      socket.simulateMessage({
+        id: getStates.id,
+        type: 'result',
+        success: true,
+        result: [{ entity_id: 'light.kitchen', state: 'on', attributes: {} }],
+      });
+      // get_config waited behind it, and still counts.
+      socket.simulateMessage({
+        id: getConfig.id,
+        type: 'result',
+        success: true,
+        result: { time_zone: 'UTC' },
+      });
+      await Promise.resolve();
+
+      expect(closed).not.toHaveBeenCalled();
+      expect(wsManager.isConnected()).toBe(true);
+      expect(snapshots).toHaveLength(1);
+      expect(state.STATES['light.kitchen'].state).toBe('on');
+      expect(mockLogger.error).not.toHaveBeenCalledWith(
+        'get_config request failed:',
+        expect.anything()
+      );
     });
 
     test('times out a server that opens the socket but never authenticates', () => {
@@ -693,18 +766,18 @@ describe('WebSocket Manager', () => {
       jest.useFakeTimers();
       try {
         const quick = wsManager.request({ type: 'get_services' });
-        const patient = wsManager.request({ type: 'get_states' }, { timeoutMs: 90000 });
+        const snapshot = wsManager.request({ type: 'get_states' }, { timeoutMs: 90000 });
         const settled = jest.fn();
-        patient.then(settled, settled);
+        snapshot.then(settled, settled);
 
         jest.advanceTimersByTime(15000);
         await expect(quick).rejects.toMatchObject({ code: 'timeout' });
         await Promise.resolve();
         expect(settled).not.toHaveBeenCalled();
-        expect(wsManager.pendingWs.has(patient.id)).toBe(true);
+        expect(wsManager.pendingWs.has(snapshot.id)).toBe(true);
 
         jest.advanceTimersByTime(75000);
-        await expect(patient).rejects.toMatchObject({ code: 'timeout' });
+        await expect(snapshot).rejects.toMatchObject({ code: 'timeout' });
       } finally {
         jest.useRealTimers();
       }
@@ -730,7 +803,7 @@ describe('WebSocket Manager', () => {
       wsManager.ws.simulateMessage({ type: 'auth_ok' });
       const subscribeMessage = JSON.parse(wsManager.ws.sentMessages[0]);
       expect(subscribeMessage).toEqual({
-        id: 1000,
+        id: expect.any(Number),
         type: 'persistent_notification/subscribe',
       });
 
@@ -769,7 +842,7 @@ describe('WebSocket Manager', () => {
       unsubscribe();
       const unsubscribeMessage = JSON.parse(wsManager.ws.sentMessages[1]);
       expect(unsubscribeMessage).toEqual({
-        id: 1001,
+        id: subscribeMessage.id + 1,
         type: 'unsubscribe_events',
         subscription: subscribeMessage.id,
       });
@@ -797,7 +870,7 @@ describe('WebSocket Manager', () => {
 
       const unsubscribeMessage = JSON.parse(wsManager.ws.sentMessages[1]);
       expect(unsubscribeMessage).toEqual({
-        id: 1001,
+        id: subscribeMessage.id + 1,
         type: 'unsubscribe_events',
         subscription: subscribeMessage.id,
       });
@@ -837,7 +910,7 @@ describe('WebSocket Manager', () => {
 
       const secondSubscribe = JSON.parse(wsManager.ws.sentMessages[0]);
       expect(secondSubscribe).toEqual({
-        id: 1001,
+        id: expect.any(Number),
         type: 'persistent_notification/subscribe',
       });
 
@@ -865,7 +938,7 @@ describe('WebSocket Manager', () => {
       wsManager.ws.simulateMessage({ type: 'auth_ok' });
 
       expect(JSON.parse(wsManager.ws.sentMessages[0])).toEqual({
-        id: 1001,
+        id: expect.any(Number),
         type: 'persistent_notification/subscribe',
       });
 
@@ -1127,6 +1200,141 @@ describe('WebSocket Manager', () => {
 
       expect(() => wsManager.close()).not.toThrow();
       expect(mockLogger.error).toHaveBeenCalled();
+    });
+  });
+
+  describe('coalesced messages', () => {
+    beforeEach(() => {
+      jest.useFakeTimers();
+      state.setConfig(sampleConfig);
+    });
+
+    afterEach(() => {
+      wsManager.close();
+      jest.useRealTimers();
+    });
+
+    function connectSocket() {
+      wsManager.connect();
+      jest.advanceTimersByTime(10);
+      return wsManager.ws;
+    }
+
+    function sendFrame(socket, messages) {
+      socket.onmessage({ data: JSON.stringify(messages) });
+    }
+
+    test('asks for them first after the login, before anything that listens for the login', () => {
+      const socket = connectSocket();
+      wsManager.subscribeMessage({ type: 'persistent_notification/subscribe' }, jest.fn());
+      wsManager.on('message', (message) => {
+        if (message.type === 'auth_ok') wsManager.request({ type: 'get_states' }).catch(() => {});
+      });
+
+      socket.simulateMessage({ type: 'auth_ok' });
+
+      const sent = socket.allSentMessages.map((raw) => JSON.parse(raw));
+      expect(sent[0]).toEqual({
+        id: expect.any(Number),
+        type: 'supported_features',
+        features: { coalesce_messages: 1 },
+      });
+      expect(sent.slice(1).map(({ type }) => type)).toEqual([
+        'get_states',
+        'persistent_notification/subscribe',
+      ]);
+    });
+
+    test('asks again on every login', () => {
+      const first = connectSocket();
+      first.simulateMessage({ type: 'auth_ok' });
+      const second = connectSocket();
+      second.simulateMessage({ type: 'auth_ok' });
+
+      const asked = (socket) =>
+        socket.allSentMessages.filter((raw) => JSON.parse(raw).type === 'supported_features');
+      expect(asked(first)).toHaveLength(1);
+      expect(asked(second)).toHaveLength(1);
+    });
+
+    test('handles every message in a frame, in order', async () => {
+      const socket = connectSocket();
+      const onEvent = jest.fn();
+      wsManager.subscribeMessage({ type: 'persistent_notification/subscribe' }, onEvent);
+      socket.simulateMessage({ type: 'auth_ok' });
+      const subscribe = JSON.parse(socket.sentMessages[0]);
+      const request = wsManager.request({ type: 'get_config' });
+      const seen = [];
+      wsManager.on('message', (message) => seen.push(message.type));
+
+      sendFrame(socket, [
+        { id: subscribe.id, type: 'result', success: true, result: null },
+        { id: request.id, type: 'result', success: true, result: { time_zone: 'UTC' } },
+        { type: 'ping' },
+      ]);
+      await Promise.resolve();
+      sendFrame(socket, [
+        { id: subscribe.id, type: 'event', event: { n: 1 } },
+        { id: subscribe.id, type: 'event', event: { n: 2 } },
+      ]);
+
+      await expect(request).resolves.toMatchObject({ result: { time_zone: 'UTC' } });
+      expect(onEvent.mock.calls.map(([event]) => event.n)).toEqual([1, 2]);
+      expect(seen).toEqual(['result', 'result', 'event', 'event']);
+      expect(socket.sentMessages.map((raw) => JSON.parse(raw))).toContainEqual({ type: 'pong' });
+    });
+
+    test('takes a pong that arrives inside a frame as the heartbeat answer', () => {
+      const socket = connectSocket();
+      const closed = jest.fn();
+      wsManager.on('close', closed);
+      socket.simulateMessage({ type: 'auth_ok' });
+      jest.advanceTimersByTime(30000);
+      const ping = JSON.parse(socket.sentMessages.at(-1));
+      expect(ping.type).toBe('ping');
+
+      sendFrame(socket, [
+        { type: 'event', id: 999, event: {} },
+        { type: 'pong', id: ping.id },
+      ]);
+      jest.advanceTimersByTime(15000);
+
+      expect(closed).not.toHaveBeenCalled();
+    });
+
+    test('drops the rest of a frame once a message in it has ended the socket', () => {
+      const socket = connectSocket();
+      socket.simulateMessage({ type: 'auth_ok' });
+      const later = jest.fn();
+      wsManager.on('message', (message) => {
+        if (message.type === 'event' && message.id === 1) wsManager.failConnection(socket);
+        else later(message);
+      });
+
+      sendFrame(socket, [
+        { type: 'event', id: 1, event: {} },
+        { type: 'event', id: 2, event: {} },
+      ]);
+
+      expect(later).not.toHaveBeenCalled();
+    });
+
+    test('carries on one message a frame when Home Assistant does not know the request', async () => {
+      const socket = connectSocket();
+      socket.simulateMessage({ type: 'auth_ok' });
+      const ask = JSON.parse(socket.allSentMessages[0]);
+
+      socket.simulateMessage({
+        id: ask.id,
+        type: 'result',
+        success: false,
+        error: { code: 'unknown_command', message: 'Unknown command.' },
+      });
+      await Promise.resolve();
+
+      expect(wsManager.isConnected()).toBe(true);
+      expect(mockLogger.warn).not.toHaveBeenCalled();
+      expect(mockLogger.error).not.toHaveBeenCalled();
     });
   });
 
