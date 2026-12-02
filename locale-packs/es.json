@@ -2,7 +2,7 @@
   "locale": "es",
   "displayName": "Español",
   "englishName": "Spanish",
-  "version": "1.2.96",
+  "version": "1.2.97",
   "minAppVersion": "3.4.1",
   "notes": "Spanish language pack for HA Desktop Widget.",
   "messages": {
@@ -2334,6 +2334,13 @@
     "Sign out every other computer on this account? They stop syncing until someone signs in on them again. This computer stays signed in.": "¿Cerrar sesión en todos los demás ordenadores de esta cuenta? Dejarán de sincronizar hasta que alguien vuelva a iniciar sesión en ellos. Este ordenador sigue con la sesión iniciada.",
     "Sign out others": "Cerrar las demás",
     "The other devices could not be signed out.": "No se pudo cerrar la sesión en los demás dispositivos.",
-    "All other devices were signed out.": "Se cerró la sesión en todos los demás dispositivos."
+    "All other devices were signed out.": "Se cerró la sesión en todos los demás dispositivos.",
+    "1 alert during quiet hours": "1 alerta durante el modo silencioso",
+    "{{count}} alerts during quiet hours": "{{count}} alertas durante el modo silencioso",
+    "{{name}} is still {{state}}": "{{name}} sigue {{state}}",
+    "{{message}} at {{time}}": "{{message}} a las {{time}}",
+    "{{message}}, {{count}} times, last at {{time}}": "{{message}}, {{count}} veces, la última a las {{time}}",
+    "And {{count}} more": "Y {{count}} más",
+    "Show alerts": "Mostrar alertas"
   }
 }

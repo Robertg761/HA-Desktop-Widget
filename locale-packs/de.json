@@ -2,7 +2,7 @@
   "locale": "de",
   "displayName": "Deutsch",
   "englishName": "German",
-  "version": "1.2.96",
+  "version": "1.2.97",
   "minAppVersion": "3.4.1",
   "notes": "German language pack for HA Desktop Widget.",
   "messages": {
@@ -2334,6 +2334,13 @@
     "Sign out every other computer on this account? They stop syncing until someone signs in on them again. This computer stays signed in.": "Alle anderen Computer in diesem Konto abmelden? Sie synchronisieren erst wieder, wenn sich dort jemand erneut anmeldet. Dieser Computer bleibt angemeldet.",
     "Sign out others": "Andere abmelden",
     "The other devices could not be signed out.": "Die anderen Geräte konnten nicht abgemeldet werden.",
-    "All other devices were signed out.": "Alle anderen Geräte wurden abgemeldet."
+    "All other devices were signed out.": "Alle anderen Geräte wurden abgemeldet.",
+    "1 alert during quiet hours": "1 Warnung während der Ruhezeiten",
+    "{{count}} alerts during quiet hours": "{{count}} Warnungen während der Ruhezeiten",
+    "{{name}} is still {{state}}": "{{name}} ist noch {{state}}",
+    "{{message}} at {{time}}": "{{message}} um {{time}}",
+    "{{message}}, {{count}} times, last at {{time}}": "{{message}}, {{count}}-mal, zuletzt um {{time}}",
+    "And {{count}} more": "Und {{count}} weitere",
+    "Show alerts": "Warnungen anzeigen"
   }
 }
