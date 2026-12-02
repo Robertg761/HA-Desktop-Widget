@@ -34,6 +34,7 @@ const {
 const { isPathInsideDirectory, validateProfileSyncCopyPaths } = require('./main-security.cjs');
 const { createLatestTaskCoalescer } = require('./serialized-task-runner.cjs');
 const { replaceConfigContents } = require('./main-config-store.cjs');
+const { writeFileDurably } = require('./durable-file.cjs');
 
 const PROFILE_SYNC_PUSH_DEBOUNCE_MS = 2000;
 // After Cloud Sync refuses a save for want of a subscription, automatic runs only download
@@ -1326,19 +1327,13 @@ function createProfileSyncEngine({
       path.dirname(filePath),
       `.${path.basename(filePath)}.tmp-${Date.now()}-${nodeCrypto.randomBytes(4).toString('hex')}`
     );
-    let handle = null;
     try {
-      await fs.promises.writeFile(tempPath, serialized, { encoding: 'utf8', flag: 'wx' });
       // On disk before the rename, so a crash or power cut cannot leave the sync file pointing
-      // at contents that were never written. fsync covers the file whichever handle asks.
-      handle = await fs.promises.open(tempPath, 'r+');
-      await handle.sync();
-      await handle.close();
-      handle = null;
+      // at contents that were never written.
+      await writeFileDurably(fs, tempPath, serialized, { flag: 'wx' });
       // Replaces the file in one step, on Windows too.
       await fs.promises.rename(tempPath, filePath);
     } catch (error) {
-      await handle?.close().catch(() => {});
       await fs.promises.unlink(tempPath).catch(() => {});
       throwSyncFileSystemError(error);
     }
