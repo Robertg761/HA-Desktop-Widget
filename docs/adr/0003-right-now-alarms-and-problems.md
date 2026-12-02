@@ -1,4 +1,4 @@
-# 1. Alarms and problems on the Right now page
+# 3. Alarms and problems on the Right now page
 
 Date: 2026-12-02. Status: accepted (Robert, in the design interview for the Right now safety
 group).

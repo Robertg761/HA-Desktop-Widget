@@ -802,7 +802,7 @@ function scheduleRightNowAlarmDotSync(changedEntityIds = []) {
 /**
  * The red dot on the Right now tab: how many alarms are going off, on whichever page is shown, so
  * a smoke or leak alarm is seen without opening the page. Nothing switches pages by itself. See
- * docs/adr/0001-right-now-alarms-and-problems.md.
+ * docs/adr/0003-right-now-alarms-and-problems.md.
  */
 function syncRightNowAlarmDot(button = document.querySelector('.right-now-tab-link')) {
   const enabled = isRightNowPageEnabled(state.CONFIG);
