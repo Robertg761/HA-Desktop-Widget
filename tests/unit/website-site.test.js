@@ -291,45 +291,33 @@ const MAC =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 15_0) AppleWebKit/605.1.15 Version/19.0 Safari/605.1.15';
 
 describe('proof of use on the home page', () => {
-  const pkg = (name, count) => ({ ...asset(name), download_count: count });
-  const listed = (n, count) =>
-    Array.from({ length: n }, (_, i) =>
-      release(`v1.0.${i}`, { assets: [pkg('HA-x64-Setup.exe', count), pkg('latest.yml', 9999)] })
-    );
+  const DOWNLOADS = '/downloads.json';
 
   it('names the release, how long ago it came out, and the package downloads, rounded down', async () => {
     const answers = (url) =>
       url.endsWith(LATEST)
         ? release('v4.1.0', { published_at: new Date(Date.now() - 13 * 86400000).toISOString() })
-        : url.endsWith('&page=1')
-          ? listed(3, 2397)
+        : url === DOWNLOADS
+          ? { downloads: 7191, countedOn: '2026-12-01' }
           : null;
     const { requests } = await loadPage('<p id="proof"></p>', { answers });
     const text = document.getElementById('proof').textContent;
     expect(text).toBe('Latest v4.1.0, released 13 days ago · 7,100+ downloads');
-    // Update metadata (latest.yml) is not a download of the app; three releases fit one page.
-    expect(requests.filter((url) => url.includes('per_page=100'))).toHaveLength(1);
+    // The count comes from the site's own small file, counted at release time: the page no
+    // longer pages through every release on the GitHub API to add it up.
+    expect(requests).toContain(DOWNLOADS);
+    expect(requests.filter((url) => url.includes('/releases?'))).toEqual([]);
+    expect(requests.filter((url) => url.startsWith('https://api.github.com'))).toHaveLength(1);
   });
 
-  it('reads the next page only while a page comes back full', async () => {
-    const answers = (url) =>
-      url.endsWith(LATEST)
-        ? release('v4.1.0')
-        : url.endsWith('&page=1')
-          ? listed(100, 10)
-          : url.endsWith('&page=2')
-            ? listed(18, 10)
-            : null;
-    const { requests } = await loadPage('<p id="proof"></p>', { answers });
-    expect(requests.filter((url) => url.includes('per_page=100'))).toHaveLength(2);
-    expect(document.getElementById('proof').textContent).toContain('1,100+ downloads');
-  });
-
-  it('leaves out a count it could not finish, rather than showing a low one', async () => {
-    const answers = (url) =>
-      url.endsWith(LATEST) ? release('v4.1.0') : url.endsWith('&page=1') ? listed(100, 10) : null;
-    await loadPage('<p id="proof"></p>', { answers });
-    expect(document.getElementById('proof').textContent).toBe('Latest v4.1.0');
+  it('leaves out a count it does not have, rather than showing a wrong one', async () => {
+    for (const counted of [null, {}, { downloads: 0 }, { downloads: 'many' }]) {
+      sessionStorage.clear();
+      const answers = (url) =>
+        url.endsWith(LATEST) ? release('v4.1.0') : url === DOWNLOADS ? counted : null;
+      await loadPage('<p id="proof"></p>', { answers });
+      expect(document.getElementById('proof').textContent).toBe('Latest v4.1.0');
+    }
   });
 
   it('shows the star count on the GitHub button once GitHub answers', async () => {

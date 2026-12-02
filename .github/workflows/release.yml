@@ -681,6 +681,8 @@ jobs:
           RELEASE_TAG: ${{ needs.validate.outputs.release_tag }}
           RELEASE_VERSION: ${{ needs.validate.outputs.release_version }}
           PROMOTED_FROM: ${{ needs.validate.outputs.promoted_from }}
+          # Read-only use: listing releases for scripts/count-downloads.cjs.
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
 
@@ -715,8 +717,14 @@ jobs:
               exit 0
             fi
 
+            # The home page's download count, which goes live with the next website deploy. When
+            # GitHub cannot give it now, the last count stays (it is shown rounded down).
+            if ! node scripts/count-downloads.cjs website/downloads.json; then
+              echo "::warning::Could not refresh website/downloads.json; keeping the last count."
+            fi
+
             git add package.json package-lock.json CHANGELOG.md \
-              tests/fixtures/locale-pack-released-keys.json
+              tests/fixtures/locale-pack-released-keys.json website/downloads.json
             git commit -m "$subject"
             if git push origin HEAD:main; then
               echo "Recorded $RELEASE_TAG on main (attempt $attempt)."

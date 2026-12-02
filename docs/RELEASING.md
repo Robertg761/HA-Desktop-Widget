@@ -62,6 +62,10 @@ folder that may be stale or have uncommitted edits:
 )
 ```
 
+The download count on the home page comes from `website/downloads.json`, which the release workflow
+refreshes (with `scripts/count-downloads.cjs`) in the commit that records each stable release on
+`main`; deploy after a stable release to put the new count live.
+
 Then run the Website deploy check workflow, which checks out `main` and compares every live page,
 asset and response header with it. (`node scripts/check-website-deploy.cjs` does the same against
 your own checkout, so it only proves anything on a clean, up-to-date `main`.)
