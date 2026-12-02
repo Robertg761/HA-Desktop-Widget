@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Stop the popup hotkey mode settings from replacing your settings with an error after a failed save.
 - Show an error instead of a success message when clearing the weather override is not saved.
 - Stop an entity rename from saying it updated references to an entity you never used.
+- Stop logging in again with a token Home Assistant turned down each time the computer wakes or the network comes back. Home Assistant counted each one as a failed login and could ban the computer's address. Retry and a new token still connect.
 
 ## [4.2.1] - 2026-11-21
 

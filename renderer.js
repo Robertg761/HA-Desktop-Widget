@@ -251,6 +251,9 @@ let lastManualRetryAt = 0;
 // One refresh per rejected token: if Home Assistant also rejects the refreshed token, asking
 // again would only loop, so the user is asked to reconnect instead.
 let oauthAuthRecoveryAttempted = false;
+// Home Assistant turned down the saved credentials. Only the user (Retry, or new credentials)
+// sends them again; see connectWebSocket.
+let homeAssistantRejectedCredentials = false;
 let oauthAuthRefreshInFlight = false;
 // The main window's own reconnect prompt for an expired or revoked authorization.
 let oauthReauthorization = { pending: false, error: '' };
@@ -299,8 +302,20 @@ function closeWebSocket() {
   websocket.close();
 }
 
-function connectWebSocket() {
+// `automatic` marks a reconnect nobody asked for: waking from sleep, or the network coming back.
+// After Home Assistant rejected the credentials those wait for the user (Retry, or new
+// credentials), because it records every rejected login as a failed login attempt from this
+// computer, raises a notification for each, and can ban the address after a few.
+function connectWebSocket({ automatic = false } = {}) {
   if (IS_DESKTOP_PIN_MODE) return;
+  if (automatic && homeAssistantRejectedCredentials) {
+    // Main marks pins and tray as connecting when the computer wakes, and going offline replaced
+    // the failure; say again why it is not connecting.
+    showRejectedCredentials();
+    renderCurrentMode();
+    return;
+  }
+  homeAssistantRejectedCredentials = false;
   clearReconnectTimer();
   // An OAuth setup without a usable access token (restore pending, offline, or expired) has
   // nothing to connect with; trying would only report the placeholder token. Main reconnects
@@ -2606,7 +2621,7 @@ window.addEventListener('online', () => {
   if (shouldForceReconnect || !websocket.ws || websocket.ws.readyState !== WebSocket.OPEN) {
     // connectWebSocket() says it is connecting; a "network restored" message set first would be
     // replaced in the same tick, before it could be painted.
-    connectWebSocket();
+    connectWebSocket({ automatic: true });
   }
 });
 
@@ -2650,6 +2665,15 @@ haSession.on('authenticated', () => {
   setDisconnectedStatus(t('Waiting for live Home Assistant data...'));
 });
 
+function showRejectedCredentials() {
+  updateMainConnectionState('auth-failed');
+  const authFailureMessage = getAuthFailureMessage();
+  setDisconnectedStatus(authFailureMessage);
+  setDesktopPinConnectionIssue(authFailureMessage);
+  uiUtils.showLoading(false);
+  return authFailureMessage;
+}
+
 haSession.on('auth-rejected', () => {
   clearReconnectTimer();
   if (usesOAuth() && !oauthAuthRecoveryAttempted) {
@@ -2666,12 +2690,9 @@ haSession.on('auth-rejected', () => {
     return;
   }
   log.error('[WS] Invalid authentication token');
-  updateMainConnectionState('auth-failed');
+  homeAssistantRejectedCredentials = true;
   closeWebSocket();
-  const authFailureMessage = getAuthFailureMessage();
-  setDisconnectedStatus(authFailureMessage);
-  setDesktopPinConnectionIssue(authFailureMessage);
-  uiUtils.showLoading(false);
+  const authFailureMessage = showRejectedCredentials();
   // Said once per outage: startup churn and every Retry would otherwise stack the same toast.
   if (
     shouldShowConnectionToast({
@@ -3114,7 +3135,7 @@ window.electronAPI.onTrayEntitiesRefreshNeeded?.(({ reconnect = false, entityId 
     runUiTick();
     setTrayEntityConnectionState(false);
     closeWebSocket();
-    connectWebSocket();
+    connectWebSocket({ automatic: true });
     return;
   }
   if (entityId) {
