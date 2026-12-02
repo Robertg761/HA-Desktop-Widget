@@ -340,6 +340,7 @@ describe('global hotkeys while a hotkey is being recorded', () => {
       mainT: (text) => text,
       portalShortcutsActive: portal,
       hotkeyRecording: false,
+      trayQuickActions: { areHotkeysPaused: () => false },
       hasLegacyGlobalShortcutFallback: true,
       usesLinuxPopupHotkeyBackend: linuxPopup,
       linuxPopupHotkeyController: {
