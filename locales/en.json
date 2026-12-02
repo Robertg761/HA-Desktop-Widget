@@ -1774,9 +1774,7 @@
   "Low battery": "Low battery",
   "Turn all off": "Turn all off",
   "Nothing needs you right now": "Nothing needs you right now",
-  "Lights left on, open doors and windows, running timers, low batteries and offline devices show up here.": "Lights left on, open doors and windows, running timers, low batteries and offline devices show up here.",
   "Show the Right now page": "Show the Right now page",
-  "A page that fills itself with lights left on, open doors and windows, running timers, low batteries and offline devices.": "A page that fills itself with lights left on, open doors and windows, running timers, low batteries and offline devices.",
   "Pin text size": "Pin text size",
   "Without the icon, the reading gets its space.": "Without the icon, the reading gets its space.",
   "Same as all pins ({{setting}})": "Same as all pins ({{setting}})",
@@ -1792,5 +1790,10 @@
   "Enlarges the reading on every desktop pin, and the name unless it has a size of its own. A tile's own settings can change it for its pin.": "Enlarges the reading on every desktop pin, and the name unless it has a size of its own. A tile's own settings can change it for its pin.",
   "Pin name size": "Pin name size",
   "The name at the top of this tile's desktop pin.": "The name at the top of this tile's desktop pin.",
-  "Enlarges the reading on this tile's desktop pin, and the name unless it has a size of its own.": "Enlarges the reading on this tile's desktop pin, and the name unless it has a size of its own."
+  "Enlarges the reading on this tile's desktop pin, and the name unless it has a size of its own.": "Enlarges the reading on this tile's desktop pin, and the name unless it has a size of its own.",
+  "Alarms": "Alarms",
+  "Problems": "Problems",
+  "Alarms going off: {{count}}": "Alarms going off: {{count}}",
+  "Smoke and leak alarms, lights left on, open doors and windows, running timers, device problems, low batteries and offline devices show up here.": "Smoke and leak alarms, lights left on, open doors and windows, running timers, device problems, low batteries and offline devices show up here.",
+  "A page that fills itself with smoke and leak alarms, lights left on, open doors and windows, running timers, device problems, low batteries and offline devices.": "A page that fills itself with smoke and leak alarms, lights left on, open doors and windows, running timers, device problems, low batteries and offline devices."
 }
