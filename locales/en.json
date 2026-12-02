@@ -1792,5 +1792,10 @@
   "Enlarges the reading on every desktop pin, and the name unless it has a size of its own. A tile's own settings can change it for its pin.": "Enlarges the reading on every desktop pin, and the name unless it has a size of its own. A tile's own settings can change it for its pin.",
   "Pin name size": "Pin name size",
   "The name at the top of this tile's desktop pin.": "The name at the top of this tile's desktop pin.",
-  "Enlarges the reading on this tile's desktop pin, and the name unless it has a size of its own.": "Enlarges the reading on this tile's desktop pin, and the name unless it has a size of its own."
+  "Enlarges the reading on this tile's desktop pin, and the name unless it has a size of its own.": "Enlarges the reading on this tile's desktop pin, and the name unless it has a size of its own.",
+  "Alerts and notifications": "Alerts and notifications",
+  "No alerts in the last 7 days": "No alerts in the last 7 days",
+  "{{count}} alerts in the last 7 days": "{{count}} alerts in the last 7 days",
+  "During quiet hours": "During quiet hours",
+  "Clear alerts": "Clear alerts"
 }

@@ -12,6 +12,7 @@ import { formatStateName } from './format.js';
 import { t } from './i18n.js';
 import { getConnectionIdentity } from './connection.js';
 import alertPopup from './alert-popup.cjs';
+import recentAlerts from './recent-alerts.js';
 
 const { getAlertPopupAction, normalizeAlertPopupConfig } = alertPopup;
 
@@ -53,6 +54,8 @@ const evaluator = createAlertEvaluator({
     const message = rule.onStateChange
       ? t('{{name}} changed from {{previousState}} to {{newState}}', { name, ...states })
       : t('{{name}} is now {{newState}}', { name, newState: states.newState });
+    // Every alert that goes off is listed in the bell's Alerts tab, however it was shown.
+    recentAlerts.record({ entityId, message, state: newState });
     const popup = normalizeAlertPopupConfig(rule.popup);
     if (popup?.enabled) {
       // The card names the entity in its title, so its text says only what happened.

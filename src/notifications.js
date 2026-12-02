@@ -7,6 +7,9 @@ import {
   renderNotificationMarkdown,
 } from './notification-markdown.js';
 import { closeDialog, openDialog, renderKeepingFocus, showConfirm, showToast } from './dialogs.js';
+import recentAlerts from './recent-alerts.js';
+import { entityIconMarkup, lineIconMarkup } from './entity-icons.js';
+import { getEntityDisplayName, getEntityDisplayState } from './utils.js';
 
 const DEFAULT_NOTIFICATION_TITLE = 'Home Assistant';
 const MAX_BELL_COUNT = 99;
@@ -17,6 +20,10 @@ let activeNotifications = new Map();
 let unsubscribePersistentNotifications = null;
 let notificationUiInitialized = false;
 let relativeTimeTimer = null;
+// The panel's tab: 'alerts' (recent alerts) or 'home-assistant' (Home Assistant's notifications).
+let activeTab = 'alerts';
+// Opens an entity's controls; returns false for an entity that has none. Given by the renderer.
+let openEntity = () => false;
 
 function toSafeString(value) {
   return typeof value === 'string' ? value : '';
@@ -131,26 +138,109 @@ function closePersistentNotificationsPanel() {
 // The ages are worked out when a row is built, and a panel left open would go on saying "just now".
 function refreshRelativeTimes() {
   document
-    .querySelectorAll('#persistent-notifications-list .persistent-notification-time')
+    .querySelectorAll('#persistent-notifications-modal .persistent-notification-time')
     .forEach((element) => {
       element.textContent = formatRelativeTime(element.dataset.createdAt);
     });
 }
 
-function openPersistentNotificationsPanel() {
-  renderPersistentNotifications();
+function isPanelOpen() {
+  const modal = document.getElementById('persistent-notifications-modal');
+  return !!modal && !modal.classList.contains('hidden');
+}
+
+/**
+ * The tab the bell opens on: Alerts when an alert arrived since it was last looked at, otherwise
+ * Home Assistant's notifications when there are any, otherwise Alerts.
+ */
+function chooseOpeningTab() {
+  if (recentAlerts.unseenCount() > 0) return 'alerts';
+  return activeNotifications.size > 0 ? 'home-assistant' : 'alerts';
+}
+
+/**
+ * Opens the bell's panel. `tab` picks the tab ('alerts' or 'home-assistant') instead of the one the
+ * bell would choose, and `held` (on Alerts) scrolls to the newest alert quiet hours held back.
+ */
+function openPersistentNotificationsPanel({ tab, held = false } = {}) {
   const modal = document.getElementById('persistent-notifications-modal');
   if (!modal) return;
-  // Visibility is class-driven; an inline display would fight both `.hidden` and the exit
-  // animation the shared close helper runs.
-  openDialog(modal, {
-    display: null,
-    // The bell goes away with the last notification, so focus needs somewhere else to land.
-    focusFallback: '#settings-btn',
-    dismiss: closePersistentNotificationsPanel,
+  const wasOpen = isPanelOpen();
+  selectTab(tab === 'alerts' || tab === 'home-assistant' ? tab : chooseOpeningTab());
+  renderAll();
+  // The first Dismiss on Home Assistant's tab, as before there were tabs; the tab itself on Alerts,
+  // whose rows only open an entity.
+  modal.querySelectorAll('[data-initial-focus]').forEach((element) => {
+    element.removeAttribute('data-initial-focus');
   });
-  clearInterval(relativeTimeTimer);
-  relativeTimeTimer = setInterval(refreshRelativeTimes, RELATIVE_TIME_REFRESH_MS);
+  const initialFocus =
+    (activeTab === 'home-assistant' &&
+      document.querySelector('#persistent-notifications-list .persistent-notification-dismiss')) ||
+    getTabButtons().find((button) => button.dataset.notificationTab === activeTab);
+  initialFocus?.setAttribute('data-initial-focus', '');
+  if (!wasOpen) {
+    // Visibility is class-driven; an inline display would fight both `.hidden` and the exit
+    // animation the shared close helper runs.
+    openDialog(modal, {
+      display: null,
+      // The bell goes away with the last notification, so focus needs somewhere else to land.
+      focusFallback: '#settings-btn',
+      dismiss: closePersistentNotificationsPanel,
+    });
+    clearInterval(relativeTimeTimer);
+    relativeTimeTimer = setInterval(refreshRelativeTimes, RELATIVE_TIME_REFRESH_MS);
+  }
+  if (activeTab === 'alerts') recentAlerts.markSeen();
+  if (held && activeTab === 'alerts') {
+    document
+      .querySelector('#recent-alerts-list .recent-alert-item.is-held')
+      ?.scrollIntoView?.({ block: 'nearest' });
+  }
+}
+
+/** Opens the bell's panel on its Alerts tab; `held` scrolls to the alerts quiet hours held back. */
+function openRecentAlerts({ held = false } = {}) {
+  openPersistentNotificationsPanel({ tab: 'alerts', held });
+}
+
+function getTabButtons() {
+  return Array.from(document.querySelectorAll('#notification-tabs [data-notification-tab]'));
+}
+
+// Shows one tab's panel and footer. Looking at the Alerts tab is what makes its alerts seen.
+function selectTab(tab, { focus = false } = {}) {
+  activeTab = tab;
+  getTabButtons().forEach((button) => {
+    const selected = button.dataset.notificationTab === tab;
+    button.classList.toggle('active', selected);
+    button.setAttribute('aria-selected', selected ? 'true' : 'false');
+    // One tab stop for the row; the arrow keys move between tabs.
+    button.tabIndex = selected ? 0 : -1;
+    document
+      .getElementById(button.getAttribute('aria-controls'))
+      ?.classList.toggle('hidden', !selected);
+    if (selected && focus) button.focus();
+  });
+}
+
+function showTab(tab, options) {
+  selectTab(tab, options);
+  renderAll();
+}
+
+function handleTabKeydown(event) {
+  const buttons = getTabButtons();
+  const index = buttons.indexOf(event.target.closest?.('[data-notification-tab]'));
+  if (index < 0) return;
+  const rtl = getComputedStyle(event.currentTarget).direction === 'rtl';
+  const step = { ArrowRight: rtl ? -1 : 1, ArrowLeft: rtl ? 1 : -1 }[event.key];
+  let next = null;
+  if (step) next = buttons[(index + step + buttons.length) % buttons.length];
+  else if (event.key === 'Home') next = buttons[0];
+  else if (event.key === 'End') next = buttons.at(-1);
+  if (!next) return;
+  event.preventDefault();
+  showTab(next.dataset.notificationTab, { focus: true });
 }
 
 // A button waiting on Home Assistant says so with aria-disabled rather than `disabled`, and ignores
@@ -273,25 +363,144 @@ function createNotificationListItem(notification) {
   return item;
 }
 
-function renderPersistentNotifications() {
-  const notifications = getSortedNotifications();
-  const count = notifications.length;
+function formatCount(count) {
+  return count > MAX_BELL_COUNT ? `${formatNumber(MAX_BELL_COUNT)}+` : formatNumber(count);
+}
+
+function setTabCount(id, count) {
+  const element = document.getElementById(id);
+  if (!element) return;
+  element.textContent = count > 0 ? formatCount(count) : '';
+  element.classList.toggle('hidden', count === 0);
+}
+
+/**
+ * The bell shows while there is anything to read on either tab. Its number is what is new:
+ * Home Assistant's notifications (each waits to be dismissed) and the alerts not seen yet. Seen
+ * alerts keep the bell without a number.
+ */
+function renderBell() {
+  const notificationCount = activeNotifications.size;
+  const unseen = recentAlerts.unseenCount();
+  const hasAlerts = recentAlerts.list().length > 0;
+  const visible = notificationCount > 0 || hasAlerts;
+  const count = notificationCount + unseen;
   const { button, count: countElement } = getBellElements();
 
   if (button) {
-    button.classList.toggle('hidden', count === 0);
-    button.setAttribute('aria-hidden', count === 0 ? 'true' : 'false');
+    button.classList.toggle('hidden', !visible);
+    button.setAttribute('aria-hidden', visible ? 'false' : 'true');
   }
 
   if (countElement) {
-    countElement.textContent =
-      count > MAX_BELL_COUNT ? `${formatNumber(MAX_BELL_COUNT)}+` : formatNumber(count);
+    countElement.textContent = count > 0 ? formatCount(count) : '';
+    countElement.classList.toggle('hidden', count === 0);
   }
+
+  setTabCount('recent-alerts-unseen', unseen);
+  setTabCount('persistent-notifications-tab-count', notificationCount);
+}
+
+// One recent alert: the entity's icon, what happened and how long ago. Clicking it opens the
+// entity's controls, or says what the entity is now when it has none; it never runs an action.
+function createRecentAlertItem(entry) {
+  const entity = state.STATES?.[entry.entityId];
+  const item = document.createElement(entity ? 'button' : 'div');
+  item.className = 'persistent-notification-item recent-alert-item';
+  item.classList.toggle('is-held', entry.held);
+  item.dataset.focusKey = `alert:${entry.id}`;
+  if (entity) {
+    item.type = 'button';
+    item.addEventListener('click', () => {
+      if (openEntity(entity)) return;
+      const live = state.STATES?.[entry.entityId] || entity;
+      showToast(
+        t('{{name}}: {{state}}', {
+          name: getEntityDisplayName(live),
+          state: getEntityDisplayState(live),
+        }),
+        'info',
+        3000
+      );
+    });
+  }
+
+  const icon = document.createElement('span');
+  icon.className = 'recent-alert-icon';
+  icon.setAttribute('aria-hidden', 'true');
+  icon.innerHTML = entity ? entityIconMarkup(entity) : lineIconMarkup('bell');
+
+  const content = document.createElement('span');
+  content.className = 'persistent-notification-content';
+
+  const message = document.createElement('span');
+  message.className = 'persistent-notification-title recent-alert-message';
+  message.textContent = entry.message;
+  content.appendChild(message);
+
+  const at = new Date(entry.at);
+  const time = document.createElement('span');
+  time.className = 'persistent-notification-time';
+  time.dataset.createdAt = at.toISOString();
+  time.textContent = formatRelativeTime(time.dataset.createdAt);
+  time.title = formatClockDateTime(at);
+  content.appendChild(time);
+
+  if (entry.held) {
+    const held = document.createElement('span');
+    held.className = 'recent-alert-held';
+    held.textContent = t('During quiet hours');
+    content.appendChild(held);
+  }
+
+  item.append(icon, content);
+  return item;
+}
+
+function renderRecentAlerts() {
+  const entries = recentAlerts.list();
+  const list = document.getElementById('recent-alerts-list');
+  const empty = document.getElementById('recent-alerts-empty');
+  const onTab = activeTab === 'alerts';
+
+  const toolbar = document.getElementById('recent-alerts-toolbar');
+  if (toolbar) {
+    toolbar.classList.toggle('hidden', !onTab || entries.length === 0);
+    const summary = document.getElementById('recent-alerts-summary');
+    // One alert needs no count, as one notification does not.
+    if (summary) {
+      summary.textContent =
+        entries.length < 2
+          ? ''
+          : t('{{count}} alerts in the last 7 days', { count: formatNumber(entries.length) });
+    }
+  }
+
+  if (list && empty) {
+    renderKeepingFocus(list, () => {
+      list.replaceChildren(...entries.map(createRecentAlertItem));
+      empty.classList.toggle('hidden', entries.length !== 0);
+    });
+  }
+
+  // Seen once someone is looking: the panel is open on this tab.
+  if (onTab && isPanelOpen()) recentAlerts.markSeen();
+}
+
+function renderAll() {
+  renderRecentAlerts();
+  renderPersistentNotifications();
+}
+
+function renderPersistentNotifications() {
+  const notifications = getSortedNotifications();
+  const count = notifications.length;
+  renderBell();
 
   // A long backlog gets its size and one way to clear it; one or two notifications do not need either.
   const toolbar = document.getElementById('persistent-notifications-toolbar');
   if (toolbar) {
-    toolbar.classList.toggle('hidden', count < 2);
+    toolbar.classList.toggle('hidden', activeTab !== 'home-assistant' || count < 2);
     const summary = document.getElementById('persistent-notifications-summary');
     if (summary) summary.textContent = t('{{count}} notifications', { count: formatNumber(count) });
   }
@@ -313,7 +522,8 @@ function renderPersistentNotifications() {
     list.querySelector('.persistent-notification-dismiss')?.setAttribute('data-initial-focus', '');
   });
 
-  if (count === 0) {
+  // Nothing left on either tab: the bell goes, and so does its panel.
+  if (count === 0 && recentAlerts.list().length === 0) {
     closePersistentNotificationsPanel();
   }
 }
@@ -331,8 +541,25 @@ function wirePersistentNotificationsUI() {
 
   const { button } = getBellElements();
   if (button) {
-    button.addEventListener('click', openPersistentNotificationsPanel);
+    button.addEventListener('click', () => openPersistentNotificationsPanel());
   }
+
+  getTabButtons().forEach((tabButton) => {
+    tabButton.addEventListener('click', () => showTab(tabButton.dataset.notificationTab));
+  });
+  document.getElementById('notification-tabs')?.addEventListener('keydown', handleTabKeydown);
+
+  // Nothing in Home Assistant changes, so the list empties without a question.
+  document.getElementById('clear-recent-alerts')?.addEventListener('click', () => {
+    recentAlerts.clear();
+  });
+
+  recentAlerts.subscribe(() => {
+    renderRecentAlerts();
+    renderBell();
+    if (!isPanelOpen() || recentAlerts.list().length > 0 || activeNotifications.size > 0) return;
+    closePersistentNotificationsPanel();
+  });
 
   const closeButton = document.getElementById('close-persistent-notifications');
   if (closeButton) {
@@ -347,9 +574,14 @@ function wirePersistentNotificationsUI() {
   }
 }
 
-function initializePersistentNotifications() {
+/**
+ * @param {{ openEntity?: (entity: object) => boolean }} [options] - `openEntity` opens an entity's
+ *   controls from a recent alert and says whether it had any.
+ */
+function initializePersistentNotifications({ openEntity: open } = {}) {
+  if (typeof open === 'function') openEntity = open;
   wirePersistentNotificationsUI();
-  renderPersistentNotifications();
+  renderAll();
 
   if (unsubscribePersistentNotifications || typeof websocket.subscribeMessage !== 'function') {
     return;
@@ -361,4 +593,9 @@ function initializePersistentNotifications() {
   );
 }
 
-export { applyPersistentNotificationEvent, formatRelativeTime, initializePersistentNotifications };
+export {
+  applyPersistentNotificationEvent,
+  formatRelativeTime,
+  initializePersistentNotifications,
+  openRecentAlerts,
+};

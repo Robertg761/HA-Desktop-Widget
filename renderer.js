@@ -1970,7 +1970,7 @@ function startConfiguredRuntime() {
     ensureDesktopCompanionClient()?.start();
     hotkeys.setupHotkeyEventListeners();
     alerts.initializeEntityAlerts();
-    notifications.initializePersistentNotifications();
+    notifications.initializePersistentNotifications({ openEntity: ui.openEntityControls });
     if (updateThanksPending) {
       updateThanksPending = false;
       scheduleUpdateThanks();

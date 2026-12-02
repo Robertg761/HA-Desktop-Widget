@@ -2,7 +2,7 @@
   "locale": "ar",
   "displayName": "العربية",
   "englishName": "Arabic",
-  "version": "1.2.89",
+  "version": "1.2.90",
   "minAppVersion": "3.4.1",
   "notes": "Arabic language pack for HA Desktop Widget.",
   "messages": {
@@ -2292,6 +2292,11 @@
     "Enlarges the reading on every desktop pin, and the name unless it has a size of its own. A tile's own settings can change it for its pin.": "يكبّر القراءة في كل العناصر المثبتة على سطح المكتب، والاسم أيضًا ما لم يكن له حجم خاص به. يمكن لإعدادات البطاقة تغييره لعنصرها المثبت.",
     "Pin name size": "حجم الاسم في العنصر المثبت",
     "The name at the top of this tile's desktop pin.": "الاسم أعلى العنصر المثبت على سطح المكتب لهذه البطاقة.",
-    "Enlarges the reading on this tile's desktop pin, and the name unless it has a size of its own.": "يكبّر القراءة في العنصر المثبت على سطح المكتب لهذه البطاقة، والاسم أيضًا ما لم يكن له حجم خاص به."
+    "Enlarges the reading on this tile's desktop pin, and the name unless it has a size of its own.": "يكبّر القراءة في العنصر المثبت على سطح المكتب لهذه البطاقة، والاسم أيضًا ما لم يكن له حجم خاص به.",
+    "Alerts and notifications": "التنبيهات والإشعارات",
+    "No alerts in the last 7 days": "لا توجد تنبيهات خلال آخر 7 أيام",
+    "{{count}} alerts in the last 7 days": "{{count}} تنبيهات خلال آخر 7 أيام",
+    "During quiet hours": "خلال ساعات الهدوء",
+    "Clear alerts": "مسح التنبيهات"
   }
 }

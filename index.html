@@ -112,10 +112,10 @@
           type="button"
           id="persistent-notifications-btn"
           class="control-btn notification-bell-btn hidden"
-          data-i18n-title="Home Assistant notifications"
-          title="Home Assistant notifications"
-          data-i18n-aria-label="Home Assistant notifications"
-          aria-label="Home Assistant notifications"
+          data-i18n-title="Alerts and notifications"
+          title="Alerts and notifications"
+          data-i18n-aria-label="Alerts and notifications"
+          aria-label="Alerts and notifications"
           aria-describedby="persistent-notifications-count"
           aria-hidden="true"
         >
@@ -3427,8 +3427,8 @@
     >
       <div class="modal-content persistent-notifications-modal-content">
         <div class="modal-header">
-          <h2 id="persistent-notifications-title" data-i18n="Home Assistant notifications">
-            Home Assistant notifications
+          <h2 id="persistent-notifications-title" data-i18n="Alerts and notifications">
+            Alerts and notifications
           </h2>
           <button
             id="close-persistent-notifications"
@@ -3443,14 +3443,87 @@
           </button>
         </div>
         <div class="modal-body persistent-notifications-body">
-          <div id="persistent-notifications-list" class="persistent-notifications-list"></div>
+          <!-- Two tabs: what this computer's alert rules raised, and Home Assistant's own notifications. -->
           <div
-            id="persistent-notifications-empty"
-            class="persistent-notifications-empty hidden"
-            data-i18n="No active notifications"
+            id="notification-tabs"
+            class="segmented-control notification-tabs"
+            role="tablist"
+            data-i18n-aria-label="Alerts and notifications"
+            aria-label="Alerts and notifications"
           >
-            No active notifications
+            <button
+              type="button"
+              id="notifications-tab-alerts"
+              class="segmented-option active"
+              role="tab"
+              aria-selected="true"
+              aria-controls="recent-alerts-panel"
+              data-notification-tab="alerts"
+            >
+              <span data-i18n="Alerts">Alerts</span>
+              <span id="recent-alerts-unseen" class="notification-tab-count hidden"></span>
+            </button>
+            <button
+              type="button"
+              id="notifications-tab-home-assistant"
+              class="segmented-option"
+              role="tab"
+              aria-selected="false"
+              aria-controls="persistent-notifications-panel"
+              data-notification-tab="home-assistant"
+              tabindex="-1"
+            >
+              <span data-i18n="Home Assistant">Home Assistant</span>
+              <span
+                id="persistent-notifications-tab-count"
+                class="notification-tab-count hidden"
+              ></span>
+            </button>
           </div>
+          <div
+            id="recent-alerts-panel"
+            class="notification-tab-panel"
+            role="tabpanel"
+            aria-labelledby="notifications-tab-alerts"
+          >
+            <div id="recent-alerts-list" class="persistent-notifications-list"></div>
+            <div
+              id="recent-alerts-empty"
+              class="persistent-notifications-empty hidden"
+              data-i18n="No alerts in the last 7 days"
+            >
+              No alerts in the last 7 days
+            </div>
+          </div>
+          <div
+            id="persistent-notifications-panel"
+            class="notification-tab-panel hidden"
+            role="tabpanel"
+            aria-labelledby="notifications-tab-home-assistant"
+          >
+            <div id="persistent-notifications-list" class="persistent-notifications-list"></div>
+            <div
+              id="persistent-notifications-empty"
+              class="persistent-notifications-empty hidden"
+              data-i18n="No active notifications"
+            >
+              No active notifications
+            </div>
+          </div>
+        </div>
+        <div
+          id="recent-alerts-toolbar"
+          class="modal-footer persistent-notifications-toolbar hidden"
+        >
+          <span id="recent-alerts-summary" class="persistent-notifications-summary"></span>
+          <button
+            type="button"
+            id="clear-recent-alerts"
+            class="btn btn-secondary btn-sm"
+            data-i18n="Clear alerts"
+          >
+            Clear alerts
+          </button>
         </div>
         <div
           id="persistent-notifications-toolbar"
