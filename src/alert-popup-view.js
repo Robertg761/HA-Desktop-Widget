@@ -243,8 +243,9 @@ function mountAlertPopup(container, popup, { send } = {}) {
   };
 
   // The countdown runs on a timer, held while the card is pointed at or has the focus. The bar only
-  // shows it: CSS holds its animation at the same moments, and when the system asks for less motion
-  // the bar stands still (its animation is cut to nothing there, so its end cannot be the signal).
+  // shows it: the card is marked is-held whenever the timer is held, which pauses the bar's
+  // animation, and when the system asks for less motion the bar stands still (its animation is cut
+  // to nothing there, so its end cannot be the signal).
   let remainingMs = 0;
   let deadline = 0;
   let countdownTimer = null;
@@ -254,8 +255,14 @@ function mountAlertPopup(container, popup, { send } = {}) {
   // always on top, would then stay until closed by hand.
   const isHeld = () =>
     pointedAt || (document.hasFocus() && view.root.contains(document.activeElement));
+  const showHeld = (held) => view.root.classList.toggle('is-held', held);
   const resumeCountdown = () => {
-    if (countdownTimer || !(remainingMs > 0) || leaving || isHeld()) return;
+    if (countdownTimer || !(remainingMs > 0) || leaving) return;
+    if (isHeld()) {
+      showHeld(true);
+      return;
+    }
+    showHeld(false);
     deadline = Date.now() + remainingMs;
     countdownTimer = setTimeout(() => {
       countdownTimer = null;
@@ -268,6 +275,7 @@ function mountAlertPopup(container, popup, { send } = {}) {
     clearTimeout(countdownTimer);
     countdownTimer = null;
     remainingMs = Math.max(0, deadline - Date.now());
+    showHeld(true);
   };
   const startCountdown = (seconds) => {
     clearTimeout(countdownTimer);
@@ -291,15 +299,18 @@ function mountAlertPopup(container, popup, { send } = {}) {
     pointedAt = false;
     resumeCountdown();
   });
-  view.root.addEventListener('focusin', holdCountdown);
-  // Focus moving from one button to the next passes through the body for a moment.
-  view.root.addEventListener('focusout', () => setTimeout(resumeCountdown, 0));
-  const onWindowBlur = () => setTimeout(resumeCountdown, 0);
-  const onWindowFocus = () => {
+  // Focus holds the card only while its window has it too (see isHeld).
+  const holdIfHeld = () => {
     if (isHeld()) holdCountdown();
   };
+  view.root.addEventListener('focusin', holdIfHeld);
+  // Focus moving from one button to the next passes through the body for a moment, and a window
+  // losing the focus reports it before document.hasFocus() says so; both look again a moment later.
+  const resumeSoon = () => setTimeout(resumeCountdown, 0);
+  view.root.addEventListener('focusout', resumeSoon);
+  const onWindowBlur = resumeSoon;
   window.addEventListener('blur', onWindowBlur);
-  window.addEventListener('focus', onWindowFocus);
+  window.addEventListener('focus', holdIfHeld);
 
   const runAction = async (button, index, action) => {
     if (button.disabled) return;
@@ -401,7 +412,7 @@ function mountAlertPopup(container, popup, { send } = {}) {
       clearTimeout(countdownTimer);
       document.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('blur', onWindowBlur);
-      window.removeEventListener('focus', onWindowFocus);
+      window.removeEventListener('focus', holdIfHeld);
     },
   };
 }

@@ -1374,8 +1374,8 @@ body.theme-light:not(.high-contrast) .alert-popup-action[data-tile-color] {
   animation-fill-mode: forwards;
 }
 
-.alert-popup:hover .alert-popup-progress,
-.alert-popup:focus-within .alert-popup-progress {
+/* Held while the card is pointed at or focused; the script decides, so bar and timer agree. */
+.alert-popup.is-held .alert-popup-progress {
   animation-play-state: paused;
 }
 

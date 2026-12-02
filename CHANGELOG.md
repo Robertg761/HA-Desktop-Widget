@@ -27,7 +27,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Stop the popup hotkey mode settings from replacing your settings with an error after a failed save.
 - Show an error instead of a success message when clearing the weather override is not saved.
 - Stop an entity rename from saying it updated references to an entity you never used.
-- Let a pop-up card close on time after you click **Open widget** or its camera and move on. The card stayed on screen, above other windows, until you closed it by hand.
 
 ## [4.2.1] - 2026-11-21
 
