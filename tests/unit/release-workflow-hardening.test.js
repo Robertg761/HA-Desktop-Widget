@@ -72,7 +72,9 @@ describe('release workflow hardening', () => {
     // GITHUB_TOKEN pushes start no on-push workflow, and the nightly beta and Tag Release
     // both refuse a main HEAD without a green CI run, so the job dispatches CI itself.
     const syncVersion = release.split('sync-version:')[1];
-    expect(syncVersion).toMatch(/permissions:\s*\n\s+contents: write\n(\s+#.*\n)*\s+actions: write/);
+    expect(syncVersion).toMatch(
+      /permissions:\s*\n\s+contents: write\n(\s+#.*\n)*\s+actions: write/
+    );
     expect(syncVersion).toContain('echo "pushed=true" >> "$GITHUB_OUTPUT"');
     expect(syncVersion).toContain("if: steps.record.outputs.pushed == 'true'");
     expect(syncVersion).toContain('gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main');
