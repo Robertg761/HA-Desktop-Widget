@@ -2,7 +2,7 @@
   "locale": "zh",
   "displayName": "简体中文",
   "englishName": "Chinese (Simplified)",
-  "version": "1.2.92",
+  "version": "1.2.93",
   "minAppVersion": "3.4.1",
   "notes": "Simplified Chinese language pack for HA Desktop Widget.",
   "messages": {
@@ -2301,6 +2301,7 @@
     "Its window crashed and could not be restarted. Click to try again.": "它的窗口崩溃了，且无法重新启动。点击以重试。",
     "A desktop pin stopped working": "一个桌面固定项已停止工作",
     "The desktop pin for {{name}} crashed several times in a few minutes, so it was closed. Click to bring it back.": "{{name}} 的桌面固定项在几分钟内多次崩溃，因此已被关闭。点击以恢复。",
+    "Confirm unlock?": "确认解锁？",
     "Signed-in devices": "已登录的设备",
     "Sign out a computer you no longer use, or one that was lost. It stops syncing at once; settings already on it stay there.": "退出你不再使用或已丢失的电脑。它会立即停止同步；已在其中的设置会保留在那台电脑上。",
     "Sign out all other devices...": "退出所有其他设备...",

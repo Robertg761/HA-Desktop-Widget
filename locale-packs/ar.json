@@ -2,7 +2,7 @@
   "locale": "ar",
   "displayName": "العربية",
   "englishName": "Arabic",
-  "version": "1.2.93",
+  "version": "1.2.94",
   "minAppVersion": "3.4.1",
   "notes": "Arabic language pack for HA Desktop Widget.",
   "messages": {
@@ -2301,6 +2301,7 @@
     "Its window crashed and could not be restarted. Click to try again.": "تعطلت نافذته وتعذّرت إعادة تشغيله. انقر للمحاولة مرة أخرى.",
     "A desktop pin stopped working": "توقف عنصر مثبت على سطح المكتب عن العمل",
     "The desktop pin for {{name}} crashed several times in a few minutes, so it was closed. Click to bring it back.": "تعطل العنصر المثبت على سطح المكتب لـ {{name}} عدة مرات خلال دقائق قليلة، لذا أُغلق. انقر لإعادته.",
+    "Confirm unlock?": "تأكيد فتح القفل؟",
     "Signed-in devices": "الأجهزة المسجّل دخولها",
     "Sign out a computer you no longer use, or one that was lost. It stops syncing at once; settings already on it stay there.": "سجّل خروج حاسوب لم تعد تستخدمه أو فُقد. يتوقف عن المزامنة فورًا، وتبقى الإعدادات الموجودة عليه كما هي.",
     "Sign out all other devices...": "تسجيل خروج كل الأجهزة الأخرى...",

@@ -2,7 +2,7 @@
   "locale": "fr",
   "displayName": "Français",
   "englishName": "French",
-  "version": "1.2.92",
+  "version": "1.2.93",
   "minAppVersion": "3.4.1",
   "notes": "French language pack for HA Desktop Widget.",
   "messages": {
@@ -2301,6 +2301,7 @@
     "Its window crashed and could not be restarted. Click to try again.": "Sa fenêtre a planté et n'a pas pu être relancée. Cliquez pour réessayer.",
     "A desktop pin stopped working": "Un élément épinglé au bureau a cessé de fonctionner",
     "The desktop pin for {{name}} crashed several times in a few minutes, so it was closed. Click to bring it back.": "L'élément épinglé au bureau pour {{name}} a planté plusieurs fois en quelques minutes, il a donc été fermé. Cliquez pour le rétablir.",
+    "Confirm unlock?": "Confirmer le déverrouillage ?",
     "Signed-in devices": "Appareils connectés",
     "Sign out a computer you no longer use, or one that was lost. It stops syncing at once; settings already on it stay there.": "Déconnectez un ordinateur que vous n'utilisez plus ou qui a été perdu. Il arrête aussitôt la synchronisation ; les réglages déjà présents dessus y restent.",
     "Sign out all other devices...": "Déconnecter tous les autres appareils...",
