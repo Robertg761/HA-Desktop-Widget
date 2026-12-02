@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Stop the popup hotkey mode settings from replacing your settings with an error after a failed save.
 - Show an error instead of a success message when clearing the weather override is not saved.
 - Stop an entity rename from saying it updated references to an entity you never used.
+- Alert about a door that opened, or a leak that started, while the computer slept, the network dropped or Home Assistant restarted. The alert now comes once the widget reconnects, after its wait if the rule has one.
 
 ## [4.2.1] - 2026-11-21
 

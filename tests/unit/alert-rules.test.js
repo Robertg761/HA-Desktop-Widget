@@ -380,6 +380,79 @@ describe('alert evaluator and the states no reading comes with', () => {
     });
   });
 
+  describe('a condition that came about while disconnected', () => {
+    const newStates = () => notify.mock.calls.map(([, , to]) => to);
+    // The computer slept, the Wi-Fi dropped or Home Assistant restarted: the reconnect snapshot is
+    // all that says the door opened, and a door sends nothing more until it closes.
+    const reconnect = (state) => {
+      evaluator.suspend();
+      evaluator.reconcile(states('sensor.door', state));
+    };
+
+    it('is told about after the reconnect', () => {
+      build({ onSpecificState: true, targetState: 'on' });
+      evaluator.reset(states('sensor.door', 'off'));
+      reconnect('on');
+      expect(notify).toHaveBeenCalledWith('sensor.door', 'off', 'on', expect.anything());
+    });
+
+    it('is told about for a threshold crossed while disconnected', () => {
+      build({ onNumericThreshold: true, threshold: 25, comparison: 'above' });
+      evaluator.reset(states('sensor.door', '20'));
+      reconnect('26');
+      expect(newStates()).toEqual(['26']);
+    });
+
+    it('starts its wait at the reconnect', () => {
+      build({ onSpecificState: true, targetState: 'on', durationSeconds: 60 });
+      evaluator.reset(states('sensor.door', 'off'));
+      reconnect('on');
+      jest.advanceTimersByTime(59 * 1000);
+      expect(notify).not.toHaveBeenCalled();
+      jest.advanceTimersByTime(1000);
+      expect(newStates()).toEqual(['on']);
+    });
+
+    it('is told about once, not again on the next update or reconnect', () => {
+      build({ onSpecificState: true, targetState: 'on' });
+      evaluator.reset(states('sensor.door', 'off'));
+      reconnect('on');
+      evaluator.check('sensor.door', 'on');
+      reconnect('on');
+      expect(newStates()).toEqual(['on']);
+    });
+
+    it('is not told about again when it was already told before the disconnect', () => {
+      build({ onSpecificState: true, targetState: 'on' });
+      evaluator.reset(states('sensor.door', 'off'));
+      evaluator.check('sensor.door', 'on');
+      reconnect('on');
+      expect(newStates()).toEqual(['on']);
+    });
+
+    it('is told about when the entity was offline before the disconnect and came back in it', () => {
+      build({ onSpecificState: true, targetState: 'on' });
+      evaluator.reset(states('sensor.door', 'off'));
+      evaluator.check('sensor.door', 'unavailable');
+      reconnect('on');
+      expect(newStates()).toEqual(['on']);
+    });
+
+    it('is not told about when it already held when the widget started', () => {
+      build({ onSpecificState: true, targetState: 'on' });
+      evaluator.reset(states('sensor.door', 'on'));
+      reconnect('on');
+      expect(notify).not.toHaveBeenCalled();
+    });
+
+    it('is not told about when it ended again before the reconnect', () => {
+      build({ onSpecificState: true, targetState: 'on' });
+      evaluator.reset(states('sensor.door', 'off'));
+      reconnect('off');
+      expect(notify).not.toHaveBeenCalled();
+    });
+  });
+
   describe('a Specific State or threshold rule saved again', () => {
     const newStates = () => notify.mock.calls.map(([, , to]) => to);
     // The same rule with something else changed, as saving it from the Alerts dialog does.

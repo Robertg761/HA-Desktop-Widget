@@ -269,16 +269,14 @@ function createAlertEvaluator({ getConfig, notify, now = () => Date.now() }) {
       else if (
         rule &&
         !rule.onStateChange &&
-        NO_READING_STATES.has(record.previous) &&
-        hasReading(value)
+        (!record.matched || (NO_READING_STATES.has(record.previous) && hasReading(value)))
       ) {
-        // Back from an outage with no state change to say so. A wait the outage cut short starts
-        // over now, as it would have on that state change.
-        if (record.interrupted) {
-          check(id, value);
-          return;
-        }
-        heldThroughOutage(rule, record, value);
+        // A condition that came about while disconnected (a door opened while the computer slept,
+        // or Home Assistant restarted), or an entity back from an outage, with no state change to
+        // say so. It is judged as that state change would have been: news starts its wait now, and
+        // a condition already told about that held through the outage stays told.
+        check(id, value);
+        return;
       }
       record.previous = value;
       if (hasReading(value)) record.lastReal = value;
