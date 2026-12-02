@@ -2,7 +2,7 @@
   "locale": "fr",
   "displayName": "Français",
   "englishName": "French",
-  "version": "1.2.89",
+  "version": "1.2.90",
   "minAppVersion": "3.4.1",
   "notes": "French language pack for HA Desktop Widget.",
   "messages": {
@@ -2293,6 +2293,8 @@
     "Pin name size": "Taille du nom de l'élément épinglé",
     "The name at the top of this tile's desktop pin.": "Le nom en haut de l'élément épinglé au bureau de cette vignette.",
     "Enlarges the reading on this tile's desktop pin, and the name unless it has a size of its own.": "Agrandit la valeur sur l'élément épinglé au bureau de cette vignette, et aussi le nom s'il n'a pas sa propre taille.",
+    "A hotkey you already use may run its action instead of being recorded.": "Un raccourci que vous utilisez déjà peut lancer son action au lieu d'être enregistré.",
+    "Some hotkeys could not be turned back on. Turn hotkeys off and on again to restore them.": "Certains raccourcis n'ont pas pu être réactivés. Désactivez puis réactivez les raccourcis pour les rétablir.",
     "The configuration file was damaged, so the app restored your settings from a backup: {{backup}}. The damaged file was kept at {{path}}": "Le fichier de configuration était endommagé. L'application a restauré vos réglages depuis une sauvegarde : {{backup}}. Le fichier endommagé a été conservé ici : {{path}}"
   }
 }
