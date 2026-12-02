@@ -34,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Restore your settings from the last backup when the config file is damaged, for example by a power cut, instead of opening the setup screen with everything gone. The notice names the backup it used. The config file is also now fully on disk before it replaces the old one, so a power cut is less likely to damage it in the first place.
 - Bring the widget back by itself when its window crashes, for example when the system runs out of memory during a long camera preview or the graphics driver resets. The widget restarts and reconnects, and a crashed desktop pin is made again, each a little later than the time before. A fourth crash within five minutes stops it trying and shows a notification you can click to try again.
 - Stop Settings, opacity, pin moves and hotkeys from freezing for up to 15 seconds while the widget renews a Home Assistant sign-in that cannot reach the server, such as a laptop away from home. Quitting at such a moment no longer fails with "Could not save settings".
+- Let a large Home Assistant finish sending its states over a slow link. If the first download took more than about 45 seconds, the widget closed the connection, said Home Assistant did not answer, and started the download over, so such an instance never loaded.
 
 ## [4.2.1] - 2026-11-21
 

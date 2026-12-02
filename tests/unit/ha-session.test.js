@@ -146,8 +146,13 @@ describe('Home Assistant session', () => {
       start();
       transport.logIn();
       expect(transport.latest('get_states').options).toEqual({ timeoutMs: 90000 });
+      // What Home Assistant answers after the snapshot waits behind it, so it gets the same time.
+      for (const type of ['get_services', 'config/area_registry/list', 'get_config']) {
+        expect(transport.latest(type).options).toEqual({ timeoutMs: 90000 });
+      }
+      // The subscriptions are answered before the snapshot.
       transport.requests
-        .filter(({ payload }) => payload.type !== 'get_states')
+        .filter(({ payload }) => payload.type === 'subscribe_events')
         .forEach(({ options }) => expect(options).toBeUndefined());
     });
 
