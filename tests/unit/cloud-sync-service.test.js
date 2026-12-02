@@ -454,6 +454,182 @@ describe('cloud sync service', () => {
     });
   });
 
+  describe('signed-in devices', () => {
+    const json = async (response) => ({ status: response.status, body: await response.json() });
+
+    async function signedInTwice(world) {
+      world.googleUsers.set('g1', { sub: 'google-1', email: 'a@b.c', email_verified: true });
+      world.googleUsers.set('g2', { sub: 'google-1', email: 'a@b.c', email_verified: true });
+      const laptop = await world.signIn('google', 'g1');
+      world.advance(DAY * 2);
+      const desktop = await world.signIn('google', 'g2');
+      return { laptop: laptop.body.token, desktop: desktop.body.token };
+    }
+
+    test('lists each signed-in device, newest use first, and marks the one asking', async () => {
+      const world = createWorld();
+      const { laptop, desktop } = await signedInTwice(world);
+      const { status, body } = await json(await world.authed(desktop, '/v1/devices'));
+      expect(status).toBe(200);
+      expect(body.devices).toHaveLength(2);
+      expect(body.devices.map((device) => device.current)).toEqual([true, false]);
+      expect(body.devices[0]).toEqual({
+        id: expect.stringMatching(/^[0-9a-f-]{36}$/),
+        name: 'Test PC',
+        signedInAt: world.now(),
+        lastUsedAt: world.now(),
+        current: true,
+      });
+      expect(body.devices[1].signedInAt).toBe(world.now() - 2 * DAY);
+      // Nothing in the list can be used to sign in.
+      const tokenHashes = world.env.DB.raw.prepare('SELECT token_hash FROM sessions').all();
+      for (const { token_hash: hash } of tokenHashes) {
+        expect(JSON.stringify(body)).not.toContain(hash);
+      }
+      const fromLaptop = await json(await world.authed(laptop, '/v1/devices'));
+      expect(fromLaptop.body.devices.find((device) => device.current).id).toBe(body.devices[1].id);
+    });
+
+    test('a device left unused past the idle limit is no longer listed', async () => {
+      const world = createWorld();
+      const { desktop } = await signedInTwice(world);
+      world.advance(170 * DAY);
+      await world.authed(desktop, '/v1/account');
+      world.advance(15 * DAY);
+      const { body } = await json(await world.authed(desktop, '/v1/devices'));
+      expect(body.devices).toHaveLength(1);
+      expect(body.devices[0].current).toBe(true);
+      expect(world.env.DB.raw.prepare('SELECT * FROM sessions').all()).toHaveLength(1);
+    });
+
+    test('signing out one device ends only that sign-in', async () => {
+      const world = createWorld();
+      const { laptop, desktop } = await signedInTwice(world);
+      const { body } = await json(await world.authed(desktop, '/v1/devices'));
+      const laptopId = body.devices.find((device) => !device.current).id;
+      const removed = await json(
+        await world.authed(desktop, `/v1/devices/${laptopId}`, { method: 'DELETE' })
+      );
+      expect(removed).toEqual({ status: 200, body: { ok: true, current: false } });
+      expect((await world.authed(laptop, '/v1/profile')).status).toBe(401);
+      expect((await world.authed(desktop, '/v1/account')).status).toBe(200);
+      const again = await json(
+        await world.authed(desktop, `/v1/devices/${laptopId}`, { method: 'DELETE' })
+      );
+      expect(again.status).toBe(404);
+      expect(again.body.error).toBe('device_not_found');
+    });
+
+    test("a device can sign itself out, but never another account's device", async () => {
+      const world = createWorld();
+      const { desktop } = await signedInTwice(world);
+      world.googleUsers.set('o1', { sub: 'google-9', email: 'other@b.c', email_verified: true });
+      const other = (await world.signIn('google', 'o1')).body.token;
+      const otherId = (await json(await world.authed(other, '/v1/devices'))).body.devices[0].id;
+      const refused = await world.authed(desktop, `/v1/devices/${otherId}`, { method: 'DELETE' });
+      expect(refused.status).toBe(404);
+      expect((await world.authed(other, '/v1/account')).status).toBe(200);
+      for (const bad of ['%E0%A4%A', 'x'.repeat(65), 'a%2Fb']) {
+        expect(
+          (await world.authed(desktop, `/v1/devices/${bad}`, { method: 'DELETE' })).status
+        ).toBe(404);
+      }
+
+      const ownId = (await json(await world.authed(desktop, '/v1/devices'))).body.devices[0].id;
+      const self = await json(
+        await world.authed(desktop, `/v1/devices/${ownId}`, { method: 'DELETE' })
+      );
+      expect(self).toEqual({ status: 200, body: { ok: true, current: true } });
+      expect((await world.authed(desktop, '/v1/account')).status).toBe(401);
+    });
+
+    test('signing out all other devices keeps only the one asking', async () => {
+      const world = createWorld();
+      const { laptop, desktop } = await signedInTwice(world);
+      world.googleUsers.set('g3', { sub: 'google-1', email: 'a@b.c', email_verified: true });
+      const third = (await world.signIn('google', 'g3')).body.token;
+      const result = await json(
+        await world.authed(desktop, '/v1/devices/sign-out-others', { method: 'POST' })
+      );
+      expect(result).toEqual({ status: 200, body: { ok: true, signedOut: 2 } });
+      expect((await world.authed(laptop, '/v1/profile')).status).toBe(401);
+      expect((await world.authed(third, '/v1/profile')).status).toBe(401);
+      const { body } = await json(await world.authed(desktop, '/v1/devices'));
+      expect(body.devices).toEqual([expect.objectContaining({ current: true })]);
+    });
+
+    test('signing out all other devices also cancels a sign-in still on its way', async () => {
+      const world = createWorld();
+      const { desktop } = await signedInTwice(world);
+      world.googleUsers.set('g3', { sub: 'google-1', email: 'a@b.c', email_verified: true });
+      const { verifier, challenge } = world.pkce();
+      const start = await world.request(
+        `/v1/auth/start?${new URLSearchParams({
+          provider: 'google',
+          redirect_uri: world.appRedirect,
+          state: 'a'.repeat(24),
+          code_challenge: challenge,
+          code_challenge_method: 'S256',
+        })}`
+      );
+      const state = new URL(start.headers.get('Location')).searchParams.get('state');
+      const callback = await world.request(`/v1/auth/callback/google?code=g3&state=${state}`);
+      const handoff = new URL(callback.headers.get('Location')).searchParams.get('code');
+      await world.authed(desktop, '/v1/devices/sign-out-others', { method: 'POST' });
+      const redeemed = await world.request('/v1/auth/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          code: handoff,
+          code_verifier: verifier,
+          redirect_uri: world.appRedirect,
+        }),
+      });
+      expect(redeemed.status).toBe(400);
+    });
+
+    test('the device endpoints need a signed-in device', async () => {
+      const world = createWorld();
+      for (const [path, init] of [
+        ['/v1/devices'],
+        ['/v1/devices/sign-out-others', { method: 'POST' }],
+        ['/v1/devices/abc', { method: 'DELETE' }],
+      ]) {
+        expect((await world.request(path, init)).status).toBe(401);
+      }
+    });
+
+    test('sessions from before device ids get one from the migration', () => {
+      const { createD1 } = require('../helpers/cloud-sync-world.js');
+      const fs = require('fs');
+      const path = require('path');
+      const dir = path.join(__dirname, '../../cloud-sync-service/migrations');
+      const { DatabaseSync } = process.getBuiltinModule('node:sqlite');
+      const db = new DatabaseSync(':memory:');
+      const files = fs
+        .readdirSync(dir)
+        .filter((name) => name.endsWith('.sql'))
+        .sort();
+      const before = files.filter((name) => name < '0005');
+      for (const name of before) db.exec(fs.readFileSync(path.join(dir, name), 'utf8'));
+      db.exec("INSERT INTO users (id, email, created_at) VALUES ('u1', 'a@b.c', 1)");
+      db.exec(
+        "INSERT INTO sessions (token_hash, user_id, device_name, created_at, last_used_at) VALUES ('h1', 'u1', 'Linux', 1, 1), ('h2', 'u1', 'Windows', 1, 1)"
+      );
+      for (const name of files.filter((file) => file >= '0005')) {
+        db.exec(fs.readFileSync(path.join(dir, name), 'utf8'));
+      }
+      const ids = db
+        .prepare('SELECT id FROM sessions')
+        .all()
+        .map((row) => row.id);
+      expect(ids).toHaveLength(2);
+      ids.forEach((id) => expect(id).toMatch(/^[0-9a-f]{32}$/));
+      expect(new Set(ids).size).toBe(2);
+      expect(typeof createD1).toBe('function');
+    });
+  });
+
   describe('profile storage', () => {
     async function signedIn(envOverrides) {
       const world = createWorld(envOverrides);

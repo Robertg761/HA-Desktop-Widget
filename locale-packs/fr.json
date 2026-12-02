@@ -2,7 +2,7 @@
   "locale": "fr",
   "displayName": "Français",
   "englishName": "French",
-  "version": "1.2.88",
+  "version": "1.2.89",
   "minAppVersion": "3.4.1",
   "notes": "French language pack for HA Desktop Widget.",
   "messages": {
@@ -2292,6 +2292,26 @@
     "Enlarges the reading on every desktop pin, and the name unless it has a size of its own. A tile's own settings can change it for its pin.": "Agrandit la valeur sur chaque élément épinglé au bureau, et aussi le nom s'il n'a pas sa propre taille. Les réglages d'une vignette peuvent le changer pour son élément épinglé.",
     "Pin name size": "Taille du nom de l'élément épinglé",
     "The name at the top of this tile's desktop pin.": "Le nom en haut de l'élément épinglé au bureau de cette vignette.",
-    "Enlarges the reading on this tile's desktop pin, and the name unless it has a size of its own.": "Agrandit la valeur sur l'élément épinglé au bureau de cette vignette, et aussi le nom s'il n'a pas sa propre taille."
+    "Enlarges the reading on this tile's desktop pin, and the name unless it has a size of its own.": "Agrandit la valeur sur l'élément épinglé au bureau de cette vignette, et aussi le nom s'il n'a pas sa propre taille.",
+    "Signed-in devices": "Appareils connectés",
+    "Sign out a computer you no longer use, or one that was lost. It stops syncing at once; settings already on it stay there.": "Déconnectez un ordinateur que vous n'utilisez plus ou qui a été perdu. Il arrête aussitôt la synchronisation ; les réglages déjà présents dessus y restent.",
+    "Sign out all other devices...": "Déconnecter tous les autres appareils...",
+    "Sign out all other devices": "Déconnecter tous les autres appareils",
+    "Signed in {{date}}.": "Connecté le {{date}}.",
+    "Last used today.": "Utilisé pour la dernière fois aujourd'hui.",
+    "Last used {{date}}.": "Utilisé pour la dernière fois le {{date}}.",
+    "Unknown computer": "Ordinateur inconnu",
+    "This computer": "Cet ordinateur",
+    "Sign out {{device}}": "Déconnecter {{device}}",
+    "No other computers are signed in.": "Aucun autre ordinateur n'est connecté.",
+    "Signed-in devices are unavailable.": "Les appareils connectés ne sont pas disponibles.",
+    "Sign out device": "Déconnecter l'appareil",
+    "Sign out {{device}}? It stops syncing until someone signs in on it again. Settings already on it stay there.": "Déconnecter {{device}} ? Il arrête la synchronisation jusqu'à ce que quelqu'un s'y reconnecte. Les réglages déjà présents dessus y restent.",
+    "That device could not be signed out.": "Impossible de déconnecter cet appareil.",
+    "{{device}} was signed out.": "{{device}} a été déconnecté.",
+    "Sign out every other computer on this account? They stop syncing until someone signs in on them again. This computer stays signed in.": "Déconnecter tous les autres ordinateurs de ce compte ? Ils arrêtent la synchronisation jusqu'à ce que quelqu'un s'y reconnecte. Cet ordinateur reste connecté.",
+    "Sign out others": "Déconnecter les autres",
+    "The other devices could not be signed out.": "Impossible de déconnecter les autres appareils.",
+    "All other devices were signed out.": "Tous les autres appareils ont été déconnectés."
   }
 }

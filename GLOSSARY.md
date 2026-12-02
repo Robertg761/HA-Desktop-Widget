@@ -21,6 +21,18 @@ the deep-module vocabulary: a **deep** module hides a lot of behaviour behind a 
   - **HA profile**: the part of the config Home Assistant can push with `apply_profile`;
   - **profile folder**: the app's own data folder (`IS_ISOLATED_PROFILE`).
 
+## Cloud Sync
+
+- **Cloud Sync account**: a person's account on the hosted sync service, reached by signing in
+  with Google or GitHub. One account per verified email address.
+- **Signed-in device**: one sign-in to a **Cloud Sync account** on one computer. Signing in again
+  on the same computer makes a new one; it ends when signed out, when the account is deleted, or
+  after long disuse. The service calls it a session.
+  _Avoid_: session (in anything a user reads), login, computer
+- **Sign out a device**: end one **signed-in device** from any other, so that computer can no
+  longer read or write the synced profile. What it already downloaded stays on it.
+  _Avoid_: revoke, remove device, log out
+
 ## Modules
 
 - **Entity Actions** (`src/entity-actions.cjs`): what an entity can do and doing it.

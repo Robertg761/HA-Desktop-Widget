@@ -3523,6 +3523,39 @@ function createProfileSyncEngine({
     }
   }
 
+  async function listCloudSyncDevices() {
+    try {
+      return { success: true, devices: await getCloudSyncClient().listDevices() };
+    } catch (error) {
+      // A refused session has just been forgotten; Settings shows the signed-out state.
+      if (error?.code === 'CLOUD_SYNC_SIGNED_OUT') emitProfileSyncStatus();
+      return { ...cloudSyncFailure(error), devices: [] };
+    }
+  }
+
+  async function signOutCloudSyncDevice(deviceId) {
+    try {
+      const result = await getCloudSyncClient().signOutDevice(deviceId);
+      if (!getCloudSyncClient().getStoredAccount()) stopHostedProfileSyncAfterSignOut();
+      return { success: true, ...result, status: buildProfileSyncStatus() };
+    } catch (error) {
+      return cloudSyncFailure(error);
+    } finally {
+      emitProfileSyncStatus();
+    }
+  }
+
+  async function signOutOtherCloudSyncDevices() {
+    try {
+      const result = await getCloudSyncClient().signOutOtherDevices();
+      return { success: true, ...result, status: buildProfileSyncStatus() };
+    } catch (error) {
+      return cloudSyncFailure(error);
+    } finally {
+      emitProfileSyncStatus();
+    }
+  }
+
   async function deleteCloudSyncAccount() {
     try {
       await getCloudSyncClient().deleteAccount();
@@ -4561,6 +4594,9 @@ function createProfileSyncEngine({
     cloudSignOut: signOutOfCloudSync,
     cloudOpenBilling: openCloudSyncBilling,
     cloudDeleteAccount: deleteCloudSyncAccount,
+    cloudDevices: listCloudSyncDevices,
+    cloudSignOutDevice: signOutCloudSyncDevice,
+    cloudSignOutOtherDevices: signOutOtherCloudSyncDevices,
   };
 }
 
