@@ -5,6 +5,7 @@ const path = require('path');
 const {
   createSettingsFileController,
   settingsFileErrorCode,
+  settingsFileFailure,
 } = require('../../src/settings-file-controller.cjs');
 const {
   serializeSettingsFile,
@@ -228,6 +229,21 @@ describe('native settings file workflow', () => {
         'import_expired',
       ])
         expect(settingsFileErrorCode({ code }, 'import_failed')).toBe(code);
+    });
+    test('names the setting a refused file holds an unreadable value in', () => {
+      const refused = Object.assign(new Error('invalid_file'), {
+        code: 'invalid_file',
+        setting: 'ui.theme',
+      });
+      expect(settingsFileFailure(refused, 'import_failed')).toEqual({
+        success: false,
+        code: 'invalid_file',
+        setting: 'ui.theme',
+      });
+      // Only a refused file carries one; a disk error says nothing about any setting.
+      expect(settingsFileFailure({ code: 'EACCES', setting: 'ui.theme' }, 'export_failed')).toEqual(
+        { success: false, code: 'export_failed' }
+      );
     });
     test('maps raw errno and unknown codes to the operation fallback', () => {
       for (const code of ['EACCES', 'ENOSPC', 'EPERM', 'ENOENT', 'export_failed', undefined])

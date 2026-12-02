@@ -38,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Run a tile once when Enter or Space is held on it. A held key repeated the tile's action about 30 times a second, so a script ran dozens of times and a cover flipped between open and stop.
 - Only switch a light, fan, cover or thermostat tile when the press started on it. Pressing elsewhere and releasing the mouse over such a tile switched it, so dragging off one tile to cancel could switch another.
 - Stop the widget's memory from growing a little with every page switch. Sensor tiles a page switch removed were kept in memory, with their charts, for as long as the widget ran.
+- Check an HA profile (the settings Home Assistant pushes with `apply_profile`) before keeping it. A setting of the wrong type in it, such as text where a switch belongs, is now left out. Kept, it stopped profile sync on your other computers and made **Export** and **Import** fail with "Choose a valid HA Desktop Widget settings file". Settings this computer already holds in the wrong shape stay on this computer, and Settings says which ones were not synced. Export leaves them out instead of failing, and a settings file that is refused now names the setting it could not read.
 
 ## [4.2.1] - 2026-11-21
 
