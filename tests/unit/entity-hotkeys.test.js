@@ -252,6 +252,7 @@ describe('a hotkey an earlier version saved on an entity it cannot act on', () =
       portalShortcutsActive: false,
       hotkeyRecording: false,
       hasLegacyGlobalShortcutFallback: true,
+      trayQuickActions: { areHotkeysPaused: () => false },
       registeredEntityHotkeyAccelerators: new Set(),
       globalShortcut: { register: jest.fn(() => true), unregister: jest.fn() },
       mainWindow: { isDestroyed: () => false, webContents: { send: jest.fn() } },

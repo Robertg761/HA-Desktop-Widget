@@ -1844,5 +1844,8 @@
   "Show alerts": "Show alerts",
   "Drag to move": "Drag to move",
   "Move to Page": "Move to Page",
-  "Moved to {{page}}": "Moved to {{page}}"
+  "Moved to {{page}}": "Moved to {{page}}",
+  "Hide Desktop Pins": "Hide Desktop Pins",
+  "Pause Hotkeys": "Pause Hotkeys",
+  "Restart Widget": "Restart Widget"
 }

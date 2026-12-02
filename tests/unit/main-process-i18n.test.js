@@ -57,6 +57,7 @@ function portalShortcutRuntime() {
     PORTAL_POPUP_SHORTCUT_ID: 'popup',
     liveEntityHotkeys,
     resolveEntityHotkeyAction,
+    trayQuickActions: { areHotkeysPaused: () => false },
   });
   vm.runInContext(
     sliceMain('function collectPortalShortcuts(', 'function reportPortalShortcutSyncResult('),

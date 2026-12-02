@@ -396,6 +396,7 @@ const {
 } = require('./src/desktop-pin-ipc.cjs');
 const { createAlertPopupManager } = require('./src/alert-popup-windows.cjs');
 const { createLoginItem } = require('./src/login-item.cjs');
+const { createTrayQuickActions } = require('./src/tray-quick-actions.cjs');
 const { isAllowedHlsProxyPath, normalizeEntityIdForObjectKey } = require('./src/main-security.cjs');
 const {
   createElectronNetBinaryFetcher,
@@ -1246,6 +1247,38 @@ let desktopPinSnapshotRequestedAt = Number.NEGATIVE_INFINITY;
 const DESKTOP_PIN_SNAPSHOT_REQUEST_COALESCE_MS = 5000;
 let desktopPinEditMode = false;
 const hasConfiguredDesktopPins = () => Object.keys(config?.desktopPins || {}).length > 0;
+// Hide Desktop Pins and Pause Hotkeys from the tray. Session state only: a restart brings pins and
+// hotkeys back (docs/adr/0004-tray-quick-actions-are-session-state.md).
+const trayQuickActions = createTrayQuickActions({
+  log,
+  applyPinsHidden: (hidden) => {
+    // Hidden pins have no windows, so an unfinished Reorganize cannot be left with nothing to move.
+    if (hidden) endDesktopPinEditModeFromMainProcess();
+    syncDesktopPinWindowsWithConfig();
+  },
+  applyHotkeysPaused: () => {
+    if (portalShortcutsActive) {
+      void syncPortalShortcuts({ immediate: true });
+      return;
+    }
+    registerGlobalHotkeys();
+    void Promise.resolve(registerPopupHotkey()).catch((error) =>
+      log.warn('Failed to update the popup hotkey:', error?.message || error)
+    );
+  },
+  onChange: () => refreshTrayMenu(),
+});
+const hasConfiguredGlobalHotkeys = () =>
+  !!String(config?.popupHotkey || '').trim() ||
+  (!!config?.globalHotkeys?.enabled && liveEntityHotkeys(config.globalHotkeys.hotkeys).length > 0);
+
+/**
+ * Changing hotkeys in Settings ends a pause first, so the registration it checks is real and the
+ * person finds out at once if a key is taken.
+ */
+function resumePausedHotkeysForEdit() {
+  trayQuickActions.setHotkeysPaused(false, 'hotkeys changed in Settings');
+}
 const localizationService = createLocalizationService({
   bundledDir: path.join(__dirname, 'locales'),
   getUserDataDir: () => app.getPath('userData'),
@@ -2250,6 +2283,8 @@ async function pinEntityToDesktopInternal(entityId, supportInfo = null) {
   }
 
   const existed = !!config?.desktopPins?.[normalizedEntityId];
+  // A new pin would otherwise open hidden; pinning shows every pin again.
+  trayQuickActions.setPinsHidden(false, 'entity pinned');
   const persistence = await configStore.apply(
     (current) => {
       current.desktopPins = current.desktopPins || {};
@@ -2655,6 +2690,8 @@ function applyDesktopPinEditModeToWindow(targetWindow) {
 }
 
 function setDesktopPinEditMode(enabled) {
+  // Reorganizing moves the pins, so hidden pins come back for it.
+  if (enabled) trayQuickActions.setPinsHidden(false, 'reorganizing pins');
   desktopPinEditMode = !!enabled;
   if (!desktopPinEditMode && desktopPinResizeSessions.size > 0) {
     // A drag the renderer never finished: keep the size it reached.
@@ -3273,13 +3310,15 @@ function scheduleDesktopPinSnapBack(pinWindow) {
 }
 
 function syncDesktopPinWindowsWithConfig(options = {}) {
-  const desiredPins = Object.keys(config?.desktopPins || {});
+  const configuredPins = Object.keys(config?.desktopPins || {});
+  // Pins hidden from the tray keep their saved place but have no windows until shown again.
+  const desiredPins = trayQuickActions.arePinsHidden() ? [] : configuredPins;
 
   // Pin windows are the only consumer of the published entity states, and the renderer
   // stops publishing while no pins are configured, so drop the cached map rather than
   // holding a full stale copy of the HA state. hasPublishedHaSnapshot resets with it,
   // keeping the bootstrap's hasSnapshot truthful for the next pin created later.
-  if (desiredPins.length === 0) {
+  if (configuredPins.length === 0) {
     latestEntityStates.clear();
     hasPublishedHaSnapshot = false;
     desktopPinSnapshotRequestedAt = Number.NEGATIVE_INFINITY;
@@ -4569,6 +4608,17 @@ function subscribeConfigChangeEffect(effect, name, run) {
   }, name);
 }
 
+// Hide Desktop Pins and Pause Hotkeys are greyed out while there is nothing to hide or pause, so the
+// tray menu is rebuilt when that flips (a first pin, the last hotkey removed, a synced change).
+let trayQuickActionAvailability = '';
+configStore.subscribe(() => {
+  const availability = `${hasConfiguredDesktopPins()}|${hasConfiguredGlobalHotkeys()}`;
+  if (availability === trayQuickActionAvailability) return undefined;
+  trayQuickActionAvailability = availability;
+  refreshTrayMenu();
+  return undefined;
+}, 'tray quick actions');
+
 subscribeConfigChangeEffect('syncPush', 'profile sync scheduling', (change) =>
   profileSyncEngine.pushAfterWrite(change)
 );
@@ -5813,6 +5863,13 @@ function buildTrayContextMenu() {
       ? [{ label: mainT('Add to Omarchy Bar'), click: () => void addOmarchyBarPlugin() }]
       : []),
     { type: 'separator' },
+    // For a screen share or a game: until unticked or the widget restarts, never saved.
+    ...trayQuickActions.menuItems({
+      t: mainT,
+      hasPins: hasConfiguredDesktopPins(),
+      hasHotkeys: hasConfiguredGlobalHotkeys(),
+    }),
+    { type: 'separator' },
     // Debugging commands for people running from source; a release menu has no use for them, and
     // Reload would leave the widget disconnected until the next start.
     ...(!app.isPackaged || IS_DEV_MODE
@@ -5868,6 +5925,16 @@ function buildTrayContextMenu() {
       },
     },
     { type: 'separator' },
+    {
+      // The way out when the widget is stuck. Keeps the widget shown or hidden as it was, and
+      // brings back pins and hotkeys switched off above.
+      label: mainT('Restart Widget'),
+      click: () => {
+        restartApplication().catch((error) => {
+          log.warn('Failed to restart from the tray:', error.message);
+        });
+      },
+    },
     {
       label: mainT('Quit'),
       click: () => {
@@ -8330,6 +8397,7 @@ ipcRoutes.handle('debug-log', (_sender, payload) => {
 
 // Global Hotkey IPC Handlers
 ipcRoutes.handle('register-hotkey', async (_sender, entityId, hotkey, action) => {
+  resumePausedHotkeysForEdit();
   const normalizedEntityId = normalizeIpcEntityIdForKey(entityId);
   if (!normalizedEntityId) {
     return { success: false, error: 'Invalid entity ID' };
@@ -8455,6 +8523,7 @@ ipcRoutes.handle('register-hotkey', async (_sender, entityId, hotkey, action) =>
 });
 
 ipcRoutes.handle('unregister-hotkey', async (_sender, entityId) => {
+  resumePausedHotkeysForEdit();
   const normalizedEntityId = normalizeIpcEntityIdForKey(entityId);
   if (!normalizedEntityId) {
     return { success: false, error: 'Invalid entity ID' };
@@ -8506,6 +8575,7 @@ ipcRoutes.handle('unregister-hotkey', async (_sender, entityId) => {
 });
 
 ipcRoutes.handle('register-hotkeys', async () => {
+  resumePausedHotkeysForEdit();
   if (usesPortalGlobalShortcuts) {
     await ensurePortalShortcutsBackendInitialized();
   }
@@ -8528,6 +8598,7 @@ ipcRoutes.handle('save-config', () => {
 });
 
 ipcRoutes.handle('toggle-hotkeys', async (_sender, enabled) => {
+  resumePausedHotkeysForEdit();
   if (enabled && usesPortalGlobalShortcuts) {
     await ensurePortalShortcutsBackendInitialized();
   }
@@ -8680,6 +8751,7 @@ ipcRoutes.handle('set-persistent-notification-toasts', async (_sender, enabled) 
 
 // Popup Hotkey IPC Handlers
 ipcRoutes.handle('register-popup-hotkey', async (_sender, hotkey) => {
+  resumePausedHotkeysForEdit();
   if (usesPortalGlobalShortcuts) {
     await ensurePortalShortcutsBackendInitialized();
   }
@@ -8801,6 +8873,7 @@ ipcRoutes.handle('register-popup-hotkey', async (_sender, hotkey) => {
 });
 
 ipcRoutes.handle('unregister-popup-hotkey', async () => {
+  resumePausedHotkeysForEdit();
   const previousHotkey = config.popupHotkey || '';
   config.popupHotkey = '';
   let unregisterResult;
@@ -8928,6 +9001,8 @@ function handlePortalShortcutActivated(shortcutId) {
   log.info(`Portal shortcut activated: ${shortcutId}`);
   // The portal keeps its binds while a recorder listens; their activations are dropped instead.
   if (hotkeyRecording) return;
+  // A Hyprland bind lives in the compositor's config, so it can still fire while paused.
+  if (trayQuickActions.areHotkeysPaused()) return;
   if (shortcutId === PORTAL_POPUP_SHORTCUT_ID) {
     // A stale portal session can emit briefly after an unregister/rebind
     // failure. Persisted config is authoritative, so a removed shortcut is
@@ -9031,6 +9106,8 @@ function syncLegacyPortalShortcuts(shortcuts) {
 
 function collectPortalShortcuts() {
   const shortcuts = [];
+  // Paused from the tray: binding nothing closes the portal session, which frees every key.
+  if (trayQuickActions.areHotkeysPaused()) return shortcuts;
   if (config?.globalHotkeys?.enabled) {
     liveEntityHotkeys(config.globalHotkeys.hotkeys).forEach(([entityId, { hotkey, action }]) => {
       shortcuts.push({
@@ -9382,7 +9459,7 @@ function registerGlobalHotkeys() {
     return syncPortalShortcuts();
   }
   unregisterGlobalHotkeys();
-  if (!config.globalHotkeys.enabled) {
+  if (!config.globalHotkeys.enabled || trayQuickActions.areHotkeysPaused()) {
     return { success: true, backend: 'globalShortcut' };
   }
   // A recorder is listening: the chords stay free for it, and ending the recording registers them.
@@ -9547,6 +9624,10 @@ function cleanupUiohookPopupHotkeyRuntime() {
 function registerPopupHotkey() {
   if (!config.popupHotkey || config.popupHotkey.trim() === '') {
     log.debug('No popup hotkey configured, cleaning up');
+    return unregisterPopupHotkey();
+  }
+  if (trayQuickActions.areHotkeysPaused()) {
+    log.debug('Hotkeys are paused from the tray; the popup hotkey stays free');
     return unregisterPopupHotkey();
   }
 

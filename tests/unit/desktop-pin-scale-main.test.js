@@ -47,6 +47,7 @@ function loadPinRuntime({ scale, pinBounds }) {
     desktopPinContentMinBounds: new Map(),
     desktopPinWindows: new Map([['light.office', pinWindow]]),
     latestEntityStates: new Map(),
+    trayQuickActions: { arePinsHidden: () => false },
     clampDesktopPinBoundsWithWorkArea: clampDesktopPinBounds,
     getDesktopPinBaseBounds,
     getDesktopPinWindowBoundsInWorkArea: getDesktopPinWindowBounds,

@@ -2,7 +2,7 @@
   "locale": "es",
   "displayName": "Español",
   "englishName": "Spanish",
-  "version": "1.2.98",
+  "version": "1.2.99",
   "minAppVersion": "3.4.1",
   "notes": "Spanish language pack for HA Desktop Widget.",
   "messages": {
@@ -1573,7 +1573,6 @@
     "The sync file's {{sections}} settings are damaged. Keep this computer's to repair them; the damaged copy is backed up first.": "Los ajustes de {{sections}} del archivo de sincronización están dañados. Conserva los de este equipo para repararlos; antes se guarda una copia de seguridad de la versión dañada.",
     "Your system keyring is locked or not running, so the saved Home Assistant authorization cannot be read. Unlock the keyring, then restart the widget.": "El llavero del sistema está bloqueado o no se está ejecutando, por lo que no se puede leer la autorización guardada de Home Assistant. Desbloquea el llavero y reinicia el widget.",
     "System keyring is locked": "El llavero del sistema está bloqueado",
-    "Restart Widget": "Reiniciar widget",
     "Your system keyring is locked or not running, so the saved Home Assistant token cannot be read. Unlock the keyring, then restart the widget.": "El llavero del sistema está bloqueado o no se está ejecutando, por lo que no se puede leer el token guardado de Home Assistant. Desbloquea el llavero y reinicia el widget.",
     "The encrypted token has been kept. After the keyring is unlocked, restarting the widget reads it again, or you can re-enter your token in Settings.": "El token cifrado se ha conservado. Cuando desbloquees el llavero, al reiniciar el widget se volverá a leer, o puedes volver a introducir tu token en Configuración.",
     "Add to Omarchy Bar": "Añadir a la barra de Omarchy",
@@ -2344,6 +2343,9 @@
     "Show alerts": "Mostrar alertas",
     "Drag to move": "Arrastra para mover",
     "Move to Page": "Mover a la página",
-    "Moved to {{page}}": "Movido a {{page}}"
+    "Moved to {{page}}": "Movido a {{page}}",
+    "Hide Desktop Pins": "Ocultar elementos anclados al escritorio",
+    "Pause Hotkeys": "Pausar atajos",
+    "Restart Widget": "Reiniciar widget"
   }
 }
