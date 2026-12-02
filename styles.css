@@ -16515,6 +16515,58 @@ body.theme-light
   field-sizing: content;
 }
 
+/* Signed-in devices: one line per computer, its name and dates on the left, Sign out on the right
+   (wrapping under them when narrow). */
+#settings-modal .profile-sync-device-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#settings-modal .profile-sync-device-list:empty {
+  display: none;
+}
+
+#settings-modal .profile-sync-device {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--tile-border);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+
+#settings-modal .profile-sync-device-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+#settings-modal .profile-sync-device-name {
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-medium);
+}
+
+#settings-modal .profile-sync-device-when {
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+}
+
+#settings-modal .profile-sync-device-current {
+  margin-inline-start: 6px;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--text-secondary);
+  padding: 1px 8px;
+  border: 1px solid var(--tile-border);
+  border-radius: var(--radius-full);
+}
+
 /* Backup names are long; give them the whole line and put Restore under them. A closed
    select cuts its text, so it gets an ellipsis and room for the arrow. */
 #settings-modal .profile-sync-backup-row > select {

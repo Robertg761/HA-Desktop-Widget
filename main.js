@@ -7729,6 +7729,18 @@ ipcRoutes.handle('cloud-sync-delete-account', async () => {
   return profileSyncEngine.cloudDeleteAccount();
 });
 
+ipcRoutes.handle('cloud-sync-list-devices', async () => {
+  return profileSyncEngine.cloudDevices();
+});
+
+ipcRoutes.handle('cloud-sync-sign-out-device', async (_sender, deviceId) => {
+  return profileSyncEngine.cloudSignOutDevice(typeof deviceId === 'string' ? deviceId : '');
+});
+
+ipcRoutes.handle('cloud-sync-sign-out-other-devices', async () => {
+  return profileSyncEngine.cloudSignOutOtherDevices();
+});
+
 ipcRoutes.handle('list-profile-sync-backups', async () => {
   return profileSyncEngine.listBackups();
 });

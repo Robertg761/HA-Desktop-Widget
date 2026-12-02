@@ -14,6 +14,7 @@ import {
   isBillingConfigured,
   reconcileCheckout,
 } from './billing.js';
+import { handleListDevices, handleSignOutDevice, handleSignOutOtherDevices } from './devices.js';
 import {
   handleAuthCallback,
   handleAuthStart,
@@ -100,6 +101,16 @@ export async function handleRequest(request, env, deps = defaultDeps()) {
         releaseBillingLock,
         expirePendingCheckout,
       });
+    }
+    if (pathname === '/v1/devices' && method === 'GET') {
+      return await handleListDevices(request, env, deps);
+    }
+    if (pathname === '/v1/devices/sign-out-others' && method === 'POST') {
+      return await handleSignOutOtherDevices(request, env, deps);
+    }
+    const device = /^\/v1\/devices\/([^/]+)$/.exec(pathname);
+    if (device && method === 'DELETE') {
+      return await handleSignOutDevice(request, env, deps, device[1]);
     }
     if (pathname === '/v1/profile' && method === 'GET') {
       return await handleGetProfile(request, env, deps);

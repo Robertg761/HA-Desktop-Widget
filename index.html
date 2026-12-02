@@ -2632,6 +2632,46 @@
                     </div>
                   </div>
                   <div
+                    class="form-group setting-row setting-row-stacked hidden"
+                    id="profile-sync-cloud-devices"
+                  >
+                    <div class="setting-text">
+                      <span
+                        class="setting-label"
+                        id="profile-sync-cloud-devices-label"
+                        data-i18n="Signed-in devices"
+                        >Signed-in devices</span
+                      >
+                      <p
+                        class="form-help"
+                        data-i18n="Sign out a computer you no longer use, or one that was lost. It stops syncing at once; settings already on it stay there."
+                      >
+                        Sign out a computer you no longer use, or one that was lost. It stops
+                        syncing at once; settings already on it stay there.
+                      </p>
+                    </div>
+                    <p
+                      class="form-help hidden"
+                      id="profile-sync-cloud-devices-status"
+                      aria-live="polite"
+                    ></p>
+                    <ul
+                      class="profile-sync-device-list"
+                      id="profile-sync-cloud-devices-list"
+                      aria-labelledby="profile-sync-cloud-devices-label"
+                    ></ul>
+                    <div class="profile-sync-actions">
+                      <button
+                        type="button"
+                        id="profile-sync-cloud-sign-out-others"
+                        class="btn btn-secondary hidden"
+                        data-i18n="Sign out all other devices..."
+                      >
+                        Sign out all other devices...
+                      </button>
+                    </div>
+                  </div>
+                  <div
                     class="form-group setting-row setting-row-stacked"
                     id="profile-sync-folder-row"
                   >

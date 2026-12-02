@@ -2,7 +2,7 @@
   "locale": "ar",
   "displayName": "العربية",
   "englishName": "Arabic",
-  "version": "1.2.97",
+  "version": "1.2.98",
   "minAppVersion": "3.4.1",
   "notes": "Arabic language pack for HA Desktop Widget.",
   "messages": {
@@ -2321,6 +2321,26 @@
     "{{message}} at {{time}}": "{{message}} عند {{time}}",
     "{{message}}, {{count}} times, last at {{time}}": "{{message}}، {{count}} مرات، آخرها عند {{time}}",
     "And {{count}} more": "و{{count}} أخرى",
-    "Show alerts": "عرض التنبيهات"
+    "Show alerts": "عرض التنبيهات",
+    "Signed-in devices": "الأجهزة المسجّل دخولها",
+    "Sign out a computer you no longer use, or one that was lost. It stops syncing at once; settings already on it stay there.": "سجّل خروج حاسوب لم تعد تستخدمه أو فُقد. يتوقف عن المزامنة فورًا، وتبقى الإعدادات الموجودة عليه كما هي.",
+    "Sign out all other devices...": "تسجيل خروج كل الأجهزة الأخرى...",
+    "Sign out all other devices": "تسجيل خروج كل الأجهزة الأخرى",
+    "Signed in {{date}}.": "سُجّل الدخول في {{date}}.",
+    "Last used today.": "آخر استخدام اليوم.",
+    "Last used {{date}}.": "آخر استخدام في {{date}}.",
+    "Unknown computer": "حاسوب غير معروف",
+    "This computer": "هذا الحاسوب",
+    "Sign out {{device}}": "تسجيل خروج {{device}}",
+    "No other computers are signed in.": "لا توجد حواسيب أخرى مسجّل دخولها.",
+    "Signed-in devices are unavailable.": "الأجهزة المسجّل دخولها غير متاحة.",
+    "Sign out device": "تسجيل خروج الجهاز",
+    "Sign out {{device}}? It stops syncing until someone signs in on it again. Settings already on it stay there.": "هل تريد تسجيل خروج {{device}}؟ سيتوقف عن المزامنة حتى يسجّل أحد الدخول عليه مجددًا. تبقى الإعدادات الموجودة عليه كما هي.",
+    "That device could not be signed out.": "تعذّر تسجيل خروج هذا الجهاز.",
+    "{{device}} was signed out.": "تم تسجيل خروج {{device}}.",
+    "Sign out every other computer on this account? They stop syncing until someone signs in on them again. This computer stays signed in.": "هل تريد تسجيل خروج كل الحواسيب الأخرى في هذا الحساب؟ ستتوقف عن المزامنة حتى يسجّل أحد الدخول عليها مجددًا. يبقى هذا الحاسوب مسجّل الدخول.",
+    "Sign out others": "تسجيل خروج الأخرى",
+    "The other devices could not be signed out.": "تعذّر تسجيل خروج الأجهزة الأخرى.",
+    "All other devices were signed out.": "تم تسجيل خروج كل الأجهزة الأخرى."
   }
 }

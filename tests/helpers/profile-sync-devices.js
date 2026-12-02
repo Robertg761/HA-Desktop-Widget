@@ -321,6 +321,9 @@ function createProfileSyncHarness({ createDefaultSafeStorage = () => createSafeS
       'cloud-sync-sign-out': () => engine.cloudSignOut(),
       'cloud-sync-open-billing': () => engine.cloudOpenBilling(),
       'cloud-sync-delete-account': () => engine.cloudDeleteAccount(),
+      'cloud-sync-list-devices': () => engine.cloudDevices(),
+      'cloud-sync-sign-out-device': (id) => engine.cloudSignOutDevice(id),
+      'cloud-sync-sign-out-other-devices': () => engine.cloudSignOutOtherDevices(),
       'preview-settings-import': async () => ({
         success: true,
         ...(await settingsFile.previewImport(null, 1)),
