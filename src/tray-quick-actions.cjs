@@ -6,7 +6,7 @@
  *
  * Both switches are session state. They are never saved or synced, so a restart (of the widget or
  * the computer) always brings pins and hotkeys back; see
- * docs/adr/0004-tray-quick-actions-are-session-state.md. This module owns the two flags and the
+ * docs/adr/0009-tray-quick-actions-are-session-state.md. This module owns the two flags and the
  * menu items; main.js supplies the effects (closing or reopening the pin windows, freeing or
  * grabbing the keys).
  *
