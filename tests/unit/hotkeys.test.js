@@ -594,20 +594,49 @@ describe('hotkeys module', () => {
     });
 
     it('frees the global hotkeys while it listens, and again whenever the window comes back', async () => {
-      const setHotkeyCapture = jest.fn(() => Promise.resolve({ success: true }));
+      const setHotkeyRecording = jest.fn(() => Promise.resolve({ success: true }));
       const previous = window.electronAPI;
-      window.electronAPI = { ...(previous || {}), setHotkeyCapture };
+      window.electronAPI = { ...(previous || {}), setHotkeyRecording };
       try {
         const capture = hotkeys.captureHotkey();
-        expect(setHotkeyCapture.mock.calls).toEqual([[true]]);
+        expect(setHotkeyRecording.mock.calls).toEqual([[true]]);
         window.dispatchEvent(new Event('focus'));
-        expect(setHotkeyCapture.mock.calls).toEqual([[true], [true]]);
+        expect(setHotkeyRecording.mock.calls).toEqual([[true], [true]]);
 
         document.querySelector('.hotkey-capture-cancel').click();
         await expect(capture).resolves.toBeNull();
-        expect(setHotkeyCapture.mock.calls.at(-1)).toEqual([false]);
+        expect(setHotkeyRecording.mock.calls.at(-1)).toEqual([false]);
         window.dispatchEvent(new Event('focus'));
-        expect(setHotkeyCapture).toHaveBeenCalledTimes(3);
+        expect(setHotkeyRecording).toHaveBeenCalledTimes(3);
+      } finally {
+        window.electronAPI = previous;
+      }
+    });
+
+    it('says when main could not free or restore the hotkeys', async () => {
+      const setHotkeyRecording = jest.fn((active) =>
+        Promise.resolve({ success: false, active, error: 'busy' })
+      );
+      const previous = window.electronAPI;
+      window.electronAPI = { ...(previous || {}), setHotkeyRecording };
+      try {
+        const capture = hotkeys.captureHotkey();
+        await Promise.resolve();
+        await Promise.resolve();
+        expect(showToast).toHaveBeenLastCalledWith(
+          'A hotkey you already use may run its action instead of being recorded.',
+          'warning',
+          5000
+        );
+        document.querySelector('.hotkey-capture-cancel').click();
+        await expect(capture).resolves.toBeNull();
+        await Promise.resolve();
+        await Promise.resolve();
+        expect(showToast).toHaveBeenLastCalledWith(
+          'Some hotkeys could not be turned back on. Turn hotkeys off and on again to restore them.',
+          'warning',
+          5000
+        );
       } finally {
         window.electronAPI = previous;
       }
@@ -617,7 +646,7 @@ describe('hotkeys module', () => {
       const previous = window.electronAPI;
       window.electronAPI = {
         ...(previous || {}),
-        setHotkeyCapture: jest.fn(() => Promise.reject(new Error('gone'))),
+        setHotkeyRecording: jest.fn(() => Promise.reject(new Error('gone'))),
       };
       const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
       try {

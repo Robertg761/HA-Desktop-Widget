@@ -469,17 +469,49 @@ async function toggleHotkeys(enabled) {
   return false;
 }
 
-// Tells main that a recorder is (or is no longer) listening, so it releases the global shortcuts
-// that would otherwise take an assigned chord before the recorder sees it, and run its action.
-function setHotkeyCaptureActive(active) {
+/**
+ * Tells main whether a recorder is listening. Failing to release the shortcuts means an assigned
+ * chord may run its action instead of being recorded; failing to register them again leaves them
+ * off until the next change. Both are said, so neither looks like a hotkey that stopped working.
+ * @param {boolean} active True when a recording starts or resumes, false when it ends.
+ */
+async function sendHotkeyRecording(active) {
   try {
-    const pending = window.electronAPI?.setHotkeyCapture?.(active === true);
-    if (pending && typeof pending.catch === 'function') {
-      pending.catch((error) => console.warn('Could not update hotkey recording state:', error));
-    }
+    const result = await window.electronAPI?.setHotkeyRecording?.(active);
+    if (result?.success !== false) return;
+    showToast(
+      active
+        ? t('A hotkey you already use may run its action instead of being recorded.')
+        : t(
+            'Some hotkeys could not be turned back on. Turn hotkeys off and on again to restore them.'
+          ),
+      'warning',
+      5000
+    );
   } catch (error) {
     console.warn('Could not update hotkey recording state:', error);
   }
+}
+
+/**
+ * Starts a hotkey recording: main releases the global shortcuts, which would otherwise take an
+ * assigned chord before the recorder sees it and run its action.
+ * @returns {{resume: () => void, end: () => void}} resume asks again after main gave the shortcuts
+ *   back, which it does whenever the window loses focus; end gives them back, once.
+ */
+function startHotkeyRecording() {
+  let ended = false;
+  void sendHotkeyRecording(true);
+  return {
+    resume: () => {
+      if (!ended) void sendHotkeyRecording(true);
+    },
+    end: () => {
+      if (ended) return;
+      ended = true;
+      void sendHotkeyRecording(false);
+    },
+  };
 }
 
 function captureHotkey() {
@@ -540,9 +572,10 @@ function captureHotkey() {
       };
 
       let cleanedUp = false;
+      const recording = startHotkeyRecording();
       // Main gives the shortcuts back when the window loses focus; coming back to the open
       // recorder takes them again.
-      const onWindowFocus = () => setHotkeyCaptureActive(true);
+      const onWindowFocus = () => recording.resume();
       // Both exit paths (a captured combination and Escape) funnel through here, so the overlay
       // animates out through the shared close and is only detached once.
       const cleanup = () => {
@@ -550,13 +583,12 @@ function captureHotkey() {
         cleanedUp = true;
         document.removeEventListener('keydown', onKeyDown, true);
         window.removeEventListener('focus', onWindowFocus);
-        setHotkeyCaptureActive(false);
+        recording.end();
         void closeDialog(modal, { remove: true });
       };
 
       document.addEventListener('keydown', onKeyDown, true);
       window.addEventListener('focus', onWindowFocus);
-      setHotkeyCaptureActive(true);
     } catch (error) {
       console.error('Error capturing hotkey:', error);
       resolve(null);
@@ -681,7 +713,7 @@ export {
   flashHotkeyRow,
   formatHotkey,
   recordKeyEvent,
-  setHotkeyCaptureActive,
+  startHotkeyRecording,
   setupHotkeyEventListeners,
   cleanupHotkeyEventListeners,
 };

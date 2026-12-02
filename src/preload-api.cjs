@@ -216,7 +216,7 @@ function createElectronApi(ipcRenderer, platform) {
     unregisterPopupHotkey: () => invoke('unregister-popup-hotkey'),
     getPopupHotkey: () => invoke('get-popup-hotkey'),
     isPopupHotkeyAvailable: () => invoke('is-popup-hotkey-available'),
-    setHotkeyCapture: (active) => invoke('set-hotkey-capture', active === true),
+    setHotkeyRecording: (active) => invoke('set-hotkey-recording', active),
 
     setEntityAlert: (entityId, alertConfig) => invoke('set-entity-alert', entityId, alertConfig),
     removeEntityAlert: (entityId) => invoke('remove-entity-alert', entityId),

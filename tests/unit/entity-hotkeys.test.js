@@ -207,7 +207,7 @@ describe('a hotkey an earlier version saved on an entity it cannot act on', () =
       process: { platform: 'linux' },
       mainT: (text, vars = {}) => text.replace(/\{\{(\w+)\}\}/g, (_, name) => vars[name]),
       portalShortcutsActive: false,
-      hotkeyCaptureActive: false,
+      hotkeyRecording: false,
       hasLegacyGlobalShortcutFallback: true,
       registeredEntityHotkeyAccelerators: new Set(),
       globalShortcut: { register: jest.fn(() => true), unregister: jest.fn() },
@@ -295,7 +295,7 @@ describe('global hotkeys while a hotkey is being recorded', () => {
       liveEntityHotkeys,
       mainT: (text) => text,
       portalShortcutsActive: portal,
-      hotkeyCaptureActive: false,
+      hotkeyRecording: false,
       hasLegacyGlobalShortcutFallback: true,
       usesLinuxPopupHotkeyBackend: linuxPopup,
       linuxPopupHotkeyController: {
@@ -318,8 +318,8 @@ describe('global hotkeys while a hotkey is being recorded', () => {
         "const PORTAL_POPUP_SHORTCUT_ID = 'popup-toggle';",
         between('function registerGlobalHotkeys()', 'function validateHotkey('),
         between('function handlePortalShortcutActivated(', '// Hyprland binds name the portal'),
-        between('function setHotkeyCapture(', "ipcRoutes.handle('set-hotkey-capture'"),
-        'this.api = { registerGlobalHotkeys, handlePortalShortcutActivated, setHotkeyCapture };',
+        between('function setHotkeyRecording(', "ipcRoutes.handle('set-hotkey-recording'"),
+        'this.api = { registerGlobalHotkeys, handlePortalShortcutActivated, setHotkeyRecording };',
       ].join('\n'),
       context
     );
@@ -327,12 +327,12 @@ describe('global hotkeys while a hotkey is being recorded', () => {
   };
 
   it('releases the entity chords while recording, so the recorder gets them and nothing runs', () => {
-    const { registerGlobalHotkeys, setHotkeyCapture, context } = mainWith();
+    const { registerGlobalHotkeys, setHotkeyRecording, context } = mainWith();
     registerGlobalHotkeys();
     const [[accelerator, fire]] = context.globalShortcut.register.mock.calls;
     expect(accelerator).toBe('Ctrl+Alt+G');
 
-    expect(setHotkeyCapture(true)).toEqual({ success: true, active: true });
+    expect(setHotkeyRecording(true)).toEqual({ success: true, active: true });
     expect(context.globalShortcut.unregister).toHaveBeenCalledWith('Ctrl+Alt+G');
     // A press that still reaches an old registration does not open the garage.
     fire();
@@ -342,7 +342,7 @@ describe('global hotkeys while a hotkey is being recorded', () => {
     registerGlobalHotkeys();
     expect(context.globalShortcut.register).not.toHaveBeenCalled();
 
-    setHotkeyCapture(false);
+    setHotkeyRecording(false);
     expect(context.globalShortcut.register).toHaveBeenCalledWith(
       'Ctrl+Alt+G',
       expect.any(Function)
@@ -356,32 +356,46 @@ describe('global hotkeys while a hotkey is being recorded', () => {
   });
 
   it('does nothing when asked twice for the same state', () => {
-    const { setHotkeyCapture, context } = mainWith();
-    setHotkeyCapture(false);
+    const { setHotkeyRecording, context } = mainWith();
+    setHotkeyRecording(false);
     expect(context.globalShortcut.register).not.toHaveBeenCalled();
-    setHotkeyCapture(true);
-    setHotkeyCapture(true);
+    setHotkeyRecording(true);
+    setHotkeyRecording(true);
     expect(context.globalShortcut.unregister).toHaveBeenCalledTimes(0);
   });
 
+  it('reports a failed restore instead of calling it done', () => {
+    const { registerGlobalHotkeys, setHotkeyRecording, context } = mainWith();
+    registerGlobalHotkeys();
+    setHotkeyRecording(true);
+    context.globalShortcut.register.mockImplementation(() => false);
+    expect(setHotkeyRecording(false)).toEqual({
+      success: false,
+      active: false,
+      error: 'One or more entity hotkeys could not be registered',
+    });
+  });
+
   it('frees and restores the Linux popup hotkey, which is a global shortcut too', () => {
-    const { setHotkeyCapture, context } = mainWith({ linuxPopup: true });
-    setHotkeyCapture(true);
+    const { setHotkeyRecording, context } = mainWith({ linuxPopup: true });
+    setHotkeyRecording(true);
     expect(context.linuxPopupHotkeyController.unregister).toHaveBeenCalledTimes(1);
-    setHotkeyCapture(false);
+    setHotkeyRecording(false);
     expect(context.linuxPopupHotkeyController.register).toHaveBeenCalledWith('Ctrl+Shift+Space');
   });
 
   it('ignores desktop portal activations while recording, and acts on them afterwards', () => {
-    const { handlePortalShortcutActivated, setHotkeyCapture, context } = mainWith({ portal: true });
-    setHotkeyCapture(true);
+    const { handlePortalShortcutActivated, setHotkeyRecording, context } = mainWith({
+      portal: true,
+    });
+    setHotkeyRecording(true);
     expect(context.globalShortcut.unregister).not.toHaveBeenCalled();
     handlePortalShortcutActivated('entity.cover.garage');
     handlePortalShortcutActivated('popup-toggle');
     expect(context.mainWindow.webContents.send).not.toHaveBeenCalled();
     expect(context.linuxPopupHotkeyController.handleShortcut).not.toHaveBeenCalled();
 
-    setHotkeyCapture(false);
+    setHotkeyRecording(false);
     handlePortalShortcutActivated('entity.cover.garage');
     expect(context.mainWindow.webContents.send).toHaveBeenCalledTimes(1);
   });
@@ -394,6 +408,6 @@ describe('global hotkeys while a hotkey is being recorded', () => {
       "mainWindow.on('unresponsive'"
     );
     for (const handler of [hide, blur, crash])
-      expect(handler).toContain('setHotkeyCapture(false);');
+      expect(handler).toContain('setHotkeyRecording(false);');
   });
 });

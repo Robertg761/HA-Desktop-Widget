@@ -411,7 +411,7 @@ describe('optional hide on focus loss', () => {
         windowAutoHide: { handleHidden: jest.fn() },
         popupWindowPresenter: { handleWindowHidden: jest.fn() },
         notifyDesktopCompanionStateChanged: jest.fn(),
-        setHotkeyCapture: jest.fn(),
+        setHotkeyRecording: jest.fn(),
       };
       const slice = (from, to) => source.slice(source.indexOf(from), source.indexOf(to));
       vm.runInNewContext(

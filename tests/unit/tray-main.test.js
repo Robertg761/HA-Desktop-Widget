@@ -234,7 +234,7 @@ describe('owner connection lifecycle', () => {
   ])('marks cached pins and tray stale on %s', (eventName, expectedState) => {
     const runtime = loadTrayRuntime('linux');
     runtime.omarchyBarPublisher = { update: jest.fn() };
-    runtime.setHotkeyCapture = jest.fn();
+    runtime.setHotkeyRecording = jest.fn();
     runtime.config.desktopPins = { 'light.office': {} };
     runtime.syncTrayEntitiesWithConfig();
     const handlers = new Map();
