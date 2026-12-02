@@ -281,7 +281,14 @@ function stopQuietHoursSummary() {
 }
 
 let alertConnection = null;
-function initializeEntityAlerts() {
+/**
+ * Starts the alert rules on the current states, or brings them up to date after a config save or
+ * a reconnect, keeping waits and cooldowns.
+ * @param {Object} [options]
+ * @param {string[]} [options.held] Entities whose state the widget holds itself rather than Home
+ *   Assistant reported (see haSession.keptFavoriteIds); they are not judged.
+ */
+function initializeEntityAlerts({ held = [] } = {}) {
   // Keyed on the connection identity rather than the raw token: a routine OAuth token refresh
   // must not cancel pending duration alerts or forget cooldowns.
   const connection = getConnectionIdentity(state.CONFIG);
@@ -289,7 +296,7 @@ function initializeEntityAlerts() {
     evaluator.reset(state.STATES || {});
     alertConnection = connection;
   } else {
-    evaluator.reconcile(state.STATES || {});
+    evaluator.reconcile(state.STATES || {}, { held });
   }
 }
 

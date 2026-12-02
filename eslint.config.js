@@ -44,6 +44,7 @@ module.exports = [
       'src/main-logging.cjs',
       'src/net-fetch.cjs',
       'src/platform.cjs',
+      'src/renderer-crash-recovery.cjs',
       'src/preload-api.cjs',
       'src/usage-ping.cjs',
     ],

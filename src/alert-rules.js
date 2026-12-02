@@ -253,7 +253,12 @@ function createAlertEvaluator({ getConfig, notify, hold, now = () => Date.now() 
       record.resume = true;
     });
   };
-  const reconcile = (states = {}) => {
+  // `held` names entities whose state in `states` the widget is holding itself (favorites kept
+  // through a reconnect, and those it later marked unavailable): Home Assistant has not reported
+  // them, so they are neither news nor the end of a condition, and their records wait for a real
+  // report.
+  const reconcile = (states = {}, { held = [] } = {}) => {
+    const heldIds = new Set(held);
     if (enabled !== !!getConfig()?.enabled) {
       reset(states);
       return;
@@ -297,6 +302,7 @@ function createAlertEvaluator({ getConfig, notify, hold, now = () => Date.now() 
     // The reconnect snapshot arrives without state_changed events, so a condition that is still
     // true has to be re-armed here or its duration timer would never restart.
     records.forEach((record, id) => {
+      if (heldIds.has(id)) return;
       const value = states[id]?.state;
       const rule = getConfig()?.alerts?.[id];
       if (record.resume) {
@@ -310,8 +316,10 @@ function createAlertEvaluator({ getConfig, notify, hold, now = () => Date.now() 
         } else if (states[id]) check(id, value);
         return;
       }
-      // A fresh snapshot may end a condition while disconnected. Keep cooldowns and already
-      // notified matches that still hold, but take the snapshot as the new change baseline.
+      // The snapshot is what Home Assistant says now. A condition that ended while disconnected
+      // is disarmed; one that came about, or that is back from an outage, is judged below as its
+      // state change would have been; anything else becomes the new baseline. Cooldowns and
+      // matches already told about are kept throughout.
       if (outageLeavesMatch(rule, value)) {
         if (!watchesOutage(rule)) stopWaiting(record);
       } else if (
@@ -322,16 +330,14 @@ function createAlertEvaluator({ getConfig, notify, hold, now = () => Date.now() 
       else if (
         rule &&
         !rule.onStateChange &&
-        NO_READING_STATES.has(record.previous) &&
-        hasReading(value)
+        (!record.matched || (NO_READING_STATES.has(record.previous) && hasReading(value)))
       ) {
-        // Back from an outage with no state change to say so. A wait the outage cut short starts
-        // over now, as it would have on that state change.
-        if (record.interrupted) {
-          check(id, value);
-          return;
-        }
-        heldThroughOutage(rule, record, value);
+        // A condition that came about while disconnected (a door opened while the computer slept,
+        // or Home Assistant restarted), or an entity back from an outage, with no state change to
+        // say so. It is judged as that state change would have been: news starts its wait now, and
+        // a condition already told about that held through the outage stays told.
+        check(id, value);
+        return;
       }
       record.previous = value;
       if (hasReading(value)) record.lastReal = value;

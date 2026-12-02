@@ -147,6 +147,7 @@ const IPC_ROUTES = deepFreeze({
   'unregister-popup-hotkey': { roles: MAIN, queue: CONFIG_QUEUE },
   'get-popup-hotkey': { roles: MAIN },
   'is-popup-hotkey-available': { roles: MAIN },
+  'set-hotkey-recording': { roles: MAIN },
   'set-entity-alert': { roles: MAIN, queue: CONFIG_QUEUE },
   'remove-entity-alert': { roles: MAIN, queue: CONFIG_QUEUE },
   'toggle-alerts': { roles: MAIN, queue: CONFIG_QUEUE },
