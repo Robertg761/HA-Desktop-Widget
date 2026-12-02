@@ -7,6 +7,8 @@
 // Stripe webhooks and the health check are never limited. A Worker deployed
 // without the bindings (a self-hosted copy, or tests) is not limited at all.
 
+import { rateLimitKey } from '../../services/shared/rate-limit-key.js';
+
 const UNLIMITED_PATHS = new Set(['/v1/health', '/v1/billing/webhook']);
 
 /** Which limiter binding applies to this path, or null for none. */
@@ -24,9 +26,8 @@ export function limiterFor(env, pathname) {
 export async function isWithinRateLimit(request, env, pathname) {
   const limiter = limiterFor(env, pathname);
   if (!limiter) return true;
-  const key = request.headers.get('CF-Connecting-IP') || 'unknown';
   try {
-    const { success } = await limiter.limit({ key });
+    const { success } = await limiter.limit({ key: rateLimitKey(request) });
     return success !== false;
   } catch (error) {
     console.error('Rate limiter failed', error);

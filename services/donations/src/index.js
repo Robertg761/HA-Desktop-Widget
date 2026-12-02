@@ -9,6 +9,8 @@
  *                                                         before it loads, so it is only a fallback
  */
 
+import { rateLimitKey } from '../../shared/rate-limit-key.js';
+
 const STRIPE_CHECKOUT_SESSIONS_URL = 'https://api.stripe.com/v1/checkout/sessions';
 // Whole US dollars, the same bounds the app's donate dialog accepts (GitHub Sponsors' cap).
 // Small enough for a first-time donor, large enough that the endpoint is a poor way to test
@@ -171,10 +173,9 @@ export async function handleRequest(request, env, { fetchImpl = fetch } = {}) {
     // Creating a session costs nothing and charges nothing, but an open endpoint still gets a
     // per-address limit. The address is only handed to the limiter, never stored.
     if (env.CHECKOUT_LIMITER) {
-      const key = request.headers.get('CF-Connecting-IP') || 'unknown';
       let allowed = true;
       try {
-        ({ success: allowed } = await env.CHECKOUT_LIMITER.limit({ key }));
+        ({ success: allowed } = await env.CHECKOUT_LIMITER.limit({ key: rateLimitKey(request) }));
       } catch (error) {
         // A limiter outage should not take donations down with it.
         console.error(error.message);
