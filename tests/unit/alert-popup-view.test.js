@@ -18,6 +18,7 @@ const doorbell = {
       domain: 'lock',
       service: 'unlock',
       label: 'Unlock',
+      confirm: 'Confirm unlock?',
       name: 'Front Door',
     },
   ],
@@ -111,6 +112,8 @@ describe('a pop-up alert card', () => {
     mount();
     const button = container.querySelector('.alert-popup-action');
     expect(button.getAttribute('aria-label')).toBe('Unlock: Front Door');
+    // Unlock asks first; see below.
+    button.click();
     button.click();
     expect(send).toHaveBeenCalledWith(0);
     expect(button.disabled).toBe(true);
@@ -127,11 +130,42 @@ describe('a pop-up alert card', () => {
     mount();
     const button = container.querySelector('.alert-popup-action');
     button.click();
+    button.click();
     await flush();
     expect(button.dataset.state).toBe('error');
     expect(button.textContent).toContain('Retry');
     expect(button.title).toBe('Lock is jammed');
     expect(button.disabled).toBe(false);
+  });
+
+  // The card appears unasked over whatever the user is clicking near the taskbar or tray.
+  it('asks before it unlocks, and only a second press while it asks unlocks', () => {
+    mount();
+    const button = container.querySelector('.alert-popup-action');
+    const label = () => button.querySelector('.alert-popup-action-label').textContent;
+    button.click();
+    expect(send).not.toHaveBeenCalled();
+    expect(button.dataset.state).toBe('confirm');
+    expect(label()).toBe('Confirm unlock?');
+
+    // Left alone, it goes back to asking for a first press.
+    jest.advanceTimersByTime(4000);
+    expect(button.dataset.state).toBe('');
+    expect(label()).toBe('Unlock');
+    button.click();
+    expect(send).not.toHaveBeenCalled();
+
+    button.click();
+    expect(send).toHaveBeenCalledWith(0);
+  });
+
+  it('runs any other button at one press', () => {
+    mount({
+      ...doorbell,
+      actions: [{ entityId: 'light.porch', action: 'turn_on', label: 'Turn on', name: 'Porch' }],
+    });
+    container.querySelector('.alert-popup-action').click();
+    expect(send).toHaveBeenCalledWith(0);
   });
 
   it("wears the alerting entity's tile colour, and each button its own entity's", () => {

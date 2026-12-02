@@ -18,10 +18,12 @@ const entity = (entity_id, state, attributes = {}) => ({ entity_id, state, attri
 
 describe('the button an entity gets on a pop-up card', () => {
   it('unlocks a locked door and locks an unlocked one', () => {
+    // A card appears unasked, so Unlock asks first, as a click on the lock's tile does.
     expect(getAlertPopupAction(entity('lock.front_door', 'locked'))).toEqual({
       entityId: 'lock.front_door',
       action: 'unlock',
       label: 'Unlock',
+      confirm: 'Confirm unlock?',
     });
     expect(getAlertPopupAction(entity('lock.front_door', 'unlocked'))).toMatchObject({
       action: 'lock',
@@ -434,11 +436,25 @@ describe('a request to open a pop-up', () => {
           action: 'unlock',
           label: 'Unlock',
           name: 'Front Door',
+          // Whatever the request says, an unlock asks first.
+          confirm: 'Confirm unlock?',
         },
       ],
       seconds: 30,
       at: 1700000000000,
     });
+  });
+
+  it('keeps the translated question for an unlock, and asks nothing of other buttons', () => {
+    const { actions } = sanitizeAlertPopupRequest({
+      ...request,
+      actions: [
+        { ...request.actions[0], confirm: 'Wirklich entsperren?' },
+        { entityId: 'light.porch', action: 'turn_on', label: 'Turn on', confirm: 'Sure?' },
+      ],
+    });
+    expect(actions[0].confirm).toBe('Wirklich entsperren?');
+    expect(actions[1]).not.toHaveProperty('confirm');
   });
 
   it('drops buttons with an action a card may not run on their entity', () => {

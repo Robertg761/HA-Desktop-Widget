@@ -24,6 +24,8 @@ const SNAPSHOT_REFRESH_MS = 3000;
 const LEAVE_MS = 320;
 // A button that worked says so this long before it can be pressed again.
 const DONE_MS = 2500;
+// How long a button that asks first (Unlock) waits for the second press.
+const CONFIRM_MS = 4000;
 
 function element(tagName, className, attributes = {}) {
   const node = document.createElement(tagName);
@@ -293,6 +295,20 @@ function mountAlertPopup(container, popup, { send } = {}) {
 
   const runAction = async (button, index, action) => {
     if (button.disabled) return;
+    const label = button.querySelector('.alert-popup-action-label');
+    // The first press asks; only a second one while it asks runs the action.
+    if (action.confirm && button.dataset.state !== 'confirm') {
+      button.dataset.state = 'confirm';
+      label.textContent = action.confirm;
+      clearTimeout(button.confirmTimer);
+      button.confirmTimer = setTimeout(() => {
+        if (!button.isConnected || button.dataset.state !== 'confirm') return;
+        button.dataset.state = '';
+        label.textContent = action.label;
+      }, CONFIRM_MS);
+      return;
+    }
+    clearTimeout(button.confirmTimer);
     button.disabled = true;
     button.dataset.state = 'busy';
     let result;
@@ -301,7 +317,6 @@ function mountAlertPopup(container, popup, { send } = {}) {
     } catch (error) {
       result = { success: false, error: { message: error?.message || String(error) } };
     }
-    const label = button.querySelector('.alert-popup-action-label');
     if (result?.success === false) {
       button.dataset.state = 'error';
       label.textContent = t('Retry');

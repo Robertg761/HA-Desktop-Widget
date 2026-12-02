@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Stop the popup hotkey mode settings from replacing your settings with an error after a failed save.
 - Show an error instead of a success message when clearing the weather override is not saved.
 - Stop an entity rename from saying it updated references to an entity you never used.
+- Ask before a pop-up card's **Unlock** button unlocks. The card appears over whatever you are clicking, so the first press now turns the button into **Confirm unlock?** for a few seconds, and only a second press unlocks, as a click on the lock's tile already asks. Other card buttons still work at one press.
 
 ## [4.2.1] - 2026-11-21
 
