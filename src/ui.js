@@ -12689,6 +12689,10 @@ function setupPressAndHoldToggle(div, entity, onLongPress) {
     let pressTimer = null;
     let longPressTriggered = false;
     let shortPressHandled = false;
+    // Whether the press being released started on this tile. A mouse has no implicit capture, so
+    // a press on another tile, the grid gap or a page tab released over this one reaches it as a
+    // pointerup too; a native button does not click then, and neither does a tile.
+    let pressStarted = false;
 
     const startPress = (e) => {
       if (e && typeof e.button === 'number' && e.button !== 0) return;
@@ -12703,6 +12707,7 @@ function setupPressAndHoldToggle(div, entity, onLongPress) {
       if (blocked) {
         return;
       }
+      pressStarted = true;
       longPressTriggered = false;
       shortPressHandled = false;
       if (pressTimer) {
@@ -12728,6 +12733,7 @@ function setupPressAndHoldToggle(div, entity, onLongPress) {
         entityId: entity.entity_id,
         hadActiveTimer: !!pressTimer,
       });
+      pressStarted = false;
       if (pressTimer) {
         clearTimeout(pressTimer);
         activePressTimers.delete(pressTimer);
@@ -12738,7 +12744,9 @@ function setupPressAndHoldToggle(div, entity, onLongPress) {
     const endPress = (e) => {
       if (e && typeof e.button === 'number' && e.button !== 0) return;
       const wasLongPress = longPressTriggered;
+      const startedHere = pressStarted;
       cancelPress();
+      if (!startedHere) return;
       const blocked = shouldBlockInteraction(div);
       emitUiDebug('quick_access.pointer_up', {
         entityId: entity.entity_id,
