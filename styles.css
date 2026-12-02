@@ -1328,6 +1328,11 @@ body.theme-light:not(.high-contrast) .alert-popup-action[data-tile-color] {
   background: var(--success);
 }
 
+.alert-popup-action[data-confirming='true'] {
+  color: var(--text-primary) !important;
+  background: color-mix(in srgb, var(--warning) 45%, transparent);
+}
+
 .alert-popup-action[data-state='error'] {
   color: var(--text-primary) !important;
   background: color-mix(in srgb, var(--error) 35%, transparent);
@@ -1374,8 +1379,8 @@ body.theme-light:not(.high-contrast) .alert-popup-action[data-tile-color] {
   animation-fill-mode: forwards;
 }
 
-.alert-popup:hover .alert-popup-progress,
-.alert-popup:focus-within .alert-popup-progress {
+/* Held while the card is pointed at or focused; the script decides, so bar and timer agree. */
+.alert-popup.is-held .alert-popup-progress {
   animation-play-state: paused;
 }
 

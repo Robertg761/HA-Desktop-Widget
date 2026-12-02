@@ -192,7 +192,7 @@ describe('OAuth pairing commit', () => {
     expect(context.config.homeAssistant.url).toBe('http://old.test');
     expect(fs.readFileSync(client.credentialsPath)).toEqual(previousCredentials);
     expect(client.publicSession()).toEqual(previousSession);
-    await vm.runInContext('restoreHomeAssistantOAuthSession()', context);
+    await vm.runInContext('refreshHomeAssistantOAuthSession()', context);
     expect(context.config.homeAssistant.url).toBe('http://old.test');
   });
 

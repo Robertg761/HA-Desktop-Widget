@@ -69,7 +69,7 @@ The shortcut syntax follows the [current Hyprland binding documentation](https:/
 ```sh
 npm ci
 npm run build:renderer
-npm run build:windowtolayer
+npm run build:windowtolayer:static
 npx electron-builder --dir --linux --x64 --publish never
 node scripts/build-arch-package.cjs
 cd dist/arch
