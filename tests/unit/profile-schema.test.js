@@ -37,6 +37,32 @@ describe('normalizeProfileDocument', () => {
     expect(normalized.ui).toEqual({ theme: 'dark', accent: 'teal' });
   });
 
+  // Stored unchecked, a wrong-typed value read as damage to profile sync on every other computer,
+  // which then stopped syncing, and failed this computer's export and import.
+  test('leaves out ui values and tile options of the wrong type', () => {
+    const normalized = normalizeProfileDocument({
+      ui: {
+        theme: 'dark',
+        highContrast: 'yes',
+        customColors: 'x',
+        desktopPinIcons: false,
+        // A later version's setting, kept for it as profile sync keeps it.
+        somethingNewer: { any: 'shape' },
+      },
+      quickAccessTileOptions: {
+        'light.porch': { color: '#E57373', pinShowIcon: 'no', gaugeMin: null, later: 1 },
+      },
+    });
+    expect(normalized.ui).toEqual({
+      theme: 'dark',
+      desktopPinIcons: false,
+      somethingNewer: { any: 'shape' },
+    });
+    expect(normalized.quickAccessTileOptions).toEqual({
+      'light.porch': { color: '#E57373', gaugeMin: null, later: 1 },
+    });
+  });
+
   test('normalizes quick access tabs and derives favorites', () => {
     const normalized = normalizeProfileDocument({
       customTabs: [{ id: 'office', name: 'Office', entityIds: ['light.desk', 'switch.fan'] }],
