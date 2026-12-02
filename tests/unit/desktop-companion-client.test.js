@@ -39,9 +39,12 @@ class FakeWebSocket extends EventEmitter {
     return { success: true, result: {} };
   }
 
-  subscribeMessage(message, handler) {
+  // Answers like Home Assistant, a moment later: accepted, unless a test set subscribeOutcome.
+  subscribeMessage(message, handler, { onResult } = {}) {
     this.requests.push(message);
     this.commandHandler = handler;
+    const outcome = this.subscribeOutcome || { success: true };
+    Promise.resolve().then(() => onResult?.(outcome));
     return this.unsubscribe;
   }
 }
@@ -918,20 +921,6 @@ describe('DesktopCompanionClient rejected layouts', () => {
       'times out',
       () => Promise.reject(Object.assign(new Error('request timeout'), { code: 'timeout' })),
     ],
-    [
-      'finds the desktop session not ready',
-      () => ({
-        success: false,
-        error: { code: 'desktop_unavailable', message: 'Desktop is not registered' },
-      }),
-    ],
-    [
-      'meets a Home Assistant that is reloading the integration',
-      () => ({
-        success: false,
-        error: { code: 'integration_not_loaded', message: 'HA Desktop Widget is not configured' },
-      }),
-    ],
   ])(
     'an unchanged layout is uploaded again after the wait when the upload %s',
     async (_name, failure) => {
@@ -1030,6 +1019,266 @@ describe('DesktopCompanionClient rejected layouts', () => {
     await flush();
 
     expect(snapshots(websocket)).toHaveLength(2);
+    client.stop();
+  });
+});
+
+// Home Assistant sends nothing when it ends a companion session on its side (the integration is
+// reloaded, the desktop is removed from its device page, another copy of the app takes the
+// session). Every report from the desktop is then refused, and that is how the app finds out.
+describe('DesktopCompanionClient lost sessions', () => {
+  const flush = async () => {
+    for (let i = 0; i < 40; i += 1) await Promise.resolve();
+  };
+  const ofType = (websocket, suffix) =>
+    websocket.requests.filter((request) => request.type.endsWith(suffix));
+  const noSession = {
+    success: false,
+    error: {
+      code: 'desktop_unavailable',
+      message: 'Desktop has no active session on this connection',
+    },
+  };
+  const notLoaded = {
+    success: false,
+    error: {
+      code: 'integration_not_loaded',
+      message: 'HA Desktop Widget is not configured in Home Assistant',
+    },
+  };
+
+  // A fake socket that answers the request types in `refusals` with the given answer (only the
+  // next one, for an answer marked `once`).
+  function createClientRefusing() {
+    const websocket = new FakeWebSocket();
+    const answer = websocket.request.bind(websocket);
+    const refusals = new Map();
+    websocket.request = async (message) => {
+      const suffix = message.type.split('/').pop();
+      if (refusals.has(suffix)) {
+        websocket.requests.push(message);
+        const { once, ...refusal } = refusals.get(suffix);
+        if (once) refusals.delete(suffix);
+        return refusal;
+      }
+      return answer(message);
+    };
+    const { client, executeCommand } = createClient({ websocket });
+    return { client, websocket, refusals, executeCommand };
+  }
+
+  afterEach(() => {
+    jest.clearAllMocks();
+    jest.useRealTimers();
+  });
+
+  test('a refused command subscription is tried again instead of counting as set up', async () => {
+    jest.useFakeTimers();
+    const { client, websocket } = createClientRefusing();
+    websocket.subscribeOutcome = { success: false, error: noSession.error };
+    client.start();
+    await flush();
+
+    expect(ofType(websocket, '/subscribe_commands')).toHaveLength(1);
+    expect(ofType(websocket, '/report_state')).toHaveLength(0);
+    expect(mockLogger.info).not.toHaveBeenCalledWith(
+      'Registered this desktop with HA Desktop Widget Companion'
+    );
+    expect(mockLogger.warn).toHaveBeenCalledWith(
+      'HA Desktop Widget Companion session failed:',
+      'Desktop has no active session on this connection'
+    );
+
+    websocket.subscribeOutcome = null;
+    await jest.advanceTimersByTimeAsync(15_000);
+    await flush();
+
+    expect(ofType(websocket, '/register_device')).toHaveLength(2);
+    expect(ofType(websocket, '/subscribe_commands')).toHaveLength(2);
+    expect(ofType(websocket, '/report_state')).toHaveLength(1);
+    expect(mockLogger.info).toHaveBeenCalledWith(
+      'Registered this desktop with HA Desktop Widget Companion'
+    );
+    client.stop();
+  });
+
+  test('a subscribe request that fails on the socket is tried again', async () => {
+    jest.useFakeTimers();
+    const { client, websocket } = createClientRefusing();
+    websocket.subscribeOutcome = {
+      success: false,
+      error: Object.assign(new Error('WebSocket request timeout'), { code: 'timeout' }),
+    };
+    client.start();
+    await flush();
+    websocket.subscribeOutcome = null;
+    await jest.advanceTimersByTimeAsync(15_000);
+    await flush();
+
+    expect(ofType(websocket, '/subscribe_commands')).toHaveLength(2);
+    expect(ofType(websocket, '/report_state')).toHaveLength(1);
+    client.stop();
+  });
+
+  test('registers and subscribes again as soon as a heartbeat report is refused', async () => {
+    jest.useFakeTimers();
+    const { client, websocket, refusals } = createClientRefusing();
+    client.start();
+    await flush();
+    const firstUnsubscribe = websocket.unsubscribe;
+    expect(ofType(websocket, '/subscribe_commands')).toHaveLength(1);
+
+    // The integration was reloaded: the new one has no session for this desktop.
+    refusals.set('report_state', { ...noSession, once: true });
+    jest.setSystemTime(Date.now() + 20 * 60_000);
+    await jest.advanceTimersByTimeAsync(60_000);
+    await flush();
+
+    expect(firstUnsubscribe).toHaveBeenCalled();
+    expect(ofType(websocket, '/register_device')).toHaveLength(2);
+    expect(ofType(websocket, '/subscribe_commands')).toHaveLength(2);
+    expect(mockLogger.info).toHaveBeenCalledWith(
+      "Home Assistant ended this desktop's companion session; registering again:",
+      'Desktop has no active session on this connection'
+    );
+    expect(mockLogger.warn).not.toHaveBeenCalled();
+
+    // Commands reach the desktop again.
+    await websocket.commandHandler({
+      command_id: 'after-reload',
+      action: 'show',
+      protocol_version: PROTOCOL_VERSION,
+      expires_at: new Date(Date.now() + 60_000).toISOString(),
+      payload: {},
+    });
+    expect(ofType(websocket, '/ack_command')).toEqual([
+      expect.objectContaining({ command_id: 'after-reload', status: 'completed' }),
+    ]);
+    client.stop();
+  });
+
+  test('waits through a reload that is still going on', async () => {
+    jest.useFakeTimers();
+    const { client, websocket, refusals } = createClientRefusing();
+    client.start();
+    await flush();
+
+    refusals.set('report_state', notLoaded);
+    refusals.set('get_info', notLoaded);
+    jest.setSystemTime(Date.now() + 20 * 60_000);
+    await jest.advanceTimersByTimeAsync(60_000);
+    await flush();
+    expect(ofType(websocket, '/get_info')).toHaveLength(2);
+    expect(ofType(websocket, '/register_device')).toHaveLength(1);
+
+    refusals.clear();
+    await jest.advanceTimersByTimeAsync(15_000);
+    await flush();
+
+    expect(ofType(websocket, '/register_device')).toHaveLength(2);
+    expect(ofType(websocket, '/subscribe_commands')).toHaveLength(2);
+    client.stop();
+  });
+
+  test('registers again when Home Assistant refuses a layout or an acknowledgement for that reason', async () => {
+    jest.useFakeTimers();
+    const { client, websocket, refusals } = createClientRefusing();
+    client.getConfigDocument = async () => ({ pages: ['a'] });
+    refusals.set('put_config_snapshot', { ...noSession, once: true });
+    client.start();
+    await flush();
+    // Not a refusal of the layout: the new session sends it.
+    expect(ofType(websocket, '/put_config_snapshot')).toHaveLength(2);
+    expect(ofType(websocket, '/register_device')).toHaveLength(2);
+
+    jest.setSystemTime(Date.now() + 20 * 60_000);
+    refusals.set('ack_command', { ...noSession, once: true });
+    await websocket.commandHandler({
+      command_id: 'refused-ack',
+      action: 'hide',
+      protocol_version: PROTOCOL_VERSION,
+      expires_at: new Date(Date.now() + 60_000).toISOString(),
+      payload: {},
+    });
+    await flush();
+
+    expect(ofType(websocket, '/register_device')).toHaveLength(3);
+    client.stop();
+  });
+
+  test('a session lost again soon after it started waits longer each time, then half an hour', async () => {
+    jest.useFakeTimers();
+    const { client, websocket, refusals } = createClientRefusing();
+    client.start();
+    await flush();
+    refusals.set('report_state', noSession);
+    const registered = () => ofType(websocket, '/register_device').length;
+
+    // Each new session is refused at its first report.
+    await jest.advanceTimersByTimeAsync(60_000);
+    await flush();
+    expect(registered()).toBe(2); // the first loss: at once
+
+    await jest.advanceTimersByTimeAsync(14_999);
+    expect(registered()).toBe(2);
+    await jest.advanceTimersByTimeAsync(1);
+    await flush();
+    expect(registered()).toBe(3); // 15 s
+
+    await jest.advanceTimersByTimeAsync(60_000);
+    await flush();
+    expect(registered()).toBe(4); // 1 min
+
+    await jest.advanceTimersByTimeAsync(29 * 60_000);
+    await flush();
+    expect(registered()).toBe(4);
+    await jest.advanceTimersByTimeAsync(60_000);
+    await flush();
+    expect(registered()).toBe(5); // 30 min
+    expect(
+      mockLogger.warn.mock.calls.filter(([text]) => String(text).includes('same desktop ID'))
+    ).toHaveLength(1);
+
+    await jest.advanceTimersByTimeAsync(30 * 60_000);
+    await flush();
+    expect(registered()).toBe(6);
+    expect(
+      mockLogger.warn.mock.calls.filter(([text]) => String(text).includes('same desktop ID'))
+    ).toHaveLength(1);
+    client.stop();
+  });
+
+  test('a session that lasted starts the count over', async () => {
+    jest.useFakeTimers();
+    const { client, websocket, refusals } = createClientRefusing();
+    client.start();
+    await flush();
+    const registered = () => ofType(websocket, '/register_device').length;
+
+    for (let loss = 1; loss <= 3; loss += 1) {
+      jest.setSystemTime(Date.now() + 20 * 60_000);
+      refusals.set('report_state', { ...noSession, once: true });
+      await jest.advanceTimersByTimeAsync(60_000);
+      await flush();
+      expect(registered()).toBe(loss + 1);
+    }
+    client.stop();
+  });
+
+  test('a new connection starts the count over', async () => {
+    jest.useFakeTimers();
+    const { client, websocket, refusals } = createClientRefusing();
+    client.start();
+    await flush();
+    refusals.set('report_state', noSession);
+    await jest.advanceTimersByTimeAsync(60_000);
+    await flush();
+    expect(client.quickSessionLosses).toBe(2);
+
+    refusals.clear();
+    websocket.emit('message', { type: 'auth_ok' });
+    await flush();
+    expect(client.quickSessionLosses).toBe(0);
     client.stop();
   });
 });
