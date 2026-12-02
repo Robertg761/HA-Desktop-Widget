@@ -853,7 +853,9 @@ let systemShutdownRequested = false;
 let lastConfigPersistenceWarningSignature = '';
 let lastConfigPersistenceWarningAt = 0;
 let configRecoveryNotice = null;
-let configBackupCreatedThisRun = false;
+// True once this run's backup of config.json is settled: made, or skipped on purpose because the
+// config is a fresh start whose defaults must not replace the last backup.
+let configBackupSettledThisRun = false;
 let preservedEncryptedTokenForRecovery = null;
 const configStore = createConfigStore({
   filePath: path.join(app.getPath('userData'), CONFIG_FILE_NAME),
@@ -934,6 +936,10 @@ let uIOhookRunning = false; // Track whether uIOhook is currently running
 let _popupHotkeyWindowVisible = false; // Toggle mode: track whether window is currently shown via hotkey
 let popupHotkeyLastShownTime = null;
 const registeredEntityHotkeyAccelerators = new Set();
+// True while a hotkey recorder in the renderer is listening (see setHotkeyRecording). Global
+// shortcuts grab their chord before Chromium sees it, so while it is set the entity and popup
+// shortcuts are released, and any that still fire are ignored.
+let hotkeyRecording = false;
 // On native Wayland none of the client-side raise calls (moveTop, setAlwaysOnTop,
 // focus) can lift an already-mapped window, so the presenter asks KWin to activate it
 // by its stable title instead — in place, keeping its position, where a hide()/show()
@@ -3600,6 +3606,37 @@ function quarantineCorruptConfig(configPath) {
 }
 
 /**
+ * Moves a damaged config.json aside and, when a backup parses, puts that backup in its place: on
+ * disk at once, because a crash before the first save would otherwise find no config.json and open
+ * the first-run wizard. A restore sets the notice the renderer shows; starting over is left to the
+ * caller, which knows the defaults.
+ *
+ * @param {string} configPath The damaged config.json.
+ * @returns {{recovery: {success: boolean, path?: string, error?: string},
+ *   restored: {path: string, config: Object}|null}} Where the damaged file went, and the backup
+ *   restored from, or null when none parses or the damaged file could not be moved.
+ */
+function recoverDamagedConfig(configPath) {
+  const recovery = quarantineCorruptConfig(configPath);
+  const restored = recovery.success ? findRestorableConfigBackup(path.dirname(configPath)) : null;
+  if (!restored) return { recovery, restored };
+  log.warn('Restored the config from a backup:', restored.path);
+  try {
+    // A copy keeps the backup's private mode.
+    fs.copyFileSync(restored.path, configPath);
+  } catch (copyError) {
+    log.warn('Restored config could not be written yet:', copyError?.message || copyError);
+  }
+  configRecoveryNotice = {
+    recovered: true,
+    damagedConfigPath: recovery.path,
+    restoredFrom: restored.path,
+    error: '',
+  };
+  return { recovery, restored };
+}
+
+/**
  * Load the application's configuration into the in-memory `config` variable.
  *
  * Loads user configuration from the userData config.json, merges it with sensible defaults,
@@ -3686,11 +3723,15 @@ function loadConfig(options = {}) {
         });
         configRecoveryNotice = {
           recovered: false,
-          backupPath: '',
+          damagedConfigPath: '',
           error: writeBlockedReason,
         };
         throw error;
       }
+      // Set when config.json is damaged: where it was moved aside, and the backup it was restored
+      // from, if one parses.
+      let recovery = null;
+      let restored = null;
       try {
         userConfig = JSON.parse(serializedConfig);
         if (!isPlainObject(userConfig)) {
@@ -3698,7 +3739,13 @@ function loadConfig(options = {}) {
         }
       } catch (error) {
         log.error('Configuration could not be parsed:', error.message);
-        const recovery = quarantineCorruptConfig(configPath);
+        ({ recovery, restored } = recoverDamagedConfig(configPath));
+        if (restored) userConfig = restored.config;
+      }
+      if (recovery && !restored) {
+        // No backup parses, so the widget starts over. These defaults must not become this run's
+        // backup in place of whatever config.backup.json still holds.
+        configBackupSettledThisRun = true;
         adoptConfig(defaultConfig);
         pruneConfig(config);
         ensureDateTimeFormatConfigDefaults(config);
@@ -3713,7 +3760,7 @@ function loadConfig(options = {}) {
           const persisted = configStore.flushSync({ shutdown: false, origin: 'startup' });
           configRecoveryNotice = {
             recovered: persisted.success,
-            backupPath: recovery.path,
+            damagedConfigPath: recovery.path,
             error: persisted.success ? '' : persisted.error,
           };
         } else {
@@ -3724,7 +3771,7 @@ function loadConfig(options = {}) {
           adoptConfig(config);
           configRecoveryNotice = {
             recovered: false,
-            backupPath: '',
+            damagedConfigPath: '',
             error: writeBlockedReason,
           };
         }
@@ -3960,7 +4007,7 @@ function loadConfig(options = {}) {
       });
       configRecoveryNotice = {
         recovered: false,
-        backupPath: '',
+        damagedConfigPath: '',
         error: writeBlockedReason,
       };
     }
@@ -4161,8 +4208,8 @@ function backupConfig(reason = 'migration') {
 }
 
 function ensureConfigBackupBeforeFirstWrite(reason = 'pre-save') {
-  if (configBackupCreatedThisRun) return;
-  configBackupCreatedThisRun = backupConfig(reason);
+  if (configBackupSettledThisRun) return;
+  configBackupSettledThisRun = backupConfig(reason);
 }
 
 // Returns the config text with a plaintext Home Assistant token blanked. Text
@@ -4206,17 +4253,8 @@ let configBackupsScrubbedThisRun = false;
 function scrubPlaintextTokensFromConfigBackups(userDataDir) {
   if (configBackupsScrubbedThisRun) return;
   configBackupsScrubbedThisRun = true;
-  let names;
-  try {
-    names = fs.readdirSync(userDataDir);
-  } catch {
-    return;
-  }
-  for (const name of names) {
-    if (name === CONFIG_FILE_NAME || !/^config\..+\.json$/.test(name)) continue;
-    const filePath = path.join(userDataDir, name);
+  for (const { name, filePath } of listConfigBackupFiles(userDataDir)) {
     try {
-      if (!fs.lstatSync(filePath).isFile()) continue;
       const content = fs.readFileSync(filePath, 'utf8');
       const redacted = redactPlaintextTokenFromConfigText(content);
       if (redacted !== content) {
@@ -4229,6 +4267,65 @@ function scrubPlaintextTokensFromConfigBackups(userDataDir) {
       log.warn('Could not check an old config backup:', name, error?.message || error);
     }
   }
+}
+
+/**
+ * The config.*.json files beside config.json: config.backup.json, the timestamped backups
+ * (config.pre-save.*, config.migration.*) and damaged files moved aside (config.corrupt.*). Only
+ * regular files; a link or folder with such a name is left alone.
+ *
+ * @param {string} userDataDir
+ * @returns {{name: string, filePath: string, modified: number}[]} Empty when the folder cannot be
+ *   read.
+ */
+function listConfigBackupFiles(userDataDir) {
+  let names;
+  try {
+    names = fs.readdirSync(userDataDir);
+  } catch {
+    return [];
+  }
+  const files = [];
+  for (const name of names) {
+    if (name === CONFIG_FILE_NAME || !/^config\..+\.json$/.test(name)) continue;
+    const filePath = path.join(userDataDir, name);
+    try {
+      const stat = fs.lstatSync(filePath);
+      if (stat.isFile()) files.push({ name, filePath, modified: stat.mtimeMs });
+    } catch {
+      // Gone or unreadable: nothing to list.
+    }
+  }
+  return files;
+}
+
+/**
+ * The config to start from when config.json is damaged: config.backup.json, else the newest
+ * timestamped backup (config.pre-save.*, config.migration.*), whichever parses first. A backup is
+ * the user's last good config, so restoring it beats starting over from the first-run wizard.
+ * Damaged files moved aside (config.corrupt.*) are not backups.
+ *
+ * @param {string} userDataDir
+ * @returns {{path: string, config: Object}|null} null when none parses.
+ */
+function findRestorableConfigBackup(userDataDir) {
+  const candidates = listConfigBackupFiles(userDataDir).filter(
+    ({ name }) => !name.startsWith('config.corrupt.')
+  );
+  candidates.sort((a, b) => {
+    if (a.name === 'config.backup.json') return -1;
+    if (b.name === 'config.backup.json') return 1;
+    return b.modified - a.modified;
+  });
+  for (const { filePath } of candidates) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+      if (isPlainObject(parsed)) return { path: filePath, config: parsed };
+    } catch (error) {
+      log.warn('Config backup could not be used:', filePath, error?.message || error);
+    }
+  }
+  return null;
 }
 
 /**
@@ -4513,9 +4610,17 @@ function setupProfileSyncWakeTriggers() {
   try {
     // Suspend stops the interval timer from firing on time, so the profile is
     // usually stale by the time the machine comes back.
-    powerMonitor.on('suspend', () => invalidateHaConnectionState('disconnected'));
+    // Home Assistant turning down the credentials outlasts a sleep: the widget waits for the user
+    // (Retry, or new credentials), so pins and the tray keep saying why instead of "connecting".
+    powerMonitor.on('suspend', () => {
+      if (latestHaConnectionState !== 'auth-failed') invalidateHaConnectionState('disconnected');
+    });
     powerMonitor.on('resume', () => {
       profileSyncEngine.requestSync('resume');
+      // Each rejected login counts as a failed attempt in Home Assistant, which can ban the
+      // address, so a wake does not try the rejected credentials (or a token refreshed from them)
+      // again. The renderer holds its own reconnects back the same way.
+      if (latestHaConnectionState === 'auth-failed') return;
       invalidateHaConnectionState('connecting');
       const requestReconnect = () => {
         // An expired authorization (also one the refresh below just found revoked) waits for
@@ -5048,9 +5153,10 @@ function createWindow() {
 
   // A reload or renderer failure must not leave old readings looking live.
   mainWindow.webContents.on('did-start-loading', () => invalidateHaConnectionState('connecting'));
-  mainWindow.webContents.on('render-process-gone', () =>
-    invalidateHaConnectionState('disconnected')
-  );
+  mainWindow.webContents.on('render-process-gone', () => {
+    setHotkeyRecording(false);
+    invalidateHaConnectionState('disconnected');
+  });
   rendererRecovery.watchMainWindow(mainWindow.webContents);
   mainWindow.on('unresponsive', () => invalidateHaConnectionState('disconnected'));
   mainWindow.on('responsive', () => requestTrayEntityIconRefresh(true));
@@ -5119,6 +5225,8 @@ function createWindow() {
   // Any hide (tray toggle, close to tray, minimize) ends a popup raise, so a later show
   // from the tray or menu does not inherit the above-full-screen z-order.
   mainWindow.on('hide', () => {
+    // A recorder cannot hear keys while the window is away, so the hotkeys come back.
+    setHotkeyRecording(false);
     // Whatever hid the window, the pins cannot stay in edit mode: nothing is left to end it.
     endDesktopPinEditModeFromMainProcess();
     windowAutoHide.handleHidden();
@@ -5130,6 +5238,8 @@ function createWindow() {
     notifyDesktopCompanionStateChanged();
   });
   mainWindow.on('blur', () => {
+    // The hotkeys work again in other apps; an open recorder asks again when it is focused.
+    setHotkeyRecording(false);
     windowAutoHide.handleBlur();
     // On Hyprland a raised layer widget follows the pointer rather than focus; see
     // layerPointerRelease. Elsewhere, or where its position is unknown, it lowers now.
@@ -8622,6 +8732,46 @@ ipcRoutes.handle('unregister-popup-hotkey', async () => {
   };
 });
 
+/**
+ * Starts or ends a hotkey recording. Electron's globalShortcut (and the Linux popup hotkey, which
+ * uses it) grabs a chord at the OS level, so while a recorder listens those shortcuts are
+ * unregistered: pressing a chord that is already assigned then reaches the recorder, which says
+ * so, instead of running that entity's action. Ending the recording registers them again from
+ * config. The desktop portal and the keyboard hook do not release keys this way, so their
+ * activations are only ignored while a recording runs.
+ * @param {boolean} active True when a recorder starts listening, false when it stops.
+ * @returns {{success: boolean, active: boolean, error?: string}} success is false when the
+ *   shortcuts could not be released or registered again; the renderer tells the user.
+ */
+function setHotkeyRecording(active) {
+  if (active === hotkeyRecording) return { success: true, active };
+  hotkeyRecording = active;
+  if (portalShortcutsActive) return { success: true, active };
+  const results = [];
+  try {
+    if (active) {
+      unregisterGlobalHotkeys();
+      if (usesLinuxPopupHotkeyBackend) results.push(linuxPopupHotkeyController.unregister());
+    } else {
+      results.push(registerGlobalHotkeys());
+      if (usesLinuxPopupHotkeyBackend && String(config?.popupHotkey || '').trim()) {
+        results.push(linuxPopupHotkeyController.register(config.popupHotkey));
+      }
+    }
+  } catch (error) {
+    results.push({ success: false, error: error?.message || String(error) });
+  }
+  const failed = results.find((result) => result?.success === false);
+  if (!failed) return { success: true, active };
+  log.warn(
+    `Could not ${active ? 'release' : 'restore'} global hotkeys for recording:`,
+    failed.error
+  );
+  return { success: false, active, error: failed.error || '' };
+}
+
+ipcRoutes.handle('set-hotkey-recording', (_sender, active) => setHotkeyRecording(active === true));
+
 ipcRoutes.handle('get-popup-hotkey', () => {
   return { hotkey: config.popupHotkey || '' };
 });
@@ -8666,6 +8816,8 @@ let lastDesktopShortcutActivation = null;
 function handlePortalShortcutActivated(shortcutId) {
   lastDesktopShortcutActivation = { id: shortcutId, at: new Date().toISOString() };
   log.info(`Portal shortcut activated: ${shortcutId}`);
+  // The portal keeps its binds while a recorder listens; their activations are dropped instead.
+  if (hotkeyRecording) return;
   if (shortcutId === PORTAL_POPUP_SHORTCUT_ID) {
     // A stale portal session can emit briefly after an unregister/rebind
     // failure. Persisted config is authoritative, so a removed shortcut is
@@ -9123,6 +9275,10 @@ function registerGlobalHotkeys() {
   if (!config.globalHotkeys.enabled) {
     return { success: true, backend: 'globalShortcut' };
   }
+  // A recorder is listening: the chords stay free for it, and ending the recording registers them.
+  if (hotkeyRecording) {
+    return { success: true, backend: 'globalShortcut' };
+  }
   if (!hasLegacyGlobalShortcutFallback) {
     return {
       success: false,
@@ -9136,6 +9292,7 @@ function registerGlobalHotkeys() {
   liveEntityHotkeys(config.globalHotkeys.hotkeys).forEach(([entityId, { hotkey, action }]) => {
     try {
       const success = globalShortcut.register(hotkey, () => {
+        if (hotkeyRecording) return;
         // Send hotkey event to renderer process
         if (mainWindow && !mainWindow.isDestroyed()) {
           mainWindow.webContents.send('hotkey-triggered', { entityId, hotkey, action });
@@ -9354,6 +9511,8 @@ function registerPopupHotkey() {
     // Create new event handlers
     popupHotkeyKeydownHandler = (event) => {
       if (!popupHotkeyConfig) return;
+      // The keyboard hook does not take the key away, so the recorder sees it; it just must not act.
+      if (hotkeyRecording) return;
 
       const { keycode, ctrl, alt, shift, meta } = popupHotkeyConfig;
 
