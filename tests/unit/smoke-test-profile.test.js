@@ -5,8 +5,10 @@
 const path = require('path');
 
 const {
+  SMOKE_TEST_RESULT_ENV,
   isSafeSmokeTestProfilePath,
   removeSmokeTestProfile,
+  writeSmokeTestResult,
 } = require('../../src/smoke-test-profile.cjs');
 
 // Build fixtures through path.resolve so expectations survive Windows drive-letter
@@ -52,6 +54,39 @@ describe('smoke-test profile cleanup', () => {
     expect(removeSmokeTestProfile(PROFILE_PATH, TEMP_ROOT, fsModule)).toEqual({
       success: false,
       error: 'profile is busy',
+    });
+  });
+});
+
+describe('smoke-test result file', () => {
+  it('writes the result line only to the file the launcher named', () => {
+    const fsModule = { writeFileSync: jest.fn() };
+    expect(writeSmokeTestResult('HA_WIDGET_SMOKE_TEST_OK', {}, fsModule)).toEqual({
+      success: true,
+    });
+    expect(fsModule.writeFileSync).not.toHaveBeenCalled();
+
+    const env = { [SMOKE_TEST_RESULT_ENV]: '/tmp/result.txt' };
+    expect(writeSmokeTestResult('HA_WIDGET_SMOKE_TEST_OK', env, fsModule)).toEqual({
+      success: true,
+    });
+    expect(fsModule.writeFileSync).toHaveBeenCalledWith(
+      '/tmp/result.txt',
+      'HA_WIDGET_SMOKE_TEST_OK\n',
+      'utf8'
+    );
+  });
+
+  it('reports a result file it could not write', () => {
+    const fsModule = {
+      writeFileSync: jest.fn(() => {
+        throw new Error('read-only');
+      }),
+    };
+    const env = { [SMOKE_TEST_RESULT_ENV]: '/nowhere/result.txt' };
+    expect(writeSmokeTestResult('HA_WIDGET_SMOKE_TEST_OK', env, fsModule)).toEqual({
+      success: false,
+      error: 'read-only',
     });
   });
 });

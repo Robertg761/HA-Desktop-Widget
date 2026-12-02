@@ -23,6 +23,28 @@ If a stable tag's version is not yet in `package.json` and `package-lock.json` o
 release workflow commits it there after publishing. With the bump landed first, as above, it has
 nothing to commit.
 
+## Release safety net
+
+A release publishes nothing until every file people download has been started and the files have
+been checked as a set (see `docs/adr/0001-exact-release-file-set-before-signing.md`).
+
+- **Smoke launches**: each build job runs `scripts/smoke-launch-release.cjs` before uploading its
+  files. Windows installs the `Setup.exe` silently and launches the installed app, then launches
+  the portable `.exe`. macOS launches the app from the mounted `.dmg` and from the update `.zip`.
+  Linux launches the AppImage, installs and launches the `.deb`, and on a stable release unpacks
+  and launches the Arch tarball. Each launch is the app's `--smoke-test`, which must exit 0 and
+  write `HA_WIDGET_SMOKE_TEST_OK` to the file named in `HA_WIDGET_SMOKE_TEST_RESULT`.
+- **The release file set**: `scripts/check-release-files.cjs` holds the exact list of files a
+  stable release and a beta carry. Before signing, the files must be exactly that list, and
+  `latest.yml`, `latest-mac.yml`, `latest-linux.yml` and the Arch `PKGBUILD` must name files in the
+  release with matching hashes and sizes. A new kind of download, or a renamed one, is added to the
+  list in the same pull request, or the release fails.
+- **Rehearsals**: a pull request that changes the release workflow, `electron-builder.yml`,
+  `package.json`, `build/`, `packaging/`, the layer-shell helper or the release scripts runs the
+  release workflow as a rehearsal: it builds the `package.json` version, launches every file and
+  checks the set, but signs and publishes nothing and never writes to `main`. To rehearse any
+  branch by hand, run the **Release** workflow on it with **rehearsal** ticked and no tag.
+
 ## Signed checksums
 
 Every release carries `SHA256SUMS`, the SHA-256 of each file in it, and `SHA256SUMS.sig`, an Ed25519 signature of that list. The installers are not code-signed, so this is what tells the app that an update came from this project: it installs a download only when its hash is in a list signed with a key in `UPDATE_PUBLIC_KEYS` (`src/update-signature.cjs`). A release without the two files cannot be installed by the updater. The release also gets a GitHub build provenance attestation, which anyone can check with `gh attestation verify <file> --repo Robertg761/HA-Desktop-Widget`.

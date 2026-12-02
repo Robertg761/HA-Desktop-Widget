@@ -4,11 +4,34 @@ on:
   push:
     tags:
       - 'v*.*.*'
+  # A release rehearsal: a pull request that changes how the release is built gets every file
+  # built, launched and checked as a release would, but nothing is signed or published.
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - electron-builder.yml
+      - package.json
+      - build/**
+      - packaging/**
+      - vendor/windowtolayer/**
+      - scripts/after-pack-mac-adhoc-sign.cjs
+      - scripts/build-arch-package.cjs
+      - scripts/check-release-files.cjs
+      - scripts/smoke-launch-release.cjs
+      - src/smoke-test-profile.cjs
   workflow_dispatch:
     inputs:
+      rehearsal:
+        description: >-
+          Rehearse a release of the chosen branch: build, launch and check every release file
+          without signing or publishing anything. Leave release_tag empty.
+        required: false
+        default: false
+        type: boolean
       release_tag:
         description: Existing vX.Y.Z or vX.Y.Z-beta.N tag to publish
-        required: true
+        required: false
+        default: ''
         type: string
       promoted_from:
         description: >-
@@ -23,25 +46,63 @@ permissions:
   actions: read
   contents: read
 
+env:
+  REHEARSAL: ${{ github.event_name == 'pull_request' || inputs.rehearsal == true }}
+
+# Releases queue one after another; a rehearsal only replaces an older rehearsal of the same branch.
 concurrency:
-  group: release-publish
-  cancel-in-progress: false
+  group: ${{ (github.event_name == 'pull_request' || inputs.rehearsal == true) && format('release-rehearsal-{0}', github.head_ref || github.ref) || 'release-publish' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || inputs.rehearsal == true }}
 
 jobs:
   validate:
     outputs:
-      release_tag: ${{ steps.release_meta.outputs.release_tag }}
-      release_version: ${{ steps.release_meta.outputs.release_version }}
-      release_prerelease: ${{ steps.release_meta.outputs.release_prerelease }}
-      release_sha: ${{ steps.release_meta.outputs.release_sha }}
+      release_tag: ${{ steps.release_meta.outputs.release_tag || steps.rehearsal_meta.outputs.release_tag }}
+      release_version: ${{ steps.release_meta.outputs.release_version || steps.rehearsal_meta.outputs.release_version }}
+      release_prerelease: ${{ steps.release_meta.outputs.release_prerelease || steps.rehearsal_meta.outputs.release_prerelease }}
+      release_sha: ${{ steps.release_meta.outputs.release_sha || steps.rehearsal_meta.outputs.release_sha }}
       promoted_from: ${{ steps.promotion.outputs.promoted_from }}
+      rehearsal: ${{ env.REHEARSAL }}
     runs-on: windows-latest
     steps:
       - name: Checkout
+        if: env.REHEARSAL != 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: refs/tags/${{ github.event.inputs.release_tag || github.ref_name }}
           fetch-depth: 0
+
+      # A rehearsal builds the pull request's (or the chosen branch's) own commit as the version in
+      # its package.json, a stable version, so the Arch files are built and launched too. CI runs
+      # the lint, tests and audit for it, so it skips the release checks below.
+      - name: Checkout rehearsal commit
+        if: env.REHEARSAL == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - id: rehearsal_meta
+        name: Resolve rehearsal version
+        if: env.REHEARSAL == 'true'
+        shell: bash
+        env:
+          RELEASE_TAG_INPUT: ${{ github.event.inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$RELEASE_TAG_INPUT" ]]; then
+            echo "A rehearsal does not take a release tag; leave release_tag empty." >&2
+            exit 1
+          fi
+          version="$(node -p "require('./package.json').version")"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "package.json version $version is not a stable version to rehearse." >&2
+            exit 1
+          fi
+          {
+            echo "release_tag=v$version"
+            echo "release_version=$version"
+            echo "release_prerelease=false"
+            echo "release_sha=$(git rev-parse HEAD)"
+          } >> "$GITHUB_OUTPUT"
+          echo "Rehearsing a release of $version from $(git rev-parse HEAD). Nothing will be published."
 
       - name: Use Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -50,6 +111,7 @@ jobs:
           cache: 'npm'
 
       - id: release_meta
+        if: env.REHEARSAL != 'true'
         name: Resolve release version from tag
         shell: pwsh
         env:
@@ -84,6 +146,7 @@ jobs:
           Write-Host "GitHub prerelease: $releasePrerelease"
 
       - name: Verify tag commit is on main
+        if: env.REHEARSAL != 'true'
         shell: bash
         env:
           RELEASE_TAG: ${{ steps.release_meta.outputs.release_tag }}
@@ -111,6 +174,7 @@ jobs:
           fi
 
       - id: promotion
+        if: env.REHEARSAL != 'true'
         name: Verify the promoted beta
         shell: bash
         env:
@@ -140,6 +204,7 @@ jobs:
           echo "Promoting $PROMOTED_FROM ($beta_sha) to v$RELEASE_VERSION."
 
       - name: Verify successful CI for release commit
+        if: env.REHEARSAL != 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -163,6 +228,7 @@ jobs:
           fi
 
       - name: Align package versions to release tag
+        if: env.REHEARSAL != 'true'
         shell: pwsh
         env:
           RELEASE_VERSION: ${{ steps.release_meta.outputs.release_version }}
@@ -170,6 +236,7 @@ jobs:
           npm version $env:RELEASE_VERSION --no-git-tag-version --allow-same-version
 
       - name: Verify aligned package versions
+        if: env.REHEARSAL != 'true'
         shell: pwsh
         env:
           RELEASE_TAG: ${{ steps.release_meta.outputs.release_tag }}
@@ -212,21 +279,27 @@ jobs:
           '@ | node -
 
       - name: Install dependencies
+        if: env.REHEARSAL != 'true'
         run: npm ci
 
       - name: Run linter
+        if: env.REHEARSAL != 'true'
         run: npm run lint -- --max-warnings=0
 
       - name: Check formatting
+        if: env.REHEARSAL != 'true'
         run: npm run format:check
 
       - name: Check repository hygiene
+        if: env.REHEARSAL != 'true'
         run: npm run repo:check
 
       - name: Run tests with coverage
+        if: env.REHEARSAL != 'true'
         run: npm run test:coverage -- --runInBand
 
       - name: Audit dependency tree
+        if: env.REHEARSAL != 'true'
         # Same gate as CI, so a tag cannot ship past an advisory CI would have
         # failed on. Electron is a devDependency, but its runtime ships in every
         # package, so the audit includes the build toolchain. High and critical
@@ -263,6 +336,15 @@ jobs:
       - name: Build Windows artifacts (NSIS)
         run: |
           npm run dist -- --publish never
+
+      # Installs the Setup.exe silently and launches the installed app, then launches the portable
+      # build, each with --smoke-test (scripts/smoke-launch-release.cjs). CI only launches the
+      # unpacked app; this is the first time the files people download are started.
+      - name: Smoke launch Windows release files
+        timeout-minutes: 10
+        env:
+          RELEASE_VERSION: ${{ needs.validate.outputs.release_version }}
+        run: node scripts/smoke-launch-release.cjs dist "$env:RELEASE_VERSION"
 
       - name: Upload Windows artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -331,6 +413,13 @@ jobs:
             echo "No packaged macOS .app bundle found under dist." >&2
             exit 1
           fi
+
+      # Launches the app from the mounted .dmg and from the update .zip with --smoke-test.
+      - name: Smoke launch macOS release files
+        timeout-minutes: 10
+        env:
+          RELEASE_VERSION: ${{ needs.validate.outputs.release_version }}
+        run: node scripts/smoke-launch-release.cjs dist "$RELEASE_VERSION"
 
       - name: Upload macOS artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -405,30 +494,18 @@ jobs:
         if: needs.validate.outputs.release_prerelease != 'true'
         run: node scripts/build-arch-package.cjs
 
-      - name: Verify Linux update artifacts
-        shell: bash
+      # Launches the AppImage, installs and launches the .deb, and on a stable release unpacks and
+      # launches the Arch tarball, each with --smoke-test. FUSE runs the AppImage the way people
+      # run it, and lifting Ubuntu's AppArmor block on unprivileged user namespaces lets it start
+      # with Chromium's sandbox on, as it does on Fedora or Arch.
+      - name: Smoke launch Linux release files
+        timeout-minutes: 10
+        env:
+          RELEASE_VERSION: ${{ needs.validate.outputs.release_version }}
         run: |
-          set -euo pipefail
-          shopt -s nullglob
-
-          # electron-builder 26 no longer generates AppImage .blockmap files
-          # (AppImage differential updates were dropped upstream); just verify the
-          # AppImage and its update manifest are present.
-          appimages=(dist/*.AppImage)
-          if [[ "${#appimages[@]}" -ne 1 ]]; then
-            echo "Expected exactly one Linux AppImage artifact, found ${#appimages[@]}." >&2
-            printf '%s\n' "${appimages[@]}" >&2
-            exit 1
-          fi
-
-          updates=(dist/*-linux.yml)
-          if [[ "${#updates[@]}" -ne 1 ]]; then
-            echo "Expected exactly one Linux update manifest (*-linux.yml), found ${#updates[@]}." >&2
-            printf '%s\n' "${updates[@]}" >&2
-            exit 1
-          fi
-
-          echo "Verified Linux AppImage (${appimages[0]}) and update manifest (${updates[0]})."
+          sudo apt-get install -y libfuse2t64 xvfb dbus
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          node scripts/smoke-launch-release.cjs dist "$RELEASE_VERSION"
 
       - name: Upload Linux artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -444,40 +521,16 @@ jobs:
             !dist/builder-debug.yml
           if-no-files-found: error
 
-  publish-release:
+  # Gathers the files of every build under their published names and checks they are exactly the
+  # release file set. It holds no secret, so a rehearsal runs it too.
+  assemble-release:
     needs: [validate, build, build-mac, build-linux]
     runs-on: ubuntu-latest
-    # Holds UPDATE_SIGNING_KEY and only accepts runs for v* tags.
-    environment: release
-    permissions:
-      actions: read
-      contents: write
-      # For the build provenance attestation.
-      id-token: write
-      attestations: write
     steps:
       - name: Checkout validated release commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.validate.outputs.release_sha }}
-          fetch-depth: 0
-
-      - name: Revalidate release tag
-        shell: bash
-        env:
-          RELEASE_TAG: ${{ needs.validate.outputs.release_tag }}
-          RELEASE_SHA: ${{ needs.validate.outputs.release_sha }}
-        run: |
-          set -euo pipefail
-          git fetch --force origin \
-            "refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG"
-          remote_tag_sha="$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")"
-          if [[ "$remote_tag_sha" != "$RELEASE_SHA" ]]; then
-            echo "Release tag moved after validation; refusing to publish." >&2
-            echo "Validated commit: $RELEASE_SHA" >&2
-            echo "Current tag commit: $remote_tag_sha" >&2
-            exit 1
-          fi
 
       - name: Download release artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -517,6 +570,73 @@ jobs:
             echo "No release artifacts were downloaded." >&2
             exit 1
           fi
+
+      # Nothing is signed until the files are exactly the release file set and every update
+      # manifest describes the files beside it (scripts/check-release-files.cjs). A release without
+      # latest.yml, or with one naming a file by its pre-rename name, would stop installed copies
+      # from updating.
+      - name: Check release file set
+        env:
+          RELEASE_VERSION: ${{ needs.validate.outputs.release_version }}
+        run: node scripts/check-release-files.cjs release-files "$RELEASE_VERSION"
+
+      - name: Upload release files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-files
+          path: release-files/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish-release:
+    needs: [validate, assemble-release]
+    # A rehearsal stops before anything is signed or published.
+    if: needs.validate.outputs.rehearsal != 'true'
+    runs-on: ubuntu-latest
+    # Holds UPDATE_SIGNING_KEY and only accepts runs for v* tags.
+    environment: release
+    permissions:
+      actions: read
+      contents: write
+      # For the build provenance attestation.
+      id-token: write
+      attestations: write
+    steps:
+      - name: Checkout validated release commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.validate.outputs.release_sha }}
+          fetch-depth: 0
+
+      - name: Revalidate release tag
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ needs.validate.outputs.release_tag }}
+          RELEASE_SHA: ${{ needs.validate.outputs.release_sha }}
+        run: |
+          set -euo pipefail
+          git fetch --force origin \
+            "refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG"
+          remote_tag_sha="$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")"
+          if [[ "$remote_tag_sha" != "$RELEASE_SHA" ]]; then
+            echo "Release tag moved after validation; refusing to publish." >&2
+            echo "Validated commit: $RELEASE_SHA" >&2
+            echo "Current tag commit: $remote_tag_sha" >&2
+            exit 1
+          fi
+
+      - name: Download checked release files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-files
+          path: release-files
+
+      # Checked again in the job that signs, so the key never signs a set this job has not seen
+      # checked.
+      - name: Check release file set
+        env:
+          RELEASE_VERSION: ${{ needs.validate.outputs.release_version }}
+        run: node scripts/check-release-files.cjs release-files "$RELEASE_VERSION"
 
       # SHA256SUMS lists every release file and SHA256SUMS.sig signs that list. The app installs
       # an update only when its hash is in a list signed with this key (src/update-signature.cjs),
@@ -657,7 +777,9 @@ jobs:
 
   sync-version:
     needs: [validate, publish-release]
-    if: needs.validate.outputs.release_prerelease != 'true'
+    if: >-
+      needs.validate.outputs.rehearsal != 'true' &&
+      needs.validate.outputs.release_prerelease != 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
