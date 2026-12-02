@@ -39,6 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Only switch a light, fan, cover or thermostat tile when the press started on it. Pressing elsewhere and releasing the mouse over such a tile switched it, so dragging off one tile to cancel could switch another.
 - Stop the widget's memory from growing a little with every page switch. Sensor tiles a page switch removed were kept in memory, with their charts, for as long as the widget ran.
 - Check an HA profile (the settings Home Assistant pushes with `apply_profile`) before keeping it. A setting of the wrong type in it, such as text where a switch belongs, is now left out. Kept, it stopped profile sync on your other computers and made **Export** and **Import** fail with "Choose a valid HA Desktop Widget settings file". Settings this computer already holds in the wrong shape stay on this computer, and Settings says which ones were not synced. Export leaves them out instead of failing, and a settings file that is refused now names the setting it could not read.
+- Ship the Linux layer-shell helper as a static binary, so tiling Wayland desktops on older distributions (Debian 12, Ubuntu 22.04, RHEL 9) get the desktop layer again instead of a normal tiled window.
 
 ## [4.2.1] - 2026-11-21
 
