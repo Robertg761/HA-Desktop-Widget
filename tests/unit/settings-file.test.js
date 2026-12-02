@@ -148,6 +148,13 @@ describe('portable settings files', () => {
     );
     expect(entityIds).toEqual(['sensor.temp', 'ha_v2.thing', 'Light.Desk']);
   });
+  test('a refused file carries the path of the setting that held the bad value', () => {
+    const file = buildSettingsFile(config);
+    file.settings.ui = { ...file.settings.ui, highContrast: 'yes' };
+    expect(() => parseSettingsFile(JSON.stringify(file))).toThrow(
+      expect.objectContaining({ code: 'invalid_file', setting: 'ui.highContrast' })
+    );
+  });
   test('rejects tile spans outside one to four columns and keeps an unset one', () => {
     const fileWith = (tileSpans) => {
       const file = buildSettingsFile(config);
