@@ -1607,10 +1607,22 @@ function applyRendererConfig(nextConfig) {
 function showConfigRecoveryNotice(recovery) {
   if (!recovery || typeof recovery !== 'object') return;
 
+  if (recovery.recovered && recovery.restoredFrom) {
+    const message = t(
+      'The configuration file was damaged, so the app restored your settings from a backup: {{backup}}. The damaged file was kept at {{path}}',
+      {
+        backup: isolateLtr(recovery.restoredFrom),
+        path: isolateLtr(recovery.damagedConfigPath || '-'),
+      }
+    );
+    dialogs.showToast(message, 'warning', 20000);
+    return;
+  }
+
   if (recovery.recovered) {
     const message = t(
       'The previous configuration was invalid, so the app recovered with safe defaults. Backup: {{path}}',
-      { path: isolateLtr(recovery.backupPath || '-') }
+      { path: isolateLtr(recovery.damagedConfigPath || '-') }
     );
     dialogs.showToast(message, 'warning', 20000);
     return;
@@ -1619,7 +1631,7 @@ function showConfigRecoveryNotice(recovery) {
   const message = t(
     'Configuration recovery could not be completed. Backup: {{path}} Error: {{error}}',
     {
-      path: isolateLtr(recovery.backupPath || '-'),
+      path: isolateLtr(recovery.damagedConfigPath || '-'),
       error: String(recovery.error || t('Unknown error')),
     }
   );
