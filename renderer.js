@@ -2181,6 +2181,18 @@ function applyRendererConfig(nextConfig) {
 function showConfigRecoveryNotice(recovery) {
   if (!recovery || typeof recovery !== 'object') return;
 
+  if (recovery.recovered && recovery.restoredFrom) {
+    const message = t(
+      'The configuration file was damaged, so the app restored your settings from a backup: {{backup}}. The damaged file was kept at {{path}}',
+      {
+        backup: isolateLtr(recovery.restoredFrom),
+        path: isolateLtr(recovery.backupPath || '-'),
+      }
+    );
+    dialogs.showToast(message, 'warning', 20000);
+    return;
+  }
+
   if (recovery.recovered) {
     const message = t(
       'The previous configuration was invalid, so the app recovered with safe defaults. Backup: {{path}}',

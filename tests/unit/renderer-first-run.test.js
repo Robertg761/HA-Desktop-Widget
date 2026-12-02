@@ -1190,6 +1190,28 @@ describe('Renderer first-run Home Assistant authorization', () => {
     expect(mockDialogs.showToast).toHaveBeenCalledTimes(1);
   });
 
+  it('names the backup the settings were restored from, and where the damaged file went', async () => {
+    await loadRenderer({
+      config: {
+        ...tokenConfig(),
+        configRecovery: {
+          recovered: true,
+          backupPath: '/tmp/config.corrupt.2026-07-27.json',
+          restoredFrom: '/tmp/config.backup.json',
+          error: '',
+        },
+      },
+    });
+
+    const [message, kind] = mockDialogs.showToast.mock.calls.find(([text]) =>
+      String(text).includes('config.corrupt')
+    );
+    expect(message).toContain('/tmp/config.backup.json');
+    expect(message).toContain('/tmp/config.corrupt.2026-07-27.json');
+    expect(message).not.toMatch(/safe defaults/);
+    expect(kind).toBe('warning');
+  });
+
   it('shows and strips token persistence warnings delivered after a save', async () => {
     await loadRenderer({ config: tokenConfig() });
     mockDialogs.showToast.mockClear();

@@ -272,6 +272,7 @@ describe('config backups', () => {
       path,
       app: { getPath: () => userData },
       log: { info() {}, warn() {} },
+      isPlainObject: (value) => !!value && typeof value === 'object' && !Array.isArray(value),
       CONFIG_FILE_NAME: 'config.json',
       HOME_ASSISTANT_TOKEN_PLACEHOLDER: 'YOUR_LONG_LIVED_ACCESS_TOKEN',
     };
@@ -280,11 +281,77 @@ describe('config backups', () => {
       sliceMain(
         'function getSafeConfigBackupLabel(',
         '\n/**\n * Turn the config into the text the config store writes'
-      ) + '\nthis.backupConfig = backupConfig;',
+      ) +
+        '\nthis.backupConfig = backupConfig;' +
+        '\nthis.findRestorableConfigBackup = findRestorableConfigBackup;',
       context
     );
     return context;
   }
+
+  describe('restoring a damaged config.json', () => {
+    const os = require('os');
+    let userData;
+    const write = (name, content, minutesAgo = 0) => {
+      const filePath = path.join(userData, name);
+      fs.writeFileSync(filePath, typeof content === 'string' ? content : JSON.stringify(content));
+      const when = new Date(Date.now() - minutesAgo * 60 * 1000);
+      fs.utimesSync(filePath, when, when);
+      return filePath;
+    };
+    const restore = () => loadBackupFunctions(userData).findRestorableConfigBackup(userData);
+    beforeEach(() => {
+      userData = fs.mkdtempSync(path.join(os.tmpdir(), 'ha-widget-restore-'));
+    });
+    afterEach(() => fs.rmSync(userData, { recursive: true, force: true }));
+
+    test('starts from config.backup.json, even when a timestamped backup is newer', () => {
+      const backup = write('config.backup.json', { ui: { theme: 'backup' } }, 10);
+      write('config.pre-save.2026-12-01T00-00-00-000Z.json', { ui: { theme: 'newer' } });
+
+      expect(restore()).toMatchObject({ path: backup, config: { ui: { theme: 'backup' } } });
+    });
+
+    test('falls back to the newest timestamped backup that parses', () => {
+      write('config.backup.json', '');
+      write('config.pre-save.a.json', { ui: { theme: 'oldest' } }, 30);
+      const newest = write('config.migration.b.json', { ui: { theme: 'newest' } }, 5);
+      write('config.pre-save.c.json', '{"ui": {', 1);
+
+      expect(restore()).toMatchObject({ path: newest, config: { ui: { theme: 'newest' } } });
+    });
+
+    test('never restores a damaged file moved aside, or anything that is not a config object', () => {
+      write('config.corrupt.2026-12-02T00-00-00-000Z.json', { ui: { theme: 'damaged' } });
+      write('config.backup.json', '[]');
+      write('config.pre-save.a.json', 'null');
+      write('config.json.3.tmp', { ui: { theme: 'temp' } });
+
+      expect(restore()).toBeNull();
+    });
+
+    test('finds nothing in a folder with no backups', () => {
+      expect(restore()).toBeNull();
+    });
+  });
+
+  // loadConfig is too wired to the app to run here; what it does with a damaged file is pinned to
+  // its source instead.
+  test('loadConfig restores a damaged config.json from a backup before starting over', () => {
+    const loadConfig = sliceMain('function loadConfig(', '\nfunction backupConfig(');
+    const quarantine = loadConfig.indexOf('recovery = quarantineCorruptConfig(configPath)');
+    const restore = loadConfig.indexOf('findRestorableConfigBackup(path.dirname(configPath))');
+    const startOver = loadConfig.indexOf('if (recovery && !restored)');
+    expect(quarantine).toBeGreaterThan(-1);
+    expect(restore).toBeGreaterThan(quarantine);
+    expect(startOver).toBeGreaterThan(restore);
+    expect(loadConfig).toContain('userConfig = restored.config;');
+    expect(loadConfig).toContain('restoredFrom: restored.path');
+    // Starting over must not back the defaults up over the last good backup.
+    expect(loadConfig.indexOf('configBackupCreatedThisRun = true;', startOver)).toBeLessThan(
+      loadConfig.indexOf('adoptConfig(defaultConfig);', startOver)
+    );
+  });
 
   test('never keep a plaintext token, in new backups or ones an older version left', () => {
     const os = require('os');
