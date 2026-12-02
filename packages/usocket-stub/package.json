@@ -1,0 +1,8 @@
+{
+  "name": "usocket",
+  "version": "0.3.999",
+  "description": "Empty stand-in for dbus-next's optional usocket add-on, which the app never loads. See packages/usocket-stub/README.md.",
+  "license": "MIT",
+  "main": "index.js",
+  "private": true
+}

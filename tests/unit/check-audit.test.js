@@ -7,6 +7,7 @@ const os = require('os');
 const path = require('path');
 const {
   EXCEPTIONS_FILE,
+  caretRangeAllows,
   check,
   collectAdvisories,
   compareVersions,
@@ -1658,6 +1659,246 @@ describe('findShippedPackages', () => {
       expect(preload).toContain("'preload.js'");
       expect(panel).toContain("'preview'");
     });
+  });
+});
+
+describe('an advisory held back by the packages that depend on it', () => {
+  const TAR = 'GHSA-wpwg-r92p-fjjh';
+
+  // What npm 10 and 11 write for tar 7 today: the advisory, and no dependents, because npm
+  // takes tar itself for updatable even though node-gyp and app-builder-lib only accept tar 7.
+  function tarReport() {
+    return {
+      vulnerabilities: {
+        tar: {
+          name: 'tar',
+          severity: 'high',
+          isDirect: false,
+          via: [
+            {
+              source: 1251052,
+              name: 'tar',
+              dependency: 'tar',
+              title: 'node-tar: Incomplete NUL-byte truncation',
+              url: `https://github.com/advisories/${TAR}`,
+              severity: 'high',
+              range: '<8.0.0',
+            },
+          ],
+          effects: [],
+          range: '<=8.0.1',
+        },
+      },
+    };
+  }
+
+  // The part of package-lock.json the path runs through: electron-builder, a devDependency,
+  // needs app-builder-lib, which needs tar directly and through @electron/rebuild and node-gyp.
+  function tarLock() {
+    return {
+      packages: {
+        '': {
+          dependencies: { 'electron-updater': '^6.0.0' },
+          devDependencies: { 'electron-builder': '^26.0.0' },
+        },
+        'node_modules/electron-builder': { dependencies: { 'app-builder-lib': '26.18.0' } },
+        'node_modules/app-builder-lib': {
+          dependencies: { '@electron/rebuild': '^4.0.0', tar: '^7.5.7' },
+        },
+        'node_modules/@electron/rebuild': { dependencies: { 'node-gyp': '^12.2.0' } },
+        'node_modules/node-gyp': { dependencies: { tar: '^7.5.7' } },
+        'node_modules/tar': { version: '7.5.24' },
+        'node_modules/electron-updater': { dependencies: { semver: '^7.0.0' } },
+      },
+    };
+  }
+
+  function tarException(overrides = {}) {
+    return {
+      ghsa: TAR,
+      package: 'tar',
+      affectedUpTo: '7.5.24',
+      allowedVia: ['electron-builder'],
+      reason: 'Build tools only, and the fix is only in tar 8, which they do not accept yet.',
+      added: '2026-12-02',
+      expires: '2027-01-06',
+      blockedBy: [
+        { package: 'app-builder-lib', requires: '^7.5.7' },
+        { package: 'node-gyp', requires: '^7.5.7' },
+      ],
+      ...overrides,
+    };
+  }
+
+  function declaredRanges(overrides = {}) {
+    const ranges = { 'app-builder-lib': '^7.5.7', 'node-gyp': '^7.5.7', ...overrides };
+    return jest.fn((name, dependency) => {
+      expect(dependency).toBe('tar');
+      if (ranges[name] instanceof Error) throw ranges[name];
+      return ranges[name];
+    });
+  }
+
+  function runTarCheck({ exception = tarException(), lock = tarLock(), ...options } = {}) {
+    return check({
+      report: tarReport(),
+      exceptionsData: { exceptions: [exception] },
+      packageJson: packageJson(),
+      shippedPackages: shippedPackages(),
+      today: '2026-12-02',
+      getLatestVersion: jest.fn(() => '8.0.5'),
+      getDeclaredRange: declaredRanges(),
+      lock,
+      ...options,
+    });
+  }
+
+  it('reads the path from the lock file when the report names no dependents', () => {
+    const [fromReport] = collectAdvisories(tarReport());
+    expect(fromReport.reaches).toEqual(['tar']);
+
+    const [fromLock] = collectAdvisories(tarReport(), tarLock());
+    expect(fromLock.reaches).toEqual(['electron-builder']);
+    expect(fromLock.dependents).toEqual(['app-builder-lib', 'node-gyp']);
+    expect(fromLock.pathPackages).toEqual([
+      '@electron/rebuild',
+      'app-builder-lib',
+      'electron-builder',
+      'node-gyp',
+      'tar',
+    ]);
+  });
+
+  it('keeps the report path when the report names dependents', () => {
+    const report = auditReport();
+    const withLock = collectAdvisories(report, { packages: { '': {} } });
+    expect(withLock.map((advisory) => advisory.reaches)).toEqual(
+      collectAdvisories(auditReport()).map((advisory) => advisory.reaches)
+    );
+  });
+
+  it('passes while every package that needs tar still asks for tar 7, and says so', () => {
+    const getDeclaredRange = declaredRanges();
+    const result = runTarCheck({ getDeclaredRange });
+
+    expect(result.ok).toBe(true);
+    expect(result.stderr).toEqual([]);
+    expect(result.stdout.join('\n')).toContain(
+      'Held back by: app-builder-lib ^7.5.7, node-gyp ^7.5.7'
+    );
+    expect(getDeclaredRange).toHaveBeenCalledWith('node-gyp', 'tar');
+  });
+
+  it('still fails without blockedBy, because tar 8 is published', () => {
+    const exception = tarException();
+    delete exception.blockedBy;
+    const result = runTarCheck({ exception });
+
+    expect(result.ok).toBe(false);
+    expect(result.stderr[0]).toContain('tar 8.0.5 is published and newer than 7.5.24');
+  });
+
+  it('fails once a blocking package asks for a range with the fix in it', () => {
+    const result = runTarCheck({
+      getDeclaredRange: declaredRanges({ 'node-gyp': '^8.0.2' }),
+    });
+
+    expect(result.ok).toBe(false);
+    expect(result.stderr[0]).toContain('The newest node-gyp release now asks for tar "^8.0.2"');
+  });
+
+  it('fails once a blocking package no longer needs tar at all', () => {
+    const result = runTarCheck({ getDeclaredRange: declaredRanges({ 'app-builder-lib': '' }) });
+
+    expect(result.ok).toBe(false);
+    expect(result.stderr[0]).toContain('app-builder-lib release no longer lists tar');
+  });
+
+  it('fails when the newest tar is inside the range the exception names', () => {
+    const result = runTarCheck({ getLatestVersion: jest.fn(() => '7.6.0') });
+
+    expect(result.ok).toBe(false);
+    expect(result.stderr[0]).toContain('tar 7.6.0 is inside ^7.5.7');
+  });
+
+  it('fails when another package needs tar and the exception does not name it', () => {
+    const lock = tarLock();
+    lock.packages['node_modules/app-builder-lib'].dependencies.cacache = '^20.0.0';
+    lock.packages['node_modules/cacache'] = { dependencies: { tar: '^7.4.0' } };
+    const result = runTarCheck({ lock });
+
+    expect(result.ok).toBe(false);
+    expect(result.stderr.join('\n')).toContain('is also required by cacache');
+  });
+
+  it('fails when blockedBy names a package that does not depend on tar', () => {
+    const exception = tarException({
+      blockedBy: [
+        { package: 'app-builder-lib', requires: '^7.5.7' },
+        { package: 'node-gyp', requires: '^7.5.7' },
+        { package: 'semver', requires: '^7.0.0' },
+      ],
+    });
+    const result = runTarCheck({ exception });
+
+    expect(result.ok).toBe(false);
+    expect(result.stderr.join('\n')).toContain('names semver in "blockedBy"');
+  });
+
+  it('only warns when the registry cannot say what a blocking package asks for', () => {
+    const result = runTarCheck({
+      getDeclaredRange: declaredRanges({ 'node-gyp': new Error('network down') }),
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.stderr[0]).toContain(
+      'Warning: Could not read the tar range of the newest node-gyp'
+    );
+  });
+
+  it('does not ask the registry about blockers when no newer release exists', () => {
+    const getDeclaredRange = declaredRanges();
+    const result = runTarCheck({ getLatestVersion: jest.fn(() => '7.5.24'), getDeclaredRange });
+
+    expect(result.ok).toBe(true);
+    expect(getDeclaredRange).not.toHaveBeenCalled();
+  });
+
+  it('rejects a malformed blockedBy', () => {
+    const { errors } = parseExceptions({
+      exceptions: [
+        tarException({ blockedBy: [] }),
+        tarException({
+          ghsa: 'GHSA-aaaa-bbbb-cccc',
+          blockedBy: [
+            { package: 'node-gyp', requires: '>=7' },
+            { package: 'node-gyp', requires: '^7.5.7' },
+            { package: 'Not A Name', requires: '^7.5.7', extra: true },
+            'node-gyp',
+          ],
+        }),
+      ],
+    });
+
+    expect(errors).toEqual([
+      `${EXCEPTIONS_FILE} entry 1 has "blockedBy" that is not a non-empty list.`,
+      `${EXCEPTIONS_FILE} entry 2 blockedBy 1 needs "requires" as a caret range such as ^7.5.7.`,
+      `${EXCEPTIONS_FILE} entry 2 blockedBy 2 repeats node-gyp.`,
+      `${EXCEPTIONS_FILE} entry 2 blockedBy 3 has unknown field "extra".`,
+      `${EXCEPTIONS_FILE} entry 2 blockedBy 3 needs the npm package name that holds the fix back in "package".`,
+      `${EXCEPTIONS_FILE} entry 2 blockedBy 4 must be an object with "package" and "requires".`,
+    ]);
+  });
+
+  it('reads caret ranges the way npm does', () => {
+    expect(caretRangeAllows('^7.5.7', '7.5.7')).toBe(true);
+    expect(caretRangeAllows('^7.5.7', '7.9.0')).toBe(true);
+    expect(caretRangeAllows('^7.5.7', '7.5.6')).toBe(false);
+    expect(caretRangeAllows('^7.5.7', '8.0.0')).toBe(false);
+    expect(caretRangeAllows('^7.5.7', '7.6.0-beta.1')).toBe(false);
+    expect(caretRangeAllows('^0.3.1', '0.3.9')).toBe(true);
+    expect(caretRangeAllows('^0.3.1', '0.4.0')).toBe(false);
+    expect(caretRangeAllows('>=7', '7.5.7')).toBe(false);
   });
 });
 
