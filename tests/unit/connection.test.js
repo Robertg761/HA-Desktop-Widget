@@ -67,6 +67,7 @@ describe('connection helpers', () => {
         'OAUTH_SERVER_NEEDS_HTTPS',
         'OAUTH_SERVER_NEEDS_HTTP',
         'OAUTH_SERVER_TLS_FAILED',
+        'OAUTH_SERVER_ANSWERED_BY_GATEWAY',
         'OAUTH_TOKEN_NOT_HOME_ASSISTANT',
       ]) {
         expect(isExpectedPairingFailure({ result: { code } })).toBe(true);

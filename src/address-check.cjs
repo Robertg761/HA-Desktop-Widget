@@ -22,9 +22,9 @@ const ADDRESS_CHECK_CODES = Object.freeze({
   needsHttp: 'OAUTH_SERVER_NEEDS_HTTP',
   // The secure connection failed for some other reason.
   secureConnectionFailed: 'OAUTH_SERVER_TLS_FAILED',
-  // After sign-in, the token request got an answer that was not JSON: a proxy, access gateway or
-  // redirect in front of Home Assistant answered instead of it.
-  tokenNotFromHomeAssistant: 'OAUTH_TOKEN_NOT_HOME_ASSISTANT',
+  // The address redirected to another host, and what answered there is not Home Assistant: an
+  // access gateway's sign-in page (Cloudflare Access, for one) or a proxy in front of it.
+  answeredByGateway: 'OAUTH_SERVER_ANSWERED_BY_GATEWAY',
 });
 
 // Chromium's net errors after which the same host and port might answer with the other scheme: the
@@ -71,9 +71,19 @@ function withOtherScheme(baseUrl) {
   return '';
 }
 
+/** Whether an address is https. */
+function isHttpsUrl(url) {
+  return /^https:/i.test(String(url || ''));
+}
+
+/** Whether an address is Home Assistant's `/auth/providers` endpoint (where a redirect can end). */
+function isAuthProvidersUrl(url) {
+  return /\/auth\/providers\/?(?:[?#].*)?$/.test(String(url || ''));
+}
+
 /**
- * Whether a body is Home Assistant's answer to /auth/providers: JSON, an object (2023 and later)
- * or a list (older releases).
+ * Whether a body is Home Assistant's answer to /auth/providers: JSON, an object (2023 and later),
+ * a list (older releases) or the `onboarding_required` message of a server not yet set up.
  *
  * @param {string} body
  * @returns {boolean}
@@ -91,5 +101,7 @@ module.exports = {
   ADDRESS_CHECK_CODES,
   classifyNetworkFailure,
   isAuthProvidersAnswer,
+  isAuthProvidersUrl,
+  isHttpsUrl,
   withOtherScheme,
 };

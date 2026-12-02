@@ -1,4 +1,7 @@
 import { t } from './i18n.js';
+import addressCheck from './address-check.cjs';
+
+const { ADDRESS_CHECK_CODES } = addressCheck;
 
 /**
  * Shared rendering for the Home Assistant connection status lines (settings
@@ -119,30 +122,33 @@ function describeHomeAssistantOAuthError(code) {
       return t('Home Assistant did not return an authorization code. Try again.');
     case 'OAUTH_CALLBACK_FAILED':
       return t('Could not start the local listener that receives the authorization. Try again.');
-    case 'OAUTH_SERVER_UNREACHABLE':
+    case ADDRESS_CHECK_CODES.unreachable:
       return t('Could not reach Home Assistant at that URL.');
     // The Address check's other outcomes (src/address-check.cjs). Settings' connection test says
     // the same for the same problem.
-    case 'OAUTH_SERVER_NOT_HOME_ASSISTANT':
+    case ADDRESS_CHECK_CODES.notHomeAssistant:
       return t(
         "Something answers at that address, but it isn't Home Assistant. Check the address and port (usually 8123)."
       );
-    case 'OAUTH_SERVER_CERTIFICATE_UNTRUSTED':
+    case ADDRESS_CHECK_CODES.certificateUntrusted:
       return t(
         "Home Assistant uses a certificate this computer doesn't trust. Use its http:// address on your network, or install the certificate."
       );
-    case 'OAUTH_SERVER_NEEDS_HTTPS':
+    case ADDRESS_CHECK_CODES.needsHttps:
       return t(
         'Home Assistant at that address uses https. Change http:// to https:// and try again.'
       );
-    case 'OAUTH_SERVER_NEEDS_HTTP':
+    case ADDRESS_CHECK_CODES.needsHttp:
       return t(
         'Home Assistant at that address uses http. Change https:// to http:// and try again.'
       );
-    case 'OAUTH_SERVER_TLS_FAILED':
+    case ADDRESS_CHECK_CODES.secureConnectionFailed:
       return t(
         'The secure connection failed. Check whether the URL should start with http:// or https://, and the port.'
       );
+    // A gateway in front of Home Assistant answered: at the Address check, after a redirect to its
+    // sign-in page, or at the token request after sign-in.
+    case ADDRESS_CHECK_CODES.answeredByGateway:
     case 'OAUTH_TOKEN_NOT_HOME_ASSISTANT':
       return t(
         'Something in front of Home Assistant, such as a proxy, access gateway or redirect, answered instead of it. Use an address that reaches Home Assistant directly.'
@@ -197,10 +203,13 @@ function describeHomeAssistantOAuthFailure(error) {
 }
 
 // Failures that only mean Home Assistant is unavailable for now; main keeps retrying the refresh.
+// A refresh answered by something other than Home Assistant counts too: a proxy's error page while
+// Home Assistant restarts behind it.
 const OFFLINE_OAUTH_REFRESH_CODES = new Set([
   'OAUTH_TOKEN_NETWORK',
   'OAUTH_TOKEN_TIMEOUT',
   'OAUTH_TOKEN_EXCHANGE_FAILED',
+  'OAUTH_TOKEN_NOT_HOME_ASSISTANT',
 ]);
 
 /** Status line for an authorization main could not refresh (oauthStatus 'offline'). */

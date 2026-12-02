@@ -7,6 +7,8 @@ const {
   ADDRESS_CHECK_CODES,
   classifyNetworkFailure,
   isAuthProvidersAnswer,
+  isAuthProvidersUrl,
+  isHttpsUrl,
   withOtherScheme,
 } = require('./address-check.cjs');
 
@@ -339,13 +341,22 @@ function requestFormWithElectronNet(electronNet, url, fields, timeoutMs = OAUTH_
   });
 }
 
-// One request to `${baseUrl}/auth/providers`, which every Home Assistant answers with JSON before
-// anyone signs in. Redirects are followed, and the address they end at is reported, so sign-in
-// goes straight there: a token request that is redirected arrives as a GET and fails.
-//
-// Resolves with what was found: { kind: 'home-assistant', baseUrl }, { kind: 'not-home-assistant',
-// status, finalUrl } or { kind: 'failure', reason, detail } (reason from classifyNetworkFailure).
-// Rejects only when the pairing is canceled.
+/**
+ * One request to `${baseUrl}/auth/providers`, which every Home Assistant answers with JSON before
+ * anyone signs in: the list of login providers, or (on a server whose onboarding is not finished)
+ * a 400 with an `onboarding_required` message. Redirects are followed and the address they end at
+ * is reported, so sign-in can go straight there: a token request that is redirected arrives as a
+ * GET and fails.
+ *
+ * @param {{ request: Function }} electronNet Electron's `net`.
+ * @param {string} baseUrl
+ * @param {{ signal: AbortSignal | null, timeoutMs: number }} options
+ * @returns {Promise<
+ *   | { kind: 'home-assistant', baseUrl: string }
+ *   | { kind: 'not-home-assistant', status: number, finalUrl: string }
+ *   | { kind: 'failure', reason: string, detail: string, finalUrl: string }
+ * >} What was found; `reason` comes from classifyNetworkFailure. Rejects only when canceled.
+ */
 function requestAuthProviders(electronNet, baseUrl, { signal, timeoutMs }) {
   return new Promise((resolve, reject) => {
     let completed = false;
@@ -375,16 +386,19 @@ function requestAuthProviders(electronNet, baseUrl, { signal, timeoutMs }) {
           'OAUTH_AUTHORIZATION_CANCELED'
         )
       );
-    const timeoutId = setTimeout(() => {
-      finish(null, { kind: 'failure', reason: 'timeout', detail: 'Request timed out' });
-    }, timeoutMs);
+    const notHomeAssistant = (status) => ({ kind: 'not-home-assistant', status, finalUrl });
+    const failed = (error, reason = classifyNetworkFailure(error?.message)) =>
+      finish(null, { kind: 'failure', reason, detail: String(error?.message || ''), finalUrl });
+    const timeoutId = setTimeout(
+      () => failed(new Error('Request timed out'), 'timeout'),
+      timeoutMs
+    );
     timeoutId.unref?.();
     if (signal?.aborted) {
       onAbort();
       return;
     }
     signal?.addEventListener('abort', onAbort, { once: true });
-    const notHomeAssistant = (status) => ({ kind: 'not-home-assistant', status, finalUrl });
     try {
       request = electronNet.request({ method: 'GET', url: finalUrl, redirect: 'manual' });
       request.setHeader('Accept', 'application/json');
@@ -396,6 +410,7 @@ function requestAuthProviders(electronNet, baseUrl, { signal, timeoutMs }) {
         }
         finalUrl = String(redirectUrl || '');
         try {
+          // In manual mode a redirect not followed straight away cancels the request.
           request.followRedirect();
         } catch {
           finish(null, notHomeAssistant(0));
@@ -403,10 +418,6 @@ function requestAuthProviders(electronNet, baseUrl, { signal, timeoutMs }) {
       });
       request.on('response', (response) => {
         const status = Number(response?.statusCode || 0);
-        if (status < 200 || status >= 300) {
-          finish(null, notHomeAssistant(status));
-          return;
-        }
         const chunks = [];
         let receivedBytes = 0;
         response.on('data', (chunk) => {
@@ -421,52 +432,54 @@ function requestAuthProviders(electronNet, baseUrl, { signal, timeoutMs }) {
           chunks.push(buffer);
         });
         response.on('end', () => {
+          // JSON at any status: a server still being set up answers 400 with its reason, and the
+          // browser then opens Home Assistant's own onboarding.
           if (!isAuthProvidersAnswer(Buffer.concat(chunks).toString('utf8'))) {
             finish(null, notHomeAssistant(status));
             return;
           }
-          const finalBase = /\/auth\/providers\/?(?:[?#].*)?$/.test(finalUrl)
+          const finalBase = isAuthProvidersUrl(finalUrl)
             ? normalizeHomeAssistantBaseUrl(finalUrl)
             : null;
           finish(null, { kind: 'home-assistant', baseUrl: finalBase || baseUrl });
         });
-        response.on('error', (error) => {
-          finish(null, {
-            kind: 'failure',
-            reason: classifyNetworkFailure(error?.message),
-            detail: String(error?.message || ''),
-          });
-        });
+        response.on('error', (error) => failed(error));
       });
-      request.on('error', (error) => {
-        finish(null, {
-          kind: 'failure',
-          reason: classifyNetworkFailure(error?.message),
-          detail: String(error?.message || ''),
-        });
-      });
+      request.on('error', (error) => failed(error));
       request.end();
     } catch (error) {
-      finish(null, {
-        kind: 'failure',
-        reason: 'unreachable',
-        detail: String(error?.message || ''),
-      });
+      failed(error, 'unreachable');
     }
   });
 }
 
-// Whether a first attempt that failed this way could be the wrong scheme for a port that answers:
-// http:// typed for a port that speaks only https drops the connection (or, behind some proxies,
-// answers 400), and https:// typed for a plain http port fails the secure handshake.
-function mightBeWrongScheme(baseUrl, outcome) {
-  if (baseUrl.startsWith('http:')) {
-    return (
-      (outcome.kind === 'failure' && outcome.reason === 'dropped') ||
-      (outcome.kind === 'not-home-assistant' && outcome.status === 400)
-    );
+/**
+ * Whether a first attempt that failed this way could be the wrong scheme for a port that does
+ * answer: http:// to a port that speaks only https drops the connection (or, behind some proxies,
+ * answers 400), and https:// to a plain http port fails the secure handshake. Judged on the
+ * address that failed, which after a redirect is not the one typed.
+ *
+ * @param {{ kind: string, reason?: string, status?: number, finalUrl: string }} outcome
+ * @returns {boolean}
+ */
+function mightBeWrongScheme(outcome) {
+  if (isHttpsUrl(outcome.finalUrl)) {
+    return outcome.kind === 'failure' && outcome.reason === 'secure-connection';
   }
-  return outcome.kind === 'failure' && outcome.reason === 'secure-connection';
+  return (
+    (outcome.kind === 'failure' && outcome.reason === 'dropped') ||
+    (outcome.kind === 'not-home-assistant' && outcome.status === 400)
+  );
+}
+
+// Whether two addresses are on the same host: a redirect that leaves it before something that is
+// not Home Assistant answers is a gateway in front of it, such as an access proxy's sign-in page.
+function sameHost(a, b) {
+  try {
+    return new URL(a).hostname === new URL(b).hostname;
+  } catch {
+    return true;
+  }
 }
 
 /**
@@ -474,10 +487,14 @@ function mightBeWrongScheme(baseUrl, outcome) {
  * address would otherwise leave the user waiting out the whole pairing in a browser that can never
  * finish, so each way it can be wrong is told apart (see ADDRESS_CHECK_CODES).
  *
+ * @param {{ request: Function }} electronNet Electron's `net`.
+ * @param {string} baseUrl A normalized address (scheme, host and port).
+ * @param {{ signal?: AbortSignal | null, timeoutMs?: number }} [options] Each request gets its
+ *   own `timeoutMs`; a second one is made only to test the other scheme.
  * @returns {Promise<{ baseUrl: string }>} The address sign-in should use: where any redirects
  *   ended, which is the typed one when there were none.
  */
-async function probeHomeAssistantWithElectronNet(
+async function checkHomeAssistantAddress(
   electronNet,
   baseUrl,
   { signal = null, timeoutMs = OAUTH_PROBE_TIMEOUT_MS } = {}
@@ -485,17 +502,17 @@ async function probeHomeAssistantWithElectronNet(
   const first = await requestAuthProviders(electronNet, baseUrl, { signal, timeoutMs });
   if (first.kind === 'home-assistant') return { baseUrl: first.baseUrl };
 
-  const otherScheme = withOtherScheme(baseUrl);
-  if (otherScheme && mightBeWrongScheme(baseUrl, first)) {
+  const failedBase = normalizeHomeAssistantBaseUrl(first.finalUrl) || baseUrl;
+  const otherScheme = withOtherScheme(failedBase);
+  if (otherScheme && mightBeWrongScheme(first)) {
     const second = await requestAuthProviders(electronNet, otherScheme, { signal, timeoutMs });
+    const toHttps = isHttpsUrl(otherScheme);
     // A certificate problem on the https side still says the port speaks https.
     const answers =
       second.kind === 'home-assistant' ||
-      (otherScheme.startsWith('https:') &&
-        second.kind === 'failure' &&
-        second.reason === 'certificate');
+      (toHttps && second.kind === 'failure' && second.reason === 'certificate');
     if (answers) {
-      throw otherScheme.startsWith('https:')
+      throw toHttps
         ? createOAuthError(
             'Home Assistant at that address uses https://',
             ADDRESS_CHECK_CODES.needsHttps
@@ -508,11 +525,17 @@ async function probeHomeAssistantWithElectronNet(
   }
 
   if (first.kind === 'not-home-assistant') {
-    throw createOAuthError(
-      'Something answers at that address, but it is not Home Assistant',
-      ADDRESS_CHECK_CODES.notHomeAssistant,
-      first.status
-    );
+    throw sameHost(first.finalUrl, baseUrl)
+      ? createOAuthError(
+          'Something answers at that address, but it is not Home Assistant',
+          ADDRESS_CHECK_CODES.notHomeAssistant,
+          first.status
+        )
+      : createOAuthError(
+          `The address redirects to ${first.finalUrl}, which is not Home Assistant`,
+          ADDRESS_CHECK_CODES.answeredByGateway,
+          first.status
+        );
   }
   if (first.reason === 'certificate') {
     throw createOAuthError(first.detail, ADDRESS_CHECK_CODES.certificateUntrusted);
@@ -535,7 +558,7 @@ function parseTokenResponse(response, { requireRefreshToken = false } = {}) {
     // gateway's sign-in page or a redirect that turned the request into a GET.
     throw createOAuthError(
       'Home Assistant returned an invalid token response',
-      ADDRESS_CHECK_CODES.tokenNotFromHomeAssistant
+      'OAUTH_TOKEN_NOT_HOME_ASSISTANT'
     );
   }
   const status = Number(response?.status || 0);
@@ -573,7 +596,7 @@ class HomeAssistantOAuthClient {
     openExternal,
     postForm,
     isSecureStorageAvailable,
-    probeServer = null,
+    checkAddress = null,
     now = Date.now,
     log = console,
     translate = (text) => text,
@@ -585,7 +608,7 @@ class HomeAssistantOAuthClient {
     this.openExternal = openExternal;
     this.postForm = postForm;
     this.isSecureStorageAvailable = isSecureStorageAvailable;
-    this.probeServer = probeServer;
+    this.checkAddress = checkAddress;
     this.now = now;
     this.log = log;
     this.translate = translate;
@@ -786,8 +809,8 @@ class HomeAssistantOAuthClient {
     const pairing = (async () => {
       // Sign-in goes to the address the check ended at, after any redirects.
       let signInBaseUrl = baseUrl;
-      if (normalizedBaseUrl && this.probeServer) {
-        const checked = await this.probeServer(normalizedBaseUrl, controller.signal);
+      if (normalizedBaseUrl && this.checkAddress) {
+        const checked = await this.checkAddress(normalizedBaseUrl, controller.signal);
         signInBaseUrl = normalizeHomeAssistantBaseUrl(checked?.baseUrl) || baseUrl;
       }
       return authorizeWithLoopback({
@@ -930,7 +953,7 @@ module.exports = {
   isLoopbackOAuthClient,
   normalizeHomeAssistantBaseUrl,
   parseTokenResponse,
-  probeHomeAssistantWithElectronNet,
+  checkHomeAssistantAddress,
   requestFormWithElectronNet,
   sendCallbackPage,
   statesMatch,

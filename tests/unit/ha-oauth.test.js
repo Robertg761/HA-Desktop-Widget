@@ -15,7 +15,7 @@ const {
   isLoopbackOAuthClient,
   normalizeHomeAssistantBaseUrl,
   parseTokenResponse,
-  probeHomeAssistantWithElectronNet,
+  checkHomeAssistantAddress,
 } = require('../../src/ha-oauth.cjs');
 
 function createTemporaryDirectory() {
@@ -401,7 +401,7 @@ describe('Home Assistant OAuth', () => {
     expect(client.pairingPromise).toBeNull();
   });
 
-  test('signs in at the address the server check ended at after redirects', async () => {
+  test('signs in at the address the Address check ended at after redirects', async () => {
     const userDataPath = createTemporaryDirectory();
     temporaryDirectories.push(userDataPath);
     const openedUrls = [];
@@ -413,7 +413,7 @@ describe('Home Assistant OAuth', () => {
         openedUrls.push(new URL(url).origin);
       }),
       postForm: jest.fn(),
-      probeServer: jest.fn(async () => ({ baseUrl: 'https://ha.example.com' })),
+      checkAddress: jest.fn(async () => ({ baseUrl: 'https://ha.example.com' })),
       isSecureStorageAvailable: () => true,
     });
 
@@ -432,7 +432,7 @@ describe('Home Assistant OAuth', () => {
     const userDataPath = createTemporaryDirectory();
     temporaryDirectories.push(userDataPath);
     const openExternal = jest.fn();
-    const probeServer = jest.fn(async () => {
+    const checkAddress = jest.fn(async () => {
       const error = new Error('Could not reach Home Assistant at that URL');
       error.code = 'OAUTH_SERVER_UNREACHABLE';
       throw error;
@@ -443,14 +443,14 @@ describe('Home Assistant OAuth', () => {
       userDataPath,
       openExternal,
       postForm: jest.fn(),
-      probeServer,
+      checkAddress,
       isSecureStorageAvailable: () => true,
     });
 
     await expect(client.pair('127.0.0.1:1')).rejects.toMatchObject({
       code: 'OAUTH_SERVER_UNREACHABLE',
     });
-    expect(probeServer).toHaveBeenCalledWith('http://127.0.0.1:1', expect.any(AbortSignal));
+    expect(checkAddress).toHaveBeenCalledWith('http://127.0.0.1:1', expect.any(AbortSignal));
     expect(openExternal).not.toHaveBeenCalled();
   });
 
@@ -501,17 +501,15 @@ describe('Home Assistant OAuth', () => {
     };
 
     const probe = (routes, baseUrl, options) =>
-      probeHomeAssistantWithElectronNet(createNet(routes).net, baseUrl, options);
+      checkHomeAssistantAddress(createNet(routes).net, baseUrl, options);
 
     test('finds Home Assistant by its JSON answer and checks the providers path', async () => {
       const { net, requests } = createNet({
         'http://ha.local:8123/auth/providers': { status: 200, body: HA_PROVIDERS },
       });
-      await expect(probeHomeAssistantWithElectronNet(net, 'http://ha.local:8123')).resolves.toEqual(
-        {
-          baseUrl: 'http://ha.local:8123',
-        }
-      );
+      await expect(checkHomeAssistantAddress(net, 'http://ha.local:8123')).resolves.toEqual({
+        baseUrl: 'http://ha.local:8123',
+      });
       expect(net.request).toHaveBeenCalledWith(
         expect.objectContaining({ method: 'GET', url: 'http://ha.local:8123/auth/providers' })
       );
@@ -525,6 +523,38 @@ describe('Home Assistant OAuth', () => {
           'http://ha.local:8123'
         )
       ).resolves.toEqual({ baseUrl: 'http://ha.local:8123' });
+    });
+
+    test('finds a Home Assistant whose onboarding is not finished, which answers 400', async () => {
+      await expect(
+        probe(
+          {
+            'http://ha.local:8123/auth/providers': {
+              status: 400,
+              body: JSON.stringify({
+                message: 'Onboarding not finished',
+                code: 'onboarding_required',
+              }),
+            },
+          },
+          'http://ha.local:8123'
+        )
+      ).resolves.toEqual({ baseUrl: 'http://ha.local:8123' });
+    });
+
+    test('tries the other scheme on the address a redirect led to, not the typed one', async () => {
+      await expect(
+        probe(
+          {
+            'http://ha.local:8123/auth/providers': {
+              redirect: 'https://ha.example.com:8443/auth/providers',
+            },
+            'https://ha.example.com:8443/auth/providers': { error: 'net::ERR_SSL_PROTOCOL_ERROR' },
+            'http://ha.example.com:8443/auth/providers': { status: 200, body: HA_PROVIDERS },
+          },
+          'http://ha.local:8123'
+        )
+      ).rejects.toMatchObject({ code: 'OAUTH_SERVER_NEEDS_HTTP' });
     });
 
     test('reports where redirects ended, so sign-in goes straight there', async () => {
@@ -551,7 +581,7 @@ describe('Home Assistant OAuth', () => {
       ).rejects.toMatchObject({ code: 'OAUTH_SERVER_NOT_HOME_ASSISTANT' });
     });
 
-    test('says something else answers when a redirect leads to a sign-in gateway', async () => {
+    test('says a gateway answered when a redirect leads off to its sign-in page', async () => {
       await expect(
         probe(
           {
@@ -565,7 +595,7 @@ describe('Home Assistant OAuth', () => {
           },
           'https://ha.example.com'
         )
-      ).rejects.toMatchObject({ code: 'OAUTH_SERVER_NOT_HOME_ASSISTANT' });
+      ).rejects.toMatchObject({ code: 'OAUTH_SERVER_ANSWERED_BY_GATEWAY' });
     });
 
     test('stops following a redirect loop', async () => {
@@ -646,9 +676,9 @@ describe('Home Assistant OAuth', () => {
       const { net } = createNet({
         'http://ha.local/auth/providers': { error: 'net::ERR_EMPTY_RESPONSE' },
       });
-      await expect(probeHomeAssistantWithElectronNet(net, 'http://ha.local')).rejects.toMatchObject(
-        { code: 'OAUTH_SERVER_UNREACHABLE' }
-      );
+      await expect(checkHomeAssistantAddress(net, 'http://ha.local')).rejects.toMatchObject({
+        code: 'OAUTH_SERVER_UNREACHABLE',
+      });
       expect(net.request).toHaveBeenCalledTimes(1);
     });
 
@@ -668,7 +698,7 @@ describe('Home Assistant OAuth', () => {
     test('gives up on a server that never answers', async () => {
       const { net, requests } = createNet({ 'http://10.255.255.1:8123/auth/providers': 'hang' });
       await expect(
-        probeHomeAssistantWithElectronNet(net, 'http://10.255.255.1:8123', { timeoutMs: 10 })
+        checkHomeAssistantAddress(net, 'http://10.255.255.1:8123', { timeoutMs: 10 })
       ).rejects.toMatchObject({ code: 'OAUTH_SERVER_UNREACHABLE' });
       expect(requests[0].abort).toHaveBeenCalled();
     });
@@ -676,7 +706,7 @@ describe('Home Assistant OAuth', () => {
     test('stops when the pairing is canceled', async () => {
       const { net, requests } = createNet({ 'http://ha.local:8123/auth/providers': 'hang' });
       const controller = new AbortController();
-      const pending = probeHomeAssistantWithElectronNet(net, 'http://ha.local:8123', {
+      const pending = checkHomeAssistantAddress(net, 'http://ha.local:8123', {
         signal: controller.signal,
       });
       controller.abort();

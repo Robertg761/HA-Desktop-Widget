@@ -70,17 +70,19 @@ describe('Home Assistant authorization failure messages', () => {
   });
 
   describe('refresh failures', () => {
-    it.each(['OAUTH_TOKEN_NETWORK', 'OAUTH_TOKEN_TIMEOUT', 'OAUTH_TOKEN_EXCHANGE_FAILED'])(
-      'reports %s as Home Assistant being offline',
-      (code) => {
-        expect(
-          describeHomeAssistantOAuthRefreshError({
-            oauthLastError: 'connect ECONNREFUSED 127.0.0.1:8123',
-            oauthLastErrorCode: code,
-          })
-        ).toBe('[fr] Home Assistant is offline. Authorization will retry automatically.');
-      }
-    );
+    it.each([
+      'OAUTH_TOKEN_NETWORK',
+      'OAUTH_TOKEN_TIMEOUT',
+      'OAUTH_TOKEN_EXCHANGE_FAILED',
+      'OAUTH_TOKEN_NOT_HOME_ASSISTANT',
+    ])('reports %s as Home Assistant being offline', (code) => {
+      expect(
+        describeHomeAssistantOAuthRefreshError({
+          oauthLastError: 'connect ECONNREFUSED 127.0.0.1:8123',
+          oauthLastErrorCode: code,
+        })
+      ).toBe('[fr] Home Assistant is offline. Authorization will retry automatically.');
+    });
 
     it('explains an unreadable saved authorization', () => {
       expect(
