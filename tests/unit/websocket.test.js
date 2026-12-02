@@ -163,6 +163,75 @@ describe('WebSocket Manager', () => {
       expect(wsManager.isConnected()).toBe(false);
     });
 
+    test('waits for a request given longer than the heartbeat, and checks again after it', async () => {
+      const socket = authenticate();
+      const closed = jest.fn();
+      wsManager.on('close', closed);
+      const slow = wsManager.request({ type: 'get_states' }, { timeoutMs: 90000 });
+      // Home Assistant has the pong queued behind the result it is still sending.
+      jest.advanceTimersByTime(60000);
+      expect(closed).not.toHaveBeenCalled();
+      expect(wsManager.isConnected()).toBe(true);
+
+      socket.simulateMessage({ id: slow.id, type: 'result', success: true, result: [] });
+      await expect(slow).resolves.toMatchObject({ success: true });
+      // With nothing long pending, an unanswered ping is an outage again.
+      jest.advanceTimersByTime(45000);
+      expect(closed).toHaveBeenCalledWith({ intentional: false, reason: 'timeout' });
+    });
+
+    test('does not wait for a usual request when the pong does not come', () => {
+      authenticate();
+      const closed = jest.fn();
+      wsManager.on('close', closed);
+      wsManager.request({ type: 'get_services' }).catch(() => {});
+      jest.advanceTimersByTime(45000);
+      expect(closed).toHaveBeenCalledWith({ intentional: false, reason: 'timeout' });
+    });
+
+    // A large instance over a slow link, or a loaded Raspberry Pi: its first state download used to
+    // be torn down by the heartbeat after about 45 s, said as a server that is down, and tried
+    // again from the start forever.
+    test('lets a state download that takes a minute finish, with the real session', async () => {
+      const { createHaSession } = require('../../src/ha-session.js');
+      const session = createHaSession({ transport: wsManager });
+      const snapshots = [];
+      session.on('snapshot', (snapshot) => snapshots.push(snapshot));
+      const closed = jest.fn();
+      wsManager.on('close', closed);
+      const socket = authenticate();
+      const sent = () => socket.sentMessages.map((raw) => JSON.parse(raw));
+      const getStates = sent().find((message) => message.type === 'get_states');
+      const getConfig = sent().find((message) => message.type === 'get_config');
+      expect(getStates).toBeDefined();
+
+      jest.advanceTimersByTime(60000);
+      expect(closed).not.toHaveBeenCalled();
+      socket.simulateMessage({
+        id: getStates.id,
+        type: 'result',
+        success: true,
+        result: [{ entity_id: 'light.kitchen', state: 'on', attributes: {} }],
+      });
+      // get_config waited behind it, and still counts.
+      socket.simulateMessage({
+        id: getConfig.id,
+        type: 'result',
+        success: true,
+        result: { time_zone: 'UTC' },
+      });
+      await Promise.resolve();
+
+      expect(closed).not.toHaveBeenCalled();
+      expect(wsManager.isConnected()).toBe(true);
+      expect(snapshots).toHaveLength(1);
+      expect(state.STATES['light.kitchen'].state).toBe('on');
+      expect(mockLogger.error).not.toHaveBeenCalledWith(
+        'get_config request failed:',
+        expect.anything()
+      );
+    });
+
     test('times out a server that opens the socket but never authenticates', () => {
       const closed = jest.fn();
       wsManager.on('close', closed);
@@ -693,18 +762,18 @@ describe('WebSocket Manager', () => {
       jest.useFakeTimers();
       try {
         const quick = wsManager.request({ type: 'get_services' });
-        const patient = wsManager.request({ type: 'get_states' }, { timeoutMs: 90000 });
+        const snapshot = wsManager.request({ type: 'get_states' }, { timeoutMs: 90000 });
         const settled = jest.fn();
-        patient.then(settled, settled);
+        snapshot.then(settled, settled);
 
         jest.advanceTimersByTime(15000);
         await expect(quick).rejects.toMatchObject({ code: 'timeout' });
         await Promise.resolve();
         expect(settled).not.toHaveBeenCalled();
-        expect(wsManager.pendingWs.has(patient.id)).toBe(true);
+        expect(wsManager.pendingWs.has(snapshot.id)).toBe(true);
 
         jest.advanceTimersByTime(75000);
-        await expect(patient).rejects.toMatchObject({ code: 'timeout' });
+        await expect(snapshot).rejects.toMatchObject({ code: 'timeout' });
       } finally {
         jest.useRealTimers();
       }
