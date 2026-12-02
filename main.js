@@ -133,6 +133,7 @@ const { configureMainLogging } = require('./src/main-logging.cjs');
 const {
   SMOKE_TEST_PROFILE_PREFIX,
   removeSmokeTestProfile,
+  writeSmokeTestResult,
 } = require('./src/smoke-test-profile.cjs');
 const { cloneProductionProfile } = require('./src/dev-profile-clone.cjs');
 const {
@@ -1500,6 +1501,16 @@ function finishSmokeTest(success, error = '') {
       const message = error || 'Packaged runtime smoke test failed';
       log.error(`HA_WIDGET_SMOKE_TEST_FAILED: ${message}`);
       console.error(`HA_WIDGET_SMOKE_TEST_FAILED: ${message}`);
+    }
+    const resultLine = success
+      ? 'HA_WIDGET_SMOKE_TEST_OK'
+      : `HA_WIDGET_SMOKE_TEST_FAILED: ${error || 'Packaged runtime smoke test failed'}`;
+    const written = writeSmokeTestResult(resultLine);
+    if (!written.success) {
+      success = false;
+      console.error(
+        `HA_WIDGET_SMOKE_TEST_FAILED: Could not write the result file: ${written.error}`
+      );
     }
     app.exit(success ? 0 : 1);
   });
