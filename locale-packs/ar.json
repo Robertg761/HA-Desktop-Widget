@@ -2,7 +2,7 @@
   "locale": "ar",
   "displayName": "العربية",
   "englishName": "Arabic",
-  "version": "1.2.90",
+  "version": "1.2.91",
   "minAppVersion": "3.4.1",
   "notes": "Arabic language pack for HA Desktop Widget.",
   "messages": {
@@ -2297,6 +2297,13 @@
     "No alerts in the last 7 days": "لا توجد تنبيهات خلال آخر 7 أيام",
     "{{count}} alerts in the last 7 days": "{{count}} تنبيهات خلال آخر 7 أيام",
     "During quiet hours": "خلال ساعات الهدوء",
-    "Clear alerts": "مسح التنبيهات"
+    "Clear alerts": "مسح التنبيهات",
+    "1 alert during quiet hours": "تنبيه واحد خلال ساعات الهدوء",
+    "{{count}} alerts during quiet hours": "{{count}} تنبيهات خلال ساعات الهدوء",
+    "{{name}} is still {{state}}": "{{name}} لا يزال {{state}}",
+    "{{message}} at {{time}}": "{{message}} عند {{time}}",
+    "{{message}}, {{count}} times, last at {{time}}": "{{message}}، {{count}} مرات، آخرها عند {{time}}",
+    "And {{count}} more": "و{{count}} أخرى",
+    "Show alerts": "عرض التنبيهات"
   }
 }

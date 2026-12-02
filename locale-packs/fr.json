@@ -2,7 +2,7 @@
   "locale": "fr",
   "displayName": "Français",
   "englishName": "French",
-  "version": "1.2.89",
+  "version": "1.2.90",
   "minAppVersion": "3.4.1",
   "notes": "French language pack for HA Desktop Widget.",
   "messages": {
@@ -2297,6 +2297,13 @@
     "No alerts in the last 7 days": "Aucune alerte au cours des 7 derniers jours",
     "{{count}} alerts in the last 7 days": "{{count}} alertes au cours des 7 derniers jours",
     "During quiet hours": "Pendant les heures silencieuses",
-    "Clear alerts": "Effacer les alertes"
+    "Clear alerts": "Effacer les alertes",
+    "1 alert during quiet hours": "1 alerte pendant les heures silencieuses",
+    "{{count}} alerts during quiet hours": "{{count}} alertes pendant les heures silencieuses",
+    "{{name}} is still {{state}}": "{{name}} est toujours {{state}}",
+    "{{message}} at {{time}}": "{{message}} à {{time}}",
+    "{{message}}, {{count}} times, last at {{time}}": "{{message}}, {{count}} fois, la dernière à {{time}}",
+    "And {{count}} more": "Et {{count}} de plus",
+    "Show alerts": "Afficher les alertes"
   }
 }

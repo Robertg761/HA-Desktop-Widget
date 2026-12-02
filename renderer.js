@@ -2764,6 +2764,7 @@ haSession.on('snapshot', ({ entityIds }) => {
 
   if (!IS_SPECIAL_PIN_MODE) {
     alerts.initializeEntityAlerts();
+    alerts.startQuietHoursSummary?.();
   }
 });
 
