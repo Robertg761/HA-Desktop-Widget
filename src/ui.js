@@ -99,6 +99,8 @@ import pageNameRules from './page-names.cjs';
 import {
   RIGHT_NOW_PAGE_ID,
   buildRightNowPage,
+  classifyRightNowEntity,
+  findRightNowAlarms,
   isRightNowPageEnabled,
   mergeLingeringIds,
 } from './right-now.js';
@@ -690,6 +692,9 @@ let rightNowPage = null;
 const rightNowLingerUntil = new Map();
 let rightNowLingerTimer = null;
 let rightNowRefreshTimer = null;
+// Alarms going off, for the dot on the page's tab (see syncRightNowAlarmDot).
+let rightNowAlarmCount = 0;
+let rightNowAlarmTimer = null;
 // Long enough to see the switch-off land and to switch it back on.
 const RIGHT_NOW_LINGER_MS = 5000;
 const RIGHT_NOW_REFRESH_DELAY_MS = 150;
@@ -704,6 +709,8 @@ function loadRightNowRegistry() {
     .then((registry) => {
       rightNowRegistry = registry;
       if (isRightNowPageShowing()) renderQuickControls();
+      // A hidden or disabled alarm leaves the dot too, once the registry says so.
+      syncRightNowAlarmDot();
     })
     .catch((error) => {
       console.warn('[UI] Right now page is using states only:', error?.message || error);
@@ -716,7 +723,7 @@ function loadRightNowRegistry() {
 /** A renamed, hidden or re-assigned entity: the registry is read again when next needed. */
 function invalidateRightNowRegistry() {
   rightNowRegistry = null;
-  if (isRightNowPageShowing()) loadRightNowRegistry();
+  if (isRightNowPageShowing() || rightNowAlarmCount > 0) loadRightNowRegistry();
 }
 
 function computeRightNowPage() {
@@ -762,6 +769,7 @@ function getRightNowEntityIds() {
  * changed: a tile that stays is kept up to date like any other.
  */
 function refreshRightNowPage(changedEntityIds = []) {
+  scheduleRightNowAlarmDotSync(changedEntityIds);
   if (!isRightNowPageShowing() || !changedEntityIds.length || rightNowRefreshTimer) return;
   rightNowRefreshTimer = setTimeout(() => {
     rightNowRefreshTimer = null;
@@ -773,6 +781,57 @@ function refreshRightNowPage(changedEntityIds = []) {
       next.entityIds.every((id, index) => id === drawn[index]);
     if (!same) renderQuickControls();
   }, RIGHT_NOW_REFRESH_DELAY_MS);
+}
+
+// Only these can raise or clear an alarm (see right-now.js).
+function canChangeRightNowAlarms(entityId) {
+  return (
+    typeof entityId === 'string' &&
+    (entityId.startsWith('binary_sensor.') || entityId.startsWith('alarm_control_panel.'))
+  );
+}
+
+function scheduleRightNowAlarmDotSync(changedEntityIds = []) {
+  if (rightNowAlarmTimer || !changedEntityIds.some(canChangeRightNowAlarms)) return;
+  rightNowAlarmTimer = setTimeout(() => {
+    rightNowAlarmTimer = null;
+    syncRightNowAlarmDot();
+  }, RIGHT_NOW_REFRESH_DELAY_MS);
+}
+
+/**
+ * The red dot on the Right now tab: how many alarms are going off, on whichever page is shown, so
+ * a smoke or leak alarm is seen without opening the page. Nothing switches pages by itself. See
+ * docs/adr/0001-right-now-alarms-and-problems.md.
+ */
+function syncRightNowAlarmDot(button = document.querySelector('.right-now-tab-link')) {
+  const enabled = isRightNowPageEnabled(state.CONFIG);
+  rightNowAlarmCount = enabled ? findRightNowAlarms(state.STATES, rightNowRegistry).length : 0;
+  // Read once an alarm is seen, so a hidden or disabled one does not keep the dot lit.
+  if (rightNowAlarmCount > 0) loadRightNowRegistry();
+  if (!button) return;
+  let dot = button.querySelector('.right-now-alarm-dot');
+  button.classList.toggle('has-alarms', rightNowAlarmCount > 0);
+  if (!rightNowAlarmCount) {
+    dot?.remove();
+    button.title = t('What is on, open or needs attention right now');
+    return;
+  }
+  const text = t('Alarms going off: {{count}}', { count: formatNumber(rightNowAlarmCount) });
+  if (!dot) {
+    dot = document.createElement('span');
+    dot.className = 'right-now-alarm-dot';
+    const count = document.createElement('span');
+    count.className = 'right-now-alarm-dot-count';
+    count.setAttribute('aria-hidden', 'true');
+    const spoken = document.createElement('span');
+    spoken.className = 'sr-only';
+    dot.append(count, spoken);
+    button.appendChild(dot);
+  }
+  dot.querySelector('.right-now-alarm-dot-count').textContent = formatNumber(rightNowAlarmCount);
+  dot.querySelector('.sr-only').textContent = text;
+  button.title = text;
 }
 
 function notifyRightNowPageChanged() {
@@ -824,11 +883,13 @@ async function turnOffRightNowDevices(button) {
 }
 
 const RIGHT_NOW_SUMMARY_GROUPS = [
+  { group: 'alarms', label: 'Alarms', icon: 'siren' },
   { group: 'on', label: 'On', icon: 'lightbulb' },
   { group: 'media', label: 'Playing', icon: 'music' },
   { group: 'timers', label: 'Timers', icon: 'timer' },
   { group: 'open', label: 'Open', icon: 'door-open' },
   { group: 'unlocked', label: 'Unlocked', icon: 'lock-open' },
+  { group: 'problems', label: 'Problems', icon: 'circle-x' },
   { group: 'battery', label: 'Low battery', icon: 'battery' },
   { group: 'offline', label: 'Offline', icon: 'triangle-alert' },
 ];
@@ -871,7 +932,7 @@ function syncRightNowSummary(container, showing) {
     const message = document.createElement('p');
     message.className = 'right-now-empty-message';
     message.textContent = t(
-      'Lights left on, open doors and windows, running timers, low batteries and offline devices show up here.'
+      'Smoke and leak alarms, lights left on, open doors and windows, running timers, device problems, low batteries and offline devices show up here.'
     );
     summary.replaceChildren(icon, title, message);
     return;
@@ -1298,6 +1359,7 @@ function createRightNowTab({ active, stopId, panel }) {
   button.setAttribute('aria-controls', 'quick-controls');
   if (active) panel?.setAttribute('aria-labelledby', button.id);
   button.addEventListener('click', () => switchQuickAccessPage(RIGHT_NOW_PAGE_ID));
+  syncRightNowAlarmDot(button);
   tabEl.appendChild(button);
   return tabEl;
 }
@@ -3642,7 +3704,8 @@ function isQuickAccessTileActive(entity) {
 
 /**
  * A tile that must catch the eye whether or not the accent glow is on: an alarm that went off, a
- * lock that is jammed, a door that is unlocked. The look (a wash and an edge in the amber or red
+ * lock that is jammed, a door that is unlocked. A smoke, gas or leak sensor that is on is an alarm
+ * too, and a problem or tamper sensor that is on needs a look, as on the Right now page. The look (a wash and an edge in the amber or red
  * status colour, the icon and state line in it, and a badge on the icon) comes from data-attention
  * in the stylesheet.
  * @param {Object} entity - Home Assistant entity state object.
@@ -3652,6 +3715,11 @@ function getQuickAccessTileAttention(entity) {
   const domain = getEntityDomain(entity?.entity_id);
   const entityState = typeof entity?.state === 'string' ? entity.state.trim().toLowerCase() : '';
   if (domain === 'alarm_control_panel') return entityState === 'triggered' ? 'danger' : null;
+  if (domain === 'binary_sensor') {
+    const group = classifyRightNowEntity(entity);
+    if (group === 'alarms') return 'danger';
+    return group === 'problems' ? 'warning' : null;
+  }
   if (domain === 'lock') {
     return ['unlocked', 'unlocking', 'open', 'opening', 'jammed'].includes(entityState)
       ? 'warning'

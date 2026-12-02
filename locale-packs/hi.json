@@ -2,7 +2,7 @@
   "locale": "hi",
   "displayName": "हिन्दी",
   "englishName": "Hindi",
-  "version": "1.2.94",
+  "version": "1.2.95",
   "minAppVersion": "3.4.1",
   "notes": "Hindi language pack for HA Desktop Widget.",
   "messages": {
@@ -2304,6 +2304,11 @@
     "Confirm unlock?": "अनलॉक की पुष्टि करें?",
     "Choose a valid HA Desktop Widget settings file. This one has a value in {{setting}} this version cannot read.": "एक मान्य HA Desktop Widget सेटिंग्स फ़ाइल चुनें। इस फ़ाइल में {{setting}} में एक ऐसा मान है जिसे यह संस्करण पढ़ नहीं सकता।",
     "Could not export settings: {{setting}} holds a value this version cannot save.": "सेटिंग्स निर्यात नहीं की जा सकीं: {{setting}} में एक ऐसा मान है जिसे यह संस्करण सहेज नहीं सकता।",
-    "This computer's {{sections}} settings hold a value your other computers cannot read, so they were not synced.": "इस कंप्यूटर की {{sections}} सेटिंग्स में एक ऐसा मान है जिसे आपके अन्य कंप्यूटर पढ़ नहीं सकते, इसलिए उन्हें सिंक नहीं किया गया।"
+    "This computer's {{sections}} settings hold a value your other computers cannot read, so they were not synced.": "इस कंप्यूटर की {{sections}} सेटिंग्स में एक ऐसा मान है जिसे आपके अन्य कंप्यूटर पढ़ नहीं सकते, इसलिए उन्हें सिंक नहीं किया गया।",
+    "Alarms": "अलार्म",
+    "Problems": "समस्याएँ",
+    "Alarms going off: {{count}}": "बज रहे अलार्म: {{count}}",
+    "Smoke and leak alarms, lights left on, open doors and windows, running timers, device problems, low batteries and offline devices show up here.": "धुएँ और रिसाव के अलार्म, जलती रह गई लाइटें, खुले दरवाज़े और खिड़कियाँ, चल रहे टाइमर, डिवाइस की समस्याएँ, कम बैटरी और ऑफ़लाइन डिवाइस यहाँ दिखते हैं।",
+    "A page that fills itself with smoke and leak alarms, lights left on, open doors and windows, running timers, device problems, low batteries and offline devices.": "एक पेज जो अपने आप धुएँ और रिसाव के अलार्म, जलती रह गई लाइटों, खुले दरवाज़ों और खिड़कियों, चल रहे टाइमरों, डिवाइस की समस्याओं, कम बैटरी और ऑफ़लाइन डिवाइसों से भर जाता है।"
   }
 }

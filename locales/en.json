@@ -1804,5 +1804,10 @@
   "Confirm unlock?": "Confirm unlock?",
   "Choose a valid HA Desktop Widget settings file. This one has a value in {{setting}} this version cannot read.": "Choose a valid HA Desktop Widget settings file. This one has a value in {{setting}} this version cannot read.",
   "Could not export settings: {{setting}} holds a value this version cannot save.": "Could not export settings: {{setting}} holds a value this version cannot save.",
-  "This computer's {{sections}} settings hold a value your other computers cannot read, so they were not synced.": "This computer's {{sections}} settings hold a value your other computers cannot read, so they were not synced."
+  "This computer's {{sections}} settings hold a value your other computers cannot read, so they were not synced.": "This computer's {{sections}} settings hold a value your other computers cannot read, so they were not synced.",
+  "Alarms": "Alarms",
+  "Problems": "Problems",
+  "Alarms going off: {{count}}": "Alarms going off: {{count}}",
+  "Smoke and leak alarms, lights left on, open doors and windows, running timers, device problems, low batteries and offline devices show up here.": "Smoke and leak alarms, lights left on, open doors and windows, running timers, device problems, low batteries and offline devices show up here.",
+  "A page that fills itself with smoke and leak alarms, lights left on, open doors and windows, running timers, device problems, low batteries and offline devices.": "A page that fills itself with smoke and leak alarms, lights left on, open doors and windows, running timers, device problems, low batteries and offline devices."
 }

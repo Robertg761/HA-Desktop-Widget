@@ -12,6 +12,15 @@ the deep-module vocabulary: a **deep** module hides a lot of behaviour behind a 
   per-tile settings are **tile options**.
 - **Primary card**: the weather, time or media card above the pages.
 - **Desktop pin**: one entity in its own small window on the desktop.
+- **Right now page**: the page that builds itself from the live states, after the person's own
+  pages (`src/right-now.js`, setting `ui.rightNowPage`). It is not stored, and is made of **Right
+  now groups**, each with a chip above the tiles.
+- **Alarm** (Right now): a smoke, carbon monoxide, gas, heat, leak or safety binary sensor that is
+  on, or a triggered alarm panel. First on the Right now page, and counted by the red **alarm
+  dot** on its tab from any page. Not an alert: an alert comes from an alert rule the person set
+  up. See `docs/adr/0001-right-now-alarms-and-problems.md`.
+- **Problem** (Right now): a `problem` or `tamper` binary sensor that is on. It needs a look, like
+  a low battery, and does not light the alarm dot.
 - **Alert rule**: a condition on an entity that raises an alert (`entityAlerts.alerts[id]`).
 - **Pop-up card** (pop-up alert card): a small window an alert rule can open instead of a system
   notification, with a camera and up to two buttons (`popup` on the rule; `src/alert-popup*.cjs`,

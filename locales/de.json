@@ -1804,5 +1804,10 @@
   "Confirm unlock?": "Entsperren bestätigen?",
   "Choose a valid HA Desktop Widget settings file. This one has a value in {{setting}} this version cannot read.": "Wähle eine gültige HA Desktop Widget-Einstellungsdatei. Diese enthält in {{setting}} einen Wert, den diese Version nicht lesen kann.",
   "Could not export settings: {{setting}} holds a value this version cannot save.": "Einstellungen konnten nicht exportiert werden: {{setting}} enthält einen Wert, den diese Version nicht speichern kann.",
-  "This computer's {{sections}} settings hold a value your other computers cannot read, so they were not synced.": "Die Einstellungen für {{sections}} auf diesem Computer enthalten einen Wert, den deine anderen Computer nicht lesen können, daher wurden sie nicht synchronisiert."
+  "This computer's {{sections}} settings hold a value your other computers cannot read, so they were not synced.": "Die Einstellungen für {{sections}} auf diesem Computer enthalten einen Wert, den deine anderen Computer nicht lesen können, daher wurden sie nicht synchronisiert.",
+  "Alarms": "Alarme",
+  "Problems": "Probleme",
+  "Alarms going off: {{count}}": "Ausgelöste Alarme: {{count}}",
+  "Smoke and leak alarms, lights left on, open doors and windows, running timers, device problems, low batteries and offline devices show up here.": "Rauch- und Wassermelder-Alarme, eingeschaltete Lichter, offene Türen und Fenster, laufende Timer, Geräteprobleme, schwache Akkus und Geräte, die offline sind, erscheinen hier.",
+  "A page that fills itself with smoke and leak alarms, lights left on, open doors and windows, running timers, device problems, low batteries and offline devices.": "Eine Seite, die sich selbst mit Rauch- und Wassermelder-Alarmen, eingeschalteten Lichtern, offenen Türen und Fenstern, laufenden Timern, Geräteproblemen, schwachen Akkus und Geräten füllt, die offline sind."
 }
