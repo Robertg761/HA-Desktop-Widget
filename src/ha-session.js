@@ -254,17 +254,18 @@ export function createHaSession({ transport, debug = () => {} }) {
     // The first snapshot is the one request that can legitimately take a long time. Giving up
     // at the usual 15 s tore the socket down and asked Home Assistant to serialise every entity
     // again, so a large instance never finished loading.
-    const statesReq = transport.request(
-      { type: 'get_states' },
-      {
-        timeoutMs:
-          WS_INITIAL_STATES_TIMEOUT_MS *
-          Math.min(2 ** snapshotTimeoutsInARow, MAX_SNAPSHOT_TIMEOUT_GROWTH),
-      }
-    );
-    const servicesReq = transport.request({ type: 'get_services' });
-    const areasReq = transport.request({ type: 'config/area_registry/list' });
-    const configReq = transport.request({ type: 'get_config' });
+    // Home Assistant answers in turn, so the requests after the snapshot wait behind it and get
+    // its time too: at the usual 15 s they timed out behind a slow one and logged failures for
+    // data that then arrived.
+    const bootstrapOptions = {
+      timeoutMs:
+        WS_INITIAL_STATES_TIMEOUT_MS *
+        Math.min(2 ** snapshotTimeoutsInARow, MAX_SNAPSHOT_TIMEOUT_GROWTH),
+    };
+    const statesReq = transport.request({ type: 'get_states' }, bootstrapOptions);
+    const servicesReq = transport.request({ type: 'get_services' }, bootstrapOptions);
+    const areasReq = transport.request({ type: 'config/area_registry/list' }, bootstrapOptions);
+    const configReq = transport.request({ type: 'get_config' }, bootstrapOptions);
 
     getStatesId = statesReq.id;
     getServicesId = servicesReq.id;
@@ -485,6 +486,16 @@ export function createHaSession({ transport, debug = () => {} }) {
      */
     forgetKeptFavorite(entityId) {
       keptFavorites.delete(entityId);
+    },
+
+    /**
+     * The favorites a reconnect left out that are still kept: their state in the store is the
+     * widget's (their last state, or unavailable after a minute), not one Home Assistant reported.
+     *
+     * @returns {string[]}
+     */
+    keptFavoriteIds() {
+      return Array.from(keptFavorites.keys());
     },
   };
 }
