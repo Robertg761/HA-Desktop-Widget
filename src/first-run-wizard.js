@@ -1,0 +1,665 @@
+/**
+ * The First-run wizard: the four steps a new install walks through (welcome, Home Assistant
+ * address, browser authorization, first page) before it has a dashboard.
+ *
+ * It owns its dialog, its step, its status line and the browser authorization it starts. The
+ * renderer creates one and calls `sync()` whenever the configuration may have changed; the
+ * wizard decides whether it should be showing and which step. What it needs from the renderer
+ * comes in through the options; it also uses the shared modules it imports (dialogs, the page
+ * starter in ui.js, connection helpers) and the Settings dialog's markup for its detour there.
+ */
+import log from './logger.js';
+import { createActionButton, createTextElement } from './dom-elements.js';
+import * as dialogs from './dialogs.js';
+import * as ui from './ui.js';
+import { formatNumber, getLocaleState, t } from './i18n.js';
+import {
+  isConfigured,
+  isExpectedPairingFailure,
+  normalizeBaseUrl,
+  startHomeAssistantPairing,
+} from './connection.js';
+import {
+  describeHomeAssistantOAuthFailure,
+  renderConnectionStatus,
+  setConnectionStatusBusy,
+} from './connection-status.js';
+
+// How long the browser gets to open before the status line adds what to do if none appeared.
+export const WIZARD_WAIT_NOTICE_DELAY_MS = 4000;
+
+/**
+ * @param {object} app What the wizard needs from the rest of the app.
+ * @param {() => object} app.getConfig The current configuration.
+ * @param {(config: object) => void} app.applyConfig Adopts the configuration a pairing saved.
+ * @param {() => boolean} app.hasDashboardEntities Whether any page already has tiles.
+ * @param {() => void} app.startConfiguredRuntime Starts the connected dashboard.
+ * @param {() => void} app.openSettings Opens Settings (the "Full settings" detour).
+ * @param {() => Promise<void>} app.refreshLocale Reloads the interface language.
+ * @param {() => void} app.renderCurrentMode Redraws the window in the new language.
+ * @param {() => void} [app.onVisibilityChange] Called after the wizard shows or hides.
+ * @param {number} [app.waitNoticeDelayMs] How long the browser gets to open before the status
+ *   line adds what to do if none appeared.
+ */
+export function createFirstRunWizard({
+  getConfig,
+  applyConfig,
+  hasDashboardEntities,
+  startConfiguredRuntime,
+  openSettings,
+  refreshLocale,
+  renderCurrentMode,
+  onVisibilityChange = () => {},
+  waitNoticeDelayMs = WIZARD_WAIT_NOTICE_DELAY_MS,
+}) {
+  let wizard = null;
+  let settingsObserver = null;
+
+  function setVisible(visible) {
+    if (!wizard?.overlay) return;
+    const wasVisible = wizard.visible;
+    wizard.visible = !!visible;
+    document.body.classList.toggle('first-run-active', !!visible);
+    // The wizard is modal: keep Tab inside it instead of on the header buttons behind it. It starts
+    // below the header, which keeps the window's own buttons and drag area working, so the overlay
+    // is told where that ends. It asks for an answer, so Escape and the backdrop do nothing.
+    if (visible && !wasVisible) {
+      const header = document.querySelector('.widget-header');
+      if (header) {
+        document.documentElement.style.setProperty(
+          '--header-height',
+          `${Math.ceil(header.getBoundingClientRect().bottom)}px`
+        );
+      }
+      dialogs.openDialog(wizard.overlay, {
+        display: null,
+        labelledBy: 'first-run-title',
+        describedBy: 'first-run-copy',
+        initialFocus: false,
+        dismiss: null,
+      });
+    } else if (!visible && wasVisible) {
+      void dialogs.closeDialog(wizard.overlay, { animate: false });
+    } else {
+      wizard.overlay.classList.toggle('hidden', !visible);
+    }
+    if (visible) focusStep();
+    onVisibilityChange();
+  }
+
+  // Each step starts with focus on its URL field or heading, so keyboard and screen reader users
+  // land on the new content rather than on whichever button changed the step.
+  function focusStep() {
+    if (!wizard?.visible) return;
+    const target =
+      wizard.step === 1 ? wizard.urlInput : wizard.content?.querySelector('.first-run-title');
+    if (!target?.isConnected) return;
+    if (target.tagName === 'H2') target.tabIndex = -1;
+    target.focus();
+  }
+
+  function setStatus(message = '', type = '') {
+    if (!wizard?.status) return;
+    // Remembered so re-rendering a step can put it back. Authorization runs for minutes, and
+    // the message is the only sign it is running at all.
+    wizard.statusMessage = message;
+    wizard.statusType = type;
+    // 'pending' here always means waiting on Home Assistant authorization in the
+    // browser, so it carries the same sweep indicator the settings panel uses.
+    setConnectionStatusBusy(wizard.status, type === 'pending');
+    renderConnectionStatus(wizard.status, message, type);
+  }
+
+  // Authorization keeps running while the user steps around the wizard, so leaving it has to
+  // stop it. Otherwise the loopback listener stays open and the next attempt is refused as one
+  // already in progress.
+  async function cancelAuthorization() {
+    if (!wizard?.finishInProgress) return;
+    wizard.cancelRequested = true;
+    try {
+      await window.electronAPI?.cancelHomeAssistantOAuth?.();
+    } catch (error) {
+      log.warn('Failed to cancel Home Assistant authorization:', error);
+    }
+  }
+
+  // What is wrong with an address the wizard cannot use: nothing typed, a scheme that is not web, or
+  // something else (spaces, a missing host).
+  function describeUrlProblem(rawUrl) {
+    const typed = typeof rawUrl === 'string' ? rawUrl.trim() : '';
+    if (!typed) return t('Home Assistant URL cannot be empty');
+    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(typed) && !/^https?:\/\//i.test(typed)) {
+      return t('URL must start with http:// or https://');
+    }
+    return t('Enter a valid Home Assistant URL before connecting.');
+  }
+
+  function getTypedUrl() {
+    return wizard?.urlInput?.value || getConfig()?.homeAssistant?.url || '';
+  }
+
+  async function renderDesktopHelp(content) {
+    try {
+      const info = await window.electronAPI.getDesktopIntegration?.();
+      if (!info?.hyprland || !info.layerMode || wizard?.step !== 0 || !content.isConnected) return;
+      const help = document.createElement('div');
+      help.id = 'first-run-desktop-help';
+      help.appendChild(
+        createTextElement(
+          'p',
+          'first-run-copy',
+          t(
+            'On Hyprland, the widget sits underneath normal windows. Use the popup hotkey to bring it forward, or open it from the tray.'
+          )
+        )
+      );
+      help.appendChild(
+        createTextElement(
+          'p',
+          'first-run-copy',
+          t(
+            'Set a popup hotkey in Settings, then copy its binding into your Hyprland configuration. Press it and check here before finishing setup. You can also set it up later.'
+          )
+        )
+      );
+      const status = createTextElement('p', 'first-run-copy', '');
+      status.setAttribute('role', 'status');
+      const baseline = info.lastActivation?.at;
+      help.appendChild(
+        createActionButton(t('Check popup hotkey'), 'btn btn-secondary', async () => {
+          try {
+            const current = await window.electronAPI.getDesktopIntegration();
+            const received =
+              current?.lastActivation?.id === 'popup-toggle' &&
+              current.lastActivation.at !== baseline;
+            status.textContent = received
+              ? t('Popup hotkey received. You can use it to bring the widget forward.')
+              : t('No popup hotkey received yet. Press your configured hotkey, then check again.');
+          } catch {
+            status.textContent = t('Could not check the hotkey. Try again.');
+          }
+        })
+      );
+      help.appendChild(
+        createActionButton(t('Set up hotkeys'), 'btn btn-secondary', async () => {
+          await skipToSettings();
+          document.querySelector('[data-tab="hotkeys"]')?.click();
+        })
+      );
+      help.appendChild(status);
+      // A repeated render may finish its asynchronous lookup after a newer render.
+      content.querySelector('#first-run-desktop-help')?.remove();
+      content.appendChild(help);
+    } catch (error) {
+      log.warn('Could not load first-run desktop guidance:', error);
+    }
+  }
+
+  // A system language the app has as a downloadable pack, not yet downloaded: Auto shows English
+  // meanwhile, and the welcome step is the first thing anyone sees, so it offers the pack there.
+  // Downloading it switches the wizard to that language at once.
+  async function renderLanguageOffer(offer) {
+    try {
+      const { languageSetting, usingEnglishFallback, detectedLocale } = getLocaleState();
+      if (languageSetting !== 'auto' || !usingEnglishFallback) return;
+      const packs = await window.electronAPI.getLocalePacks?.();
+      if (!Array.isArray(packs) || !offer.isConnected) return;
+      const language = String(detectedLocale || '')
+        .split('-')[0]
+        .toLowerCase();
+      const pack = packs.find(
+        (entry) => !entry.installed && String(entry.locale || '').toLowerCase() === language
+      );
+      if (!pack) return;
+      // The language's name in its own words: that is how someone who reads it will recognise it.
+      // It is set apart in its own language and direction, so a right-to-left name does not pull the
+      // sentence's full stop to its side and a screen reader says it in that language's voice.
+      const name = pack.displayName || pack.englishName || pack.locale;
+      const line = createTextElement('p', 'first-run-copy', '');
+      const [before, after = ''] = t('HA Desktop Widget is available in {{language}}.', {
+        language: '\u0000',
+      }).split('\u0000');
+      const languageName = createTextElement('bdi', '', name);
+      languageName.lang = pack.locale;
+      line.append(before, languageName, after);
+      offer.appendChild(line);
+      const download = createActionButton(t('Download'), 'btn btn-secondary btn-sm', async () => {
+        download.disabled = true;
+        download.setAttribute('aria-busy', 'true');
+        try {
+          await window.electronAPI.downloadLocalePack(pack.locale);
+          await refreshLocale();
+          renderCurrentMode();
+          renderStep();
+        } catch (error) {
+          log.warn('Could not download the system language pack:', error);
+          if (!download.isConnected) return;
+          download.disabled = false;
+          download.setAttribute('aria-busy', 'false');
+          setStatus(t('Failed to download language pack'), 'error');
+        }
+      });
+      download.setAttribute('aria-label', t('Download {{language}}', { language: name }));
+      offer.appendChild(download);
+      offer.hidden = false;
+    } catch (error) {
+      log.warn('Could not offer the system language at first run:', error);
+    }
+  }
+
+  // The wizard's heading and lead paragraph name and describe its dialog. They are rebuilt for every
+  // step, so only one carries each id at a time.
+  function createStepText(tagName, className, id, text) {
+    const element = createTextElement(tagName, className, text);
+    element.id = id;
+    return element;
+  }
+
+  // Back moves between steps, so the first step and the last have none to offer. While authorization
+  // waits in the browser the same button is the way out of it, and looks like every other Cancel.
+  function syncBackButton() {
+    const backButton = wizard?.backButton;
+    if (!backButton) return;
+    const cancels = !!wizard.finishInProgress;
+    backButton.hidden = wizard.step === 0 || wizard.step === 3;
+    backButton.textContent = cancels ? t('Cancel') : t('Back');
+    backButton.classList.toggle('btn-neutral', cancels);
+  }
+
+  function renderStep() {
+    if (!wizard?.content) return;
+    const stepIndex = wizard.step;
+    const content = wizard.content;
+    content.textContent = '';
+    // Changing step must not wipe a pairing that is still running: pressing Back mid-authorization
+    // used to clear the only explanation for the disabled button, leaving it looking broken.
+    if (wizard.finishInProgress) {
+      setStatus(wizard.statusMessage, wizard.statusType);
+    } else {
+      setStatus('', '');
+    }
+
+    const stepLabel = createTextElement(
+      'div',
+      'first-run-step-label',
+      t('Step {{current}} of {{total}}', {
+        current: formatNumber(stepIndex + 1),
+        total: formatNumber(4),
+      })
+    );
+    content.appendChild(stepLabel);
+
+    if (stepIndex === 0) {
+      content.appendChild(
+        createStepText(
+          'h2',
+          'first-run-title',
+          'first-run-title',
+          t('Welcome to HA Desktop Widget')
+        )
+      );
+      content.appendChild(
+        createStepText(
+          'p',
+          'first-run-copy',
+          'first-run-copy',
+          t(
+            'Connect your Home Assistant server to start building a compact control panel for your desktop.'
+          )
+        )
+      );
+      // Filled in once the pack list is in; placed now so it always sits under the welcome text.
+      const languageOffer = document.createElement('div');
+      languageOffer.id = 'first-run-language-offer';
+      languageOffer.hidden = true;
+      content.appendChild(languageOffer);
+      void renderLanguageOffer(languageOffer);
+      void renderDesktopHelp(content);
+    } else if (stepIndex === 1) {
+      content.appendChild(
+        createStepText(
+          'h2',
+          'first-run-title',
+          'first-run-title',
+          t('Enter your Home Assistant URL')
+        )
+      );
+      content.appendChild(
+        createStepText(
+          'p',
+          'first-run-copy',
+          'first-run-copy',
+          t('Use the address you normally open in your browser.')
+        )
+      );
+      const label = createTextElement('label', 'first-run-label', t('Home Assistant URL'));
+      label.setAttribute('for', 'first-run-ha-url');
+      const input = document.createElement('input');
+      input.id = 'first-run-ha-url';
+      input.type = 'text';
+      input.placeholder = t('http://homeassistant.local');
+      input.setAttribute('spellcheck', 'false');
+      input.setAttribute('autocapitalize', 'off');
+      input.setAttribute('autocomplete', 'off');
+      input.setAttribute('inputmode', 'url');
+      input.value =
+        wizard.urlInput?.value || normalizeBaseUrl(getConfig()?.homeAssistant?.url) || '';
+      input.addEventListener('input', () => {
+        wizard.urlInput = input;
+      });
+      input.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' || event.isComposing) return;
+        event.preventDefault();
+        wizard.nextButton?.click();
+      });
+      wizard.urlInput = input;
+      content.appendChild(label);
+      content.appendChild(input);
+    } else if (stepIndex === 3) {
+      content.appendChild(
+        createStepText('h2', 'first-run-title', 'first-run-title', t('Choose rooms and entities'))
+      );
+      content.appendChild(
+        createStepText(
+          'p',
+          'first-run-copy',
+          'first-run-copy',
+          t(
+            'Your connection is saved. Preview a room or choose entities to create your first page. You can also do this later from the empty dashboard.'
+          )
+        )
+      );
+    } else {
+      content.appendChild(
+        createStepText('h2', 'first-run-title', 'first-run-title', t('Authorize in Home Assistant'))
+      );
+      content.appendChild(
+        createStepText(
+          'p',
+          'first-run-copy',
+          'first-run-copy',
+          t(
+            'Continue to open Home Assistant in your browser. Sign in and approve HA Desktop Widget, then return here.'
+          )
+        )
+      );
+      const authorizeUrl = wizard.resolvedUrl;
+      if (authorizeUrl) {
+        const urlLine = createTextElement('p', 'first-run-url', '');
+        const urlText = createTextElement('bdi', '', authorizeUrl);
+        urlText.dir = 'ltr';
+        urlLine.appendChild(urlText);
+        content.appendChild(urlLine);
+      }
+      content.appendChild(
+        createTextElement(
+          'p',
+          'first-run-security-note',
+          t(
+            'Your password never enters this app. Authorization can be revoked from Home Assistant.'
+          )
+        )
+      );
+    }
+
+    syncBackButton();
+    wizard.skipButton.textContent = stepIndex === 3 ? t('Skip for now') : t('Full settings');
+    if (wizard.nextButton) {
+      wizard.nextButton.textContent =
+        stepIndex === 3
+          ? t('Choose rooms and entities')
+          : stepIndex === 2
+            ? t('Connect')
+            : t('Next');
+      // Derived from the pairing rather than left wherever the last run put it, so a step change
+      // can always recover the button instead of stranding it disabled.
+      wizard.nextButton.disabled = !!wizard.finishInProgress;
+      wizard.nextButton.setAttribute('aria-busy', wizard.finishInProgress ? 'true' : 'false');
+    }
+    focusStep();
+  }
+
+  async function finishConnecting() {
+    if (!wizard || wizard.finishInProgress) return;
+    wizard.finishInProgress = true;
+    syncBackButton();
+    if (wizard.nextButton) {
+      wizard.nextButton.disabled = true;
+      wizard.nextButton.setAttribute('aria-busy', 'true');
+    }
+    let waitNoticeTimer = null;
+
+    try {
+      // Inside the try: a throw here used to skip the finally, stranding the button disabled and
+      // finishInProgress set, which the guard above then turned into a wizard that ignored every
+      // click until the app was restarted.
+      const normalizedUrl = normalizeBaseUrl(getTypedUrl());
+      if (!normalizedUrl) {
+        setStatus(describeUrlProblem(getTypedUrl()), 'error');
+        return;
+      }
+      setStatus(t('Waiting for you to approve in your browser...'), 'pending');
+      // Approval can take the five minutes the pairing is allowed. Once the browser has had time to
+      // open, add what to do if no browser appeared.
+      waitNoticeTimer = window.setTimeout(() => {
+        if (!wizard?.finishInProgress || wizard.cancelRequested) return;
+        setStatus(
+          t(
+            'Waiting for you to approve HA Desktop Widget in your browser. If it did not open, choose Cancel, then Connect again.'
+          ),
+          'pending'
+        );
+      }, waitNoticeDelayMs);
+      const result = await startHomeAssistantPairing(window.electronAPI, normalizedUrl);
+      if (!result?.config) throw new Error(t('Home Assistant did not return a saved connection.'));
+      applyConfig(result.config);
+      if (hasDashboardEntities()) {
+        // Reconnecting an existing setup: its pages are already there, so there is nothing to choose.
+        setStatus('', '');
+        setVisible(false);
+        startConfiguredRuntime();
+        return;
+      }
+      wizard.step = 3;
+      setStatus('', '');
+      renderStep();
+      setVisible(true);
+      startConfiguredRuntime();
+    } catch (error) {
+      // The user asked for this one by leaving the step, so reporting it back as a failure would
+      // be reporting their own action to them.
+      if (wizard?.cancelRequested) {
+        setStatus('', '');
+      } else {
+        const message = describeHomeAssistantOAuthFailure(error);
+        log[isExpectedPairingFailure(error) ? 'warn' : 'error'](
+          'Failed to finish first-run setup:',
+          error
+        );
+        setStatus(message, 'error');
+        // The wizard is up and says the same thing in its status line; a toast would say it twice.
+        if (!wizard?.visible) dialogs.showToast(message, 'error', 6000);
+      }
+    } finally {
+      window.clearTimeout(waitNoticeTimer);
+      if (wizard) {
+        wizard.finishInProgress = false;
+        wizard.cancelRequested = false;
+        syncBackButton();
+        if (wizard.nextButton) {
+          wizard.nextButton.disabled = false;
+          wizard.nextButton.setAttribute('aria-busy', 'false');
+          // Disabling the button while connecting dropped focus to <body>; give it back.
+          if (wizard.visible && document.activeElement === document.body) {
+            wizard.nextButton.focus();
+          }
+        }
+      }
+    }
+  }
+
+  function showAgainAfterSettingsClose() {
+    if (!settingsObserver) return;
+    const modal = document.getElementById('settings-modal');
+    if (!modal || !modal.classList.contains('hidden')) return;
+    settingsObserver.disconnect();
+    settingsObserver = null;
+    if (!isConfigured(getConfig())) {
+      setVisible(true);
+    }
+  }
+
+  function skipToSettings() {
+    const finishedConnection = wizard?.step === 3;
+    // A pairing left waiting in the browser would otherwise capture the next Connect in Settings.
+    void cancelAuthorization();
+    const wizardUrl = normalizeBaseUrl(getTypedUrl());
+    setVisible(false);
+    if (finishedConnection) return;
+    openSettings();
+    const settingsUrl = document.getElementById('ha-url');
+    if (settingsUrl && !settingsUrl.value && wizardUrl) settingsUrl.value = wizardUrl;
+    const modal = document.getElementById('settings-modal');
+    if (!modal || settingsObserver) return;
+    settingsObserver = new MutationObserver(showAgainAfterSettingsClose);
+    settingsObserver.observe(modal, {
+      attributes: true,
+      attributeFilter: ['class', 'style'],
+    });
+  }
+
+  function ensureDom() {
+    if (wizard?.overlay) return wizard;
+
+    const overlay = document.createElement('div');
+    overlay.id = 'first-run-onboarding';
+    overlay.className = 'first-run-onboarding hidden';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+
+    const panel = document.createElement('div');
+    panel.className = 'first-run-panel';
+
+    const content = document.createElement('div');
+    content.className = 'first-run-content';
+
+    const status = document.createElement('div');
+    status.className = 'first-run-status connection-status-empty';
+    status.setAttribute('role', 'status');
+
+    const actions = document.createElement('div');
+    actions.className = 'first-run-actions';
+
+    const skipButton = createActionButton(t('Full settings'), 'btn btn-secondary', skipToSettings);
+    const backButton = createActionButton(t('Back'), 'btn btn-secondary', async () => {
+      // While authorization waits this is Cancel: it stops the wait and stays on the step, ready to
+      // connect again. Otherwise it goes back one step.
+      const cancelling = wizard.finishInProgress;
+      await cancelAuthorization();
+      if (!cancelling) wizard.step = Math.max(0, wizard.step - 1);
+      renderStep();
+    });
+    const nextButton = createActionButton(t('Next'), 'btn btn-primary', async () => {
+      if (wizard.step === 3) {
+        setVisible(false);
+        ui.showAddPageModal({ starter: true });
+        return;
+      }
+      if (wizard.step === 2) {
+        await finishConnecting();
+        return;
+      }
+      if (wizard.step === 1) {
+        const resolvedUrl = normalizeBaseUrl(getTypedUrl());
+        if (!resolvedUrl) {
+          setStatus(describeUrlProblem(getTypedUrl()), 'error');
+          wizard.urlInput?.focus();
+          return;
+        }
+        // What the next step says it will open: a bare "ha.local" has gained its scheme by now.
+        wizard.resolvedUrl = resolvedUrl;
+      }
+      wizard.step = Math.min(2, wizard.step + 1);
+      renderStep();
+    });
+
+    // Back and Next (Connect) step through the wizard and wrap together, under Full settings: in the
+    // smallest window the German labels wrapped Connect alone onto a row of its own, away from Back.
+    const stepActions = document.createElement('div');
+    stepActions.className = 'first-run-step-actions';
+    stepActions.append(backButton, nextButton);
+    actions.append(skipButton, stepActions);
+    panel.appendChild(content);
+    panel.appendChild(status);
+    panel.appendChild(actions);
+    overlay.appendChild(panel);
+    document.body.appendChild(overlay);
+
+    wizard = {
+      overlay,
+      content,
+      status,
+      actions,
+      skipButton,
+      backButton,
+      nextButton,
+      step: 0,
+      visible: false,
+      finishInProgress: false,
+      cancelRequested: false,
+      statusMessage: '',
+      statusType: '',
+      urlInput: null,
+      resolvedUrl: '',
+    };
+    renderStep();
+    return wizard;
+  }
+
+  /**
+   * Shows or hides the wizard to match the current configuration.
+   * @param {object} [options]
+   * @param {boolean} [options.blocked] The renderer's own reasons to stay away: a desktop pin
+   *   window, saved credentials still unlocking, a saved token that needs entering again.
+   * @returns {boolean} Whether the wizard is showing.
+   */
+  function sync({ blocked = false } = {}) {
+    const config = getConfig();
+    if (wizard?.visible && wizard.step === 3 && isConfigured(config)) return true;
+    const oauthStatus = config?.homeAssistant?.oauthStatus;
+    // An expired authorization belongs to an existing setup: the main window explains it and
+    // offers to reconnect instead of starting onboarding over.
+    const oauthRestorePending =
+      config?.homeAssistant?.authMethod === 'oauth' &&
+      ['restoring', 'offline', 'reauth_required'].includes(oauthStatus);
+    if (blocked || isConfigured(config) || oauthRestorePending) {
+      setVisible(false);
+      return false;
+    }
+    // Settings can persist preferences before the connection is configured. Keep that
+    // detour open and preserve the wizard draft until Settings actually closes.
+    if (settingsObserver) return false;
+    ensureDom();
+    // Every config broadcast re-checks onboarding; only a fresh showing starts at the first step.
+    if (!wizard.visible) wizard.step = 0;
+    renderStep();
+    setVisible(true);
+    return true;
+  }
+
+  return {
+    sync,
+    /** Whether the wizard is showing. */
+    get visible() {
+      return !!wizard?.visible;
+    },
+    /** The step showing, from 0 (welcome) to 3 (first page); 0 before it has ever shown. */
+    get step() {
+      return wizard?.step ?? 0;
+    },
+    /** What the status line says, and its kind ('error', 'pending', or '' for nothing). */
+    get status() {
+      return { message: wizard?.statusMessage || '', type: wizard?.statusType || '' };
+    },
+  };
+}

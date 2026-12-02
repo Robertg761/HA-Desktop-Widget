@@ -46,5 +46,9 @@ the deep-module vocabulary: a **deep** module hides a lot of behaviour behind a 
   roles** allowed to call it (`main`, `desktop-pin`, `alert-popup`). A new kind of window is a new
   role.
 - **Login item** (`src/login-item.cjs`): start at login, with one adapter per platform.
+- **First-run wizard** (`src/first-run-wizard.js`): the steps a new install walks through before
+  it has a dashboard (welcome, Home Assistant address, browser authorization, first page). The
+  renderer calls `sync()` whenever the config may have changed, with its own reasons to stay
+  hidden; the wizard decides whether to show and on which step.
 - **Dialogs** (`src/dialogs.js`): opening and closing dialogs, focus trapping and toasts.
 - **Colour maths** (`src/color-math.js`): pure colour and contrast helpers; never mocked in tests.
