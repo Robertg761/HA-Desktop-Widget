@@ -110,7 +110,10 @@ const EXCEPTION_FIELDS = [
   'reason',
   'added',
   'expires',
+  'blockedBy',
 ];
+const BLOCKER_FIELDS = ['package', 'requires'];
+const CARET_RANGE_PATTERN = /^\^(\d+)\.(\d+)\.(\d+)$/;
 
 function normalizeGhsa(value) {
   const match = GHSA_PATTERN.exec(String(value || ''));
@@ -247,13 +250,85 @@ function findTopLevelPackages(vulnerabilities, dependents, start) {
   return { topLevel: [...topLevel].sort(), onPath: [...seen].sort() };
 }
 
+// The lock file as a graph of package names: for each name, the names of the
+// packages that depend on it (dependencies, optionalDependencies and
+// peerDependencies, every installed copy counted), and the names the root
+// package.json lists directly. Names are used rather than locations because the
+// question is which tools pull a package in, and an extra edge only makes an
+// exception stricter.
+function buildLockGraph(lock) {
+  const packages = (lock && lock.packages) || {};
+  const dependents = new Map();
+  const direct = new Set();
+  const nameAt = (location, entry) => {
+    const cut = location.lastIndexOf(NODE_MODULES);
+    if (cut !== -1) return location.slice(cut + NODE_MODULES.length);
+    return entry && typeof entry.name === 'string' ? entry.name : null;
+  };
+
+  for (const [location, entry] of Object.entries(packages)) {
+    if (!entry || typeof entry !== 'object') continue;
+    const names = new Set();
+    for (const field of DEPENDENCY_FIELDS) {
+      const value = entry[field];
+      if (value && typeof value === 'object') Object.keys(value).forEach((name) => names.add(name));
+    }
+    if (location === '') {
+      const value = entry.devDependencies;
+      if (value && typeof value === 'object') Object.keys(value).forEach((name) => names.add(name));
+      names.forEach((name) => direct.add(name));
+      continue;
+    }
+    const dependent = nameAt(location, entry);
+    if (!dependent) continue;
+    for (const name of names) {
+      if (!dependents.has(name)) dependents.set(name, new Set());
+      dependents.get(name).add(dependent);
+    }
+  }
+  return { dependents, direct };
+}
+
+// findTopLevelPackages() over the lock file graph: a package is top-level when the
+// root package.json lists it or nothing depends on it.
+function findTopLevelInLock(graph, start) {
+  const seen = new Set([start]);
+  const queue = [start];
+  const topLevel = new Set();
+
+  while (queue.length > 0) {
+    const name = queue.shift();
+    const above = [...(graph.dependents.get(name) || [])];
+    if (above.length === 0 || graph.direct.has(name)) topLevel.add(name);
+    for (const next of above) {
+      if (!seen.has(next)) {
+        seen.add(next);
+        queue.push(next);
+      }
+    }
+  }
+
+  return { topLevel: [...topLevel].sort(), onPath: [...seen].sort() };
+}
+
 // Collects the root advisories at a blocking severity. Each one lists the
 // top-level packages it reaches, and in `pathPackages` every package between it
 // and them, itself included. The vulnerable package is in the app if any of those
 // ships, because a package that ships brings the ones it depends on.
-function collectAdvisories(report) {
+//
+// npm leaves a vulnerable package without dependents when it decides that the
+// package itself can be updated, even when every package that needs it asks for a
+// range with no fixed release in it: tar 7 under node-gyp and app-builder-lib,
+// whose fix only exists in tar 8, is reported that way. Read alone, the report then
+// makes tar look like a top-level package. So when the report names no dependents
+// for a package that package.json does not list directly, and `lock` (the parsed
+// package-lock.json) is given, the path is read from the lock file instead.
+// `dependents` lists the packages that depend on the vulnerable one directly, from
+// the lock file when there is one.
+function collectAdvisories(report, lock = null) {
   const vulnerabilities = (report && report.vulnerabilities) || {};
   const dependents = buildDependents(vulnerabilities);
+  const lockGraph = lock ? buildLockGraph(lock) : null;
   const advisories = new Map();
 
   for (const [entryName, entry] of Object.entries(vulnerabilities)) {
@@ -263,13 +338,23 @@ function collectAdvisories(report) {
       const packageName = via.name || entryName;
       const ghsa = normalizeGhsa(via.url);
       const key = `${ghsa || `npm-${via.source}`}|${packageName}`;
-      const { topLevel, onPath } = findTopLevelPackages(vulnerabilities, dependents, entryName);
+      const reportHasDependents = (dependents.get(entryName) || new Set()).size > 0;
+      const { topLevel, onPath } =
+        lockGraph && !reportHasDependents && entry.isDirect !== true
+          ? findTopLevelInLock(lockGraph, entryName)
+          : findTopLevelPackages(vulnerabilities, dependents, entryName);
       const pathPackages = [...new Set([packageName, ...onPath])].sort();
+      const directDependents = [
+        ...(lockGraph
+          ? lockGraph.dependents.get(packageName) || []
+          : dependents.get(entryName) || []),
+      ].sort();
       const existing = advisories.get(key);
 
       if (existing) {
         existing.reaches = [...new Set([...existing.reaches, ...topLevel])].sort();
         existing.pathPackages = [...new Set([...existing.pathPackages, ...pathPackages])].sort();
+        existing.dependents = [...new Set([...existing.dependents, ...directDependents])].sort();
         continue;
       }
       advisories.set(key, {
@@ -281,6 +366,7 @@ function collectAdvisories(report) {
         range: via.range || '',
         reaches: topLevel,
         pathPackages,
+        dependents: directDependents,
       });
     }
   }
@@ -732,6 +818,8 @@ function parseExceptions(data) {
       errors.push(`${where} expires before it was added.`);
     }
 
+    if (raw.blockedBy !== undefined) errors.push(...blockedByErrors(where, raw.blockedBy));
+
     const key = `${raw.ghsa}|${raw.package}`;
     if (seen.has(key)) errors.push(`${where} duplicates ${raw.ghsa} for ${raw.package}.`);
     seen.add(key);
@@ -740,6 +828,101 @@ function parseExceptions(data) {
   });
 
   return { entries, errors };
+}
+
+// `blockedBy` is optional. It is for an advisory whose fix is only in a release
+// that the packages depending on it do not accept yet: tar 8 fixes tar 7's
+// advisories, but node-gyp and app-builder-lib ask for tar ^7.5.7 in their newest
+// releases. Each entry names one of those packages and the caret range for the
+// vulnerable package that its newest release declares under dependencies. The
+// check reads that range from the registry, and the exception stops working as
+// soon as one of them changes it or the fixed release falls inside it.
+function blockedByErrors(where, value) {
+  if (!Array.isArray(value) || value.length === 0) {
+    return [`${where} has "blockedBy" that is not a non-empty list.`];
+  }
+  const errors = [];
+  const names = new Set();
+  value.forEach((blocker, index) => {
+    const at = `${where} blockedBy ${index + 1}`;
+    if (!blocker || typeof blocker !== 'object' || Array.isArray(blocker)) {
+      errors.push(`${at} must be an object with "package" and "requires".`);
+      return;
+    }
+    for (const field of Object.keys(blocker)) {
+      if (!BLOCKER_FIELDS.includes(field)) errors.push(`${at} has unknown field "${field}".`);
+    }
+    if (typeof blocker.package !== 'string' || !PACKAGE_NAME_PATTERN.test(blocker.package)) {
+      errors.push(`${at} needs the npm package name that holds the fix back in "package".`);
+    } else if (names.has(blocker.package)) {
+      errors.push(`${at} repeats ${blocker.package}.`);
+    } else {
+      names.add(blocker.package);
+    }
+    if (typeof blocker.requires !== 'string' || !CARET_RANGE_PATTERN.test(blocker.requires)) {
+      errors.push(`${at} needs "requires" as a caret range such as ^7.5.7.`);
+    }
+  });
+  return errors;
+}
+
+// Whether `version` is inside the caret range `range` (^X.Y.Z): the same major
+// version, or for 0.x the same minor version, and not older. A prerelease is
+// never inside, which is how npm reads a range without a prerelease in it.
+function caretRangeAllows(range, version) {
+  const match = CARET_RANGE_PATTERN.exec(range);
+  const parsed = parseVersion(version);
+  if (!match || !parsed || parsed.prerelease) return false;
+  const base = match.slice(1, 4).map(Number);
+  const [major, minor] = parsed.core;
+  if (major !== base[0]) return false;
+  if (base[0] === 0 && minor !== base[1]) return false;
+  return compareVersions(version, base.join('.')) >= 0;
+}
+
+// The fix-available check for an exception with `blockedBy`: a newer release of
+// the vulnerable package exists, so the exception holds only while every package
+// in `blockedBy` still declares, in its newest release, a range that leaves that
+// release out. Each blocker the registry cannot answer for is skipped with a
+// warning, as the newest-version lookup is.
+function checkBlockers(entry, latest, { getDeclaredRange, problems, warnings }) {
+  for (const blocker of entry.blockedBy) {
+    if (caretRangeAllows(blocker.requires, latest)) {
+      problems.push(
+        `${entry.package} ${latest} is inside ${blocker.requires}, the range the ${entry.ghsa} ` +
+          `exception says ${blocker.package} asks for, so it can be used now. Update to it and ` +
+          'delete the exception.'
+      );
+      continue;
+    }
+    if (typeof getDeclaredRange !== 'function') {
+      problems.push(
+        `The ${entry.ghsa} exception has "blockedBy", but the check was given no way to read ` +
+          'what the blocking packages ask for.'
+      );
+      return;
+    }
+    let declared;
+    try {
+      declared = getDeclaredRange(blocker.package, entry.package);
+    } catch (error) {
+      warnings.push(
+        `Could not read the ${entry.package} range of the newest ${blocker.package} release ` +
+          `(${error.message}); skipped that part of the fix-available check for ${entry.ghsa}.`
+      );
+      continue;
+    }
+    if (declared !== blocker.requires) {
+      const now = declared
+        ? `now asks for ${entry.package} "${declared}"`
+        : `no longer lists ${entry.package} under dependencies`;
+      problems.push(
+        `The newest ${blocker.package} release ${now}, not "${blocker.requires}" as the ` +
+          `${entry.ghsa} exception says, so ${entry.package} ${latest} may be usable. Update ` +
+          `${blocker.package} and ${entry.package}, then delete the exception or correct "blockedBy".`
+      );
+    }
+  }
 }
 
 // The decision logic. `shippedPackages` is findShippedPackages()'s answer: a Map
@@ -756,6 +939,7 @@ function evaluate({
   exceptions,
   today,
   getLatestVersion,
+  getDeclaredRange,
 }) {
   if (!(shippedPackages instanceof Map)) {
     throw new Error('evaluate needs the packages that ship in the app, as a Map.');
@@ -861,6 +1045,26 @@ function evaluate({
           'instead.'
       );
     }
+    if (entry.blockedBy) {
+      const named = entry.blockedBy.map((blocker) => blocker.package);
+      const unnamed = advisory.dependents.filter((name) => !named.includes(name));
+      const strangers = named.filter((name) => !advisory.dependents.includes(name));
+      if (unnamed.length > 0) {
+        acceptable = false;
+        problems.push(
+          `${label} is also required by ${unnamed.join(', ')}, which "blockedBy" does not ` +
+            'name. Check whether its newest release accepts a fixed version, and update it if so.'
+        );
+      }
+      if (strangers.length > 0) {
+        acceptable = false;
+        problems.push(
+          `The exception for ${entry.ghsa} (${entry.package}) names ${strangers.join(', ')} in ` +
+            `"blockedBy", but package-lock.json has no such package depending on ${entry.package}. ` +
+            'Correct the entry.'
+        );
+      }
+    }
     if (today > entry.expires) {
       acceptable = false;
       problems.push(
@@ -899,6 +1103,10 @@ function evaluate({
           'and check by hand whether a patched release exists if it keeps happening.'
       );
     } else if (compareVersions(latest, entry.affectedUpTo) > 0) {
+      if (entry.blockedBy) {
+        checkBlockers(entry, latest, { getDeclaredRange, problems, warnings });
+        continue;
+      }
       problems.push(
         `${entry.package} ${latest} is published and newer than ${entry.affectedUpTo}, the ` +
           `last version the ${entry.ghsa} exception covers, so a fix may exist. Update to it ` +
@@ -923,6 +1131,10 @@ function formatResult(result, advisoryCount) {
           `${advisory.reaches.join(', ')}, excused until ${entry.expires}`,
         `  ${entry.reason}`
       );
+      if (entry.blockedBy) {
+        const held = entry.blockedBy.map((blocker) => `${blocker.package} ${blocker.requires}`);
+        stdout.push(`  Held back by: ${held.join(', ')}`);
+      }
     }
   }
   for (const warning of result.warnings) stderr.push(`Warning: ${warning}`);
@@ -938,7 +1150,16 @@ function formatResult(result, advisoryCount) {
 }
 
 // Everything except process and network access, so tests can run it directly.
-function check({ report, exceptionsData, packageJson, shippedPackages, today, getLatestVersion }) {
+function check({
+  report,
+  exceptionsData,
+  packageJson,
+  shippedPackages,
+  today,
+  getLatestVersion,
+  getDeclaredRange,
+  lock = null,
+}) {
   const { entries, errors } = parseExceptions(exceptionsData);
   if (errors.length > 0) {
     return {
@@ -948,7 +1169,7 @@ function check({ report, exceptionsData, packageJson, shippedPackages, today, ge
     };
   }
 
-  const advisories = collectAdvisories(report);
+  const advisories = collectAdvisories(report, lock);
   const result = evaluate({
     advisories,
     untraced: findUntracedVulnerabilities(report),
@@ -957,6 +1178,7 @@ function check({ report, exceptionsData, packageJson, shippedPackages, today, ge
     exceptions: entries,
     today,
     getLatestVersion,
+    getDeclaredRange,
   });
   return { ok: result.ok, ...formatResult(result, advisories.length) };
 }
@@ -1016,6 +1238,39 @@ function fetchLatestVersion(packageName) {
   return version;
 }
 
+// The range the newest release of `packageName` declares for `dependency` under
+// dependencies, or '' when it does not list it there.
+function fetchDeclaredRange(packageName, dependency) {
+  const result = runNpm(['view', packageName, `dependencies.${dependency}`]);
+  if (result.error) throw new Error(result.error.message);
+  if (result.status !== 0) {
+    const detail = String(result.stderr || '')
+      .trim()
+      .split('\n')[0];
+    throw new Error(detail || `npm view exited with ${result.status}`);
+  }
+  return String(result.stdout || '').trim();
+}
+
+// Several exceptions can name the same package, as one per tar advisory does, so
+// each registry question is asked once per run. A failure is remembered too.
+function remembered(lookup) {
+  const answers = new Map();
+  return (...args) => {
+    const key = args.join('\0');
+    if (!answers.has(key)) {
+      try {
+        answers.set(key, { value: lookup(...args) });
+      } catch (error) {
+        answers.set(key, { error });
+      }
+    }
+    const answer = answers.get(key);
+    if (answer.error) throw answer.error;
+    return answer.value;
+  };
+}
+
 function main() {
   try {
     const exceptionsData = JSON.parse(
@@ -1027,8 +1282,10 @@ function main() {
       exceptionsData,
       packageJson,
       shippedPackages: findShippedPackages(REPO_ROOT, packageJson),
+      lock: JSON.parse(fs.readFileSync(path.join(REPO_ROOT, LOCK_FILE), 'utf8')),
       today: new Date().toISOString().slice(0, 10),
-      getLatestVersion: fetchLatestVersion,
+      getLatestVersion: remembered(fetchLatestVersion),
+      getDeclaredRange: remembered(fetchDeclaredRange),
     });
     stdout.forEach((line) => console.log(line));
     stderr.forEach((line) => console.error(line));
@@ -1046,6 +1303,7 @@ if (require.main === module) {
 
 module.exports = {
   EXCEPTIONS_FILE,
+  caretRangeAllows,
   check,
   collectAdvisories,
   compareVersions,
