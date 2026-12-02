@@ -6,7 +6,25 @@ import pageNameRules from './page-names.cjs';
 
 const { defaultPageName } = pageNameRules;
 
-function settingsFileError(code) {
+/**
+ * The message for a settings file operation that failed.
+ * @param {string} code The failure code main sent.
+ * @param {string} [setting] For a value that cannot be carried, the setting it was in
+ *   (such as "ui.theme").
+ * @returns {string}
+ */
+function settingsFileError(code, setting = '') {
+  if (code === 'invalid_file' && setting) {
+    return t(
+      'Choose a valid HA Desktop Widget settings file. This one has a value in {{setting}} this version cannot read.',
+      { setting }
+    );
+  }
+  if (code === 'export_failed' && setting) {
+    return t('Could not export settings: {{setting}} holds a value this version cannot save.', {
+      setting,
+    });
+  }
   if (code === 'invalid_file') return t('Choose a valid HA Desktop Widget settings file.');
   if (code === 'unsupported_version') return t('This settings file needs a different app version.');
   if (code === 'file_too_large') return t('Settings files must be smaller than 1 MB.');
@@ -17,6 +35,11 @@ function settingsFileError(code) {
   if (code === 'import_expired') return t('Choose the settings file again before importing.');
   if (code === 'export_failed') return t('Could not export settings.');
   return t('Could not import settings. Your current settings are unchanged.');
+}
+
+// A message that names a setting is longer, so it stays a little longer.
+function showSettingsFileError(code, setting = '') {
+  showToast(settingsFileError(code, setting), 'error', setting ? 6000 : 4000);
 }
 
 // A page name is one line the person typed, but a file can hold anything; the confirmation lists
@@ -101,7 +124,7 @@ function initializeSettingsFiles({ onImported, hasUnsavedChanges = () => false }
       if (!result?.success) {
         // Nothing was chosen on export, so "choose a valid file" would answer a different question.
         const code = result?.code === 'invalid_file' ? 'export_failed' : result?.code;
-        return showToast(settingsFileError(code || 'export_failed'), 'error', 4000);
+        return showSettingsFileError(code || 'export_failed', result?.setting);
       }
       if (result.canceled) return;
       showToast(
@@ -115,7 +138,7 @@ function initializeSettingsFiles({ onImported, hasUnsavedChanges = () => false }
   importButton.onclick = () =>
     run(async () => {
       const preview = await api.previewSettingsImport();
-      if (!preview?.success) return showToast(settingsFileError(preview?.code), 'error', 4000);
+      if (!preview?.success) return showSettingsFileError(preview?.code, preview?.setting);
       if (preview.canceled) return;
       const labels = {
         quickAccessLayout: t('Quick Access and layout'),
@@ -147,7 +170,7 @@ function initializeSettingsFiles({ onImported, hasUnsavedChanges = () => false }
       )
         return;
       const result = await api.applySettingsImport(preview.id);
-      if (!result?.success) return showToast(settingsFileError(result?.code), 'error', 4000);
+      if (!result?.success) return showSettingsFileError(result?.code, result?.setting);
       showToast(t('Settings imported.'), 'success', 2200);
       try {
         await onImported(result.config);

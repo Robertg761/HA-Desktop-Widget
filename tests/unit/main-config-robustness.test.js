@@ -272,6 +272,7 @@ describe('config backups', () => {
       path,
       app: { getPath: () => userData },
       log: { info() {}, warn() {} },
+      isPlainObject: (value) => !!value && typeof value === 'object' && !Array.isArray(value),
       CONFIG_FILE_NAME: 'config.json',
       HOME_ASSISTANT_TOKEN_PLACEHOLDER: 'YOUR_LONG_LIVED_ACCESS_TOKEN',
     };
@@ -280,11 +281,145 @@ describe('config backups', () => {
       sliceMain(
         'function getSafeConfigBackupLabel(',
         '\n/**\n * Turn the config into the text the config store writes'
-      ) + '\nthis.backupConfig = backupConfig;',
+      ) +
+        '\nthis.backupConfig = backupConfig;' +
+        '\nthis.findRestorableConfigBackup = findRestorableConfigBackup;',
       context
     );
     return context;
   }
+
+  describe('restoring a damaged config.json', () => {
+    const os = require('os');
+    let userData;
+    const write = (name, content, minutesAgo = 0) => {
+      const filePath = path.join(userData, name);
+      fs.writeFileSync(filePath, typeof content === 'string' ? content : JSON.stringify(content));
+      const when = new Date(Date.now() - minutesAgo * 60 * 1000);
+      fs.utimesSync(filePath, when, when);
+      return filePath;
+    };
+    const restore = () => loadBackupFunctions(userData).findRestorableConfigBackup(userData);
+    beforeEach(() => {
+      userData = fs.mkdtempSync(path.join(os.tmpdir(), 'ha-widget-restore-'));
+    });
+    afterEach(() => fs.rmSync(userData, { recursive: true, force: true }));
+
+    test('starts from config.backup.json, even when a timestamped backup is newer', () => {
+      const backup = write('config.backup.json', { ui: { theme: 'backup' } }, 10);
+      write('config.pre-save.2026-12-01T00-00-00-000Z.json', { ui: { theme: 'newer' } });
+
+      expect(restore()).toMatchObject({ path: backup, config: { ui: { theme: 'backup' } } });
+    });
+
+    test('falls back to the newest timestamped backup that parses', () => {
+      write('config.backup.json', '');
+      write('config.pre-save.a.json', { ui: { theme: 'oldest' } }, 30);
+      const newest = write('config.migration.b.json', { ui: { theme: 'newest' } }, 5);
+      write('config.pre-save.c.json', '{"ui": {', 1);
+
+      expect(restore()).toMatchObject({ path: newest, config: { ui: { theme: 'newest' } } });
+    });
+
+    test('never restores a damaged file moved aside, or anything that is not a config object', () => {
+      write('config.corrupt.2026-12-02T00-00-00-000Z.json', { ui: { theme: 'damaged' } });
+      write('config.backup.json', '[]');
+      write('config.pre-save.a.json', 'null');
+      write('config.json.3.tmp', { ui: { theme: 'temp' } });
+
+      expect(restore()).toBeNull();
+    });
+
+    test('finds nothing in a folder with no backups', () => {
+      expect(restore()).toBeNull();
+    });
+  });
+
+  // What loadConfig does with a damaged config.json, run against a real folder.
+  describe('a damaged config.json at startup', () => {
+    const os = require('os');
+    let userData;
+    let configPath;
+    let context;
+    const write = (name, content) =>
+      fs.writeFileSync(
+        path.join(userData, name),
+        typeof content === 'string' ? content : JSON.stringify(content)
+      );
+    const filesIn = () => fs.readdirSync(userData).sort();
+    const recover = () => {
+      context = loadBackupFunctions(userData);
+      context.configRecoveryNotice = null;
+      context.log.error = () => {};
+      vm.runInContext(
+        sliceMain('function quarantineCorruptConfig(', '\n/**\n * Load the application') +
+          '\nthis.recoverDamagedConfig = recoverDamagedConfig;',
+        context
+      );
+      return context.recoverDamagedConfig(configPath);
+    };
+    beforeEach(() => {
+      userData = fs.mkdtempSync(path.join(os.tmpdir(), 'ha-widget-damaged-'));
+      configPath = path.join(userData, 'config.json');
+      write('config.json', '{"ui": {');
+    });
+    afterEach(() => fs.rmSync(userData, { recursive: true, force: true }));
+
+    test('is replaced by the last good backup, on disk at once, and the damaged file is kept', () => {
+      write('config.backup.json', { ui: { theme: 'backup' } });
+
+      const { recovery, restored } = recover();
+
+      expect(restored.config).toEqual({ ui: { theme: 'backup' } });
+      expect(JSON.parse(fs.readFileSync(configPath, 'utf8'))).toEqual({ ui: { theme: 'backup' } });
+      expect(fs.readFileSync(recovery.path, 'utf8')).toBe('{"ui": {');
+      expect(context.configRecoveryNotice).toEqual({
+        recovered: true,
+        damagedConfigPath: recovery.path,
+        restoredFrom: path.join(userData, 'config.backup.json'),
+        error: '',
+      });
+    });
+
+    test('with no backup that parses, is moved aside and left for the caller to start over', () => {
+      write('config.backup.json', '');
+
+      const { recovery, restored } = recover();
+
+      expect(recovery.success).toBe(true);
+      expect(restored).toBeNull();
+      expect(filesIn()).toEqual(['config.backup.json', path.basename(recovery.path)]);
+      // The empty backup is left as it was, for the start-over defaults not to replace.
+      expect(fs.readFileSync(path.join(userData, 'config.backup.json'), 'utf8')).toBe('');
+      expect(context.configRecoveryNotice).toBeNull();
+    });
+
+    test('that cannot be moved aside is not replaced by a backup', () => {
+      write('config.backup.json', { ui: { theme: 'backup' } });
+      const renameSync = fs.renameSync;
+      fs.renameSync = () => {
+        throw new Error('read-only');
+      };
+      try {
+        const { recovery, restored } = recover();
+        expect(recovery).toEqual({ success: false, error: 'read-only' });
+        expect(restored).toBeNull();
+      } finally {
+        fs.renameSync = renameSync;
+      }
+      expect(fs.readFileSync(configPath, 'utf8')).toBe('{"ui": {');
+    });
+  });
+
+  test('loadConfig starts over without backing the defaults up over the last backup', () => {
+    const loadConfig = sliceMain('function loadConfig(', '\nfunction backupConfig(');
+    const startOver = loadConfig.indexOf('if (recovery && !restored)');
+    expect(loadConfig).toContain('({ recovery, restored } = recoverDamagedConfig(configPath));');
+    expect(loadConfig).toContain('if (restored) userConfig = restored.config;');
+    expect(loadConfig.indexOf('configBackupSettledThisRun = true;', startOver)).toBeLessThan(
+      loadConfig.indexOf('adoptConfig(defaultConfig);', startOver)
+    );
+  });
 
   test('never keep a plaintext token, in new backups or ones an older version left', () => {
     const os = require('os');
