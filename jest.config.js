@@ -68,8 +68,8 @@ module.exports = {
     // tests/unit/profile-sync-rollback.test.js covers the ones nothing else does.
     './src/profile-sync-engine.cjs': {
       statements: 83,
-      branches: 71,
-      functions: 89,
+      branches: 72,
+      functions: 90,
       lines: 84,
     },
   },

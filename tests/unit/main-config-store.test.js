@@ -412,6 +412,8 @@ describe('config store', () => {
     expect(fs.readdirSync(tempDir)).toEqual(['config.json']);
   });
 
+  // The store's own rollback path: at quit the config is written synchronously, and a write that
+  // fails there must leave the last good file and no half-written copy. Nothing else runs it.
   it('reports a quit-time flush that fails and leaves no temp file behind', () => {
     let failRename = true;
     const errors = [];

@@ -384,6 +384,27 @@ function createProfileSyncHarness({ createDefaultSafeStorage = () => createSafeS
       interceptNextConfigWrite(interceptor) {
         store.interceptNextWrite(interceptor);
       },
+      /**
+       * Runs `afterCommit` once, right after this device moves a new sync file into place: the
+       * point where the file has changed for every computer but this one has not yet saved that
+       * it did.
+       */
+      afterSyncFileCommit(afterCommit) {
+        let done = false;
+        deviceFs = {
+          ...fs,
+          promises: {
+            ...fs.promises,
+            rename: async (from, to) => {
+              await fs.promises.rename(from, to);
+              if (!done && to === syncFilePath()) {
+                done = true;
+                afterCommit();
+              }
+            },
+          },
+        };
+      },
       /** Waits for everything queued behind the last change, such as a re-check a run queued. */
       settle() {
         return configStore.serialize(() => {});

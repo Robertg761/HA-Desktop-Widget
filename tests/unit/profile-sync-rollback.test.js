@@ -30,27 +30,6 @@ const unlocks = async (passphrase) => {
   }
 };
 
-/**
- * Runs `afterCommit` once, right after `device` moves a new sync file into place: the point where
- * the file has changed for every computer but this one has not yet saved that it did.
- */
-function afterSyncFileCommit(device, afterCommit) {
-  let done = false;
-  device.fs = {
-    ...fs,
-    promises: {
-      ...fs.promises,
-      rename: async (from, to) => {
-        await fs.promises.rename(from, to);
-        if (!done && to === syncFilePath()) {
-          done = true;
-          afterCommit();
-        }
-      },
-    },
-  };
-}
-
 /** Fails this device's next config save only, as a disk that filled up for a moment. */
 const failNextConfigSave = (device, message = 'disk full') =>
   device.interceptNextConfigWrite(() => {
@@ -107,7 +86,7 @@ describe('changing the sync passphrase (rekey)', () => {
   test('a save that fails after the file was rewritten keeps the way back to the new key', async () => {
     const desktop = await encryptedDesktop();
     const before = JSON.parse(JSON.stringify(desktop.config.profileSync));
-    afterSyncFileCommit(desktop, () => failNextConfigSave(desktop));
+    desktop.afterSyncFileCommit(() => failNextConfigSave(desktop));
 
     const result = await desktop.saveSettings({
       profileSync: { encryptionEnabled: true },
@@ -246,7 +225,7 @@ describe('first-enable choices', () => {
 
   test('an upload_local whose save fails keeps the gate, and the next start finds no conflict', async () => {
     const { desktop, laptop } = await laptopAtFirstEnablePrompt();
-    afterSyncFileCommit(laptop, () => failNextConfigSave(laptop));
+    laptop.afterSyncFileCommit(() => failNextConfigSave(laptop));
 
     const result = await laptop.invoke('resolve-profile-sync-first-enable', 'upload_local');
 
@@ -267,5 +246,32 @@ describe('first-enable choices', () => {
     expect(laptop.status()).toMatchObject({ needsResolution: false, conflictSections: [] });
     await desktop.sync();
     expect(desktop.config.opacity).toBe(0.8);
+  });
+});
+
+describe('a sync whose save fails after it pushed', () => {
+  test('reports the failure, and the next sync finds both sides agree', async () => {
+    const { desktop, laptop } = await harness.createSyncedPair();
+    desktop.edit((config) => {
+      config.opacity = 0.6;
+    });
+    desktop.afterSyncFileCommit(() => failNextConfigSave(desktop));
+
+    await expect(desktop.sync('auto', 'manual')).rejects.toThrow('disk full');
+
+    // The push landed, but this computer did not save that the two now agree.
+    expect(readSyncFile().payload.sections.visualPersonalization.data.opacity).toBe(0.6);
+    expect(desktop.status().lastSyncStatus).toBe('error');
+
+    desktop.fs = fs;
+    // Its copy and the file's are the same, so the next run is no conflict and pushes nothing.
+    await expect(desktop.sync('auto', 'manual')).resolves.toMatchObject({
+      ok: true,
+      pushed: [],
+      pulled: [],
+    });
+    expect(desktop.status()).toMatchObject({ lastSyncStatus: 'success', conflictSections: [] });
+    await laptop.sync();
+    expect(laptop.config.opacity).toBe(0.6);
   });
 });
