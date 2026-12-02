@@ -199,6 +199,69 @@ describe('a pop-up alert card', () => {
     expect(card.classList.contains('is-leaving')).toBe(true);
   });
 
+  // Open and the camera leave their button focused, and the card window is always on top.
+  it('lets the countdown run again once the user moves to another window', () => {
+    mount();
+    const card = container.querySelector('.alert-popup');
+    const hasFocus = jest.spyOn(document, 'hasFocus').mockReturnValue(true);
+    try {
+      const open = container.querySelector('.alert-popup-open');
+      open.focus();
+      card.dispatchEvent(new FocusEvent('focusin'));
+      open.click();
+      jest.advanceTimersByTime(60000);
+      expect(card.classList.contains('is-leaving')).toBe(false);
+
+      // The widget comes forward; the button keeps the focus in a window that has none.
+      hasFocus.mockReturnValue(false);
+      window.dispatchEvent(new Event('blur'));
+      jest.advanceTimersByTime(29000);
+      expect(card.classList.contains('is-leaving')).toBe(false);
+      jest.advanceTimersByTime(2000);
+      expect(card.classList.contains('is-leaving')).toBe(true);
+    } finally {
+      hasFocus.mockRestore();
+    }
+  });
+
+  it('runs while its window has no focus, and holds again when it gets it back', () => {
+    mount();
+    const card = container.querySelector('.alert-popup');
+    const hasFocus = jest.spyOn(document, 'hasFocus').mockReturnValue(false);
+    try {
+      container.querySelector('.alert-popup-open').focus();
+      card.dispatchEvent(new FocusEvent('focusin'));
+      // The button has the focus, but its window does not: 20 of the 30 seconds run.
+      jest.advanceTimersByTime(20000);
+      expect(card.classList.contains('is-held')).toBe(false);
+
+      hasFocus.mockReturnValue(true);
+      window.dispatchEvent(new Event('focus'));
+      expect(card.classList.contains('is-held')).toBe(true);
+      jest.advanceTimersByTime(60000);
+      expect(card.classList.contains('is-leaving')).toBe(false);
+
+      // Away again: only the 10 seconds left run before it closes.
+      hasFocus.mockReturnValue(false);
+      window.dispatchEvent(new Event('blur'));
+      jest.advanceTimersByTime(9000);
+      expect(card.classList.contains('is-leaving')).toBe(false);
+      jest.advanceTimersByTime(2000);
+      expect(card.classList.contains('is-leaving')).toBe(true);
+    } finally {
+      hasFocus.mockRestore();
+    }
+  });
+
+  it('marks the card held while it is pointed at, which pauses the bar', () => {
+    mount();
+    const card = container.querySelector('.alert-popup');
+    card.dispatchEvent(new Event('pointerenter'));
+    expect(card.classList.contains('is-held')).toBe(true);
+    card.dispatchEvent(new Event('pointerleave'));
+    expect(card.classList.contains('is-held')).toBe(false);
+  });
+
   it('stays until it is closed when the rule says so', () => {
     mount({ ...doorbell, seconds: 0 });
     expect(container.querySelector('.alert-popup-progress').hidden).toBe(true);
