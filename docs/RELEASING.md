@@ -62,6 +62,8 @@ folder that may be stale or have uncommitted edits:
 )
 ```
 
-Then run the Website deploy check workflow, which checks out `main` and compares every live page,
-asset and response header with it. (`node scripts/check-website-deploy.cjs` does the same against
-your own checkout, so it only proves anything on a clean, up-to-date `main`.)
+The Website deploy check workflow checks out `main` and compares every live page, asset and
+response header with it. It runs by itself after a push to `main` that changes `website/` (waiting
+up to 30 minutes for the deploy) and once a day, so a deploy that was forgotten shows up as a failed
+run; run it by hand after a deploy to confirm it at once. (`node scripts/check-website-deploy.cjs`
+does the same against your own checkout, so it only proves anything on a clean, up-to-date `main`.)

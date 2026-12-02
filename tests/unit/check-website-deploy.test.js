@@ -194,3 +194,30 @@ describe('check-website-deploy', () => {
     expect(expectedHeaders(site)['content-security-policy']).toContain("script-src 'self'");
   });
 });
+
+describe('the Website deploy check workflow', () => {
+  const workflow = fs.readFileSync(
+    path.resolve(__dirname, '../../.github/workflows/website-deploy-check.yml'),
+    'utf8'
+  );
+  const triggers = workflow.slice(workflow.indexOf('\non:'), workflow.indexOf('\npermissions:'));
+
+  // The site is deployed by hand, so a check that also has to be started by hand never catches
+  // the deploy someone forgot.
+  test('runs by itself after a website change on main and once a day', () => {
+    expect(triggers).toMatch(/push:\n\s+branches: \[main\]\n\s+paths:\n\s+- 'website\/\*\*'/);
+    expect(triggers).toMatch(/schedule:\n\s+- cron: '\d+ \d+ \* \* \*'/);
+    expect(triggers).toContain('workflow_dispatch:');
+  });
+
+  test('waits for a deploy after a push, checks once on schedule, and has time to wait', () => {
+    expect(workflow).toContain(
+      "WAIT_SECONDS: ${{ github.event_name == 'push' && '1800' || github.event_name == 'schedule' && '0' || '300' }}"
+    );
+    expect(workflow).toContain('run: node scripts/check-website-deploy.cjs --wait "$WAIT_SECONDS"');
+    const timeout = Number(workflow.match(/timeout-minutes: (\d+)/)[1]);
+    expect(timeout * 60).toBeGreaterThan(1800 + 5 * 60);
+    // A daily run must not cancel a push run that is still waiting for its deploy.
+    expect(workflow).toContain('group: website-deploy-check-${{ github.event_name }}');
+  });
+});
