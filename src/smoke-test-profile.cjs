@@ -1,3 +1,4 @@
+/* global process */
 const fs = require('fs');
 const path = require('path');
 
@@ -40,8 +41,25 @@ function removeSmokeTestProfile(profilePath, tempRoot, fsModule = fs) {
   }
 }
 
+// A launcher that cannot see the app's exit code or output, such as the Windows portable build's
+// self-extractor, names a file in this variable and reads the result line from it instead.
+const SMOKE_TEST_RESULT_ENV = 'HA_WIDGET_SMOKE_TEST_RESULT';
+
+function writeSmokeTestResult(line, env = process.env, fsModule = fs) {
+  const resultPath = env[SMOKE_TEST_RESULT_ENV];
+  if (typeof resultPath !== 'string' || !resultPath.trim()) return { success: true };
+  try {
+    fsModule.writeFileSync(resultPath, `${line}\n`, 'utf8');
+    return { success: true };
+  } catch (error) {
+    return { success: false, error: error?.message || String(error) };
+  }
+}
+
 module.exports = {
   SMOKE_TEST_PROFILE_PREFIX,
+  SMOKE_TEST_RESULT_ENV,
   isSafeSmokeTestProfilePath,
   removeSmokeTestProfile,
+  writeSmokeTestResult,
 };
