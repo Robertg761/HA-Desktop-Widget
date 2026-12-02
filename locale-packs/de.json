@@ -2,7 +2,7 @@
   "locale": "de",
   "displayName": "Deutsch",
   "englishName": "German",
-  "version": "1.2.88",
+  "version": "1.2.89",
   "minAppVersion": "3.4.1",
   "notes": "German language pack for HA Desktop Widget.",
   "messages": {
@@ -1573,7 +1573,6 @@
     "The sync file's {{sections}} settings are damaged. Keep this computer's to repair them; the damaged copy is backed up first.": "Die Einstellungen für {{sections}} in der Sync-Datei sind beschädigt. Behalte die dieses Computers, um sie zu reparieren; die beschädigte Kopie wird vorher gesichert.",
     "Your system keyring is locked or not running, so the saved Home Assistant authorization cannot be read. Unlock the keyring, then restart the widget.": "Der Systemschlüsselbund ist gesperrt oder läuft nicht, daher kann die gespeicherte Home Assistant-Autorisierung nicht gelesen werden. Entsperre den Schlüsselbund und starte das Widget dann neu.",
     "System keyring is locked": "Systemschlüsselbund ist gesperrt",
-    "Restart Widget": "Widget neu starten",
     "Your system keyring is locked or not running, so the saved Home Assistant token cannot be read. Unlock the keyring, then restart the widget.": "Der Systemschlüsselbund ist gesperrt oder läuft nicht, daher kann das gespeicherte Home Assistant-Token nicht gelesen werden. Entsperre den Schlüsselbund und starte das Widget dann neu.",
     "The encrypted token has been kept. After the keyring is unlocked, restarting the widget reads it again, or you can re-enter your token in Settings.": "Das verschlüsselte Token wurde aufbewahrt. Nach dem Entsperren des Schlüsselbunds liest ein Neustart des Widgets es wieder ein, oder du gibst dein Token in den Einstellungen neu ein.",
     "Add to Omarchy Bar": "Zur Omarchy-Leiste hinzufügen",
@@ -2292,6 +2291,9 @@
     "Enlarges the reading on every desktop pin, and the name unless it has a size of its own. A tile's own settings can change it for its pin.": "Vergrößert den Messwert in jedem Desktop-Pin und auch den Namen, solange er keine eigene Größe hat. Die Einstellungen einer Kachel können das für ihren Pin ändern.",
     "Pin name size": "Namensgröße des Pins",
     "The name at the top of this tile's desktop pin.": "Der Name oben im Desktop-Pin dieser Kachel.",
-    "Enlarges the reading on this tile's desktop pin, and the name unless it has a size of its own.": "Vergrößert den Messwert im Desktop-Pin dieser Kachel und auch den Namen, solange er keine eigene Größe hat."
+    "Enlarges the reading on this tile's desktop pin, and the name unless it has a size of its own.": "Vergrößert den Messwert im Desktop-Pin dieser Kachel und auch den Namen, solange er keine eigene Größe hat.",
+    "Hide Desktop Pins": "Desktop-Pins ausblenden",
+    "Pause Hotkeys": "Tastenkürzel pausieren",
+    "Restart Widget": "Widget neu starten"
   }
 }

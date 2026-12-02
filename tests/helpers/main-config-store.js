@@ -101,6 +101,10 @@ const EFFECT_FUNCTIONS = [
   'syncTrayEntitiesWithConfig',
   'pushConfigToRenderer',
   'broadcastDesktopPinConfigUpdate',
+  // The tray quick actions' availability check.
+  'hasConfiguredDesktopPins',
+  'hasConfiguredGlobalHotkeys',
+  'refreshTrayMenu',
 ];
 
 // What the effects call on the profile sync engine. A test that runs the real engine passes it

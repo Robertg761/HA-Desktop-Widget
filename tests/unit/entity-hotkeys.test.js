@@ -208,6 +208,7 @@ describe('a hotkey an earlier version saved on an entity it cannot act on', () =
       mainT: (text, vars = {}) => text.replace(/\{\{(\w+)\}\}/g, (_, name) => vars[name]),
       portalShortcutsActive: false,
       hasLegacyGlobalShortcutFallback: true,
+      trayQuickActions: { areHotkeysPaused: () => false },
       registeredEntityHotkeyAccelerators: new Set(),
       globalShortcut: { register: jest.fn(() => true), unregister: jest.fn() },
       mainWindow: { isDestroyed: () => false, webContents: { send: jest.fn() } },

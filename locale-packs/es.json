@@ -2,7 +2,7 @@
   "locale": "es",
   "displayName": "Español",
   "englishName": "Spanish",
-  "version": "1.2.88",
+  "version": "1.2.89",
   "minAppVersion": "3.4.1",
   "notes": "Spanish language pack for HA Desktop Widget.",
   "messages": {
@@ -1573,7 +1573,6 @@
     "The sync file's {{sections}} settings are damaged. Keep this computer's to repair them; the damaged copy is backed up first.": "Los ajustes de {{sections}} del archivo de sincronización están dañados. Conserva los de este equipo para repararlos; antes se guarda una copia de seguridad de la versión dañada.",
     "Your system keyring is locked or not running, so the saved Home Assistant authorization cannot be read. Unlock the keyring, then restart the widget.": "El llavero del sistema está bloqueado o no se está ejecutando, por lo que no se puede leer la autorización guardada de Home Assistant. Desbloquea el llavero y reinicia el widget.",
     "System keyring is locked": "El llavero del sistema está bloqueado",
-    "Restart Widget": "Reiniciar widget",
     "Your system keyring is locked or not running, so the saved Home Assistant token cannot be read. Unlock the keyring, then restart the widget.": "El llavero del sistema está bloqueado o no se está ejecutando, por lo que no se puede leer el token guardado de Home Assistant. Desbloquea el llavero y reinicia el widget.",
     "The encrypted token has been kept. After the keyring is unlocked, restarting the widget reads it again, or you can re-enter your token in Settings.": "El token cifrado se ha conservado. Cuando desbloquees el llavero, al reiniciar el widget se volverá a leer, o puedes volver a introducir tu token en Configuración.",
     "Add to Omarchy Bar": "Añadir a la barra de Omarchy",
@@ -2292,6 +2291,9 @@
     "Enlarges the reading on every desktop pin, and the name unless it has a size of its own. A tile's own settings can change it for its pin.": "Agranda la lectura en todos los elementos anclados al escritorio, y también el nombre si no tiene un tamaño propio. La configuración de una tarjeta puede cambiarlo para su elemento anclado.",
     "Pin name size": "Tamaño del nombre del elemento anclado",
     "The name at the top of this tile's desktop pin.": "El nombre en la parte superior del elemento anclado al escritorio de esta tarjeta.",
-    "Enlarges the reading on this tile's desktop pin, and the name unless it has a size of its own.": "Agranda la lectura en el elemento anclado al escritorio de esta tarjeta, y también el nombre si no tiene un tamaño propio."
+    "Enlarges the reading on this tile's desktop pin, and the name unless it has a size of its own.": "Agranda la lectura en el elemento anclado al escritorio de esta tarjeta, y también el nombre si no tiene un tamaño propio.",
+    "Hide Desktop Pins": "Ocultar elementos anclados al escritorio",
+    "Pause Hotkeys": "Pausar atajos",
+    "Restart Widget": "Reiniciar widget"
   }
 }

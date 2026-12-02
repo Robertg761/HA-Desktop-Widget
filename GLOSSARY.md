@@ -12,6 +12,12 @@ the deep-module vocabulary: a **deep** module hides a lot of behaviour behind a 
   per-tile settings are **tile options**.
 - **Primary card**: the weather, time or media card above the pages.
 - **Desktop pin**: one entity in its own small window on the desktop.
+- **Hidden pins**: desktop pins put out of sight from the tray (Hide Desktop Pins) until shown
+  again or the widget restarts; they keep their place. Not the same as unpinning.
+- **Paused hotkeys**: every global key the widget grabs, entity hotkeys and the show-widget
+  hotkey, let go from the tray (Pause Hotkeys) until resumed or the widget restarts. Not the same
+  as turning hotkeys off in Settings, which is saved.
+- **Tray quick actions**: Hide Desktop Pins, Pause Hotkeys and Restart Widget in the tray menu.
 - **Alert rule**: a condition on an entity that raises an alert (`entityAlerts.alerts[id]`).
 - **Pop-up card** (pop-up alert card): a small window an alert rule can open instead of a system
   notification, with a camera and up to two buttons (`popup` on the rule; `src/alert-popup*.cjs`,
