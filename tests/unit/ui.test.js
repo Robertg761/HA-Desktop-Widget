@@ -9769,8 +9769,106 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
       ui.toggleReorganizeMode();
 
       expect(ui.isRightNowPageShowing()).toBe(false);
-      expect(rightNowTab()).toBeNull();
+      // Still on the strip, to be moved, but not a page to open while reorganizing.
+      expect(rightNowTab().getAttribute('role')).toBeNull();
+      expect(rightNowTab().getAttribute('aria-disabled')).toBe('true');
+      expect(rightNowTab().title).toBe('Right now\nDrag to move');
+      rightNowTab().click();
+      await flush();
+      expect(ui.isRightNowPageShowing()).toBe(false);
       expect(tileIds()).toEqual(['light.porch']);
+      ui.toggleReorganizeMode();
+    });
+
+    describe('at its own place among the pages', () => {
+      const stripIds = () =>
+        [...tabBar.querySelectorAll('.quick-access-tab-link')].map((tab) => tab.dataset.tab);
+      const altArrow = (target, key) =>
+        target.dispatchEvent(
+          new KeyboardEvent('keydown', { key, altKey: true, bubbles: true, cancelable: true })
+        );
+
+      beforeEach(() => {
+        mockElectronAPI.updateConfig.mockImplementation(async (patch) => ({
+          ...state.CONFIG,
+          ...patch,
+        }));
+        state.setConfig({
+          ...state.CONFIG,
+          customTabs: [
+            { id: 'a', name: 'A', entityIds: ['light.porch'] },
+            { id: 'b', name: 'B', entityIds: [] },
+          ],
+          activeTabId: 'a',
+          rightNowPageAfter: '',
+        });
+      });
+
+      it('is drawn where it was put, first included', () => {
+        ui.renderActiveTab();
+        expect(stripIds()).toEqual(['right-now', 'a', 'b']);
+        state.setConfig({ ...state.CONFIG, rightNowPageAfter: 'a' });
+        ui.renderActiveTab();
+        expect(stripIds()).toEqual(['a', 'right-now', 'b']);
+        // A page that is gone puts it back at the end.
+        state.setConfig({ ...state.CONFIG, rightNowPageAfter: 'gone' });
+        ui.renderActiveTab();
+        expect(stripIds()).toEqual(['a', 'b', 'right-now']);
+      });
+
+      it('moves with Alt and the arrow keys while reorganizing, and saves its place', async () => {
+        ui.toggleReorganizeMode();
+        try {
+          rightNowTab().focus();
+          altArrow(rightNowTab(), 'ArrowRight');
+          await flush();
+          expect(stripIds()).toEqual(['a', 'right-now', 'b']);
+          expect(state.CONFIG.rightNowPageAfter).toBe('a');
+          expect(document.activeElement).toBe(rightNowTab());
+          altArrow(rightNowTab(), 'ArrowRight');
+          await flush();
+          expect(stripIds()).toEqual(['a', 'b', 'right-now']);
+          // At the end its place is saved as none, so it is sent as null to clear the old one.
+          expect(mockElectronAPI.updateConfig).toHaveBeenLastCalledWith(
+            expect.objectContaining({ rightNowPageAfter: null })
+          );
+        } finally {
+          ui.toggleReorganizeMode();
+        }
+      });
+
+      it('lets a page be moved past it, keeping its own place on the strip', async () => {
+        ui.toggleReorganizeMode();
+        try {
+          altArrow(tabBar.querySelector('.quick-access-tab-link[data-tab="a"]'), 'ArrowLeft');
+          await flush();
+          expect(stripIds()).toEqual(['a', 'right-now', 'b']);
+          expect(state.CONFIG.customTabs.map((tab) => tab.id)).toEqual(['a', 'b']);
+        } finally {
+          ui.toggleReorganizeMode();
+        }
+      });
+
+      it('saves the place a drag leaves it', async () => {
+        const Sortable = require('sortablejs');
+        Sortable.create.mockClear();
+        ui.toggleReorganizeMode();
+        try {
+          const [, options] = Sortable.create.mock.calls.find(([element]) =>
+            element.classList.contains('quick-access-tab-scroll')
+          );
+          options.onEnd({
+            item: rightNowTab().closest('.quick-access-tab'),
+            oldDraggableIndex: 0,
+            newDraggableIndex: 2,
+          });
+          await flush();
+          expect(stripIds()).toEqual(['a', 'b', 'right-now']);
+          expect(state.CONFIG.rightNowPageAfter).toBeNull();
+        } finally {
+          ui.toggleReorganizeMode();
+        }
+      });
     });
   });
 
@@ -9860,6 +9958,128 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
       // Inactive pages carry no per-page controls.
       const inactive = tabBar.querySelector('.quick-access-tab:not(.active)');
       expect(inactive.querySelector('.qa-tab-rename')).toBeNull();
+    });
+
+    describe('moving pages in reorganize mode', () => {
+      const threePages = [
+        { id: 'a', name: 'A', entityIds: [] },
+        { id: 'b', name: 'B', entityIds: [] },
+        { id: 'c', name: 'C', entityIds: [] },
+      ];
+      const order = () => state.CONFIG.customTabs.map((tab) => tab.id);
+      const pageSortable = () => {
+        const Sortable = require('sortablejs');
+        const call = [...Sortable.create.mock.calls]
+          .reverse()
+          .find(([element]) => element.classList.contains('quick-access-tab-scroll'));
+        return call && { element: call[0], options: call[1] };
+      };
+      const altArrow = (target, key) =>
+        target.dispatchEvent(
+          new KeyboardEvent('keydown', { key, altKey: true, bubbles: true, cancelable: true })
+        );
+
+      beforeEach(() => {
+        window.electronAPI.updateConfig.mockImplementation(async (patch) => ({
+          ...state.CONFIG,
+          ...patch,
+        }));
+        require('sortablejs').create.mockClear();
+      });
+
+      it('makes the page tabs draggable only while reorganizing', () => {
+        setPages(threePages, 'b');
+        ui.renderActiveTab();
+        expect(pageSortable()).toBeUndefined();
+
+        ui.toggleReorganizeMode();
+        const sortable = pageSortable();
+        expect(sortable.options).toEqual(
+          expect.objectContaining({ draggable: '.quick-access-tab', direction: 'horizontal' })
+        );
+        // The edit buttons and the rename field are not drag handles.
+        expect(sortable.options.filter).toContain('.qa-tab-btn');
+        expect(sortable.options.filter).toContain('.qa-tab-rename-input');
+        const instance = require('sortablejs').create.mock.results.find(
+          (result, index) => require('sortablejs').create.mock.calls[index][0] === sortable.element
+        ).value;
+
+        ui.toggleReorganizeMode();
+        expect(instance.destroy).toHaveBeenCalled();
+      });
+
+      it('saves the order a drag leaves and keeps the page on screen', async () => {
+        setPages(threePages, 'b');
+        ui.toggleReorganizeMode();
+        const tabC = tabBar.querySelector('.quick-access-tab[data-tab="c"]');
+        pageSortable().options.onEnd({ item: tabC, oldDraggableIndex: 2, newDraggableIndex: 0 });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        expect(order()).toEqual(['c', 'a', 'b']);
+        expect(state.CONFIG.activeTabId).toBe('b');
+        expect(window.electronAPI.updateConfig).toHaveBeenCalledWith(
+          expect.objectContaining({ customTabs: state.CONFIG.customTabs })
+        );
+        expect(
+          [...tabBar.querySelectorAll('.quick-access-tab-link')].map((tab) => tab.dataset.tab)
+        ).toEqual(['c', 'a', 'b']);
+        expect(document.getElementById('quick-access-announcer').textContent).toBe(
+          'Moved to position 1 of 3'
+        );
+      });
+
+      it('saves nothing when a drag ends where it started', () => {
+        setPages(threePages, 'b');
+        ui.toggleReorganizeMode();
+        window.electronAPI.updateConfig.mockClear();
+        const tabB = tabBar.querySelector('.quick-access-tab[data-tab="b"]');
+        pageSortable().options.onEnd({ item: tabB, oldDraggableIndex: 1, newDraggableIndex: 1 });
+        expect(window.electronAPI.updateConfig).not.toHaveBeenCalled();
+      });
+
+      it('moves the focused page one place with Alt and the arrow keys, keeping focus', async () => {
+        setPages(threePages, 'b');
+        ui.toggleReorganizeMode();
+        const link = tabBar.querySelector('.quick-access-tab-link[data-tab="a"]');
+        link.focus();
+        altArrow(link, 'ArrowRight');
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(order()).toEqual(['b', 'a', 'c']);
+        expect(document.activeElement.dataset.tab).toBe('a');
+
+        // From the page's own edit buttons too, and not past the first place.
+        setPages(threePages, 'b');
+        ui.renderActiveTab();
+        const rename = tabBar.querySelector('.quick-access-tab[data-tab="b"] .qa-tab-rename');
+        altArrow(rename, 'ArrowLeft');
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(order()).toEqual(['b', 'a', 'c']);
+        window.electronAPI.updateConfig.mockClear();
+        altArrow(tabBar.querySelector('.quick-access-tab-link[data-tab="b"]'), 'ArrowLeft');
+        expect(window.electronAPI.updateConfig).not.toHaveBeenCalled();
+      });
+
+      it('follows the text direction: Alt+Left moves a page later right to left', async () => {
+        setPages(threePages, 'b');
+        document.documentElement.dir = 'rtl';
+        try {
+          ui.toggleReorganizeMode();
+          altArrow(tabBar.querySelector('.quick-access-tab-link[data-tab="a"]'), 'ArrowLeft');
+          await new Promise((resolve) => setTimeout(resolve, 0));
+          expect(order()).toEqual(['b', 'a', 'c']);
+        } finally {
+          document.documentElement.dir = '';
+        }
+      });
+
+      it('leaves Alt and the arrow keys alone outside reorganize mode', () => {
+        setPages(threePages, 'b');
+        ui.renderActiveTab();
+        window.electronAPI.updateConfig.mockClear();
+        altArrow(tabBar.querySelector('.quick-access-tab-link[data-tab="a"]'), 'ArrowRight');
+        expect(order()).toEqual(['a', 'b', 'c']);
+        expect(window.electronAPI.updateConfig).not.toHaveBeenCalled();
+      });
     });
 
     it('duplicates the active page, saves it, and focuses the new page', async () => {
@@ -11091,7 +11311,7 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
         expect(label.textContent).toBe(longName);
 
         ui.toggleReorganizeMode();
-        expect(links()[1].title).toBe(`${longName}\nDouble-click to rename`);
+        expect(links()[1].title).toBe(`${longName}\nDouble-click to rename\nDrag to move`);
       });
 
       describe('with a strip that overflows', () => {

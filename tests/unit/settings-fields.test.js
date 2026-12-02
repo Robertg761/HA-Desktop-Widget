@@ -45,6 +45,7 @@ const SAMPLES = {
   quickAccessTileOptions: { 'light.old': { chartType: 'gauge', gaugeMin: null, gaugeMax: 30 } },
   primaryCards: ['weather', 'light.old'],
   customTabs: [{ id: 'home', name: 'Home', entityIds: ['light.old', 'graph:temps'] }],
+  rightNowPageAfter: 'home',
   comparisonGraphs: [{ id: 'graph:temps', name: 'Temps', span: 2, entityIds: ['sensor.t_old'] }],
   alwaysOnTop: false,
   hideOnBlur: true,

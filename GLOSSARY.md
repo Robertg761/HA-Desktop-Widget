@@ -8,6 +8,15 @@ the deep-module vocabulary: a **deep** module hides a lot of behaviour behind a 
 
 - **Page**: one dashboard tab of tiles. Stored as a `customTabs` entry; older code also says "tab"
   or "view". Say "page" in new code and in anything a user reads.
+- **Page strip**: the row of page tabs above the tiles, in the person's order, with the **Right
+  now page** at its own place among them.
+- **Right now page**: a page nobody builds, showing what is on, open or needs attention. It sits on
+  the page strip like a page but is not one of the person's pages: it cannot be renamed,
+  duplicated or deleted, and holds no tiles of its own. _Avoid_: Right now tab (for the page).
+- **Reorganize mode**: the state in which tiles and pages are arranged (dragged, moved with Alt and
+  the arrow keys), added, renamed, duplicated and deleted. _Avoid_: edit mode.
+- **Move** (a tile to another page): the tile leaves the page it was on and joins the end of the
+  other page; the same entity on any third page stays. Unlike **duplicate page**, it never copies.
 - **Tile**: an entity shown on a page (a Quick Access tile). Its size is its **tile span**; its
   per-tile settings are **tile options**.
 - **Primary card**: the weather, time or media card above the pages.

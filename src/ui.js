@@ -109,10 +109,15 @@ import {
   addQuickAccessView,
   deleteQuickAccessView,
   getActiveQuickAccessTab,
+  getQuickAccessStripOrder,
+  getRightNowPageIndex,
+  moveQuickAccessStripItem,
+  moveQuickAccessView,
   normalizeQuickAccessConfig,
   removeEntityFromQuickAccessView,
   renameQuickAccessView,
   reorderQuickAccessView,
+  RIGHT_NOW_STRIP_ID,
   setActiveQuickAccessView,
 } from './quick-access-tabs.js';
 import {
@@ -491,6 +496,7 @@ function shouldBlockInteraction(el) {
 }
 
 let sortableInstance = null; // SortableJS instance for reorganize mode
+let pageSortableInstance = null; // The same for the page tabs, while reorganizing
 let quickAccessViewIdCounter = 0;
 let quickAccessRovingIndex = 0;
 let dialogModalIdCounter = 0;
@@ -597,6 +603,9 @@ function renderQuickAccessConfigState() {
 function buildQuickAccessConfigPatch(config) {
   return {
     customTabs: cloneConfigSnapshot(config?.customTabs || []),
+    // Null, not left out, so moving Right now back to the end reaches main too.
+    rightNowPageAfter:
+      typeof config?.rightNowPageAfter === 'string' ? config.rightNowPageAfter : null,
     activeTabId: config?.activeTabId,
     favoriteEntities: [...(config?.favoriteEntities || [])],
     comparisonGraphs: cloneConfigSnapshot(config?.comparisonGraphs || []),
@@ -1013,6 +1022,7 @@ function bindQuickAccessTabScroller(scroller) {
   // when the pages are buttons in a group). The switch rebuilds the bar, which puts focus back on
   // the button for the same page.
   bindTabListKeyboard(scroller, '.quick-access-tab-link');
+  scroller.addEventListener('keydown', handleQuickAccessPageMoveKeydown);
   scroller.addEventListener('scroll', () => updateQuickAccessTabOverflow(scroller), {
     passive: true,
   });
@@ -1044,6 +1054,85 @@ function bindQuickAccessTabScroller(scroller) {
       updateQuickAccessTabOverflow(scroller);
     }).observe(scroller);
   }
+}
+
+// Reorganize mode without a mouse: Alt and Left or Right move the page whose tab (or one of its
+// buttons) has focus one place along, as they move a tile. The rebuild gives focus back.
+function handleQuickAccessPageMoveKeydown(event) {
+  if (!isReorganizeMode) return;
+  if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+  const tabId = event.target?.closest?.('.quick-access-tab')?.dataset.tab;
+  const order = getQuickAccessPageStripIds(ensureQuickAccessConfig());
+  const index = order.indexOf(tabId);
+  if (index < 0) return;
+
+  event.preventDefault();
+  const forward =
+    (event.key === 'ArrowRight') !== (getTextDirection(event.currentTarget) === 'rtl');
+  moveQuickAccessPage(tabId, index + (forward ? 1 : -1));
+}
+
+// The ids along the page strip as drawn: the pages, with the Right now page at its place when it
+// is on.
+function getQuickAccessPageStripIds(config) {
+  return isRightNowPageEnabled(config)
+    ? getQuickAccessStripOrder(config).map((id) =>
+        id === RIGHT_NOW_STRIP_ID ? RIGHT_NOW_PAGE_ID : id
+      )
+    : (config.customTabs || []).map((tab) => tab.id);
+}
+
+// Puts a page, or the Right now page, at another place along the page strip and says where it
+// went. The page on screen stays the one on screen.
+function moveQuickAccessPage(tabId, toIndex) {
+  const config = ensureQuickAccessConfig();
+  const nextConfig = isRightNowPageEnabled(config)
+    ? moveQuickAccessStripItem(
+        config,
+        tabId === RIGHT_NOW_PAGE_ID ? RIGHT_NOW_STRIP_ID : tabId,
+        toIndex
+      )
+    : moveQuickAccessView(config, tabId, toIndex);
+  const before = getQuickAccessPageStripIds(config);
+  const after = getQuickAccessPageStripIds(nextConfig);
+  if (before.join('\n') === after.join('\n')) return null;
+  const pending = setQuickAccessConfig(nextConfig);
+  announceQuickAccessChange(
+    t('Moved to position {{position}} of {{total}}', {
+      position: formatNumber(after.indexOf(tabId) + 1),
+      total: formatNumber(after.length),
+    })
+  );
+  return pending;
+}
+
+// While reorganizing, the page tabs can be dragged along the strip. Sortable moves the tab on
+// screen; the drop saves the order, and the rebuild that follows draws the pages as saved.
+function syncQuickAccessPageSorting(scroller, reorganizing) {
+  if (!reorganizing) {
+    pageSortableInstance?.destroy();
+    pageSortableInstance = null;
+    return;
+  }
+  if (pageSortableInstance && pageSortableInstance.el === scroller) return;
+  pageSortableInstance?.destroy();
+  pageSortableInstance = Sortable.create(scroller, {
+    animation: 150,
+    direction: 'horizontal',
+    draggable: '.quick-access-tab',
+    ghostClass: 'sortable-ghost',
+    chosenClass: 'sortable-chosen',
+    dragClass: 'sortable-drag',
+    // The edit buttons and the rename field do their own work.
+    filter: '.qa-tab-btn, .qa-tab-rename-input',
+    preventOnFilter: false,
+    onEnd: (event) => {
+      const tabId = event.item?.dataset.tab;
+      if (!tabId || event.oldDraggableIndex === event.newDraggableIndex) return;
+      moveQuickAccessPage(tabId, event.newDraggableIndex);
+    },
+  });
 }
 
 // The buttons the bar rebuilds. Which one has focus is remembered so the rebuild can give it back
@@ -1121,11 +1210,12 @@ function renderQuickAccessTabs(config = ensureQuickAccessConfig()) {
     if (!child.classList.contains('sliding-indicator')) child.remove();
   });
   tabBar.classList.toggle('reorganize', reorganizing);
+  syncQuickAccessPageSorting(scroller, reorganizing);
 
   // In normal mode, only surface tabs once there is more than one page, or the Right now page
-  // beside the one. In reorganize mode, always show the bar so pages can be created/renamed; the
-  // Right now page is not among them, as it has nothing to arrange.
-  const withRightNow = !reorganizing && isRightNowPageEnabled(config);
+  // beside the one. In reorganize mode, always show the bar so pages can be created, renamed and
+  // moved; the Right now page is among them there too, to be moved like a page.
+  const withRightNow = isRightNowPageEnabled(config);
   const rightNowShowing = isRightNowPageShowing(config);
   const shouldShow = reorganizing || tabs.length > 1 || withRightNow;
   tabBar.classList.toggle('hidden', !shouldShow);
@@ -1160,7 +1250,11 @@ function renderQuickAccessTabs(config = ensureQuickAccessConfig()) {
       ? config.activeTabId
       : tabs[0]?.id;
 
+  const rightNowIndex = withRightNow ? getRightNowPageIndex(config) : -1;
   tabs.forEach((tab, index) => {
+    if (index === rightNowIndex) {
+      scroller.appendChild(createRightNowTab({ active: rightNowShowing, stopId, panel, asTabs }));
+    }
     const isActive = tab.id === config.activeTabId && !rightNowShowing;
 
     const tabEl = document.createElement('div');
@@ -1191,7 +1285,9 @@ function renderQuickAccessTabs(config = ensureQuickAccessConfig()) {
       button.setAttribute('aria-current', 'page');
     }
     // A long name is cut short with an ellipsis; the tooltip has all of it.
-    button.title = reorganizing ? `${tab.name}\n${t('Double-click to rename')}` : tab.name;
+    button.title = reorganizing
+      ? `${tab.name}\n${t('Double-click to rename')}\n${t('Drag to move')}`
+      : tab.name;
     button.addEventListener('click', () => switchQuickAccessPage(tab.id));
 
     if (reorganizing) {
@@ -1250,8 +1346,8 @@ function renderQuickAccessTabs(config = ensureQuickAccessConfig()) {
     scroller.appendChild(tabEl);
   });
 
-  if (withRightNow) {
-    scroller.appendChild(createRightNowTab({ active: rightNowShowing, stopId, panel }));
+  if (rightNowIndex === tabs.length) {
+    scroller.appendChild(createRightNowTab({ active: rightNowShowing, stopId, panel, asTabs }));
   }
 
   // A rebuild must not move a strip the person has scrolled; only the active page's visibility
@@ -1268,9 +1364,10 @@ function renderQuickAccessTabs(config = ensureQuickAccessConfig()) {
   updateQuickAccessTabOverflow(scroller);
 }
 
-// The Right now page's tab, after the person's own pages. It is marked with an icon, as it is not
-// a page they made and cannot be renamed, duplicated or deleted.
-function createRightNowTab({ active, stopId, panel }) {
+// The Right now page's tab, at its place among the person's own pages. It is marked with an icon,
+// as it is not a page they made and cannot be renamed, duplicated or deleted. While reorganizing
+// it can only be moved: its tiles are not the person's to arrange, so it does not open.
+function createRightNowTab({ active, stopId, panel, asTabs = true }) {
   const tabEl = document.createElement('div');
   tabEl.className = 'quick-access-tab right-now-tab';
   tabEl.classList.toggle('active', active);
@@ -1282,7 +1379,7 @@ function createRightNowTab({ active, stopId, panel }) {
   button.classList.toggle('active', active);
   button.id = 'quick-access-tab-right-now';
   button.dataset.tab = RIGHT_NOW_PAGE_ID;
-  button.tabIndex = stopId === RIGHT_NOW_PAGE_ID ? 0 : -1;
+  button.tabIndex = !asTabs || stopId === RIGHT_NOW_PAGE_ID ? 0 : -1;
   const icon = document.createElement('span');
   icon.className = 'right-now-tab-icon';
   icon.setAttribute('aria-hidden', 'true');
@@ -1291,6 +1388,12 @@ function createRightNowTab({ active, stopId, panel }) {
   label.className = 'quick-access-tab-label';
   label.textContent = t('Right now');
   button.append(icon, label);
+  if (!asTabs) {
+    button.title = `${t('Right now')}\n${t('Drag to move')}`;
+    button.setAttribute('aria-disabled', 'true');
+    tabEl.appendChild(button);
+    return tabEl;
+  }
   button.title = t('What is on, open or needs attention right now');
   button.setAttribute('role', 'tab');
   button.setAttribute('aria-selected', active ? 'true' : 'false');
@@ -10148,11 +10251,9 @@ let lastRenderedQuickAccessPage = null;
 let quickAccessEntrancePlayed = false;
 
 function playQuickAccessPageMotion(container, config) {
-  const tabs = config.customTabs || [];
-  // The Right now page sits after the person's pages.
+  // Pages slide in from the side they sit on along the strip, the Right now page at its place.
   const pageId = isRightNowPageShowing(config) ? RIGHT_NOW_PAGE_ID : config.activeTabId;
-  const index =
-    pageId === RIGHT_NOW_PAGE_ID ? tabs.length : tabs.findIndex((tab) => tab.id === pageId);
+  const index = getQuickAccessPageStripIds(config).indexOf(pageId);
   const previous = lastRenderedQuickAccessPage;
   lastRenderedQuickAccessPage = { id: pageId, index };
   if (isReorganizeMode || !container.children.length) return;

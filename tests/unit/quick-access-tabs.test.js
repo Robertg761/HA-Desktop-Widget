@@ -9,6 +9,11 @@ const {
   renameQuickAccessView,
   reorderQuickAccessView,
   moveQuickAccessView,
+  moveQuickAccessStripItem,
+  getQuickAccessStripOrder,
+  getRightNowPageIndex,
+  deleteQuickAccessView: deletePage,
+  addQuickAccessView: addPage,
 } = require('../../src/quick-access-tabs.js');
 
 describe('quick-access-tabs helpers', () => {
@@ -226,6 +231,76 @@ describe('quick-access-tabs helpers', () => {
       expect(order(moveQuickAccessView(pages(), 'missing', 0))).toEqual(['a', 'b', 'c']);
       expect(order(moveQuickAccessView(pages(), 'b', 1))).toEqual(['a', 'b', 'c']);
       expect(order(moveQuickAccessView(pages(), 'b', Number.NaN))).toEqual(['a', 'b', 'c']);
+    });
+  });
+
+  describe("Right now's place along the page strip", () => {
+    const withPlace = (rightNowPageAfter) =>
+      normalizeQuickAccessConfig({
+        activeTabId: 'b',
+        ...(rightNowPageAfter === undefined ? {} : { rightNowPageAfter }),
+        customTabs: [
+          { id: 'a', name: 'A', entityIds: [] },
+          { id: 'b', name: 'B', entityIds: [] },
+          { id: 'c', name: 'C', entityIds: [] },
+        ],
+      });
+    const strip = (config) => getQuickAccessStripOrder(config).join(' ');
+
+    test('sits after every page unless placed, and after a page that is gone', () => {
+      expect(strip(withPlace())).toBe('a b c right-now');
+      expect(strip(withPlace(null))).toBe('a b c right-now');
+      expect(strip(withPlace('missing'))).toBe('a b c right-now');
+      expect(strip(withPlace(''))).toBe('right-now a b c');
+      expect(strip(withPlace('a'))).toBe('a right-now b c');
+      expect(getRightNowPageIndex(withPlace('b'))).toBe(2);
+    });
+
+    test('moves Right now to any place, first and last included', () => {
+      const first = moveQuickAccessStripItem(withPlace(), 'right-now', 0);
+      expect(strip(first)).toBe('right-now a b c');
+      expect(first.rightNowPageAfter).toBe('');
+      const middle = moveQuickAccessStripItem(first, 'right-now', 2);
+      expect(strip(middle)).toBe('a b right-now c');
+      expect(middle.rightNowPageAfter).toBe('b');
+      const last = moveQuickAccessStripItem(middle, 'right-now', 3);
+      expect(strip(last)).toBe('a b c right-now');
+      expect(last.rightNowPageAfter).toBeNull();
+      expect(last.customTabs.map((tab) => tab.id)).toEqual(['a', 'b', 'c']);
+    });
+
+    test('moving a page past Right now leaves Right now where it is on the strip', () => {
+      const moved = moveQuickAccessStripItem(withPlace('a'), 'a', 2);
+      expect(strip(moved)).toBe('right-now b a c');
+      expect(moved.rightNowPageAfter).toBe('');
+      expect(moved.activeTabId).toBe('b');
+      const back = moveQuickAccessStripItem(withPlace('a'), 'c', 0);
+      expect(strip(back)).toBe('c a right-now b');
+    });
+
+    test('changes nothing for an unknown item or the same place', () => {
+      expect(strip(moveQuickAccessStripItem(withPlace('a'), 'nope', 0))).toBe('a right-now b c');
+      expect(strip(moveQuickAccessStripItem(withPlace('a'), 'right-now', 1))).toBe(
+        'a right-now b c'
+      );
+    });
+
+    test('a page moved on its own takes Right now with it only when Right now follows it', () => {
+      expect(strip(moveQuickAccessView(withPlace('c'), 'a', 2))).toBe('b c right-now a');
+    });
+
+    test('deleting the page Right now follows keeps Right now in its place', () => {
+      expect(strip(deletePage(withPlace('b'), 'b'))).toBe('a right-now c');
+      expect(strip(deletePage(withPlace('a'), 'a'))).toBe('right-now b c');
+      expect(strip(deletePage(withPlace('c'), 'c'))).toBe('a b right-now');
+      expect(strip(deletePage(withPlace(''), 'a'))).toBe('right-now b c');
+    });
+
+    test('a new page goes after the last page, before Right now at the end', () => {
+      expect(strip(addPage(withPlace(), 'D', { idFactory: () => 'd' }))).toBe('a b c d right-now');
+      expect(strip(addPage(withPlace('a'), 'D', { idFactory: () => 'd' }))).toBe(
+        'a right-now b c d'
+      );
     });
   });
 });

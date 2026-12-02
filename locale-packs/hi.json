@@ -2,7 +2,7 @@
   "locale": "hi",
   "displayName": "हिन्दी",
   "englishName": "Hindi",
-  "version": "1.2.89",
+  "version": "1.2.90",
   "minAppVersion": "3.4.1",
   "notes": "Hindi language pack for HA Desktop Widget.",
   "messages": {
@@ -2292,6 +2292,7 @@
     "Enlarges the reading on every desktop pin, and the name unless it has a size of its own. A tile's own settings can change it for its pin.": "हर डेस्कटॉप पिन पर रीडिंग को बड़ा करता है, और नाम को भी, जब तक उसका अपना आकार न हो। किसी टाइल की अपनी सेटिंग्स उसके पिन के लिए इसे बदल सकती हैं।",
     "Pin name size": "पिन के नाम का आकार",
     "The name at the top of this tile's desktop pin.": "इस टाइल के डेस्कटॉप पिन में सबसे ऊपर दिखने वाला नाम।",
-    "Enlarges the reading on this tile's desktop pin, and the name unless it has a size of its own.": "इस टाइल के डेस्कटॉप पिन पर रीडिंग को बड़ा करता है, और नाम को भी, जब तक उसका अपना आकार न हो।"
+    "Enlarges the reading on this tile's desktop pin, and the name unless it has a size of its own.": "इस टाइल के डेस्कटॉप पिन पर रीडिंग को बड़ा करता है, और नाम को भी, जब तक उसका अपना आकार न हो।",
+    "Drag to move": "ले जाने के लिए खींचें"
   }
 }
