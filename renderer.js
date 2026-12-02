@@ -149,7 +149,7 @@ async function persistEntityRegistryRename(eventData = {}) {
       });
       return;
     }
-    if (configuredRuntimeStarted) alerts.initializeEntityAlerts();
+    if (configuredRuntimeStarted) initializeAlertRules();
     renderCurrentMode();
     dialogs.showToast(
       t('Updated saved references from {{oldEntityId}} to {{newEntityId}}', {
@@ -741,6 +741,12 @@ function drawStateChanges(changes) {
   ) {
     nudgeUiTickScheduler();
   }
+}
+
+// Starts the alert rules, or brings them up to date. The favorites a reconnect kept hold the
+// widget's own state, not Home Assistant's, so the rules do not judge them.
+function initializeAlertRules() {
+  alerts.initializeEntityAlerts({ held: haSession.keptFavoriteIds() });
 }
 
 // A state the widget put there itself is not news from Home Assistant, so no alert rule hears it.
@@ -1969,7 +1975,7 @@ function startConfiguredRuntime() {
   if (shouldInitializeRuntime) {
     ensureDesktopCompanionClient()?.start();
     hotkeys.setupHotkeyEventListeners();
-    alerts.initializeEntityAlerts();
+    initializeAlertRules();
     notifications.initializePersistentNotifications();
     if (updateThanksPending) {
       updateThanksPending = false;
@@ -2763,7 +2769,7 @@ haSession.on('snapshot', ({ entityIds }) => {
   uiUtils.showLoading(false);
 
   if (!IS_SPECIAL_PIN_MODE) {
-    alerts.initializeEntityAlerts();
+    initializeAlertRules();
   }
 });
 
@@ -2990,7 +2996,7 @@ window.electronAPI.onConfigUpdated(async (nextConfig) => {
     // event resuming after a newer optimistic mutation.
     if (change.other) await refreshLocaleBootstrap();
     if (!IS_SPECIAL_PIN_MODE && configuredRuntimeStarted && change.other) {
-      alerts.initializeEntityAlerts();
+      initializeAlertRules();
     }
     if (change.other || change.quickAccess) renderCurrentMode();
     noteTokenRecoveryReason();

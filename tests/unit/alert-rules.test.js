@@ -83,6 +83,8 @@ describe('alert evaluator and the states no reading comes with', () => {
   let config;
   let evaluator;
   const states = (id, state) => ({ [id]: { entity_id: id, state } });
+  // The states the alerts told about, in order.
+  const newStates = () => notify.mock.calls.map(([, , to]) => to);
 
   const build = (rule) => {
     notify = jest.fn();
@@ -165,8 +167,6 @@ describe('alert evaluator and the states no reading comes with', () => {
   });
 
   describe('a match that holds through an outage', () => {
-    const newStates = () => notify.mock.calls.map(([, , to]) => to);
-
     it('does not tell again about a Specific State that was still true when the entity came back', () => {
       build({ onSpecificState: true, targetState: 'on' });
       evaluator.reset(states('sensor.door', 'off'));
@@ -381,7 +381,6 @@ describe('alert evaluator and the states no reading comes with', () => {
   });
 
   describe('a condition that came about while disconnected', () => {
-    const newStates = () => notify.mock.calls.map(([, , to]) => to);
     // The computer slept, the Wi-Fi dropped or Home Assistant restarted: the reconnect snapshot is
     // all that says the door opened, and a door sends nothing more until it closes.
     const reconnect = (state) => {
@@ -453,8 +452,30 @@ describe('alert evaluator and the states no reading comes with', () => {
     });
   });
 
+  describe('a favorite the widget marked unavailable itself', () => {
+    // A reconnect left it out, and a minute later the widget showed it as unavailable. Home
+    // Assistant never said so, so a config save afterwards is not news of it either.
+    it('is not told about on the next config save', () => {
+      build({ onSpecificState: true, targetState: 'unavailable' });
+      evaluator.reset(states('sensor.door', 'on'));
+      evaluator.suspend();
+      evaluator.reconcile(states('sensor.door', 'on'), { held: ['sensor.door'] });
+      evaluator.reconcile(states('sensor.door', 'unavailable'), { held: ['sensor.door'] });
+      jest.advanceTimersByTime(60 * 1000);
+      expect(notify).not.toHaveBeenCalled();
+    });
+
+    it('is judged again once Home Assistant reports it', () => {
+      build({ onSpecificState: true, targetState: 'unavailable' });
+      evaluator.reset(states('sensor.door', 'on'));
+      evaluator.reconcile(states('sensor.door', 'unavailable'), { held: ['sensor.door'] });
+      evaluator.check('sensor.door', 'unavailable');
+      jest.advanceTimersByTime(60 * 1000);
+      expect(newStates()).toEqual(['unavailable']);
+    });
+  });
+
   describe('a Specific State or threshold rule saved again', () => {
-    const newStates = () => notify.mock.calls.map(([, , to]) => to);
     // The same rule with something else changed, as saving it from the Alerts dialog does.
     const edit = (changes, value) => {
       config.alerts['sensor.door'] = { ...config.alerts['sensor.door'], ...changes };

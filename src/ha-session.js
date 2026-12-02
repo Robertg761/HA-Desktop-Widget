@@ -486,5 +486,15 @@ export function createHaSession({ transport, debug = () => {} }) {
     forgetKeptFavorite(entityId) {
       keptFavorites.delete(entityId);
     },
+
+    /**
+     * The favorites a reconnect left out that are still kept: their state in the store is the
+     * widget's (their last state, or unavailable after a minute), not one Home Assistant reported.
+     *
+     * @returns {string[]}
+     */
+    keptFavoriteIds() {
+      return Array.from(keptFavorites.keys());
+    },
   };
 }
