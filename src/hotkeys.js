@@ -469,6 +469,19 @@ async function toggleHotkeys(enabled) {
   return false;
 }
 
+// Tells main that a recorder is (or is no longer) listening, so it releases the global shortcuts
+// that would otherwise take an assigned chord before the recorder sees it, and run its action.
+function setHotkeyCaptureActive(active) {
+  try {
+    const pending = window.electronAPI?.setHotkeyCapture?.(active === true);
+    if (pending && typeof pending.catch === 'function') {
+      pending.catch((error) => console.warn('Could not update hotkey recording state:', error));
+    }
+  } catch (error) {
+    console.warn('Could not update hotkey recording state:', error);
+  }
+}
+
 function captureHotkey() {
   return new Promise((resolve) => {
     try {
@@ -527,16 +540,23 @@ function captureHotkey() {
       };
 
       let cleanedUp = false;
+      // Main gives the shortcuts back when the window loses focus; coming back to the open
+      // recorder takes them again.
+      const onWindowFocus = () => setHotkeyCaptureActive(true);
       // Both exit paths (a captured combination and Escape) funnel through here, so the overlay
       // animates out through the shared close and is only detached once.
       const cleanup = () => {
         if (cleanedUp) return;
         cleanedUp = true;
         document.removeEventListener('keydown', onKeyDown, true);
+        window.removeEventListener('focus', onWindowFocus);
+        setHotkeyCaptureActive(false);
         void closeDialog(modal, { remove: true });
       };
 
       document.addEventListener('keydown', onKeyDown, true);
+      window.addEventListener('focus', onWindowFocus);
+      setHotkeyCaptureActive(true);
     } catch (error) {
       console.error('Error capturing hotkey:', error);
       resolve(null);
@@ -661,6 +681,7 @@ export {
   flashHotkeyRow,
   formatHotkey,
   recordKeyEvent,
+  setHotkeyCaptureActive,
   setupHotkeyEventListeners,
   cleanupHotkeyEventListeners,
 };

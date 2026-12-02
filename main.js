@@ -933,6 +933,10 @@ let uIOhookRunning = false; // Track whether uIOhook is currently running
 let _popupHotkeyWindowVisible = false; // Toggle mode: track whether window is currently shown via hotkey
 let popupHotkeyLastShownTime = null;
 const registeredEntityHotkeyAccelerators = new Set();
+// True while a hotkey recorder in the renderer is listening (see setHotkeyCapture). Global
+// shortcuts grab their chord before Chromium sees it, so while it is set the entity and popup
+// shortcuts are released, and any that still fire are ignored.
+let hotkeyCaptureActive = false;
 // On native Wayland none of the client-side raise calls (moveTop, setAlwaysOnTop,
 // focus) can lift an already-mapped window, so the presenter asks KWin to activate it
 // by its stable title instead — in place, keeping its position, where a hide()/show()
@@ -5045,9 +5049,10 @@ function createWindow() {
 
   // A reload or renderer failure must not leave old readings looking live.
   mainWindow.webContents.on('did-start-loading', () => invalidateHaConnectionState('connecting'));
-  mainWindow.webContents.on('render-process-gone', () =>
-    invalidateHaConnectionState('disconnected')
-  );
+  mainWindow.webContents.on('render-process-gone', () => {
+    setHotkeyCapture(false);
+    invalidateHaConnectionState('disconnected');
+  });
   mainWindow.on('unresponsive', () => invalidateHaConnectionState('disconnected'));
   mainWindow.on('responsive', () => requestTrayEntityIconRefresh(true));
   // Load the index.html file
@@ -5115,6 +5120,8 @@ function createWindow() {
   // Any hide (tray toggle, close to tray, minimize) ends a popup raise, so a later show
   // from the tray or menu does not inherit the above-full-screen z-order.
   mainWindow.on('hide', () => {
+    // A recorder cannot hear keys while the window is away, so the hotkeys come back.
+    setHotkeyCapture(false);
     // Whatever hid the window, the pins cannot stay in edit mode: nothing is left to end it.
     endDesktopPinEditModeFromMainProcess();
     windowAutoHide.handleHidden();
@@ -5126,6 +5133,8 @@ function createWindow() {
     notifyDesktopCompanionStateChanged();
   });
   mainWindow.on('blur', () => {
+    // The hotkeys work again in other apps; an open recorder asks again when it is focused.
+    setHotkeyCapture(false);
     windowAutoHide.handleBlur();
     // On Hyprland a raised layer widget follows the pointer rather than focus; see
     // layerPointerRelease. Elsewhere, or where its position is unknown, it lowers now.
@@ -8584,6 +8593,35 @@ ipcRoutes.handle('unregister-popup-hotkey', async () => {
   };
 });
 
+// Starts or ends a hotkey recording. Electron's globalShortcut (and the Linux popup hotkey, which
+// uses it) grabs a chord at the OS level, so while a recorder listens those shortcuts are
+// unregistered: pressing a chord that is already assigned then reaches the recorder, which says
+// so, instead of running that entity's action. Ending the recording registers them again from
+// config. The desktop portal and the keyboard hook do not release keys this way, so their
+// activations are only ignored while the flag is set.
+function setHotkeyCapture(active) {
+  const next = Boolean(active);
+  if (next === hotkeyCaptureActive) return { success: true, active: next };
+  hotkeyCaptureActive = next;
+  if (portalShortcutsActive) return { success: true, active: next };
+  try {
+    if (next) {
+      unregisterGlobalHotkeys();
+      if (usesLinuxPopupHotkeyBackend) linuxPopupHotkeyController.unregister();
+    } else {
+      registerGlobalHotkeys();
+      if (usesLinuxPopupHotkeyBackend && String(config?.popupHotkey || '').trim()) {
+        linuxPopupHotkeyController.register(config.popupHotkey);
+      }
+    }
+  } catch (error) {
+    log.warn(`Could not ${next ? 'release' : 'restore'} global hotkeys for recording:`, error);
+  }
+  return { success: true, active: next };
+}
+
+ipcRoutes.handle('set-hotkey-capture', (_sender, active) => setHotkeyCapture(active === true));
+
 ipcRoutes.handle('get-popup-hotkey', () => {
   return { hotkey: config.popupHotkey || '' };
 });
@@ -8628,6 +8666,8 @@ let lastDesktopShortcutActivation = null;
 function handlePortalShortcutActivated(shortcutId) {
   lastDesktopShortcutActivation = { id: shortcutId, at: new Date().toISOString() };
   log.info(`Portal shortcut activated: ${shortcutId}`);
+  // The portal keeps its binds while a recorder listens; their activations are dropped instead.
+  if (hotkeyCaptureActive) return;
   if (shortcutId === PORTAL_POPUP_SHORTCUT_ID) {
     // A stale portal session can emit briefly after an unregister/rebind
     // failure. Persisted config is authoritative, so a removed shortcut is
@@ -9085,6 +9125,10 @@ function registerGlobalHotkeys() {
   if (!config.globalHotkeys.enabled) {
     return { success: true, backend: 'globalShortcut' };
   }
+  // A recorder is listening: the chords stay free for it, and ending the recording registers them.
+  if (hotkeyCaptureActive) {
+    return { success: true, backend: 'globalShortcut' };
+  }
   if (!hasLegacyGlobalShortcutFallback) {
     return {
       success: false,
@@ -9098,6 +9142,7 @@ function registerGlobalHotkeys() {
   liveEntityHotkeys(config.globalHotkeys.hotkeys).forEach(([entityId, { hotkey, action }]) => {
     try {
       const success = globalShortcut.register(hotkey, () => {
+        if (hotkeyCaptureActive) return;
         // Send hotkey event to renderer process
         if (mainWindow && !mainWindow.isDestroyed()) {
           mainWindow.webContents.send('hotkey-triggered', { entityId, hotkey, action });
@@ -9316,6 +9361,8 @@ function registerPopupHotkey() {
     // Create new event handlers
     popupHotkeyKeydownHandler = (event) => {
       if (!popupHotkeyConfig) return;
+      // The keyboard hook does not take the key away, so the recorder sees it; it just must not act.
+      if (hotkeyCaptureActive) return;
 
       const { keycode, ctrl, alt, shift, meta } = popupHotkeyConfig;
 

@@ -593,6 +593,43 @@ describe('hotkeys module', () => {
       expect(document.querySelector('.hotkey-capture-modal')).toBeNull();
     });
 
+    it('frees the global hotkeys while it listens, and again whenever the window comes back', async () => {
+      const setHotkeyCapture = jest.fn(() => Promise.resolve({ success: true }));
+      const previous = window.electronAPI;
+      window.electronAPI = { ...(previous || {}), setHotkeyCapture };
+      try {
+        const capture = hotkeys.captureHotkey();
+        expect(setHotkeyCapture.mock.calls).toEqual([[true]]);
+        window.dispatchEvent(new Event('focus'));
+        expect(setHotkeyCapture.mock.calls).toEqual([[true], [true]]);
+
+        document.querySelector('.hotkey-capture-cancel').click();
+        await expect(capture).resolves.toBeNull();
+        expect(setHotkeyCapture.mock.calls.at(-1)).toEqual([false]);
+        window.dispatchEvent(new Event('focus'));
+        expect(setHotkeyCapture).toHaveBeenCalledTimes(3);
+      } finally {
+        window.electronAPI = previous;
+      }
+    });
+
+    it('still records when main cannot be told', async () => {
+      const previous = window.electronAPI;
+      window.electronAPI = {
+        ...(previous || {}),
+        setHotkeyCapture: jest.fn(() => Promise.reject(new Error('gone'))),
+      };
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+      try {
+        const capture = hotkeys.captureHotkey();
+        document.querySelector('.hotkey-capture-cancel').click();
+        await expect(capture).resolves.toBeNull();
+      } finally {
+        warn.mockRestore();
+        window.electronAPI = previous;
+      }
+    });
+
     it('is a named dialog', () => {
       void hotkeys.captureHotkey();
       const overlay = document.querySelector('.hotkey-capture-modal');

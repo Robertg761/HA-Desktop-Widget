@@ -207,6 +207,7 @@ describe('a hotkey an earlier version saved on an entity it cannot act on', () =
       process: { platform: 'linux' },
       mainT: (text, vars = {}) => text.replace(/\{\{(\w+)\}\}/g, (_, name) => vars[name]),
       portalShortcutsActive: false,
+      hotkeyCaptureActive: false,
       hasLegacyGlobalShortcutFallback: true,
       registeredEntityHotkeyAccelerators: new Set(),
       globalShortcut: { register: jest.fn(() => true), unregister: jest.fn() },
@@ -271,5 +272,128 @@ describe('a hotkey an earlier version saved on an entity it cannot act on', () =
     expect(findConfiguredEntityHotkey('Ctrl+Alt+P')).toBeNull();
     // A hotkey that can act still does.
     expect(findConfiguredEntityHotkey('Ctrl+Alt+K', 'light.desk')?.[0]).toBe('switch.kettle');
+  });
+});
+
+describe('global hotkeys while a hotkey is being recorded', () => {
+  const between = (from, to) => {
+    const start = mainSource.indexOf(from);
+    const end = mainSource.indexOf(to, start);
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    return mainSource.slice(start, end);
+  };
+  const mainWith = ({ portal = false, linuxPopup = false } = {}) => {
+    const context = {
+      config: {
+        globalHotkeys: {
+          enabled: true,
+          hotkeys: { 'cover.garage': { hotkey: 'Ctrl+Alt+G', action: 'open' } },
+        },
+        popupHotkey: 'Ctrl+Shift+Space',
+      },
+      liveEntityHotkeys,
+      mainT: (text) => text,
+      portalShortcutsActive: portal,
+      hotkeyCaptureActive: false,
+      hasLegacyGlobalShortcutFallback: true,
+      usesLinuxPopupHotkeyBackend: linuxPopup,
+      linuxPopupHotkeyController: {
+        register: jest.fn(),
+        unregister: jest.fn(),
+        handleShortcut: jest.fn(),
+      },
+      registeredEntityHotkeyAccelerators: new Set(),
+      syncPortalShortcuts: jest.fn(),
+      globalShortcut: { register: jest.fn(() => true), unregister: jest.fn() },
+      mainWindow: { isDestroyed: () => false, webContents: { send: jest.fn() } },
+      log: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },
+      Date,
+      String,
+      Boolean,
+    };
+    vm.runInNewContext(
+      [
+        "const PORTAL_ENTITY_SHORTCUT_PREFIX = 'entity.';",
+        "const PORTAL_POPUP_SHORTCUT_ID = 'popup-toggle';",
+        between('function registerGlobalHotkeys()', 'function validateHotkey('),
+        between('function handlePortalShortcutActivated(', '// Hyprland binds name the portal'),
+        between('function setHotkeyCapture(', "ipcRoutes.handle('set-hotkey-capture'"),
+        'this.api = { registerGlobalHotkeys, handlePortalShortcutActivated, setHotkeyCapture };',
+      ].join('\n'),
+      context
+    );
+    return { ...context.api, context };
+  };
+
+  it('releases the entity chords while recording, so the recorder gets them and nothing runs', () => {
+    const { registerGlobalHotkeys, setHotkeyCapture, context } = mainWith();
+    registerGlobalHotkeys();
+    const [[accelerator, fire]] = context.globalShortcut.register.mock.calls;
+    expect(accelerator).toBe('Ctrl+Alt+G');
+
+    expect(setHotkeyCapture(true)).toEqual({ success: true, active: true });
+    expect(context.globalShortcut.unregister).toHaveBeenCalledWith('Ctrl+Alt+G');
+    // A press that still reaches an old registration does not open the garage.
+    fire();
+    expect(context.mainWindow.webContents.send).not.toHaveBeenCalled();
+    // Nothing re-registers the chord while the recorder listens.
+    context.globalShortcut.register.mockClear();
+    registerGlobalHotkeys();
+    expect(context.globalShortcut.register).not.toHaveBeenCalled();
+
+    setHotkeyCapture(false);
+    expect(context.globalShortcut.register).toHaveBeenCalledWith(
+      'Ctrl+Alt+G',
+      expect.any(Function)
+    );
+    context.globalShortcut.register.mock.calls.at(-1)[1]();
+    expect(context.mainWindow.webContents.send).toHaveBeenCalledWith('hotkey-triggered', {
+      entityId: 'cover.garage',
+      hotkey: 'Ctrl+Alt+G',
+      action: 'open',
+    });
+  });
+
+  it('does nothing when asked twice for the same state', () => {
+    const { setHotkeyCapture, context } = mainWith();
+    setHotkeyCapture(false);
+    expect(context.globalShortcut.register).not.toHaveBeenCalled();
+    setHotkeyCapture(true);
+    setHotkeyCapture(true);
+    expect(context.globalShortcut.unregister).toHaveBeenCalledTimes(0);
+  });
+
+  it('frees and restores the Linux popup hotkey, which is a global shortcut too', () => {
+    const { setHotkeyCapture, context } = mainWith({ linuxPopup: true });
+    setHotkeyCapture(true);
+    expect(context.linuxPopupHotkeyController.unregister).toHaveBeenCalledTimes(1);
+    setHotkeyCapture(false);
+    expect(context.linuxPopupHotkeyController.register).toHaveBeenCalledWith('Ctrl+Shift+Space');
+  });
+
+  it('ignores desktop portal activations while recording, and acts on them afterwards', () => {
+    const { handlePortalShortcutActivated, setHotkeyCapture, context } = mainWith({ portal: true });
+    setHotkeyCapture(true);
+    expect(context.globalShortcut.unregister).not.toHaveBeenCalled();
+    handlePortalShortcutActivated('entity.cover.garage');
+    handlePortalShortcutActivated('popup-toggle');
+    expect(context.mainWindow.webContents.send).not.toHaveBeenCalled();
+    expect(context.linuxPopupHotkeyController.handleShortcut).not.toHaveBeenCalled();
+
+    setHotkeyCapture(false);
+    handlePortalShortcutActivated('entity.cover.garage');
+    expect(context.mainWindow.webContents.send).toHaveBeenCalledTimes(1);
+  });
+
+  it('ends a recording when the window hides, loses focus or its page crashes', () => {
+    const hide = between("mainWindow.on('hide', () => {", "mainWindow.on('show'");
+    const blur = between("mainWindow.on('blur', () => {", 'windowAutoHide.handleBlur();');
+    const crash = between(
+      "mainWindow.webContents.on('render-process-gone', () => {",
+      "mainWindow.on('unresponsive'"
+    );
+    for (const handler of [hide, blur, crash])
+      expect(handler).toContain('setHotkeyCapture(false);');
   });
 });

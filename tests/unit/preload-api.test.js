@@ -153,6 +153,8 @@ describe('preload Electron API', () => {
       ['unregisterPopupHotkey', [], 'unregister-popup-hotkey', []],
       ['getPopupHotkey', [], 'get-popup-hotkey', []],
       ['isPopupHotkeyAvailable', [], 'is-popup-hotkey-available', []],
+      ['setHotkeyCapture', [true], 'set-hotkey-capture', [true]],
+      ['setHotkeyCapture', ['yes'], 'set-hotkey-capture', [false]],
       [
         'setEntityAlert',
         ['sensor.temp', objectArg],
