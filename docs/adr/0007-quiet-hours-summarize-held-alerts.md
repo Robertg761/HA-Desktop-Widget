@@ -23,5 +23,5 @@ garage door left open at 23:30 was never mentioned at 07:00.
   people in the morning.
 - **Only on time**: a computer asleep overnight wakes after quiet hours end, exactly when the
   summary is wanted.
-- **Its own storage**: the recent alerts list (ADR 0001) already keeps held alerts through
+- **Its own storage**: the recent alerts list (ADR 0004) already keeps held alerts through
   restarts, with the state each was about, so the summary reads them from there.
