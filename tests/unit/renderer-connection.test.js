@@ -495,6 +495,33 @@ describe('Renderer Home Assistant connection lifecycle', () => {
       expect(mockWebsocket.connect).toHaveBeenCalledTimes(1);
     });
 
+    it('is not tried again with an OAuth token refreshed after Home Assistant rejected it', async () => {
+      await loadRenderer({
+        configureApi(api) {
+          api.refreshHomeAssistantOAuth.mockImplementation(async () => {
+            await Promise.resolve();
+            triggerMockEvent('configUpdated', oauthConfig({ token: 'access-token-2' }));
+            return { success: true, oauthStatus: 'connected' };
+          });
+        },
+      });
+      connectSuccessfully();
+      mockWebsocket.connected = false;
+      // The first rejection refreshes the token once; Home Assistant rejects that one too.
+      mockWebsocket.emit('message', { type: 'auth_invalid' });
+      await flushAsync();
+      mockWebsocket.emit('message', { type: 'auth_invalid' });
+      await flushAsync();
+      mockWebsocket.connect.mockClear();
+
+      // A later refresh (the timer, or a wake) brings yet another token.
+      triggerMockEvent('configUpdated', oauthConfig({ token: 'access-token-3' }));
+      await flushAsync();
+
+      expect(mockWebsocket.connect).not.toHaveBeenCalled();
+      expect(mockElectronAPI.publishHaConnectionState).toHaveBeenLastCalledWith('auth-failed');
+    });
+
     it('is replaced by a new token from Settings', async () => {
       await rejectToken();
       triggerMockEvent('configUpdated', tokenConfig({ token: 'new-token' }));

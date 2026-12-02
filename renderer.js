@@ -309,8 +309,8 @@ function closeWebSocket() {
 function connectWebSocket({ automatic = false } = {}) {
   if (IS_DESKTOP_PIN_MODE) return;
   if (automatic && homeAssistantRejectedCredentials) {
-    // Main marks pins and tray as connecting when the computer wakes, and going offline replaced
-    // the failure; say again why it is not connecting.
+    // Going offline replaced the failure with "no network"; say again why it is not connecting.
+    // (Main skips its own wake reconnect while the state is auth-failed.)
     showRejectedCredentials();
     renderCurrentMode();
     return;
@@ -1041,6 +1041,8 @@ async function reauthorizeHomeAssistant() {
     const result = await startHomeAssistantPairing(window.electronAPI, url);
     if (!result?.config) throw new Error(t('Home Assistant did not return a saved connection.'));
     oauthAuthRecoveryAttempted = false;
+    // New credentials from the user: the broadcast below may connect with them.
+    homeAssistantRejectedCredentials = false;
     // A running widget reconnects from main's config broadcast for the new authorization.
     // Applying this reply as well would race that broadcast into a second connection.
     if (!configuredRuntimeStarted) {
@@ -2665,6 +2667,11 @@ haSession.on('authenticated', () => {
   setDisconnectedStatus(t('Waiting for live Home Assistant data...'));
 });
 
+/**
+ * Shows that Home Assistant turned down the saved credentials: the main window's status, the desktop
+ * pins and the tray all say so, and the loading spinner stops.
+ * @returns {string} The message shown, for the caller's toast.
+ */
 function showRejectedCredentials() {
   updateMainConnectionState('auth-failed');
   const authFailureMessage = getAuthFailureMessage();
@@ -3030,9 +3037,11 @@ window.electronAPI.onConfigUpdated(async (nextConfig) => {
       } else if (previousToken !== (state.CONFIG?.homeAssistant?.token || '') && !websocket.ws) {
         // A refreshed OAuth access token is only needed for the next handshake: an open socket
         // stays authenticated, and one mid-handshake is left to finish. With no socket at all,
-        // retry with the new token now rather than after a backoff, or never after an auth
-        // failure.
-        connectWebSocket();
+        // retry with the new token now rather than after a backoff. An OAuth token refreshed
+        // after Home Assistant rejected the last one is not new credentials from the user, so it
+        // waits like any other automatic reconnect; a pasted access token, or a reauthorization,
+        // is the user's own.
+        connectWebSocket({ automatic: usesOAuth() });
       }
     } else if (!nowConfigured) {
       if (configuredRuntimeStarted && wasConfigured) closeWebSocket();
