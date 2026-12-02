@@ -254,17 +254,22 @@ export function createHaSession({ transport, debug = () => {} }) {
     // The first snapshot is the one request that can legitimately take a long time. Giving up
     // at the usual 15 s tore the socket down and asked Home Assistant to serialise every entity
     // again, so a large instance never finished loading.
-    const statesReq = transport.request(
-      { type: 'get_states' },
-      {
-        timeoutMs:
-          WS_INITIAL_STATES_TIMEOUT_MS *
-          Math.min(2 ** snapshotTimeoutsInARow, MAX_SNAPSHOT_TIMEOUT_GROWTH),
-      }
+    const snapshotTimeoutMs =
+      WS_INITIAL_STATES_TIMEOUT_MS *
+      Math.min(2 ** snapshotTimeoutsInARow, MAX_SNAPSHOT_TIMEOUT_GROWTH);
+    const statesReq = transport.request({ type: 'get_states' }, { timeoutMs: snapshotTimeoutMs });
+    // Home Assistant answers in turn, so these wait behind the snapshot and get its time too:
+    // at the usual 15 s they timed out behind a slow one and logged failures for data that
+    // then arrived.
+    const servicesReq = transport.request(
+      { type: 'get_services' },
+      { timeoutMs: snapshotTimeoutMs }
     );
-    const servicesReq = transport.request({ type: 'get_services' });
-    const areasReq = transport.request({ type: 'config/area_registry/list' });
-    const configReq = transport.request({ type: 'get_config' });
+    const areasReq = transport.request(
+      { type: 'config/area_registry/list' },
+      { timeoutMs: snapshotTimeoutMs }
+    );
+    const configReq = transport.request({ type: 'get_config' }, { timeoutMs: snapshotTimeoutMs });
 
     getStatesId = statesReq.id;
     getServicesId = servicesReq.id;
