@@ -30,6 +30,7 @@ describe('main-process Home Assistant authorization recovery', () => {
       powerMonitor: { on: (event, handler) => (handlers[event] = handler) },
       ipcRoutes: { handle: (channel, handler) => (handlers[channel] = handler) },
       profileSyncEngine: { requestSync: jest.fn() },
+      latestHaConnectionState: 'connected',
       invalidateHaConnectionState: jest.fn(),
       scheduleHomeAssistantOAuthRefresh: jest.fn(),
       runSerializedConfigMutation: (task) => Promise.resolve().then(task),
@@ -109,6 +110,33 @@ describe('main-process Home Assistant authorization recovery', () => {
     handlers.resume();
     await flushAsync();
     expect(events).toEqual(['refresh']);
+  });
+
+  it('leaves credentials Home Assistant rejected alone through a sleep', async () => {
+    const { context, events, handlers } = createContext({
+      authMethod: 'oauth',
+      oauthStatus: 'connected',
+      oauthExpiresAt: 1_000_000 - 60_000,
+    });
+    context.latestHaConnectionState = 'auth-failed';
+    handlers.suspend();
+    handlers.resume();
+    await flushAsync();
+    // Pins and the tray keep saying why; nothing logs in again or refreshes the token.
+    expect(context.invalidateHaConnectionState).not.toHaveBeenCalled();
+    expect(context.refreshHomeAssistantOAuthSession).not.toHaveBeenCalled();
+    expect(events).toEqual([]);
+    expect(context.profileSyncEngine.requestSync).toHaveBeenCalledWith('resume');
+  });
+
+  it('marks a working connection disconnected on sleep and connecting on wake', () => {
+    const { context, handlers } = createContext({ authMethod: 'token' });
+    handlers.suspend();
+    handlers.resume();
+    expect(context.invalidateHaConnectionState.mock.calls).toEqual([
+      ['disconnected'],
+      ['connecting'],
+    ]);
   });
 
   it.each([

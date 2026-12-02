@@ -4525,9 +4525,17 @@ function setupProfileSyncWakeTriggers() {
   try {
     // Suspend stops the interval timer from firing on time, so the profile is
     // usually stale by the time the machine comes back.
-    powerMonitor.on('suspend', () => invalidateHaConnectionState('disconnected'));
+    // Home Assistant turning down the credentials outlasts a sleep: the widget waits for the user
+    // (Retry, or new credentials), so pins and the tray keep saying why instead of "connecting".
+    powerMonitor.on('suspend', () => {
+      if (latestHaConnectionState !== 'auth-failed') invalidateHaConnectionState('disconnected');
+    });
     powerMonitor.on('resume', () => {
       profileSyncEngine.requestSync('resume');
+      // Each rejected login counts as a failed attempt in Home Assistant, which can ban the
+      // address, so a wake does not try the rejected credentials (or a token refreshed from them)
+      // again. The renderer holds its own reconnects back the same way.
+      if (latestHaConnectionState === 'auth-failed') return;
       invalidateHaConnectionState('connecting');
       const requestReconnect = () => {
         // An expired authorization (also one the refresh below just found revoked) waits for
