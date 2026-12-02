@@ -2,7 +2,7 @@
   "locale": "zh",
   "displayName": "简体中文",
   "englishName": "Chinese (Simplified)",
-  "version": "1.2.88",
+  "version": "1.2.92",
   "minAppVersion": "3.4.1",
   "notes": "Simplified Chinese language pack for HA Desktop Widget.",
   "messages": {
@@ -2292,6 +2292,15 @@
     "Enlarges the reading on every desktop pin, and the name unless it has a size of its own. A tile's own settings can change it for its pin.": "放大每个桌面固定项上的读数；名称没有单独的大小时也会一起放大。磁贴自己的设置可以为其固定项更改此项。",
     "Pin name size": "固定项名称大小",
     "The name at the top of this tile's desktop pin.": "此磁贴桌面固定项顶部的名称。",
-    "Enlarges the reading on this tile's desktop pin, and the name unless it has a size of its own.": "放大此磁贴桌面固定项上的读数；名称没有单独的大小时也会一起放大。"
+    "Enlarges the reading on this tile's desktop pin, and the name unless it has a size of its own.": "放大此磁贴桌面固定项上的读数；名称没有单独的大小时也会一起放大。",
+    "A hotkey you already use may run its action instead of being recorded.": "你已在使用的快捷键可能会执行其操作，而不是被录制。",
+    "Some hotkeys could not be turned back on. Turn hotkeys off and on again to restore them.": "部分快捷键无法重新开启。请关闭再重新开启快捷键以恢复它们。",
+    "The configuration file was damaged, so the app restored your settings from a backup: {{backup}}. The damaged file was kept at {{path}}": "配置文件已损坏，因此应用已从备份恢复你的设置：{{backup}}。损坏的文件已保留在 {{path}}",
+    "HA Desktop Widget stopped working": "HA Desktop Widget 已停止工作",
+    "Its window crashed several times in a few minutes, so it was not restarted again. Click to restart it.": "它的窗口在几分钟内多次崩溃，因此没有再次重启。点击以重新启动。",
+    "Its window crashed and could not be restarted. Click to try again.": "它的窗口崩溃了，且无法重新启动。点击以重试。",
+    "A desktop pin stopped working": "一个桌面固定项已停止工作",
+    "The desktop pin for {{name}} crashed several times in a few minutes, so it was closed. Click to bring it back.": "{{name}} 的桌面固定项在几分钟内多次崩溃，因此已被关闭。点击以恢复。",
+    "Confirm unlock?": "确认解锁？"
   }
 }

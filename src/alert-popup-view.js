@@ -17,6 +17,7 @@ import { createLineIcon, renderEntityIcon } from './entity-icons.js';
 import { getRendererHost } from '@hadw/renderer/host.js';
 import { prefersReducedMotion } from './motion.js';
 import { getTileColorStyle } from './color-math.js';
+import { createPressConfirmation } from './press-confirmation.js';
 
 // How often a camera that has no live stream gets a new snapshot instead.
 const SNAPSHOT_REFRESH_MS = 3000;
@@ -312,8 +313,27 @@ function mountAlertPopup(container, popup, { send } = {}) {
   window.addEventListener('blur', onWindowBlur);
   window.addEventListener('focus', holdIfHeld);
 
+  // The card appears unasked over whatever the user is clicking, so an Unlock on it asks first,
+  // the way a desktop pin's does.
+  const unlockConfirmation = createPressConfirmation({
+    ask(button) {
+      const label = button.querySelector('.alert-popup-action-label');
+      const text = label.textContent;
+      const ariaLabel = button.getAttribute('aria-label') || '';
+      label.textContent = t('Confirm unlock?');
+      if (ariaLabel) button.setAttribute('aria-label', `${t('Confirm')}: ${ariaLabel}`);
+      return () => {
+        label.textContent = text;
+        if (ariaLabel) button.setAttribute('aria-label', ariaLabel);
+      };
+    },
+  });
+
   const runAction = async (button, index, action) => {
     if (button.disabled) return;
+    const label = button.querySelector('.alert-popup-action-label');
+    // The first press asks; only a second one while it asks runs the action.
+    if (action.confirm && !unlockConfirmation.confirm(button)) return;
     button.disabled = true;
     button.dataset.state = 'busy';
     let result;
@@ -322,7 +342,6 @@ function mountAlertPopup(container, popup, { send } = {}) {
     } catch (error) {
       result = { success: false, error: { message: error?.message || String(error) } };
     }
-    const label = button.querySelector('.alert-popup-action-label');
     if (result?.success === false) {
       button.dataset.state = 'error';
       label.textContent = t('Retry');

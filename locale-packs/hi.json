@@ -2,7 +2,7 @@
   "locale": "hi",
   "displayName": "हिन्दी",
   "englishName": "Hindi",
-  "version": "1.2.89",
+  "version": "1.2.93",
   "minAppVersion": "3.4.1",
   "notes": "Hindi language pack for HA Desktop Widget.",
   "messages": {
@@ -2292,6 +2292,15 @@
     "Enlarges the reading on every desktop pin, and the name unless it has a size of its own. A tile's own settings can change it for its pin.": "हर डेस्कटॉप पिन पर रीडिंग को बड़ा करता है, और नाम को भी, जब तक उसका अपना आकार न हो। किसी टाइल की अपनी सेटिंग्स उसके पिन के लिए इसे बदल सकती हैं।",
     "Pin name size": "पिन के नाम का आकार",
     "The name at the top of this tile's desktop pin.": "इस टाइल के डेस्कटॉप पिन में सबसे ऊपर दिखने वाला नाम।",
-    "Enlarges the reading on this tile's desktop pin, and the name unless it has a size of its own.": "इस टाइल के डेस्कटॉप पिन पर रीडिंग को बड़ा करता है, और नाम को भी, जब तक उसका अपना आकार न हो।"
+    "Enlarges the reading on this tile's desktop pin, and the name unless it has a size of its own.": "इस टाइल के डेस्कटॉप पिन पर रीडिंग को बड़ा करता है, और नाम को भी, जब तक उसका अपना आकार न हो।",
+    "A hotkey you already use may run its action instead of being recorded.": "आप जो हॉटकी पहले से इस्तेमाल करते हैं, वह रिकॉर्ड होने के बजाय अपनी कार्रवाई चला सकती है।",
+    "Some hotkeys could not be turned back on. Turn hotkeys off and on again to restore them.": "कुछ हॉटकी फिर से चालू नहीं हो सकीं। उन्हें वापस लाने के लिए हॉटकी बंद करके फिर चालू करें।",
+    "The configuration file was damaged, so the app restored your settings from a backup: {{backup}}. The damaged file was kept at {{path}}": "कॉन्फ़िगरेशन फ़ाइल खराब हो गई थी, इसलिए ऐप ने आपकी सेटिंग्स एक बैकअप से वापस लाईं: {{backup}}. खराब फ़ाइल {{path}} पर रखी गई है",
+    "HA Desktop Widget stopped working": "HA Desktop Widget ने काम करना बंद कर दिया",
+    "Its window crashed several times in a few minutes, so it was not restarted again. Click to restart it.": "इसकी विंडो कुछ ही मिनटों में कई बार क्रैश हुई, इसलिए इसे दोबारा शुरू नहीं किया गया। फिर से शुरू करने के लिए क्लिक करें।",
+    "Its window crashed and could not be restarted. Click to try again.": "इसकी विंडो क्रैश हो गई और इसे फिर से शुरू नहीं किया जा सका। फिर से कोशिश करने के लिए क्लिक करें।",
+    "A desktop pin stopped working": "एक डेस्कटॉप पिन ने काम करना बंद कर दिया",
+    "The desktop pin for {{name}} crashed several times in a few minutes, so it was closed. Click to bring it back.": "{{name}} का डेस्कटॉप पिन कुछ ही मिनटों में कई बार क्रैश हुआ, इसलिए उसे बंद कर दिया गया। उसे वापस लाने के लिए क्लिक करें।",
+    "Confirm unlock?": "अनलॉक की पुष्टि करें?"
   }
 }
