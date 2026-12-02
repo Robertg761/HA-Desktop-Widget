@@ -864,12 +864,14 @@ const configStore = createConfigStore({
   log,
 });
 const runSerializedConfigMutation = (task) => configStore.serialize(task);
+// Logs background work that failed, unless it was turned away by the quit: the store closes for a
+// quit, and work it turns away then is expected.
+const logBackgroundFailure = (context) => (error) => {
+  if (error?.code === CONFIG_STORE_CLOSED || quitFinalizationStarted) return;
+  log.warn(`${context} failed:`, error?.message || String(error));
+};
 const runBackgroundConfigMutation = (task, context = 'background config mutation') => {
-  void runSerializedConfigMutation(task).catch((error) => {
-    // The store closes for a quit; work it turns away then is expected.
-    if (error?.code === CONFIG_STORE_CLOSED || quitFinalizationStarted) return;
-    log.warn(`${context} failed:`, error?.message || String(error));
-  });
+  void runSerializedConfigMutation(task).catch(logBackgroundFailure(context));
 };
 const serializeConfigMutationHandler =
   (handler) =>
@@ -4659,7 +4661,7 @@ function setupProfileSyncWakeTriggers() {
         return;
       }
       // Reconnecting with the expired token would only be rejected; refresh first.
-      void runSerializedConfigMutation(() => refreshHomeAssistantOAuthSession())
+      void refreshHomeAssistantOAuthSession()
         .catch((error) => {
           log.warn('Home Assistant OAuth refresh after resume failed:', error?.message || error);
         })
@@ -6144,9 +6146,9 @@ function schedulePostWindowStartupTasks() {
   postWindowStartupTasksScheduled = true;
 
   setTimeout(() => {
-    runBackgroundConfigMutation(async () => {
+    runBackgroundConfigMutation(() => {
       resolveDeferredSecureConfig({ notifyRenderer: true });
-      await restoreHomeAssistantOAuthSession();
+      startHomeAssistantOAuthRestore();
     }, 'deferred secure config and OAuth resolution');
 
     try {
@@ -6532,10 +6534,7 @@ function scheduleHomeAssistantOAuthRefresh(expiresAt, delayOverride = null) {
       : Math.max(1000, Number(delayOverride) || HOME_ASSISTANT_OAUTH_RETRY_MS);
   homeAssistantOAuthRefreshTimer = setTimeout(() => {
     homeAssistantOAuthRefreshTimer = null;
-    runBackgroundConfigMutation(
-      () => refreshHomeAssistantOAuthSession(),
-      'Home Assistant OAuth refresh'
-    );
+    refreshHomeAssistantOAuthSession().catch(logBackgroundFailure('Home Assistant OAuth refresh'));
   }, delay);
   homeAssistantOAuthRefreshTimer.unref?.();
 }
@@ -6617,58 +6616,103 @@ function describeLinuxKeyringPairingError(code, platform = process.platform) {
   return value === 'OAUTH_KEYRING_UNAVAILABLE' ? 'OAUTH_KEYRING_CANNOT_SAVE' : value;
 }
 
+/**
+ * Asks Home Assistant for a new access token and applies the outcome: the new session, or the
+ * failure (offline, or a new authorization needed).
+ *
+ * The token request runs outside the config queue and only its outcome waits in it. A Home
+ * Assistant that silently drops packets (a LAN address away from home, a VPN that is down) holds
+ * the request for its full timeout, and in the queue that froze Settings saves, opacity, pin moves
+ * and hotkeys each time, and could make a quit give up with "Could not save settings". So callers
+ * must not run it inside runSerializedConfigMutation either. An outcome for an authorization that
+ * was replaced or disconnected meanwhile is dropped.
+ *
+ * @returns {Promise<Object|null>} What applying the session returned, or null.
+ */
 async function refreshHomeAssistantOAuthSession() {
   if (config?.homeAssistant?.authMethod !== 'oauth') return null;
+  const authorizationId = config.homeAssistant.oauthAuthorizationId;
+  let session = null;
+  let failure = null;
   try {
-    const session = await getHomeAssistantOAuthClient().refresh();
+    // Overlapping calls share one request.
+    session = await getHomeAssistantOAuthClient().refresh();
     if (!session) {
       // No saved refresh token (already cleared by an invalid grant): retrying cannot help, the
       // user has to authorize again.
-      const missing = new Error('Saved Home Assistant authorization was not found');
-      missing.code = 'OAUTH_INVALID_GRANT';
-      throw missing;
+      failure = new Error('Saved Home Assistant authorization was not found');
+      failure.code = 'OAUTH_INVALID_GRANT';
     }
-    return applyHomeAssistantOAuthSession(session);
   } catch (error) {
-    // Retrying cannot fix a rejected grant or a saved authorization this system cannot read;
-    // only a new authorization can.
-    const reauthRequired = [
-      'OAUTH_INVALID_GRANT',
-      'OAUTH_STORE_READ',
-      'OAUTH_STORE_INVALID',
-      'OAUTH_STORE_DECRYPT',
-      'OAUTH_SECURE_STORAGE_UNAVAILABLE',
-    ].includes(error?.code);
-    // The connection state is runtime-only: the windows hear about it, the file does not.
-    await configStore.apply(
-      (current) => {
-        current.homeAssistant = current.homeAssistant || {};
-        current.homeAssistant.oauthStatus = reauthRequired ? 'reauth_required' : 'offline';
-        current.homeAssistant.oauthLastError = String(error?.message || error).slice(0, 512);
-        // The renderer shows a translated message for known codes; the text is the fallback.
-        current.homeAssistant.oauthLastErrorCode = describeLinuxKeyringOAuthError(error?.code);
-        if (reauthRequired) {
-          current.homeAssistant.token = HOME_ASSISTANT_TOKEN_PLACEHOLDER;
-          delete current.homeAssistant.oauthAuthorizationId;
-          delete current.homeAssistant.oauthExpiresAt;
-        }
-      },
-      { origin: 'home-assistant-auth', persist: false }
-    );
-    if (reauthRequired) {
-      clearHomeAssistantOAuthRefreshTimer();
-    } else {
-      scheduleHomeAssistantOAuthRefresh(null, HOME_ASSISTANT_OAUTH_RETRY_MS);
-    }
-    return null;
+    failure = error;
   }
+  return runSerializedConfigMutation(() => {
+    // A new authorization (or a disconnect) while the request was out makes its outcome moot.
+    if (
+      config?.homeAssistant?.authMethod !== 'oauth' ||
+      config.homeAssistant.oauthAuthorizationId !== authorizationId
+    ) {
+      return null;
+    }
+    return failure
+      ? recordHomeAssistantOAuthRefreshFailure(failure)
+      : applyHomeAssistantOAuthSession(session);
+  });
 }
 
-async function restoreHomeAssistantOAuthSession() {
-  if (config?.homeAssistant?.authMethod !== 'oauth') return null;
+/**
+ * Starts restoring the saved Home Assistant authorization at startup: the windows show it as
+ * restoring while the token request runs, outside the config queue. Called from inside the queue.
+ */
+function startHomeAssistantOAuthRestore() {
+  if (config?.homeAssistant?.authMethod !== 'oauth') return;
   config.homeAssistant.oauthStatus = 'restoring';
   pushConfigToRenderer();
-  return refreshHomeAssistantOAuthSession();
+  void refreshHomeAssistantOAuthSession().catch(
+    logBackgroundFailure('Home Assistant OAuth restore')
+  );
+}
+
+/**
+ * Records a refresh that failed, for the windows (not the file): reauth_required when only a new
+ * authorization can help, with the token and authorization cleared; otherwise offline, and a retry
+ * is scheduled. Runs in the config queue.
+ *
+ * @param {Error & {code?: string}} error
+ * @returns {Promise<null>}
+ */
+async function recordHomeAssistantOAuthRefreshFailure(error) {
+  // Retrying cannot fix a rejected grant or a saved authorization this system cannot read;
+  // only a new authorization can.
+  const reauthRequired = [
+    'OAUTH_INVALID_GRANT',
+    'OAUTH_STORE_READ',
+    'OAUTH_STORE_INVALID',
+    'OAUTH_STORE_DECRYPT',
+    'OAUTH_SECURE_STORAGE_UNAVAILABLE',
+  ].includes(error?.code);
+  // The connection state is runtime-only: the windows hear about it, the file does not.
+  await configStore.apply(
+    (current) => {
+      current.homeAssistant = current.homeAssistant || {};
+      current.homeAssistant.oauthStatus = reauthRequired ? 'reauth_required' : 'offline';
+      current.homeAssistant.oauthLastError = String(error?.message || error).slice(0, 512);
+      // The renderer shows a translated message for known codes; the text is the fallback.
+      current.homeAssistant.oauthLastErrorCode = describeLinuxKeyringOAuthError(error?.code);
+      if (reauthRequired) {
+        current.homeAssistant.token = HOME_ASSISTANT_TOKEN_PLACEHOLDER;
+        delete current.homeAssistant.oauthAuthorizationId;
+        delete current.homeAssistant.oauthExpiresAt;
+      }
+    },
+    { origin: 'home-assistant-auth', persist: false }
+  );
+  if (reauthRequired) {
+    clearHomeAssistantOAuthRefreshTimer();
+  } else {
+    scheduleHomeAssistantOAuthRefresh(null, HOME_ASSISTANT_OAUTH_RETRY_MS);
+  }
+  return null;
 }
 
 ipcRoutes.handle('start-home-assistant-oauth', async (_sender, rawUrl) => {
@@ -6714,7 +6758,7 @@ ipcRoutes.handle('refresh-home-assistant-oauth', async () => {
     return { success: false, error: 'Home Assistant authorization is not in use' };
   }
   if (config.homeAssistant.oauthStatus !== 'reauth_required') {
-    await runSerializedConfigMutation(() => refreshHomeAssistantOAuthSession());
+    await refreshHomeAssistantOAuthSession();
   }
   return { success: true, oauthStatus: config?.homeAssistant?.oauthStatus || null };
 });
