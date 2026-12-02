@@ -2,7 +2,7 @@
   "locale": "ar",
   "displayName": "العربية",
   "englishName": "Arabic",
-  "version": "1.2.98",
+  "version": "1.2.99",
   "minAppVersion": "3.4.1",
   "notes": "Arabic language pack for HA Desktop Widget.",
   "messages": {
@@ -2341,6 +2341,9 @@
     "Sign out every other computer on this account? They stop syncing until someone signs in on them again. This computer stays signed in.": "هل تريد تسجيل خروج كل الحواسيب الأخرى في هذا الحساب؟ ستتوقف عن المزامنة حتى يسجّل أحد الدخول عليها مجددًا. يبقى هذا الحاسوب مسجّل الدخول.",
     "Sign out others": "تسجيل خروج الأخرى",
     "The other devices could not be signed out.": "تعذّر تسجيل خروج الأجهزة الأخرى.",
-    "All other devices were signed out.": "تم تسجيل خروج كل الأجهزة الأخرى."
+    "All other devices were signed out.": "تم تسجيل خروج كل الأجهزة الأخرى.",
+    "Drag to move": "اسحب للنقل",
+    "Move to Page": "نقل إلى صفحة",
+    "Moved to {{page}}": "تم النقل إلى {{page}}"
   }
 }

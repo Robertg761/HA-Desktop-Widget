@@ -2,7 +2,7 @@
   "locale": "hi",
   "displayName": "हिन्दी",
   "englishName": "Hindi",
-  "version": "1.2.98",
+  "version": "1.2.99",
   "minAppVersion": "3.4.1",
   "notes": "Hindi language pack for HA Desktop Widget.",
   "messages": {
@@ -2341,6 +2341,9 @@
     "Sign out every other computer on this account? They stop syncing until someone signs in on them again. This computer stays signed in.": "इस खाते के बाकी सभी कंप्यूटर साइन आउट करें? जब तक कोई उन पर दोबारा साइन इन नहीं करता, वे सिंक करना बंद रखेंगे। यह कंप्यूटर साइन इन रहेगा।",
     "Sign out others": "बाकी साइन आउट करें",
     "The other devices could not be signed out.": "बाकी डिवाइस साइन आउट नहीं किए जा सके।",
-    "All other devices were signed out.": "बाकी सभी डिवाइस साइन आउट हो गए।"
+    "All other devices were signed out.": "बाकी सभी डिवाइस साइन आउट हो गए।",
+    "Drag to move": "ले जाने के लिए खींचें",
+    "Move to Page": "पेज पर ले जाएं",
+    "Moved to {{page}}": "{{page}} पर ले जाया गया"
   }
 }

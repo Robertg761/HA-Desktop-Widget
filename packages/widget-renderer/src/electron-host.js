@@ -41,8 +41,8 @@ function createElectronHost(
         : null,
     onConfigUpdated: (callback) => electronAPI.onConfigUpdated(callback),
     debugLog: (...args) => electronAPI.debugLog?.(...args),
-    showEntityContextMenu: (entityId, supportInfo) =>
-      electronAPI.showEntityTileMenu(entityId, supportInfo),
+    showEntityContextMenu: (entityId, supportInfo, movePages) =>
+      electronAPI.showEntityTileMenu(entityId, supportInfo, movePages),
     resolveMediaUrl(spec) {
       switch (spec?.kind) {
         case 'camera_snapshot':

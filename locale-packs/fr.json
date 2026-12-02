@@ -2,7 +2,7 @@
   "locale": "fr",
   "displayName": "Français",
   "englishName": "French",
-  "version": "1.2.97",
+  "version": "1.2.98",
   "minAppVersion": "3.4.1",
   "notes": "French language pack for HA Desktop Widget.",
   "messages": {
@@ -2341,6 +2341,9 @@
     "Sign out every other computer on this account? They stop syncing until someone signs in on them again. This computer stays signed in.": "Déconnecter tous les autres ordinateurs de ce compte ? Ils arrêtent la synchronisation jusqu'à ce que quelqu'un s'y reconnecte. Cet ordinateur reste connecté.",
     "Sign out others": "Déconnecter les autres",
     "The other devices could not be signed out.": "Impossible de déconnecter les autres appareils.",
-    "All other devices were signed out.": "Tous les autres appareils ont été déconnectés."
+    "All other devices were signed out.": "Tous les autres appareils ont été déconnectés.",
+    "Drag to move": "Glissez pour déplacer",
+    "Move to Page": "Déplacer vers la page",
+    "Moved to {{page}}": "Déplacé vers {{page}}"
   }
 }

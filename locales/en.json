@@ -1839,5 +1839,8 @@
   "Sign out every other computer on this account? They stop syncing until someone signs in on them again. This computer stays signed in.": "Sign out every other computer on this account? They stop syncing until someone signs in on them again. This computer stays signed in.",
   "Sign out others": "Sign out others",
   "The other devices could not be signed out.": "The other devices could not be signed out.",
-  "All other devices were signed out.": "All other devices were signed out."
+  "All other devices were signed out.": "All other devices were signed out.",
+  "Drag to move": "Drag to move",
+  "Move to Page": "Move to Page",
+  "Moved to {{page}}": "Moved to {{page}}"
 }

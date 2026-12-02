@@ -122,6 +122,49 @@ describe("a tile menu's edit items", () => {
   });
 });
 
+describe("a tile menu's Move to Page item", () => {
+  const start = mainSource.indexOf('const MAX_TILE_MOVE_PAGES');
+  const end = mainSource.indexOf("ipcRoutes.handle('show-entity-tile-menu'", start);
+
+  const itemsFor = (movePages, known = ['a', 'b', 'c']) => {
+    const requestMove = jest.fn();
+    const context = { mainT: (text) => text };
+    vm.runInNewContext(mainSource.slice(start, end), context);
+    const items = context.entityTileMoveMenuItems(movePages, new Set(known), requestMove);
+    return { items, requestMove };
+  };
+
+  it('sits with the edit items, and sends the page chosen to the renderer', () => {
+    expect(start).toBeGreaterThan(-1);
+    const handler = mainSource.slice(end, mainSource.indexOf('menu.popup(', end));
+    expect(handler.indexOf('...moveItems')).toBeGreaterThan(handler.indexOf('...editItems'));
+    expect(handler.indexOf('...moveItems')).toBeLessThan(handler.indexOf('...hotkeyItems'));
+    expect(handler).toContain("action: 'move-to-page'");
+  });
+
+  it('lists the pages offered that the config has, by name, once each', () => {
+    const { items, requestMove } = itemsFor([
+      { id: 'b', name: 'Bed & Bath' },
+      { id: 'gone', name: 'Gone' },
+      { id: 'b', name: 'Again' },
+      { id: 'c', name: '  ' },
+      'nonsense',
+      { id: 'a', name: 'All' },
+    ]);
+    expect(items).toHaveLength(1);
+    expect(items[0].label).toBe('Move to Page');
+    expect(items[0].submenu.map((item) => item.label)).toEqual(['Bed && Bath', 'All']);
+    items[0].submenu[1].click();
+    expect(requestMove).toHaveBeenCalledWith('a');
+  });
+
+  it('is left out when there is nowhere to move the tile', () => {
+    expect(itemsFor(null).items).toEqual([]);
+    expect(itemsFor([]).items).toEqual([]);
+    expect(itemsFor([{ id: 'x', name: 'X' }]).items).toEqual([]);
+  });
+});
+
 describe("a tile menu's hotkey items", () => {
   const start = mainSource.indexOf('function entityTileHotkeyMenuItems(');
   const end = mainSource.indexOf("ipcRoutes.handle('show-entity-tile-menu'", start);

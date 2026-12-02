@@ -89,6 +89,14 @@ function normalizeProfileDocument(document, currentConfig = {}) {
     normalized[key] = entityId.startsWith(`${domain}.`) ? entityId : null;
   }
 
+  // Right now's place names a page; a page id, '' for first, or null for last.
+  if ('rightNowPageAfter' in document) {
+    normalized.rightNowPageAfter =
+      typeof document.rightNowPageAfter === 'string'
+        ? boundedString(document.rightNowPageAfter)
+        : null;
+  }
+
   if ('tileSpans' in document) {
     normalized.tileSpans = normalizeObjectMap(document.tileSpans, (value) =>
       Number.isInteger(value) && value >= 1 && value <= 4 ? value : undefined
