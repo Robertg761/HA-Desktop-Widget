@@ -2294,6 +2294,9 @@
     "The name at the top of this tile's desktop pin.": "इस टाइल के डेस्कटॉप पिन में सबसे ऊपर दिखने वाला नाम।",
     "Enlarges the reading on this tile's desktop pin, and the name unless it has a size of its own.": "इस टाइल के डेस्कटॉप पिन पर रीडिंग को बड़ा करता है, और नाम को भी, जब तक उसका अपना आकार न हो।",
     "HA Desktop Widget stopped working": "HA Desktop Widget ने काम करना बंद कर दिया",
-    "Its window crashed several times in a few minutes, so it was not restarted again. Click to restart it.": "इसकी विंडो कुछ ही मिनटों में कई बार क्रैश हुई, इसलिए इसे दोबारा शुरू नहीं किया गया। फिर से शुरू करने के लिए क्लिक करें।"
+    "Its window crashed several times in a few minutes, so it was not restarted again. Click to restart it.": "इसकी विंडो कुछ ही मिनटों में कई बार क्रैश हुई, इसलिए इसे दोबारा शुरू नहीं किया गया। फिर से शुरू करने के लिए क्लिक करें।",
+    "Its window crashed and could not be restarted. Click to try again.": "इसकी विंडो क्रैश हो गई और इसे फिर से शुरू नहीं किया जा सका। फिर से कोशिश करने के लिए क्लिक करें।",
+    "A desktop pin stopped working": "एक डेस्कटॉप पिन ने काम करना बंद कर दिया",
+    "The desktop pin for {{name}} crashed several times in a few minutes, so it was closed. Click to bring it back.": "{{name}} का डेस्कटॉप पिन कुछ ही मिनटों में कई बार क्रैश हुआ, इसलिए उसे बंद कर दिया गया। उसे वापस लाने के लिए क्लिक करें।"
   }
 }

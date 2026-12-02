@@ -1794,5 +1794,8 @@
   "The name at the top of this tile's desktop pin.": "The name at the top of this tile's desktop pin.",
   "Enlarges the reading on this tile's desktop pin, and the name unless it has a size of its own.": "Enlarges the reading on this tile's desktop pin, and the name unless it has a size of its own.",
   "HA Desktop Widget stopped working": "HA Desktop Widget stopped working",
-  "Its window crashed several times in a few minutes, so it was not restarted again. Click to restart it.": "Its window crashed several times in a few minutes, so it was not restarted again. Click to restart it."
+  "Its window crashed several times in a few minutes, so it was not restarted again. Click to restart it.": "Its window crashed several times in a few minutes, so it was not restarted again. Click to restart it.",
+  "Its window crashed and could not be restarted. Click to try again.": "Its window crashed and could not be restarted. Click to try again.",
+  "A desktop pin stopped working": "A desktop pin stopped working",
+  "The desktop pin for {{name}} crashed several times in a few minutes, so it was closed. Click to bring it back.": "The desktop pin for {{name}} crashed several times in a few minutes, so it was closed. Click to bring it back."
 }

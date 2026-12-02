@@ -2294,6 +2294,9 @@
     "The name at the top of this tile's desktop pin.": "此磁贴桌面固定项顶部的名称。",
     "Enlarges the reading on this tile's desktop pin, and the name unless it has a size of its own.": "放大此磁贴桌面固定项上的读数；名称没有单独的大小时也会一起放大。",
     "HA Desktop Widget stopped working": "HA Desktop Widget 已停止工作",
-    "Its window crashed several times in a few minutes, so it was not restarted again. Click to restart it.": "它的窗口在几分钟内多次崩溃，因此没有再次重启。点击以重新启动。"
+    "Its window crashed several times in a few minutes, so it was not restarted again. Click to restart it.": "它的窗口在几分钟内多次崩溃，因此没有再次重启。点击以重新启动。",
+    "Its window crashed and could not be restarted. Click to try again.": "它的窗口崩溃了，且无法重新启动。点击以重试。",
+    "A desktop pin stopped working": "一个桌面固定项已停止工作",
+    "The desktop pin for {{name}} crashed several times in a few minutes, so it was closed. Click to bring it back.": "{{name}} 的桌面固定项在几分钟内多次崩溃，因此已被关闭。点击以恢复。"
   }
 }

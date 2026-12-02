@@ -27,7 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Stop the popup hotkey mode settings from replacing your settings with an error after a failed save.
 - Show an error instead of a success message when clearing the weather override is not saved.
 - Stop an entity rename from saying it updated references to an entity you never used.
-- Bring the widget back by itself when its window crashes, for example when the system runs out of memory during a long camera preview or the graphics driver resets. The widget restarts and reconnects, and a crashed desktop pin reloads. If the window crashes three times in five minutes, the widget stops trying and shows a notification you can click to restart it.
+- Bring the widget back by itself when its window crashes, for example when the system runs out of memory during a long camera preview or the graphics driver resets. The widget restarts and reconnects, and a crashed desktop pin is made again, each a little later than the time before. A fourth crash within five minutes stops it trying and shows a notification you can click to try again.
 
 ## [4.2.1] - 2026-11-21
 

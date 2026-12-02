@@ -418,13 +418,7 @@ const {
   supportsAutoUpdater,
   isSoftwareRendering,
 } = require('./src/platform.cjs');
-const {
-  RENDERER_CRASH_HISTORY_ENV,
-  createCrashBudget,
-  describeRendererGone,
-  formatCrashHistory,
-  readCrashHistory,
-} = require('./src/renderer-crash-recovery.cjs');
+const { createRendererRecovery } = require('./src/renderer-crash-recovery.cjs');
 const { supportsNativeGlass } = require('./src/window-glass.cjs');
 const {
   boundsVisibleOnAnyWorkArea,
@@ -3176,9 +3170,7 @@ function createDesktopPinWindow(entityId, options = {}) {
     }
   });
 
-  pinWindow.webContents.on('render-process-gone', (_event, details) =>
-    recoverFromDesktopPinRendererGone(normalizedEntityId, pinWindow, details)
-  );
+  rendererRecovery.watchDesktopPin(normalizedEntityId, pinWindow);
 
   pinWindow.on('closed', () => {
     desktopPinWindows.delete(normalizedEntityId);
@@ -5056,10 +5048,10 @@ function createWindow() {
 
   // A reload or renderer failure must not leave old readings looking live.
   mainWindow.webContents.on('did-start-loading', () => invalidateHaConnectionState('connecting'));
-  mainWindow.webContents.on('render-process-gone', (_event, details) => {
-    invalidateHaConnectionState('disconnected');
-    recoverFromMainRendererGone(details);
-  });
+  mainWindow.webContents.on('render-process-gone', () =>
+    invalidateHaConnectionState('disconnected')
+  );
+  rendererRecovery.watchMainWindow(mainWindow.webContents);
   mainWindow.on('unresponsive', () => invalidateHaConnectionState('disconnected'));
   mainWindow.on('responsive', () => requestTrayEntityIconRefresh(true));
   // Load the index.html file
@@ -7626,67 +7618,39 @@ ipcRoutes.handle('set-login-item-settings', (_sender, openAtLogin) => {
   return loginItem.setOpenAtLogin(openAtLogin);
 });
 
-// The main window's renderer holds the Home Assistant connection, so when it dies (the OOM killer,
-// a GPU or driver reset, a Chromium crash) pins, tray readings, alerts and entity hotkeys all stop.
-// The app restarts, as the tray's Restart would: a reload in place has left the widget
-// disconnected. Crashes before a restart count too (they come in the environment), so a renderer
-// that dies at every start is given up on after a few, and the user is told.
-const mainRendererCrashes = createCrashBudget({ history: readCrashHistory(process.env) });
-delete process.env[RENDERER_CRASH_HISTORY_ENV];
-
-function recoverFromMainRendererGone(details) {
-  log.error(`The widget window's renderer stopped (${describeRendererGone(details)})`);
-  if (IS_SMOKE_TEST_MODE || isQuitting || quitFinalized) return;
-  if (!mainRendererCrashes.record()) {
-    log.error('The widget window keeps crashing; not restarting it again');
-    announceRendererCrashLoop();
-    return;
-  }
-  process.env[RENDERER_CRASH_HISTORY_ENV] = formatCrashHistory(mainRendererCrashes.history());
-  restartApplication().catch((error) => {
-    delete process.env[RENDERER_CRASH_HISTORY_ENV];
-    log.error('Could not restart after the renderer stopped:', error?.message || error);
-  });
-}
-
-function announceRendererCrashLoop() {
+// Notifications kept until they are dismissed or clicked: one that nothing refers to can be
+// collected after show(), taking its click handler with it on some platforms.
+const shownRendererCrashNotifications = new Set();
+function showRendererCrashNotification({ title, body, onClick }) {
   if (!ElectronNotification.isSupported?.()) return;
   try {
-    const notification = new ElectronNotification({
-      title: mainT('HA Desktop Widget stopped working'),
-      body: mainT(
-        'Its window crashed several times in a few minutes, so it was not restarted again. Click to restart it.'
-      ),
-    });
+    const notification = new ElectronNotification({ title, body });
+    const forget = () => shownRendererCrashNotifications.delete(notification);
     notification.on('click', () => {
-      // Asked for, so the restart starts with a clean slate.
-      mainRendererCrashes.reset();
-      restartApplication().catch((error) =>
-        log.error('Could not restart after the renderer stopped:', error?.message || error)
-      );
+      forget();
+      onClick();
     });
+    notification.on('close', forget);
+    shownRendererCrashNotifications.add(notification);
     notification.show();
   } catch (error) {
-    log.warn('Could not say that the widget window keeps crashing:', error?.message || error);
+    log.warn('Could not say that a widget window keeps crashing:', error?.message || error);
   }
 }
 
-// A pin's renderer only draws what main sends it, so a reload brings it back with its bootstrap.
-const desktopPinRendererCrashes = new Map();
-function recoverFromDesktopPinRendererGone(entityId, pinWindow, details) {
-  log.error(`The desktop pin for ${entityId} stopped (${describeRendererGone(details)})`);
-  if (isQuitting || quitFinalized || !pinWindow || pinWindow.isDestroyed()) return;
-  if (!desktopPinRendererCrashes.has(entityId)) {
-    desktopPinRendererCrashes.set(entityId, createCrashBudget());
-  }
-  if (desktopPinRendererCrashes.get(entityId).record()) {
-    pinWindow.webContents.reload();
-    return;
-  }
-  // Not left on the desktop as a blank frame. It comes back with the next start or pin change.
-  log.error(`The desktop pin for ${entityId} keeps crashing; closing it until the next start`);
-  closeDesktopPinWindow(entityId);
-}
+// Crashed renderers come back on their own, within limits; see src/renderer-crash-recovery.cjs.
+const rendererRecovery = createRendererRecovery({
+  env: process.env,
+  restartApp: () => restartApplication(),
+  closePin: (entityId) => closeDesktopPinWindow(entityId),
+  recreatePins: () => syncDesktopPinWindowsWithConfig(),
+  isPinned: (entityId) => !!config?.desktopPins?.[entityId],
+  pinName: (entityId) => getTrayEntityDisplayName(entityId),
+  notify: showRendererCrashNotification,
+  canRecover: () => !IS_SMOKE_TEST_MODE && !isQuitting && !quitFinalized,
+  t: mainT,
+  log,
+});
 
 async function restartApplication() {
   log.info('Restarting application');
