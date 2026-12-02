@@ -10,9 +10,37 @@ const RIGHT_NOW_PAGE_ID = 'right-now';
 // A battery at or below this is low. Home Assistant's own battery badges turn red at 20% too.
 const LOW_BATTERY_PERCENT = 20;
 
-// The groups in the order the page shows them: what can be switched off first, then what is
-// open, then what needs a hand (a battery to change, a device to bring back).
-const RIGHT_NOW_GROUPS = ['on', 'media', 'timers', 'open', 'unlocked', 'battery', 'offline'];
+// The groups in the order the page shows them: an alarm first, as nothing else matters while one
+// is going off, then what can be switched off, then what is open, then what needs a hand (a
+// device reporting a problem, a battery to change, a device to bring back). See
+// docs/adr/0003-right-now-alarms-and-problems.md.
+const RIGHT_NOW_GROUPS = [
+  'alarms',
+  'on',
+  'media',
+  'timers',
+  'open',
+  'unlocked',
+  'problems',
+  'battery',
+  'offline',
+];
+
+// Binary sensors whose "on" means danger in the home now: smoke, carbon monoxide, gas, heat, a
+// leak (moisture) or something reported unsafe.
+const ALARM_SENSOR_CLASSES = new Set([
+  'carbon_monoxide',
+  'gas',
+  'heat',
+  'moisture',
+  'safety',
+  'smoke',
+]);
+// Binary sensors whose "on" means a device wants a look: a fault, or someone opening its case.
+const PROBLEM_SENSOR_CLASSES = new Set(['problem', 'tamper']);
+// Groups that keep a device's diagnostic entities. A battery level is diagnostic in most
+// integrations, and so are many problem and tamper sensors; an alarm is never left out.
+const DIAGNOSTIC_GROUPS = new Set(['alarms', 'problems', 'battery']);
 
 const OPENING_SENSOR_CLASSES = new Set(['door', 'garage_door', 'opening', 'window']);
 const OPENING_COVER_CLASSES = new Set(['door', 'garage', 'gate', 'window']);
@@ -103,6 +131,10 @@ function classifyRightNowEntity(entity, { now = Date.now(), batteryThreshold } =
   const deviceClass = entity.attributes?.device_class;
   const threshold = Number.isFinite(batteryThreshold) ? batteryThreshold : LOW_BATTERY_PERCENT;
 
+  if (domain === 'binary_sensor' && state === 'on' && ALARM_SENSOR_CLASSES.has(deviceClass)) {
+    return 'alarms';
+  }
+  if (domain === 'alarm_control_panel' && state === 'triggered') return 'alarms';
   if ((domain === 'light' || domain === 'fan') && state === 'on') {
     return isGroupEntity(entity) ? null : 'on';
   }
@@ -122,6 +154,9 @@ function classifyRightNowEntity(entity, { now = Date.now(), batteryThreshold } =
     return 'open';
   }
   if (domain === 'lock' && UNLOCKED_STATES.has(state)) return 'unlocked';
+  if (domain === 'binary_sensor' && state === 'on' && PROBLEM_SENSOR_CLASSES.has(deviceClass)) {
+    return 'problems';
+  }
   if (isLowBattery(entity, threshold)) return 'battery';
   return null;
 }
@@ -139,8 +174,8 @@ function indexRegistry(registry) {
  *
  * `registry` is Home Assistant's entity registry list ({ entities }), when it could be read. With
  * it, hidden and disabled entities stay off the page, a device's settings and diagnostics stay off
- * it (except its battery level, which is diagnostic in most integrations), and an offline device
- * shows once rather than once for each of its entities. Without it the page still works from the
+ * it (except an alarm, a problem or a battery level, which are often diagnostic), and an offline
+ * device shows once rather than once for each of its entities. Without it the page still works from the
  * states alone, and offline entities are only counted for the domains above.
  *
  * @returns {{ entityIds: string[], groups: Record<string, string[]> }}
@@ -181,7 +216,7 @@ function buildRightNowPage(states, registry = null, options = {}) {
       batteryThreshold: options.batteryThreshold,
     });
     if (!group) return;
-    if (entry?.entity_category && group !== 'battery') return;
+    if (entry?.entity_category && !DIAGNOSTIC_GROUPS.has(group)) return;
     groups[group].push(entity.entity_id);
   });
 
@@ -195,6 +230,24 @@ function buildRightNowPage(states, registry = null, options = {}) {
     entityIds: RIGHT_NOW_GROUPS.flatMap((group) => groups[group]),
     groups,
   };
+}
+
+/**
+ * The alarms going off, for the dot on the page's tab while another page is shown. They are the
+ * page's own alarms group: an alarm is kept even when diagnostic, so only hidden and disabled
+ * entities are left out, and only when the registry could be read.
+ *
+ * @returns {string[]}
+ */
+function findRightNowAlarms(states, registry = null) {
+  const entries = indexRegistry(registry);
+  return Object.values(states || {})
+    .filter((entity) => {
+      const entry = entries.get(entity?.entity_id);
+      if (entry?.hidden_by || entry?.disabled_by) return false;
+      return classifyRightNowEntity(entity) === 'alarms';
+    })
+    .map((entity) => entity.entity_id);
 }
 
 /**
@@ -224,6 +277,7 @@ export {
   RIGHT_NOW_PAGE_ID,
   buildRightNowPage,
   classifyRightNowEntity,
+  findRightNowAlarms,
   isRightNowPageEnabled,
   mergeLingeringIds,
 };

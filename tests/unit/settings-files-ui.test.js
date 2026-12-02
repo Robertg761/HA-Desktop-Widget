@@ -172,6 +172,34 @@ describe('settings file controls', () => {
     // The same names the widget gives them: "All" for the first, "View 3" by position.
     expect(facts()['Page names']).toBe('All, Office, View 3');
   });
+  test('names the setting a refused file holds an unreadable value in', async () => {
+    api.previewSettingsImport.mockResolvedValue({
+      success: false,
+      code: 'invalid_file',
+      setting: 'ui.theme',
+    });
+    document.getElementById('import-settings-file').click();
+    await flush();
+    expect(showToast).toHaveBeenCalledWith(
+      'Choose a valid HA Desktop Widget settings file. This one has a value in ui.theme this version cannot read.',
+      'error',
+      6000
+    );
+  });
+  test('names the setting an export could not save', async () => {
+    api.exportSettingsFile.mockResolvedValue({
+      success: false,
+      code: 'invalid_file',
+      setting: 'quickAccessTileOptions.light.a.color',
+    });
+    document.getElementById('export-settings-file').click();
+    await flush();
+    expect(showToast).toHaveBeenCalledWith(
+      'Could not export settings: quickAccessTileOptions.light.a.color holds a value this version cannot save.',
+      'error',
+      6000
+    );
+  });
   test('names the size a settings file may have', async () => {
     api.previewSettingsImport.mockResolvedValue({ success: false, code: 'file_too_large' });
     document.getElementById('import-settings-file').click();
