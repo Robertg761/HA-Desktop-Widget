@@ -307,6 +307,30 @@ describe('cloud sync client', () => {
     expect(world.env.DB.raw.prepare('SELECT * FROM users').all()).toHaveLength(0);
   });
 
+  test('lists signed-in devices and signs out another one, or this one', async () => {
+    const { world, client } = setup();
+    await client.signIn('google');
+    const other = await world.signIn('google', 'g-code');
+    const devices = await client.listDevices();
+    expect(devices).toEqual([
+      expect.objectContaining({ name: 'Office PC', current: true }),
+      expect.objectContaining({ name: 'Test PC', current: false }),
+    ]);
+    const otherId = devices.find((device) => !device.current).id;
+    expect(await client.signOutDevice(otherId)).toEqual({ signedOut: true });
+    expect((await world.authed(other.body.token, '/v1/account')).status).toBe(401);
+    // Already gone counts as done.
+    expect(await client.signOutDevice(otherId)).toEqual({ signedOut: false });
+    await expect(client.signOutDevice('../account')).rejects.toMatchObject({
+      code: 'CLOUD_SYNC_REQUEST',
+    });
+    expect(await client.signOutOtherDevices()).toEqual({ signedOut: 0 });
+
+    // Signing this computer out from the list forgets the sign-in here too.
+    expect(await client.signOutDevice(devices[0].id)).toEqual({ signedOut: true });
+    expect(client.getStoredAccount()).toBeNull();
+  });
+
   test('a stray request to the loopback address does not end the sign-in', async () => {
     const statuses = [];
     const { client } = setup({

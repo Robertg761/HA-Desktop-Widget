@@ -156,6 +156,29 @@ test('two computers go from a free trial through a subscription to a deleted acc
   await laptop.sync();
   expect(laptop.config.opacity).toBe(0.55);
 
+  // The desktop sees both computers and can sign the laptop out without touching the account.
+  const listed = await desktop.invoke('cloud-sync-list-devices');
+  expect(listed.success).toBe(true);
+  expect(listed.devices).toHaveLength(2);
+  const laptopDevice = listed.devices.find((device) => !device.current);
+  expect(await desktop.invoke('cloud-sync-sign-out-device', laptopDevice.id)).toMatchObject({
+    success: true,
+    signedOut: true,
+  });
+  await expect(laptop.sync()).rejects.toThrow(/Sign in to Cloud Sync/);
+  expect((await desktop.invoke('cloud-sync-list-devices')).devices).toHaveLength(1);
+  await desktop.sync();
+
+  // Signed back in, the laptop is cut off again by "Sign out all other devices".
+  expect((await laptop.invoke('cloud-sync-sign-in', 'google')).success).toBe(true);
+  await laptop.sync();
+  expect(await desktop.invoke('cloud-sync-sign-out-other-devices')).toMatchObject({
+    success: true,
+    signedOut: 1,
+  });
+  await expect(laptop.sync()).rejects.toThrow(/Sign in to Cloud Sync/);
+  await desktop.sync();
+
   // Deleting the account cancels the subscription first, removes everything stored for it,
   // keeps this computer's settings, and signs the other computer out.
   expect((await desktop.invoke('cloud-sync-delete-account')).success).toBe(true);
