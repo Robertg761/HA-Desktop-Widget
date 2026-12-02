@@ -1748,6 +1748,74 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
     });
   });
 
+  describe('the value-fit observer on sensor tiles', () => {
+    // Readouts an earlier test left behind are not this test's.
+    let earlier = new Set();
+    const allWatchedReadouts = () =>
+      resizeObservers.flatMap((observer) =>
+        [...observer.targets].filter((target) =>
+          target.classList?.contains('control-sensor-readout')
+        )
+      );
+    const watchedReadouts = () => allWatchedReadouts().filter((target) => !earlier.has(target));
+    const showPage = (id) => {
+      const config = state.CONFIG;
+      config.activeTabId = id;
+      state.setConfig(config);
+      ui.renderActiveTab();
+    };
+
+    beforeEach(() => {
+      earlier = new Set(allWatchedReadouts());
+      const config = state.CONFIG;
+      config.favoriteEntities = ['sensor.temperature', 'light.bedroom'];
+      config.customTabs = [
+        { id: 'sensors', name: 'Sensors', entityIds: ['sensor.temperature'] },
+        { id: 'lights', name: 'Lights', entityIds: ['light.bedroom'] },
+      ];
+      state.setConfig(config);
+      state.setStates({
+        'sensor.temperature': sampleStates['sensor.temperature'],
+        'light.bedroom': sampleStates['light.bedroom'],
+      });
+    });
+
+    it('lets go of the readouts of tiles a page switch removes, however often', () => {
+      for (let round = 0; round < 3; round += 1) {
+        showPage('sensors');
+        expect(watchedReadouts()).toHaveLength(1);
+        expect(watchedReadouts()[0].isConnected).toBe(true);
+        showPage('lights');
+        expect(watchedReadouts()).toEqual([]);
+      }
+    });
+
+    it('lets go of a readout whose tile is drawn again', () => {
+      showPage('sensors');
+      const first = watchedReadouts()[0];
+      ui.updateEntityInUI({ ...sampleStates['sensor.temperature'], state: 'unavailable' });
+      ui.updateEntityInUI(sampleStates['sensor.temperature']);
+      expect(watchedReadouts()).not.toContain(first);
+      expect(watchedReadouts().every((readout) => readout.isConnected)).toBe(true);
+    });
+
+    it('lets go of a readout the observer reports leaving the page', () => {
+      showPage('sensors');
+      const [readout] = watchedReadouts();
+      readout.closest('.control-item').remove();
+      const frame = jest.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+        callback(0);
+        return 0;
+      });
+      try {
+        reportResize(readout);
+      } finally {
+        frame.mockRestore();
+      }
+      expect(watchedReadouts()).toEqual([]);
+    });
+  });
+
   describe('Quick Access keyboard and filter polish', () => {
     it('keeps left and right arrows within the row on screen in both directions', () => {
       const ids = ['light.bedroom', 'switch.bedroom', 'light.living_room'];
