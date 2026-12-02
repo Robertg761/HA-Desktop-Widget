@@ -2281,6 +2281,9 @@ function handleQuickAccessGridKeydown(event) {
 
   if (event.key === 'Enter' || event.key === ' ') {
     event.preventDefault();
+    // A held key repeats about 30 times a second: one press is one action, not a script run
+    // dozens of times or a cover flipping between open and stop.
+    if (event.repeat) return;
     if (event.shiftKey) {
       const entity = state.STATES?.[tile.dataset.entityId];
       if (entity && !shouldBlockInteraction(tile)) openEntityControls(entity);
@@ -8758,6 +8761,8 @@ function createDesktopPinSceneControlElement(entity) {
     // A tile being arranged only moves; pointer-events: none does not stop the keyboard.
     if (document.body.classList.contains('desktop-pin-edit-mode')) return;
     stopDesktopPinEvent(event, true);
+    // One press, one action, however long the key is held.
+    if (event.repeat) return;
     toggleEntity(state.STATES?.[entity.entity_id] || entity);
   });
 
@@ -11033,7 +11038,8 @@ function createControlElement(entity, options = {}) {
           return;
         if (event.key !== 'Enter' && event.key !== ' ') return;
         event.preventDefault();
-        if (shouldBlockInteraction(div)) return;
+        // One press, one action, however long the key is held.
+        if (event.repeat || shouldBlockInteraction(div)) return;
         const liveEntity = state.STATES?.[entity.entity_id] || entity;
         if (event.shiftKey) openEntityControls(liveEntity);
         else executeEntityPrimaryAction(liveEntity, { source: 'primary-card-keyboard' });

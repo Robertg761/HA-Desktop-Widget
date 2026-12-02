@@ -1827,6 +1827,41 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
       });
     });
 
+    it('runs a tile once for a held Enter or Space, and still keeps the key from scrolling', () => {
+      const config = state.CONFIG;
+      config.favoriteEntities = ['script.chime', 'switch.bedroom'];
+      config.customTabs = [
+        { id: 'main', name: 'Main', entityIds: ['script.chime', 'switch.bedroom'] },
+      ];
+      config.activeTabId = 'main';
+      state.setConfig(config);
+      state.setStates({
+        'script.chime': {
+          entity_id: 'script.chime',
+          state: 'off',
+          attributes: { friendly_name: 'Chime' },
+        },
+        'switch.bedroom': sampleStates['switch.bedroom'],
+      });
+      ui.renderActiveTab();
+      const tiles = Array.from(document.querySelectorAll('#quick-controls .control-item'));
+
+      for (const [tile, key] of [
+        [tiles[0], 'Enter'],
+        [tiles[1], ' '],
+      ]) {
+        const presses = [false, true, true, true].map(
+          (repeat) => new KeyboardEvent('keydown', { key, repeat, bubbles: true, cancelable: true })
+        );
+        presses.forEach((press) => tile.dispatchEvent(press));
+        expect(presses.every((press) => press.defaultPrevented)).toBe(true);
+      }
+
+      expect(mockCallService.mock.calls.map(([domain, service]) => `${domain}.${service}`)).toEqual(
+        ['script.turn_on', 'switch.turn_off']
+      );
+    });
+
     it('follows the tiles where they are drawn when a wide tile parts the screen from the DOM order', () => {
       const ids = ['light.bedroom', 'switch.bedroom', 'light.living_room', 'light.office'];
       const config = state.CONFIG;
@@ -7222,6 +7257,23 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
       expect(mockCallService).toHaveBeenCalledWith('scene', 'turn_on', {
         entity_id: 'scene.movie',
       });
+    });
+
+    it('runs a scene pin once for a held key', () => {
+      state.setStates({
+        'scene.movie': {
+          entity_id: 'scene.movie',
+          state: 'scening',
+          attributes: { friendly_name: 'Movie time' },
+        },
+      });
+      ui.renderDesktopPinnedTile('scene.movie', state.STATES['scene.movie']);
+      const control = document.querySelector('.desktop-pin-scene-control');
+
+      [false, true, true].forEach((repeat) =>
+        control.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', repeat, bubbles: true }))
+      );
+      expect(mockCallService).toHaveBeenCalledTimes(1);
     });
 
     it('does not run a scene pin from the keyboard while the pin is being arranged', () => {
