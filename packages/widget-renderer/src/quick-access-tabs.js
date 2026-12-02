@@ -342,6 +342,20 @@ function removeEntityFromQuickAccessView(config, entityId, tabId) {
   });
 }
 
+// Moves a tile from one page to the end of another. The same entity on any third page stays, and
+// a page that already shows it keeps its one tile: the moved tile just leaves where it was.
+function moveTileToQuickAccessView(config, entityId, fromTabId, toTabId) {
+  const normalized = normalizeQuickAccessConfig(config);
+  const from = normalized.customTabs.find((tab) => tab.id === fromTabId);
+  const to = normalized.customTabs.find((tab) => tab.id === toTabId);
+  if (!from || !to || from === to || !from.entityIds.includes(entityId)) return normalized;
+  return addEntityToQuickAccessView(
+    removeEntityFromQuickAccessView(normalized, entityId, fromTabId),
+    entityId,
+    toTabId
+  );
+}
+
 function reorderQuickAccessView(config, tabId, entityIds) {
   const normalized = normalizeQuickAccessConfig(config);
   const targetTab = normalized.customTabs.find((tab) => tab.id === tabId);
@@ -374,6 +388,7 @@ export {
   moveEntityToQuickAccessView,
   moveQuickAccessStripItem,
   moveQuickAccessView,
+  moveTileToQuickAccessView,
   normalizeQuickAccessConfig,
   removeEntityFromQuickAccessView,
   removeEntityFromQuickAccessViews,

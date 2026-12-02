@@ -14,6 +14,7 @@ const {
   getRightNowPageIndex,
   deleteQuickAccessView: deletePage,
   addQuickAccessView: addPage,
+  moveTileToQuickAccessView,
 } = require('../../src/quick-access-tabs.js');
 
 describe('quick-access-tabs helpers', () => {
@@ -301,6 +302,40 @@ describe('quick-access-tabs helpers', () => {
       expect(strip(addPage(withPlace('a'), 'D', { idFactory: () => 'd' }))).toBe(
         'a right-now b c d'
       );
+    });
+  });
+
+  describe('moveTileToQuickAccessView', () => {
+    const pages = () =>
+      normalizeQuickAccessConfig({
+        activeTabId: 'a',
+        customTabs: [
+          { id: 'a', name: 'A', entityIds: ['light.one', 'light.two'] },
+          { id: 'b', name: 'B', entityIds: ['light.three'] },
+          { id: 'c', name: 'C', entityIds: ['light.one'] },
+        ],
+      });
+    const ids = (config) => config.customTabs.map((tab) => tab.entityIds.join(','));
+
+    test('moves the tile to the end of the other page, leaving a third page alone', () => {
+      const moved = moveTileToQuickAccessView(pages(), 'light.one', 'a', 'b');
+      expect(ids(moved)).toEqual(['light.two', 'light.three,light.one', 'light.one']);
+      expect(moved.activeTabId).toBe('a');
+    });
+
+    test('only takes the tile off its page when the other page already shows it', () => {
+      expect(ids(moveTileToQuickAccessView(pages(), 'light.one', 'a', 'c'))).toEqual([
+        'light.two',
+        'light.three',
+        'light.one',
+      ]);
+    });
+
+    test('changes nothing for the same page, an unknown page or a tile not on the page', () => {
+      const before = ids(pages());
+      expect(ids(moveTileToQuickAccessView(pages(), 'light.one', 'a', 'a'))).toEqual(before);
+      expect(ids(moveTileToQuickAccessView(pages(), 'light.one', 'a', 'zz'))).toEqual(before);
+      expect(ids(moveTileToQuickAccessView(pages(), 'light.three', 'a', 'b'))).toEqual(before);
     });
   });
 });

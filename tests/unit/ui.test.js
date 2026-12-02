@@ -10082,6 +10082,150 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
       });
     });
 
+    describe('moving a tile to another page', () => {
+      const pagesWithTiles = () => [
+        { id: 'a', name: 'A', entityIds: ['light.living_room', 'light.bedroom'] },
+        { id: 'b', name: 'Bedroom', entityIds: ['switch.bedroom'] },
+      ];
+      const tile = (entityId) =>
+        document.querySelector(`#quick-controls [data-entity-id="${entityId}"]`);
+      const tileSortable = () => {
+        const Sortable = require('sortablejs');
+        return [...Sortable.create.mock.calls]
+          .reverse()
+          .find(([element]) => element.id === 'quick-controls')[1];
+      };
+      const settle = async () => {
+        for (let tick = 0; tick < 5; tick += 1) await Promise.resolve();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      };
+      let elementFromPoint;
+
+      beforeEach(() => {
+        window.electronAPI.updateConfig.mockImplementation(async (patch) => ({
+          ...state.CONFIG,
+          ...patch,
+        }));
+        state.setStates({
+          'light.living_room': sampleStates['light.living_room'],
+          'light.bedroom': sampleStates['light.bedroom'],
+          'switch.bedroom': sampleStates['switch.bedroom'],
+        });
+        setPages(pagesWithTiles(), 'a');
+        elementFromPoint = document.elementFromPoint;
+        document.elementFromPoint = jest.fn(() => null);
+        dialogs.showToast.mockClear();
+      });
+
+      afterEach(() => {
+        document.elementFromPoint = elementFromPoint;
+        ui.exitReorganizeMode();
+      });
+
+      it('moves a tile dropped on another page tab there, staying on this page', async () => {
+        ui.renderActiveTab();
+        ui.toggleReorganizeMode();
+        const target = tabBar.querySelector('.quick-access-tab-link[data-tab="b"]');
+        document.elementFromPoint.mockImplementation(() => target);
+
+        const options = tileSortable();
+        options.onStart();
+        document.dispatchEvent(
+          new MouseEvent('dragover', { clientX: 40, clientY: 10, bubbles: true, cancelable: true })
+        );
+        const tab = target.closest('.quick-access-tab');
+        expect(tab.classList.contains('tile-drop-target')).toBe(true);
+        options.onEnd({ item: tile('light.living_room'), originalEvent: {} });
+        await settle();
+
+        expect(tab.classList.contains('tile-drop-target')).toBe(false);
+        expect(state.CONFIG.customTabs.map((page) => page.entityIds)).toEqual([
+          ['light.bedroom'],
+          ['switch.bedroom', 'light.living_room'],
+        ]);
+        expect(state.CONFIG.activeTabId).toBe('a');
+        expect(tile('light.living_room')).toBeNull();
+        expect(dialogs.showToast).toHaveBeenCalledWith('Moved to Bedroom', 'success', 1600);
+      });
+
+      it("saves the order as usual when the drop is on this page's own tab or no tab", async () => {
+        ui.renderActiveTab();
+        ui.toggleReorganizeMode();
+        const own = tabBar.querySelector('.quick-access-tab-link[data-tab="a"]');
+        document.elementFromPoint.mockImplementation(() => own);
+        const options = tileSortable();
+        options.onStart();
+        document.dispatchEvent(
+          new MouseEvent('dragover', { clientX: 5, clientY: 5, bubbles: true, cancelable: true })
+        );
+        expect(tabBar.querySelector('.tile-drop-target')).toBeNull();
+        const grid = document.getElementById('quick-controls');
+        grid.insertBefore(tile('light.bedroom'), tile('light.living_room'));
+        options.onEnd({ item: tile('light.bedroom'), originalEvent: {} });
+        await settle();
+
+        expect(state.CONFIG.customTabs.map((page) => page.entityIds)).toEqual([
+          ['light.bedroom', 'light.living_room'],
+          ['switch.bedroom'],
+        ]);
+        expect(dialogs.showToast).not.toHaveBeenCalledWith(
+          expect.stringContaining('Moved to'),
+          expect.anything(),
+          expect.anything()
+        );
+      });
+
+      it('finds the tab under a touch drag that ends there', async () => {
+        ui.renderActiveTab();
+        ui.toggleReorganizeMode();
+        const target = tabBar.querySelector('.quick-access-tab-link[data-tab="b"]');
+        document.elementFromPoint.mockImplementation((x) => (x === 70 ? target : null));
+        const options = tileSortable();
+        options.onStart();
+        options.onEnd({
+          item: tile('light.bedroom'),
+          originalEvent: { changedTouches: [{ clientX: 70, clientY: 12 }] },
+        });
+        await settle();
+        expect(state.CONFIG.customTabs[1].entityIds).toEqual(['switch.bedroom', 'light.bedroom']);
+      });
+
+      it("offers the other pages in the tile's menu, and moves the tile to the one chosen", async () => {
+        ui.renderActiveTab();
+        tile('light.bedroom').dispatchEvent(
+          new MouseEvent('contextmenu', { bubbles: true, cancelable: true })
+        );
+        expect(window.electronAPI.showEntityTileMenu).toHaveBeenLastCalledWith(
+          'light.bedroom',
+          expect.anything(),
+          [{ id: 'b', name: 'Bedroom' }]
+        );
+
+        await ui.moveQuickAccessTileToPage('light.bedroom', 'b');
+        expect(state.CONFIG.customTabs.map((page) => page.entityIds)).toEqual([
+          ['light.living_room'],
+          ['switch.bedroom', 'light.bedroom'],
+        ]);
+        expect(dialogs.showToast).toHaveBeenCalledWith('Moved to Bedroom', 'success', 1600);
+      });
+
+      it('offers no pages, and moves nothing, with only one page', async () => {
+        setPages([pagesWithTiles()[0]], 'a');
+        ui.renderActiveTab();
+        tile('light.bedroom').dispatchEvent(
+          new MouseEvent('contextmenu', { bubbles: true, cancelable: true })
+        );
+        expect(window.electronAPI.showEntityTileMenu).toHaveBeenLastCalledWith(
+          'light.bedroom',
+          expect.anything(),
+          []
+        );
+        window.electronAPI.updateConfig.mockClear();
+        expect(await ui.moveQuickAccessTileToPage('light.bedroom', 'nowhere')).toBeNull();
+        expect(window.electronAPI.updateConfig).not.toHaveBeenCalled();
+      });
+    });
+
     it('duplicates the active page, saves it, and focuses the new page', async () => {
       window.electronAPI.updateConfig.mockImplementation(async (patch) => ({
         ...state.CONFIG,
@@ -10432,6 +10576,7 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
         'comparisonGraphs',
         'customTabs',
         'favoriteEntities',
+        'rightNowPageAfter',
       ]);
       expect(patch.homeAssistant).toBeUndefined();
       expect(patch.ui).toBeUndefined();
@@ -10476,6 +10621,7 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
         'comparisonGraphs',
         'customTabs',
         'favoriteEntities',
+        'rightNowPageAfter',
       ]);
       expect(state.CONFIG.customTabs).toEqual([{ id: 'default', name: 'All', entityIds: [] }]);
       expect(state.CONFIG.opacity).toBe(0.69);
@@ -10536,6 +10682,7 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
             'comparisonGraphs',
             'customTabs',
             'favoriteEntities',
+            'rightNowPageAfter',
           ]);
         });
         const secondPatch = mockElectronAPI.updateConfig.mock.calls[1][0];
@@ -10636,7 +10783,13 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
       expect(patch.comparisonGraphs).toHaveLength(1);
       expect(
         Object.keys(patch).every((key) =>
-          ['activeTabId', 'comparisonGraphs', 'customTabs', 'favoriteEntities'].includes(key)
+          [
+            'activeTabId',
+            'comparisonGraphs',
+            'customTabs',
+            'favoriteEntities',
+            'rightNowPageAfter',
+          ].includes(key)
         )
       ).toBe(true);
       expect(patch.homeAssistant).toBeUndefined();

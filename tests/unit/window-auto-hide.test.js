@@ -498,6 +498,7 @@ describe('optional hide on focus loss', () => {
           openTileSettings: jest.fn(),
           enterReorganizeMode: jest.fn(),
           exitReorganizeMode: jest.fn(),
+          moveQuickAccessTileToPage: jest.fn(),
         },
         window: {
           electronAPI: { onEntityTileActionRequested: (callback) => (listener = callback) },
@@ -518,6 +519,16 @@ describe('optional hide on focus loss', () => {
       expect(
         run({ entityId: 'light.desk', action: 'finish-reorganize' }).exitReorganizeMode
       ).toHaveBeenCalledTimes(1);
+    });
+
+    test('moves the tile to the page the menu named, and not without one', () => {
+      expect(
+        run({ entityId: 'light.desk', action: 'move-to-page', pageId: 'b' })
+          .moveQuickAccessTileToPage
+      ).toHaveBeenCalledWith('light.desk', 'b');
+      expect(
+        run({ entityId: 'light.desk', action: 'move-to-page' }).moveQuickAccessTileToPage
+      ).not.toHaveBeenCalled();
     });
 
     test('does nothing in a desktop pin window, or for an action it does not know', () => {

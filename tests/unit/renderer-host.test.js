@@ -117,12 +117,14 @@ describe('renderer host seam', () => {
     await host.replaceConfigEntityId('light.old', 'light.new');
     host.onConfigUpdated('cb');
     await host.debugLog({ event: 'x' });
-    await host.showEntityContextMenu('light.desk', { supported: true });
+    await host.showEntityContextMenu('light.desk', { supported: true }, [{ id: 'b', name: 'B' }]);
     expect(api.getConfig).toHaveBeenCalled();
     expect(api.updateConfig).toHaveBeenCalledWith({ opacity: 0.7 });
     expect(api.replaceConfigEntityId).toHaveBeenCalledWith('light.old', 'light.new');
     expect(api.onConfigUpdated).toHaveBeenCalledWith('cb');
     expect(api.debugLog).toHaveBeenCalledWith({ event: 'x' });
-    expect(api.showEntityTileMenu).toHaveBeenCalledWith('light.desk', { supported: true });
+    expect(api.showEntityTileMenu).toHaveBeenCalledWith('light.desk', { supported: true }, [
+      { id: 'b', name: 'B' },
+    ]);
   });
 });

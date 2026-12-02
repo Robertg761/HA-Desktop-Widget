@@ -2293,6 +2293,8 @@
     "Pin name size": "Tamaño del nombre del elemento anclado",
     "The name at the top of this tile's desktop pin.": "El nombre en la parte superior del elemento anclado al escritorio de esta tarjeta.",
     "Enlarges the reading on this tile's desktop pin, and the name unless it has a size of its own.": "Agranda la lectura en el elemento anclado al escritorio de esta tarjeta, y también el nombre si no tiene un tamaño propio.",
-    "Drag to move": "Arrastra para mover"
+    "Drag to move": "Arrastra para mover",
+    "Move to Page": "Mover a la página",
+    "Moved to {{page}}": "Movido a {{page}}"
   }
 }

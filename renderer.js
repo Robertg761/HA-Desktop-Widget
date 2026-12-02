@@ -3069,11 +3069,14 @@ window.electronAPI.onEntityTileHotkeyRequested(({ entityId, remove } = {}) => {
   else hotkeys.assignHotkeyToEntity(entityId);
 });
 
-// The tile menu's Edit Tile Settings and Reorganize items, which main shows but the dashboard runs.
-window.electronAPI.onEntityTileActionRequested?.(({ entityId, action } = {}) => {
+// The tile menu's Edit Tile Settings, Reorganize and Move to Page items, which main shows but the
+// dashboard runs.
+window.electronAPI.onEntityTileActionRequested?.(({ entityId, action, pageId } = {}) => {
   if (IS_DESKTOP_PIN_MODE) return;
   if (action === 'edit-settings' && entityId) ui.openTileSettings(entityId);
-  else if (action === 'reorganize') ui.enterReorganizeMode();
+  else if (action === 'move-to-page' && entityId && pageId) {
+    void ui.moveQuickAccessTileToPage(entityId, pageId);
+  } else if (action === 'reorganize') ui.enterReorganizeMode();
   else if (action === 'finish-reorganize') ui.exitReorganizeMode();
 });
 

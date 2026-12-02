@@ -1932,6 +1932,20 @@ const scenes = [
   },
   { name: 'popup-climate', setup: openClimate },
   { name: 'edit-mode', setup: toggleEditMode },
+  // The Right now page moved to the front of the strip: it leads in use and while reorganizing,
+  // where it can be dragged but has no edit buttons.
+  {
+    name: 'tabs-right-now-first',
+    config: { rightNowPageAfter: '' },
+    ui: { rightNowPage: true },
+    setup: expectTilesLaidOut,
+  },
+  {
+    name: 'edit-mode-right-now-first',
+    config: { rightNowPageAfter: '' },
+    ui: { rightNowPage: true },
+    setup: toggleEditMode,
+  },
   { name: 'settings', setup: (ctx) => openSettingsTab(ctx, 'general') },
   { name: 'settings-appearance', setup: (ctx) => openSettingsTab(ctx, 'personalization') },
   // The Readability group, at the desktop pin text size, name size and icons.

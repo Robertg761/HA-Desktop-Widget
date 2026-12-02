@@ -82,7 +82,18 @@ describe('preload Electron API', () => {
         'desktop-pin-action-response',
         ['request-1', objectArg],
       ],
-      ['showEntityTileMenu', ['light.office'], 'show-entity-tile-menu', ['light.office', null]],
+      [
+        'showEntityTileMenu',
+        ['light.office'],
+        'show-entity-tile-menu',
+        ['light.office', null, null],
+      ],
+      [
+        'showEntityTileMenu',
+        ['light.office', null, [{ id: 'b', name: 'B' }]],
+        'show-entity-tile-menu',
+        ['light.office', null, [{ id: 'b', name: 'B' }]],
+      ],
       ['updateTrayEntityIcon', [objectArg], 'update-tray-entity-icon', [objectArg]],
       ['chooseProfileSyncFolder', ['cloudFile'], 'choose-profile-sync-folder', ['cloudFile', '']],
       [

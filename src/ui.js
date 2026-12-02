@@ -113,6 +113,7 @@ import {
   getRightNowPageIndex,
   moveQuickAccessStripItem,
   moveQuickAccessView,
+  moveTileToQuickAccessView,
   normalizeQuickAccessConfig,
   removeEntityFromQuickAccessView,
   renameQuickAccessView,
@@ -2136,6 +2137,102 @@ function handleQuickAccessReorderKeydown(event) {
   }
 }
 
+// --- Moving a tile to another page ---
+
+// Moves a tile on the page on screen to the end of another page. The page on screen stays (the
+// person may be clearing several tiles off it), and a short note says where the tile went.
+function moveQuickAccessTileToPage(entityId, pageId) {
+  const config = ensureQuickAccessConfig();
+  if (isRightNowPageShowing(config)) return Promise.resolve(null);
+  const from = getActiveQuickAccessTab(config);
+  const to = config.customTabs.find((tab) => tab.id === pageId);
+  const nextConfig = moveTileToQuickAccessView(config, entityId, from?.id, pageId);
+  if (!to || JSON.stringify(nextConfig.customTabs) === JSON.stringify(config.customTabs)) {
+    return Promise.resolve(null);
+  }
+  return setQuickAccessConfig(nextConfig).then((result) => {
+    if (result.success)
+      dialogs.showToast(t('Moved to {{page}}', { page: to.name }), 'success', 1600);
+    return result;
+  });
+}
+
+// The pages a tile's menu offers to move it to: every page of the person's own but the one it is
+// on. None for a tile that is on no page (the Right now page's, a primary card's).
+function getTileMovePages(tile) {
+  const config = ensureQuickAccessConfig();
+  if (!tile?.closest?.('#quick-controls') || isRightNowPageShowing(config)) return [];
+  const from = getActiveQuickAccessTab(config);
+  if (!from?.entityIds.includes(tile.dataset.entityId)) return [];
+  return config.customTabs
+    .filter((tab) => tab.id !== from.id)
+    .map((tab) => ({ id: tab.id, name: tab.name }));
+}
+
+// While a tile is dragged, the tab of another of the person's pages under the pointer is where it
+// goes if dropped there. Native drags report the pointer with dragover; touch and pen drags, which
+// Sortable draws itself, with pointer and touch moves.
+let tileDropPageTab = null;
+const TILE_DROP_EVENTS = ['dragover', 'drop', 'dragleave', 'pointermove', 'touchmove'];
+
+function findTileDropPageTab(point) {
+  if (!point || typeof document.elementFromPoint !== 'function') return null;
+  const tab = document
+    .elementFromPoint(point.x, point.y)
+    ?.closest?.('#quick-access-tabs .quick-access-tab');
+  const config = ensureQuickAccessConfig();
+  const pageId = tab?.dataset.tab;
+  if (!pageId || pageId === config.activeTabId) return null;
+  return config.customTabs.some((page) => page.id === pageId) ? tab : null;
+}
+
+function getEventPoint(event) {
+  const source = event?.touches?.[0] || event?.changedTouches?.[0] || event;
+  return Number.isFinite(source?.clientX) && Number.isFinite(source?.clientY)
+    ? { x: source.clientX, y: source.clientY }
+    : null;
+}
+
+function setTileDropPageTab(tab) {
+  if (tileDropPageTab === tab) return;
+  tileDropPageTab?.classList.remove('tile-drop-target');
+  tileDropPageTab = tab;
+  tab?.classList.add('tile-drop-target');
+}
+
+function trackTileDropTarget(event) {
+  // Leaving the window drops nothing on a tab.
+  if (event.type === 'dragleave') {
+    if (!event.relatedTarget) setTileDropPageTab(null);
+    return;
+  }
+  if (event.type !== 'drop') setTileDropPageTab(findTileDropPageTab(getEventPoint(event)));
+  // Over a tab the drop is allowed (no "not here" cursor), and the browser does nothing of its own
+  // with what was dropped.
+  if (tileDropPageTab && (event.type === 'dragover' || event.type === 'drop')) {
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+  }
+}
+
+function startTileDropTracking() {
+  setTileDropPageTab(null);
+  TILE_DROP_EVENTS.forEach((name) =>
+    document.addEventListener(name, trackTileDropTarget, { capture: true, passive: false })
+  );
+}
+
+// Ends the tracking and returns the page the tile was dropped on, if any.
+function stopTileDropTracking(endEvent) {
+  TILE_DROP_EVENTS.forEach((name) =>
+    document.removeEventListener(name, trackTileDropTarget, { capture: true })
+  );
+  // A touch drag's last move can be its end.
+  const tab = tileDropPageTab || findTileDropPageTab(getEventPoint(endEvent));
+  setTileDropPageTab(null);
+  return tab?.dataset.tab || null;
+}
+
 // Reorganize mode without dragging: select a tile, then the tile that should take its place. The
 // selection ends with the move, with Escape, or with leaving reorganize mode.
 let pickedUpTile = null;
@@ -2537,9 +2634,18 @@ function toggleReorganizeMode() {
         handle: '.control-item', // Allow dragging by any part of the item
         filter: '.remove-btn, .rename-btn, .desktop-pin-quick-toggle', // Ignore edit controls
         preventOnFilter: false, // Allow clicks on filtered elements
+        onStart: () => startTileDropTracking(),
         onEnd: (evt) => {
           lastQuickAccessDragEnd = Date.now();
           clearPickedUpTile();
+          // Dropped on another page's tab: the tile goes to that page, and the order it was
+          // dragged through on the way is not saved (the redraw puts it back).
+          const pageId = stopTileDropTracking(evt?.originalEvent);
+          const entityId = evt?.item?.dataset?.entityId;
+          if (pageId && entityId) {
+            void moveQuickAccessTileToPage(entityId, pageId);
+            return;
+          }
           // SortableJS has already reordered the DOM
           // Just save the new order (pass moved item for duplicate cleanup)
           saveQuickAccessOrder(evt?.item || null);
@@ -10944,7 +11050,8 @@ function createControlElement(entity, options = {}) {
       Promise.resolve(
         getRendererHost().showEntityContextMenu?.(
           entity.entity_id,
-          getDesktopPinSupportInfo(entity)
+          getDesktopPinSupportInfo(entity),
+          getTileMovePages(div)
         )
       ).catch((error) => {
         console.error('Error opening entity tile menu:', error);
@@ -16921,6 +17028,7 @@ function removeEscapeKeyListener() {
 }
 
 export {
+  moveQuickAccessTileToPage,
   requestAlarmCode,
   closeAllEntityDetailDialogs,
   ensureEntityCacheScope,
