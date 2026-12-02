@@ -78,16 +78,35 @@ class WebSocketManager extends EventEmitter {
     this.healthTimer = setTimeout(() => {
       if (this.ws !== socket || !this.isAuthenticated) return;
       this.heartbeatId = this.wsId++;
-      this.healthTimer = setTimeout(
-        () => this.failConnection(socket, 'timeout'),
-        CONNECTION_TIMEOUT_MS
-      );
+      this.healthTimer = setTimeout(() => {
+        // Home Assistant queues the pong behind a result it is still sending, and a frame only
+        // arrives whole: a large instance's state download over a slow link can take minutes.
+        // A request given longer than the heartbeat is its own check on the server.
+        if (this.hasRequestOutlastingHeartbeat(socket)) {
+          this.scheduleHeartbeat(socket);
+          return;
+        }
+        this.failConnection(socket, 'timeout');
+      }, CONNECTION_TIMEOUT_MS);
       try {
         socket.send(JSON.stringify({ id: this.heartbeatId, type: 'ping' }));
       } catch {
         this.failConnection(socket);
       }
     }, HEARTBEAT_INTERVAL_MS);
+  }
+
+  /**
+   * Whether a request on this socket was given longer than the heartbeat allows (the first state
+   * download). While one is pending, its own timeout watches the server instead.
+   * @param {WebSocket} socket
+   * @returns {boolean}
+   */
+  hasRequestOutlastingHeartbeat(socket) {
+    for (const pending of this.pendingWs.values()) {
+      if (pending.socket === socket && pending.outlastsHeartbeat) return true;
+    }
+    return false;
   }
 
   // reason 'timeout' tells diagnostics the server stopped answering rather than closing.
@@ -316,6 +335,8 @@ class WebSocketManager extends EventEmitter {
           reject,
           socket,
           timeoutId: null,
+          // The heartbeat waits for such a request: see scheduleHeartbeat.
+          outlastsHeartbeat: timeoutMs > HEARTBEAT_INTERVAL_MS + CONNECTION_TIMEOUT_MS,
         };
         this.pendingWs.set(id, pending);
         pending.timeoutId = setTimeout(() => {
