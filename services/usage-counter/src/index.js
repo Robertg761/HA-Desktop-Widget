@@ -9,7 +9,7 @@
  *   GET  /v1/stats  Authorization: Bearer <STATS_TOKEN>                    -> JSON
  */
 
-import { rateLimitKey } from '../../shared/rate-limit-key.js';
+import { isWithinLimit } from '../../shared/rate-limit-key.js';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const VERSION_PATTERN = /^[0-9A-Za-z.+-]{1,32}$/;
@@ -156,14 +156,7 @@ const json = (status, body) =>
  * fails lets the request through rather than dropping real pings.
  */
 export async function isWithinRateLimit(request, env) {
-  if (!env.PING_LIMITER) return true;
-  try {
-    const { success } = await env.PING_LIMITER.limit({ key: rateLimitKey(request) });
-    return success !== false;
-  } catch (error) {
-    console.error('Rate limiter failed', error);
-    return true;
-  }
+  return isWithinLimit(env.PING_LIMITER, request);
 }
 
 export async function handleRequest(request, env, now = new Date()) {

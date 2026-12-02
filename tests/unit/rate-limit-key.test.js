@@ -2,7 +2,7 @@
  * @jest-environment node
  */
 
-const { rateLimitKey } = require('../../services/shared/rate-limit-key.js');
+const { isWithinLimit, rateLimitKey } = require('../../services/shared/rate-limit-key.js');
 
 const from = (address) => ({
   headers: new Map(address === undefined ? [] : [['CF-Connecting-IP', address]]),
@@ -32,8 +32,9 @@ describe('the key a Worker rate-limits a request by', () => {
     expect(rateLimitKey(from('2001:db8::'))).toBe('2001:0db8:0000:0000::/64');
   });
 
-  it('is the IPv4 address of a client reached over IPv6', () => {
-    expect(rateLimitKey(from('::ffff:203.0.113.9'))).toBe('203.0.113.9');
+  it('is the IPv4 address of a client reached over IPv6, however it is written', () => {
+    for (const address of ['::ffff:203.0.113.9', '::FFFF:cb00:7109', '0:0:0:0:0:ffff:203.0.113.9'])
+      expect(rateLimitKey(from(address))).toBe('203.0.113.9');
   });
 
   it('is the address as it came when it is not one', () => {
@@ -90,5 +91,27 @@ describe('every Worker keys its limiter by it', () => {
     );
     expect(response.status).toBe(429);
     expect(limit).toHaveBeenCalledWith({ key: '2001:0db8:0001:0002::/64' });
+  });
+});
+
+describe('asking a limiter', () => {
+  it('lets a request through when there is no limiter', async () => {
+    expect(await isWithinLimit(undefined, from('203.0.113.9'))).toBe(true);
+  });
+
+  it('refuses only what the limiter refuses', async () => {
+    const limit = jest.fn(async ({ key }) => ({ success: key !== '203.0.113.9' }));
+    expect(await isWithinLimit({ limit }, from('203.0.113.9'))).toBe(false);
+    expect(await isWithinLimit({ limit }, from('203.0.113.10'))).toBe(true);
+  });
+
+  it('lets a request through when the limiter fails', async () => {
+    const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const limit = jest.fn(async () => {
+      throw new Error('limiter down');
+    });
+    expect(await isWithinLimit({ limit }, from('203.0.113.9'))).toBe(true);
+    expect(error).toHaveBeenCalled();
+    error.mockRestore();
   });
 });
