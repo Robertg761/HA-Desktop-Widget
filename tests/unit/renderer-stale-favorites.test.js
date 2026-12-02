@@ -676,4 +676,36 @@ describe('Renderer stale favorite state handling', () => {
     expect(mockState.CONFIG.favoriteEntities).toEqual(['light.favorite_renamed']);
     expect(mockUi.renderActiveTab).toHaveBeenCalled();
   });
+
+  describe('alert rules', () => {
+    it('lets the alert rules hear a pulse that turns on and back off inside one batch', async () => {
+      await loadRenderer();
+      receiveStates([favoriteEntity, otherEntity]);
+      mockAlerts.checkEntityAlerts.mockClear();
+      const stateChanged = (state) =>
+        mockWebsocket.emit('message', {
+          type: 'event',
+          event: {
+            event_type: 'state_changed',
+            data: {
+              entity_id: otherEntity.entity_id,
+              new_state: { ...otherEntity, state },
+            },
+          },
+        });
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+      try {
+        stateChanged('on');
+        stateChanged('off');
+        await jest.advanceTimersByTimeAsync(1000);
+      } finally {
+        delete document.hidden;
+      }
+
+      expect(mockAlerts.checkEntityAlerts.mock.calls).toEqual([
+        [otherEntity.entity_id, 'on'],
+        [otherEntity.entity_id, 'off'],
+      ]);
+    });
+  });
 });
