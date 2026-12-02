@@ -63,5 +63,14 @@ module.exports = {
       functions: 100,
       lines: 100,
     },
+    // The sync engine's rollback paths (a failed save after the sync file changed, first-enable
+    // cancel and upload) only fail loudly if a test runs them; this floor keeps them run.
+    // tests/unit/profile-sync-rollback.test.js covers the ones nothing else does.
+    './src/profile-sync-engine.cjs': {
+      statements: 83,
+      branches: 71,
+      functions: 89,
+      lines: 84,
+    },
   },
 };
