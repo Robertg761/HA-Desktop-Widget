@@ -34,7 +34,7 @@ const log = require('electron-log');
 const pkg = require('./package.json');
 const {
   createSettingsFileController,
-  settingsFileErrorCode,
+  settingsFileFailure,
 } = require('./src/settings-file-controller.cjs');
 const {
   forgetInheritedAppImage,
@@ -7737,7 +7737,7 @@ ipcRoutes.handle('export-settings-file', async (sender) => {
   try {
     return { success: true, ...(await settingsFileController.exportSettings(sender.window)) };
   } catch (error) {
-    return { success: false, code: settingsFileErrorCode(error, 'export_failed') };
+    return settingsFileFailure(error, 'export_failed');
   }
 });
 
@@ -7748,7 +7748,7 @@ ipcRoutes.handle('preview-settings-import', async (sender) => {
       ...(await settingsFileController.previewImport(sender.window, sender.webContents.id)),
     };
   } catch (error) {
-    return { success: false, code: settingsFileErrorCode(error, 'import_failed') };
+    return settingsFileFailure(error, 'import_failed');
   }
 });
 
@@ -7759,7 +7759,7 @@ ipcRoutes.handle('apply-settings-import', async (sender, id) => {
       ...(await settingsFileController.applyImport(sender.webContents.id, id)),
     };
   } catch (error) {
-    return { success: false, code: settingsFileErrorCode(error, 'import_failed') };
+    return settingsFileFailure(error, 'import_failed');
   }
 });
 

@@ -2,7 +2,7 @@
   "locale": "fr",
   "displayName": "Français",
   "englishName": "French",
-  "version": "1.2.93",
+  "version": "1.2.94",
   "minAppVersion": "3.4.1",
   "notes": "French language pack for HA Desktop Widget.",
   "messages": {
@@ -2301,6 +2301,9 @@
     "A desktop pin stopped working": "Un élément épinglé au bureau a cessé de fonctionner",
     "The desktop pin for {{name}} crashed several times in a few minutes, so it was closed. Click to bring it back.": "L'élément épinglé au bureau pour {{name}} a planté plusieurs fois en quelques minutes, il a donc été fermé. Cliquez pour le rétablir.",
     "Confirm unlock?": "Confirmer le déverrouillage ?",
+    "Choose a valid HA Desktop Widget settings file. This one has a value in {{setting}} this version cannot read.": "Choisissez un fichier de paramètres HA Desktop Widget valide. Celui-ci contient dans {{setting}} une valeur que cette version ne peut pas lire.",
+    "Could not export settings: {{setting}} holds a value this version cannot save.": "Impossible d'exporter les paramètres : {{setting}} contient une valeur que cette version ne peut pas enregistrer.",
+    "This computer's {{sections}} settings hold a value your other computers cannot read, so they were not synced.": "Les paramètres {{sections}} de cet ordinateur contiennent une valeur que vos autres ordinateurs ne peuvent pas lire, ils n'ont donc pas été synchronisés.",
     "Hide Desktop Pins": "Masquer les éléments épinglés au bureau",
     "Pause Hotkeys": "Suspendre les raccourcis",
     "Restart Widget": "Redémarrer le widget"

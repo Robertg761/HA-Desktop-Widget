@@ -25,6 +25,20 @@ function settingsFileErrorCode(error, fallback) {
   return SETTINGS_FILE_ERROR_CODES.has(error?.code) ? error.code : fallback;
 }
 
+/**
+ * The failure the renderer is told: the code, and for a value the file cannot hold, the path of
+ * the setting it was in (such as "ui.theme"), so the message can name it.
+ * @param {Error & {code?: string, setting?: string}} error
+ * @param {string} fallback The operation's generic failure code.
+ * @returns {{success: false, code: string, setting?: string}}
+ */
+function settingsFileFailure(error, fallback) {
+  const code = settingsFileErrorCode(error, fallback);
+  const setting =
+    code === 'invalid_file' && typeof error?.setting === 'string' ? error.setting : '';
+  return { success: false, code, ...(setting ? { setting } : {}) };
+}
+
 function createSettingsFileController({
   fs,
   dialog,
@@ -129,4 +143,4 @@ function createSettingsFileController({
   };
 }
 
-module.exports = { createSettingsFileController, settingsFileErrorCode };
+module.exports = { createSettingsFileController, settingsFileErrorCode, settingsFileFailure };
