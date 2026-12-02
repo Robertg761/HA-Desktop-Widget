@@ -2,7 +2,7 @@
   "locale": "ar",
   "displayName": "العربية",
   "englishName": "Arabic",
-  "version": "1.2.94",
+  "version": "1.2.95",
   "minAppVersion": "3.4.1",
   "notes": "Arabic language pack for HA Desktop Widget.",
   "messages": {
@@ -2302,6 +2302,9 @@
     "A desktop pin stopped working": "توقف عنصر مثبت على سطح المكتب عن العمل",
     "The desktop pin for {{name}} crashed several times in a few minutes, so it was closed. Click to bring it back.": "تعطل العنصر المثبت على سطح المكتب لـ {{name}} عدة مرات خلال دقائق قليلة، لذا أُغلق. انقر لإعادته.",
     "Confirm unlock?": "تأكيد فتح القفل؟",
+    "Choose a valid HA Desktop Widget settings file. This one has a value in {{setting}} this version cannot read.": "اختر ملف إعدادات صالحًا لـ HA Desktop Widget. يحتوي هذا الملف على قيمة في {{setting}} لا يمكن لهذا الإصدار قراءتها.",
+    "Could not export settings: {{setting}} holds a value this version cannot save.": "تعذّر تصدير الإعدادات: يحتوي {{setting}} على قيمة لا يمكن لهذا الإصدار حفظها.",
+    "This computer's {{sections}} settings hold a value your other computers cannot read, so they were not synced.": "تحتوي إعدادات {{sections}} على هذا الكمبيوتر على قيمة لا تستطيع أجهزتك الأخرى قراءتها، لذا لم تتم مزامنتها.",
     "Alarms": "الإنذارات",
     "Problems": "المشكلات",
     "Alarms going off: {{count}}": "الإنذارات النشطة: {{count}}",

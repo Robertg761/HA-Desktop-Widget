@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Turn humidifiers and sirens on and off from the command palette, as their tiles already could. Palette on/off commands now update the tile at once, like a tile click.
 - Toggle automations from the Omarchy bar, as the widget already did.
+- Show the website's download count from a small file counted at each stable release, instead of having every visitor's browser fetch every release from GitHub (about 3 MB) to add it up.
 
 ### Fixed
 
@@ -27,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Stop the popup hotkey mode settings from replacing your settings with an error after a failed save.
 - Show an error instead of a success message when clearing the weather override is not saved.
 - Stop an entity rename from saying it updated references to an entity you never used.
+- Ship the Linux layer-shell helper as a static binary, so tiling Wayland desktops on older distributions (Debian 12, Ubuntu 22.04, RHEL 9) get the desktop layer again instead of a normal tiled window.
+- Check an HA profile (the settings Home Assistant pushes with `apply_profile`) before keeping it. A setting of the wrong type in it, such as text where a switch belongs, is now left out. Kept, it stopped profile sync on your other computers and made **Export** and **Import** fail with "Choose a valid HA Desktop Widget settings file". Settings this computer already holds in the wrong shape stay on this computer, and Settings says which ones were not synced. Export leaves them out instead of failing, and a settings file that is refused now names the setting it could not read.
 - Stop the widget's memory from growing a little with every page switch. Sensor tiles a page switch removed were kept in memory, with their charts, for as long as the widget ran.
 - Only switch a light, fan, cover or thermostat tile when the press started on it. Pressing elsewhere and releasing the mouse over such a tile switched it, so dragging off one tile to cancel could switch another.
 - Run a tile once when Enter or Space is held on it. A held key repeated the tile's action about 30 times a second, so a script ran dozens of times and a cover flipped between open and stop.
