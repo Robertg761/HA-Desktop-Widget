@@ -3556,9 +3556,6 @@ function updateEntityInUI(entity, options = {}) {
       if (item.classList.contains('reorganize-mode')) {
         newControl.classList.add('reorganize-mode');
       }
-      if (item.classList.contains('camera-preview-tile')) {
-        camera.disposeCameraPreview(item);
-      }
       const focused = document.activeElement;
       const hadFocus = item.contains(focused);
       const focusedControl = hadFocus
@@ -3571,6 +3568,7 @@ function updateEntityInUI(entity, options = {}) {
           ].find((selector) => focused.matches(selector))
         : null;
       const wasActive = item.dataset.active === 'true';
+      releaseTile(item);
       item.replaceWith(newControl);
       if (isQuickAccessTile && !wasActive && newControl.dataset.active === 'true') {
         pulse(newControl.querySelector('.control-icon'));
@@ -4836,13 +4834,19 @@ function fitSensorTileValue(readout) {
 
 // Refits a reading when its tile's width changes (a resize, a different number of columns). The
 // height changes with the font size, so only a change of width counts, or fitting would loop.
+// Chromium's observer holds what it watches, and a readout holds its whole tile (the chart and
+// about a hundred nodes), so a tile that leaves the page has to be let go: where the widget removes
+// or replaces a tile (releaseSensorTileValueFit), and as the observer reports any other one leaving.
 const sensorValueFitObserver =
   typeof ResizeObserver === 'function'
     ? new ResizeObserver((entries) => {
         // Fitting changes layout, which an observer must not do while it is being delivered.
         requestAnimationFrame(() => {
           for (const { target } of entries) {
-            if (target.dataset.fitWidth !== String(target.clientWidth)) fitSensorTileValue(target);
+            if (!target.isConnected) sensorValueFitObserver.unobserve(target);
+            else if (target.dataset.fitWidth !== String(target.clientWidth)) {
+              fitSensorTileValue(target);
+            }
           }
         });
       })
@@ -4857,9 +4861,36 @@ if (typeof document !== 'undefined' && document.body && document.defaultView) {
   watchSensorValueFitInputs(document, refitSensorTileValues);
 }
 
+/**
+ * Refits a tile's reading whenever the tile's width changes; see sensorValueFitObserver.
+ * @param {Element} tile
+ */
 function observeSensorTileValueFit(tile) {
   const readout = tile?.querySelector('.control-sensor-readout');
   if (readout) sensorValueFitObserver?.observe(readout);
+}
+
+/**
+ * Lets go of everything the page keeps for a tile that is about to be removed or replaced: its
+ * camera preview (stream, timers, observer) and the observer that refits its readings. Both hold
+ * the whole tile, so a tile that skips this stays in memory after it leaves.
+ * @param {Element} tile
+ */
+function releaseTile(tile) {
+  camera.disposeCameraPreview(tile);
+  releaseSensorTileValueFit(tile);
+}
+
+/**
+ * Stops refitting the readings of a tile that is about to leave the page; see
+ * sensorValueFitObserver.
+ * @param {Element} tile
+ */
+function releaseSensorTileValueFit(tile) {
+  if (!sensorValueFitObserver || !tile?.querySelectorAll) return;
+  tile
+    .querySelectorAll('.control-sensor-readout')
+    .forEach((readout) => sensorValueFitObserver.unobserve(readout));
 }
 
 function mountSensorTileChart(tile, entity) {
@@ -10285,7 +10316,7 @@ function renderQuickControls() {
       // Released while it is still on the page: Chromium keeps a loaded <img> that had its source
       // cleared after it was detached, and with it the whole tile (about a hundred nodes) for every
       // page switch.
-      camera.disposeCameraPreview(removed);
+      releaseTile(removed);
       container.removeChild(removed);
     });
     camera.pruneCameraPreviews();

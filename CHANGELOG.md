@@ -37,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Let a large Home Assistant finish sending its states over a slow link. If the first download took more than about 45 seconds, the widget closed the connection, said Home Assistant did not answer, and started the download over, so such an instance never loaded.
 - Run a tile once when Enter or Space is held on it. A held key repeated the tile's action about 30 times a second, so a script ran dozens of times and a cover flipped between open and stop.
 - Only switch a light, fan, cover or thermostat tile when the press started on it. Pressing elsewhere and releasing the mouse over such a tile switched it, so dragging off one tile to cancel could switch another.
+- Stop the widget's memory from growing a little with every page switch. Sensor tiles a page switch removed were kept in memory, with their charts, for as long as the widget ran.
 
 ## [4.2.1] - 2026-11-21
 
