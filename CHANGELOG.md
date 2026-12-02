@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Turn humidifiers and sirens on and off from the command palette, as their tiles already could. Palette on/off commands now update the tile at once, like a tile click.
 - Toggle automations from the Omarchy bar, as the widget already did.
+- Show the website's download count from a small file counted at each stable release, instead of having every visitor's browser fetch every release from GitHub (about 3 MB) to add it up.
 
 ### Fixed
 

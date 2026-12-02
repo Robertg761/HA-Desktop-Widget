@@ -85,6 +85,10 @@ folder that may be stale or have uncommitted edits:
 )
 ```
 
+The download count on the home page comes from `website/downloads.json`, which the release workflow
+refreshes (with `scripts/count-downloads.cjs`) in the commit that records each stable release on
+`main`; deploy after a stable release to put the new count live.
+
 The Website deploy check workflow checks out `main` and compares every live page, asset and
 response header with it. It runs by itself after a push to `main` that changes `website/` (waiting
 up to 30 minutes for the deploy) and once a day, so a deploy that was forgotten shows up as a failed
