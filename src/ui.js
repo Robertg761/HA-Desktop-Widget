@@ -3553,9 +3553,6 @@ function updateEntityInUI(entity, options = {}) {
       if (item.classList.contains('reorganize-mode')) {
         newControl.classList.add('reorganize-mode');
       }
-      if (item.classList.contains('camera-preview-tile')) {
-        camera.disposeCameraPreview(item);
-      }
       const focused = document.activeElement;
       const hadFocus = item.contains(focused);
       const focusedControl = hadFocus
@@ -3568,7 +3565,7 @@ function updateEntityInUI(entity, options = {}) {
           ].find((selector) => focused.matches(selector))
         : null;
       const wasActive = item.dataset.active === 'true';
-      releaseSensorTileValueFit(item);
+      releaseTile(item);
       item.replaceWith(newControl);
       if (isQuickAccessTile && !wasActive && newControl.dataset.active === 'true') {
         pulse(newControl.querySelector('.control-icon'));
@@ -4861,11 +4858,31 @@ if (typeof document !== 'undefined' && document.body && document.defaultView) {
   watchSensorValueFitInputs(document, refitSensorTileValues);
 }
 
+/**
+ * Refits a tile's reading whenever the tile's width changes; see sensorValueFitObserver.
+ * @param {Element} tile
+ */
 function observeSensorTileValueFit(tile) {
   const readout = tile?.querySelector('.control-sensor-readout');
   if (readout) sensorValueFitObserver?.observe(readout);
 }
 
+/**
+ * Lets go of everything the page keeps for a tile that is about to be removed or replaced: its
+ * camera preview (stream, timers, observer) and the observer that refits its readings. Both hold
+ * the whole tile, so a tile that skips this stays in memory after it leaves.
+ * @param {Element} tile
+ */
+function releaseTile(tile) {
+  camera.disposeCameraPreview(tile);
+  releaseSensorTileValueFit(tile);
+}
+
+/**
+ * Stops refitting the readings of a tile that is about to leave the page; see
+ * sensorValueFitObserver.
+ * @param {Element} tile
+ */
 function releaseSensorTileValueFit(tile) {
   if (!sensorValueFitObserver || !tile?.querySelectorAll) return;
   tile
@@ -10294,8 +10311,7 @@ function renderQuickControls() {
       // Released while it is still on the page: Chromium keeps a loaded <img> that had its source
       // cleared after it was detached, and with it the whole tile (about a hundred nodes) for every
       // page switch.
-      camera.disposeCameraPreview(removed);
-      releaseSensorTileValueFit(removed);
+      releaseTile(removed);
       container.removeChild(removed);
     });
     camera.pruneCameraPreviews();
