@@ -175,6 +175,24 @@ describe('dashboard data display', () => {
       }
     );
 
+    it.each([
+      ['smoke', 'on', 'danger'],
+      ['moisture', 'on', 'danger'],
+      ['carbon_monoxide', 'on', 'danger'],
+      ['problem', 'on', 'warning'],
+      ['tamper', 'on', 'warning'],
+      ['smoke', 'off', null],
+      ['problem', 'off', null],
+      ['motion', 'on', null],
+    ])(
+      'marks a %s sensor that is %s as the Right now page does',
+      (deviceClass, value, attention) => {
+        const id = `binary_sensor.${deviceClass}`;
+        renderTiles([entity(id, value, { device_class: deviceClass })]);
+        expect(tile(id).dataset.attention).toBe(attention || undefined);
+      }
+    );
+
     it('follows a lock that jams, and clears when it recovers', () => {
       const lock = entity('lock.door', 'locked');
       renderTiles([lock]);

@@ -259,6 +259,11 @@ function createMockElectronAPI() {
     signOutOfCloudSync: jest.fn(() => Promise.resolve({ success: true })),
     openCloudSyncBilling: jest.fn(() => Promise.resolve({ success: true, opened: 'checkout' })),
     deleteCloudSyncAccount: jest.fn(() => Promise.resolve({ success: true })),
+    listCloudSyncDevices: jest.fn(() => Promise.resolve({ success: true, devices: [] })),
+    signOutCloudSyncDevice: jest.fn((_deviceId) =>
+      Promise.resolve({ success: true, signedOut: true })
+    ),
+    signOutOtherCloudSyncDevices: jest.fn(() => Promise.resolve({ success: true, signedOut: 0 })),
 
     // Window Operations
     setOpacity: jest.fn((_opacity) => Promise.resolve()),

@@ -449,6 +449,36 @@ describe('config store', () => {
     expect(fs.readdirSync(tempDir)).toEqual(['config.json']);
   });
 
+  // The store's own rollback path: at quit the config is written synchronously, and a write that
+  // fails there must leave the last good file and no half-written copy. Nothing else runs it.
+  it('reports a quit-time flush that fails and leaves no temp file behind', () => {
+    let failRename = true;
+    const errors = [];
+    const store = createStore({
+      fs: {
+        ...fs,
+        renameSync: (from, to) => {
+          if (failRename) throw new Error('EIO: i/o error, rename');
+          return fs.renameSync(from, to);
+        },
+      },
+      log: { error: (...args) => errors.push(args), warn: () => {}, info: () => {} },
+    });
+    fs.writeFileSync(filePath, JSON.stringify({ theme: 'saved before' }));
+
+    store.get().theme = 'light';
+    expect(store.flushSync()).toEqual({ success: false, error: 'EIO: i/o error, rename' });
+
+    // The last good config stays as it was, and the half-written copy is cleaned up.
+    expect(readFile()).toEqual({ theme: 'saved before' });
+    expect(fs.readdirSync(tempDir)).toEqual(['config.json']);
+    expect(errors).toEqual([['Failed to flush config synchronously:', expect.any(Error)]]);
+
+    failRename = false;
+    expect(store.flushSync()).toEqual({ success: true });
+    expect(readFile().theme).toBe('light');
+  });
+
   it('runs the before-write hooks for background saves and says so', () => {
     const store = createStore();
     const hook = jest.fn();

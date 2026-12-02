@@ -33,7 +33,10 @@ function projectSettings(value, options) {
   try {
     return projectPortableSettings(value, options);
   } catch (error) {
-    if (error?.code === 'invalid_setting') throw fileError('invalid_file');
+    // The setting's path goes with it, so the person is told which one.
+    if (error?.code === 'invalid_setting') {
+      throw Object.assign(fileError('invalid_file'), { setting: error.setting || '' });
+    }
     throw error;
   }
 }

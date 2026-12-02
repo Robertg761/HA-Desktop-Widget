@@ -645,6 +645,53 @@ class CloudSyncClient {
     return { opened: manageExisting ? 'portal' : 'checkout' };
   }
 
+  /**
+   * The account's signed-in devices, this one marked `current`, most recently used first.
+   * @returns {Promise<Array<{id: string, name: string, signedInAt: number|null,
+   *   lastUsedAt: number|null, current: boolean}>>}
+   */
+  async listDevices() {
+    const response = await this.authedRequest('/v1/devices');
+    if (response.status !== 200)
+      throw CloudSyncClient.failure(response, 'Signed-in devices are unavailable');
+    const body = CloudSyncClient.parseJson(response);
+    return (Array.isArray(body.devices) ? body.devices : [])
+      .filter((device) => device && typeof device.id === 'string' && device.id)
+      .map((device) => ({
+        id: device.id,
+        name: typeof device.name === 'string' ? device.name.slice(0, 64) : '',
+        signedInAt: Number(device.signedInAt) || null,
+        lastUsedAt: Number(device.lastUsedAt) || null,
+        current: device.current === true,
+      }));
+  }
+
+  /**
+   * Signs out one other device. A device already signed out counts as done. This device
+   * signs out with signOut(), which also forgets the sign-in here.
+   */
+  async signOutDevice(deviceId) {
+    const id = String(deviceId || '');
+    if (!/^[A-Za-z0-9-]{1,64}$/.test(id)) {
+      throw createCloudSyncError('That device could not be signed out', 'CLOUD_SYNC_REQUEST');
+    }
+    const response = await this.authedRequest(`/v1/devices/${id}`, { method: 'DELETE' });
+    if (response.status === 404) return { signedOut: false };
+    if (response.status !== 200)
+      throw CloudSyncClient.failure(response, 'That device could not be signed out');
+    if (CloudSyncClient.parseJson(response).current === true) this.clearCredentials();
+    return { signedOut: true };
+  }
+
+  /** Signs out every device on the account except this one. */
+  async signOutOtherDevices() {
+    const response = await this.authedRequest('/v1/devices/sign-out-others', { method: 'POST' });
+    if (response.status !== 200)
+      throw CloudSyncClient.failure(response, 'The other devices could not be signed out');
+    const body = CloudSyncClient.parseJson(response);
+    return { signedOut: Number(body.signedOut) || 0 };
+  }
+
   async deleteAccount() {
     const response = await this.authedRequest('/v1/account', { method: 'DELETE' });
     if (response.status !== 200)

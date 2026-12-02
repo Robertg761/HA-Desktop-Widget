@@ -321,6 +321,9 @@ function createProfileSyncHarness({ createDefaultSafeStorage = () => createSafeS
       'cloud-sync-sign-out': () => engine.cloudSignOut(),
       'cloud-sync-open-billing': () => engine.cloudOpenBilling(),
       'cloud-sync-delete-account': () => engine.cloudDeleteAccount(),
+      'cloud-sync-list-devices': () => engine.cloudDevices(),
+      'cloud-sync-sign-out-device': (id) => engine.cloudSignOutDevice(id),
+      'cloud-sync-sign-out-other-devices': () => engine.cloudSignOutOtherDevices(),
       'preview-settings-import': async () => ({
         success: true,
         ...(await settingsFile.previewImport(null, 1)),
@@ -383,6 +386,27 @@ function createProfileSyncHarness({ createDefaultSafeStorage = () => createSafeS
       /** Runs `interceptor` while the next config write is under way; it fails if that throws. */
       interceptNextConfigWrite(interceptor) {
         store.interceptNextWrite(interceptor);
+      },
+      /**
+       * Runs `afterCommit` once, right after this device moves a new sync file into place: the
+       * point where the file has changed for every computer but this one has not yet saved that
+       * it did.
+       */
+      afterSyncFileCommit(afterCommit) {
+        let done = false;
+        deviceFs = {
+          ...fs,
+          promises: {
+            ...fs.promises,
+            rename: async (from, to) => {
+              await fs.promises.rename(from, to);
+              if (!done && to === syncFilePath()) {
+                done = true;
+                afterCommit();
+              }
+            },
+          },
+        };
       },
       /** Waits for everything queued behind the last change, such as a re-check a run queued. */
       settle() {
