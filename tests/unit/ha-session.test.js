@@ -599,6 +599,18 @@ describe('Home Assistant session', () => {
       expect(kept()).toBeUndefined();
     });
 
+    it('is named as held by the widget until Home Assistant reports it', () => {
+      start();
+      transport.connect([favoriteEntity, otherEntity]);
+      expect(session.keptFavoriteIds()).toEqual([]);
+      transport.connect([otherEntity]);
+      expect(session.keptFavoriteIds()).toEqual([FAVORITE]);
+      jest.advanceTimersByTime(61 * 1000);
+      expect(session.keptFavoriteIds()).toEqual([FAVORITE]);
+      transport.stateChanged(FAVORITE, favoriteEntity, kept());
+      expect(session.keptFavoriteIds()).toEqual([]);
+    });
+
     it('is not marked unavailable once forgotten', () => {
       start();
       transport.connect([favoriteEntity, otherEntity]);
