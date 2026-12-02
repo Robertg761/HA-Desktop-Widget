@@ -2082,6 +2082,9 @@ function handleQuickAccessGridKeydown(event) {
 
   if (event.key === 'Enter' || event.key === ' ') {
     event.preventDefault();
+    // A held key repeats about 30 times a second: one press is one action, not a script run
+    // dozens of times or a cover flipping between open and stop.
+    if (event.repeat) return;
     if (event.shiftKey) {
       const entity = state.STATES?.[tile.dataset.entityId];
       if (entity && !shouldBlockInteraction(tile)) openEntityControls(entity);
@@ -3554,9 +3557,6 @@ function updateEntityInUI(entity, options = {}) {
       if (item.classList.contains('reorganize-mode')) {
         newControl.classList.add('reorganize-mode');
       }
-      if (item.classList.contains('camera-preview-tile')) {
-        camera.disposeCameraPreview(item);
-      }
       const focused = document.activeElement;
       const hadFocus = item.contains(focused);
       const focusedControl = hadFocus
@@ -3569,6 +3569,7 @@ function updateEntityInUI(entity, options = {}) {
           ].find((selector) => focused.matches(selector))
         : null;
       const wasActive = item.dataset.active === 'true';
+      releaseTile(item);
       item.replaceWith(newControl);
       if (isQuickAccessTile && !wasActive && newControl.dataset.active === 'true') {
         pulse(newControl.querySelector('.control-icon'));
@@ -4834,13 +4835,19 @@ function fitSensorTileValue(readout) {
 
 // Refits a reading when its tile's width changes (a resize, a different number of columns). The
 // height changes with the font size, so only a change of width counts, or fitting would loop.
+// Chromium's observer holds what it watches, and a readout holds its whole tile (the chart and
+// about a hundred nodes), so a tile that leaves the page has to be let go: where the widget removes
+// or replaces a tile (releaseSensorTileValueFit), and as the observer reports any other one leaving.
 const sensorValueFitObserver =
   typeof ResizeObserver === 'function'
     ? new ResizeObserver((entries) => {
         // Fitting changes layout, which an observer must not do while it is being delivered.
         requestAnimationFrame(() => {
           for (const { target } of entries) {
-            if (target.dataset.fitWidth !== String(target.clientWidth)) fitSensorTileValue(target);
+            if (!target.isConnected) sensorValueFitObserver.unobserve(target);
+            else if (target.dataset.fitWidth !== String(target.clientWidth)) {
+              fitSensorTileValue(target);
+            }
           }
         });
       })
@@ -4855,9 +4862,36 @@ if (typeof document !== 'undefined' && document.body && document.defaultView) {
   watchSensorValueFitInputs(document, refitSensorTileValues);
 }
 
+/**
+ * Refits a tile's reading whenever the tile's width changes; see sensorValueFitObserver.
+ * @param {Element} tile
+ */
 function observeSensorTileValueFit(tile) {
   const readout = tile?.querySelector('.control-sensor-readout');
   if (readout) sensorValueFitObserver?.observe(readout);
+}
+
+/**
+ * Lets go of everything the page keeps for a tile that is about to be removed or replaced: its
+ * camera preview (stream, timers, observer) and the observer that refits its readings. Both hold
+ * the whole tile, so a tile that skips this stays in memory after it leaves.
+ * @param {Element} tile
+ */
+function releaseTile(tile) {
+  camera.disposeCameraPreview(tile);
+  releaseSensorTileValueFit(tile);
+}
+
+/**
+ * Stops refitting the readings of a tile that is about to leave the page; see
+ * sensorValueFitObserver.
+ * @param {Element} tile
+ */
+function releaseSensorTileValueFit(tile) {
+  if (!sensorValueFitObserver || !tile?.querySelectorAll) return;
+  tile
+    .querySelectorAll('.control-sensor-readout')
+    .forEach((readout) => sensorValueFitObserver.unobserve(readout));
 }
 
 function mountSensorTileChart(tile, entity) {
@@ -8550,6 +8584,8 @@ function createDesktopPinSceneControlElement(entity) {
     // A tile being arranged only moves; pointer-events: none does not stop the keyboard.
     if (document.body.classList.contains('desktop-pin-edit-mode')) return;
     stopDesktopPinEvent(event, true);
+    // One press, one action, however long the key is held.
+    if (event.repeat) return;
     toggleEntity(state.STATES?.[entity.entity_id] || entity);
   });
 
@@ -10262,7 +10298,7 @@ function renderQuickControls() {
       // Released while it is still on the page: Chromium keeps a loaded <img> that had its source
       // cleared after it was detached, and with it the whole tile (about a hundred nodes) for every
       // page switch.
-      camera.disposeCameraPreview(removed);
+      releaseTile(removed);
       container.removeChild(removed);
     });
     camera.pruneCameraPreviews();
@@ -10808,7 +10844,8 @@ function createControlElement(entity, options = {}) {
           return;
         if (event.key !== 'Enter' && event.key !== ' ') return;
         event.preventDefault();
-        if (shouldBlockInteraction(div)) return;
+        // One press, one action, however long the key is held.
+        if (event.repeat || shouldBlockInteraction(div)) return;
         const liveEntity = state.STATES?.[entity.entity_id] || entity;
         if (event.shiftKey) openEntityControls(liveEntity);
         else executeEntityPrimaryAction(liveEntity, { source: 'primary-card-keyboard' });
@@ -12668,9 +12705,18 @@ function showCalendarDetails(entity) {
 function setupPressAndHoldToggle(div, entity, onLongPress) {
   try {
     const liveEntity = () => state.STATES?.[entity.entity_id] || entity;
-    let pressTimer = null;
-    let longPressTriggered = false;
-    let shortPressHandled = false;
+    // The press in progress on this tile.
+    const press = {
+      // Whether the press being released started on this tile. A mouse has no implicit capture,
+      // so a press on another tile, the grid gap or a page tab released over this one reaches it
+      // as a pointerup too; a native button does not click then, and neither does a tile.
+      started: false,
+      // The long-press timer while it runs, and whether it fired.
+      timer: null,
+      longPressed: false,
+      // The release ran the action, so the click that follows must not run it again.
+      shortPressHandled: false,
+    };
 
     const startPress = (e) => {
       if (e && typeof e.button === 'number' && e.button !== 0) return;
@@ -12685,16 +12731,17 @@ function setupPressAndHoldToggle(div, entity, onLongPress) {
       if (blocked) {
         return;
       }
-      longPressTriggered = false;
-      shortPressHandled = false;
-      if (pressTimer) {
-        clearTimeout(pressTimer);
-        activePressTimers.delete(pressTimer);
+      press.started = true;
+      press.longPressed = false;
+      press.shortPressHandled = false;
+      if (press.timer) {
+        clearTimeout(press.timer);
+        activePressTimers.delete(press.timer);
       }
-      pressTimer = setTimeout(() => {
-        longPressTriggered = true;
-        activePressTimers.delete(pressTimer);
-        pressTimer = null;
+      press.timer = setTimeout(() => {
+        press.longPressed = true;
+        activePressTimers.delete(press.timer);
+        press.timer = null;
         emitUiDebug('quick_access.long_press', {
           entityId: entity.entity_id,
           domain: entity.entity_id.split('.')[0],
@@ -12702,25 +12749,28 @@ function setupPressAndHoldToggle(div, entity, onLongPress) {
         });
         onLongPress(liveEntity());
       }, 500);
-      activePressTimers.add(pressTimer);
+      activePressTimers.add(press.timer);
     };
 
     const cancelPress = () => {
       emitUiDebug('quick_access.pointer_cancel', {
         entityId: entity.entity_id,
-        hadActiveTimer: !!pressTimer,
+        hadActiveTimer: !!press.timer,
       });
-      if (pressTimer) {
-        clearTimeout(pressTimer);
-        activePressTimers.delete(pressTimer);
-        pressTimer = null;
+      press.started = false;
+      if (press.timer) {
+        clearTimeout(press.timer);
+        activePressTimers.delete(press.timer);
+        press.timer = null;
       }
     };
 
     const endPress = (e) => {
       if (e && typeof e.button === 'number' && e.button !== 0) return;
-      const wasLongPress = longPressTriggered;
+      // Read before cancelPress clears them.
+      const { started, longPressed: wasLongPress } = press;
       cancelPress();
+      if (!started) return;
       const blocked = shouldBlockInteraction(div);
       emitUiDebug('quick_access.pointer_up', {
         entityId: entity.entity_id,
@@ -12734,7 +12784,7 @@ function setupPressAndHoldToggle(div, entity, onLongPress) {
         return;
       }
 
-      shortPressHandled = true;
+      press.shortPressHandled = true;
       emitUiDebug('quick_access.short_press_toggle', {
         entityId: entity.entity_id,
         domain: entity.entity_id.split('.')[0],
@@ -12742,7 +12792,7 @@ function setupPressAndHoldToggle(div, entity, onLongPress) {
       });
       executeEntityPrimaryAction(liveEntity(), { source: 'quick-access-short-press' });
       setTimeout(() => {
-        shortPressHandled = false;
+        press.shortPressHandled = false;
       }, 0);
     };
 
@@ -12755,11 +12805,11 @@ function setupPressAndHoldToggle(div, entity, onLongPress) {
       emitUiDebug('quick_access.click', {
         entityId: entity.entity_id,
         blocked,
-        shortPressHandled,
-        longPressTriggered,
+        shortPressHandled: press.shortPressHandled,
+        longPressTriggered: press.longPressed,
         reorganizeMode: isReorganizeMode,
       });
-      if (shortPressHandled || blocked || longPressTriggered) {
+      if (press.shortPressHandled || blocked || press.longPressed) {
         e.preventDefault();
         e.stopPropagation();
         return;

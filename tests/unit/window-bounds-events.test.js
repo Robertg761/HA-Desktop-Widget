@@ -269,6 +269,7 @@ describe('desktop pin bounds on Linux', () => {
         desktopPins: { 'light.office': { x: 200, y: 120, width: 168, height: 148 } },
       },
       desktopPinEditMode: editMode,
+      rendererRecovery: { watchDesktopPin: () => {} },
       isQuitting: false,
       electronScreen: {
         getPrimaryDisplay: () => ({ workArea }),
