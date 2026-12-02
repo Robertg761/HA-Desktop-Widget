@@ -117,6 +117,18 @@ const showRightNow = async (ctx) => {
   await ctx.waitForSelector('#right-now-summary');
 };
 const leaveRightNow = (ctx) => ctx.click('.quick-access-tab-link[data-tab="default"]');
+const rightNowAlarmStates = [
+  {
+    entity_id: 'binary_sensor.hallway_smoke',
+    state: 'on',
+    attributes: { friendly_name: 'Hallway smoke', device_class: 'smoke' },
+  },
+  {
+    entity_id: 'binary_sensor.printer_problem',
+    state: 'on',
+    attributes: { friendly_name: 'Printer', device_class: 'problem' },
+  },
+];
 const openColourLight = (ctx) => ctx.click(tileDetails('light.colour_strip'));
 // The page being edited carries its rename, duplicate and delete buttons in the tab strip. However
 // long its name and however wordy Add page is in the interface's language, they have to lie inside
@@ -1922,6 +1934,25 @@ const scenes = [
     setup: showRightNow,
     teardown: leaveRightNow,
   },
+  // A smoke alarm going off and a device reporting a problem: the red dot on the Right now tab
+  // from the person's own page, then the page with Alarms first and Problems by the batteries.
+  {
+    name: 'right-now-alarm-dot',
+    ui: { rightNowPage: true },
+    extraStates: () => rightNowAlarmStates,
+    setup: (ctx) => ctx.waitForSelector('.right-now-tab-link .right-now-alarm-dot'),
+  },
+  {
+    name: 'right-now-alarms',
+    ui: { rightNowPage: true },
+    extraStates: () => rightNowAlarmStates,
+    setup: async (ctx) => {
+      await ctx.waitForSelector('.right-now-tab-link .right-now-alarm-dot');
+      await showRightNow(ctx);
+      await ctx.waitForSelector('.right-now-chip[data-group="alarms"]');
+    },
+    teardown: leaveRightNow,
+  },
   {
     name: 'popup-brightness',
     setup: async (ctx) => {
@@ -1932,6 +1963,20 @@ const scenes = [
   },
   { name: 'popup-climate', setup: openClimate },
   { name: 'edit-mode', setup: toggleEditMode },
+  // The Right now page moved to the front of the strip: it leads in use and while reorganizing,
+  // where it can be dragged but has no edit buttons.
+  {
+    name: 'tabs-right-now-first',
+    config: { rightNowPageAfter: '' },
+    ui: { rightNowPage: true },
+    setup: expectTilesLaidOut,
+  },
+  {
+    name: 'edit-mode-right-now-first',
+    config: { rightNowPageAfter: '' },
+    ui: { rightNowPage: true },
+    setup: toggleEditMode,
+  },
   { name: 'settings', setup: (ctx) => openSettingsTab(ctx, 'general') },
   { name: 'settings-appearance', setup: (ctx) => openSettingsTab(ctx, 'personalization') },
   // The Readability group, at the desktop pin text size, name size and icons.

@@ -1970,5 +1970,13 @@
   "Enlarges the name and reading on every desktop pin. A tile's own settings can change it for its pin.": {
     "retiredIn": "4.2.2",
     "reason": "Reworded when pin names got a size of their own (#264)"
+  },
+  "Lights left on, open doors and windows, running timers, low batteries and offline devices show up here.": {
+    "retiredIn": "4.2.2",
+    "reason": "Reworded to name alarms and device problems on the Right now page"
+  },
+  "A page that fills itself with lights left on, open doors and windows, running timers, low batteries and offline devices.": {
+    "retiredIn": "4.2.2",
+    "reason": "Reworded to name alarms and device problems on the Right now page"
   }
 }

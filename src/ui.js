@@ -99,6 +99,8 @@ import pageNameRules from './page-names.cjs';
 import {
   RIGHT_NOW_PAGE_ID,
   buildRightNowPage,
+  classifyRightNowEntity,
+  findRightNowAlarms,
   isRightNowPageEnabled,
   mergeLingeringIds,
 } from './right-now.js';
@@ -109,10 +111,16 @@ import {
   addQuickAccessView,
   deleteQuickAccessView,
   getActiveQuickAccessTab,
+  getQuickAccessStripOrder,
+  getRightNowPageIndex,
+  moveQuickAccessStripItem,
+  moveQuickAccessView,
+  moveTileToQuickAccessView,
   normalizeQuickAccessConfig,
   removeEntityFromQuickAccessView,
   renameQuickAccessView,
   reorderQuickAccessView,
+  RIGHT_NOW_STRIP_ID,
   setActiveQuickAccessView,
 } from './quick-access-tabs.js';
 import {
@@ -492,6 +500,7 @@ function shouldBlockInteraction(el) {
 }
 
 let sortableInstance = null; // SortableJS instance for reorganize mode
+let pageSortableInstance = null; // The same for the page tabs, while reorganizing
 let quickAccessViewIdCounter = 0;
 let quickAccessRovingIndex = 0;
 let dialogModalIdCounter = 0;
@@ -598,6 +607,9 @@ function renderQuickAccessConfigState() {
 function buildQuickAccessConfigPatch(config) {
   return {
     customTabs: cloneConfigSnapshot(config?.customTabs || []),
+    // Null, not left out, so moving Right now back to the end reaches main too.
+    rightNowPageAfter:
+      typeof config?.rightNowPageAfter === 'string' ? config.rightNowPageAfter : null,
     activeTabId: config?.activeTabId,
     favoriteEntities: [...(config?.favoriteEntities || [])],
     comparisonGraphs: cloneConfigSnapshot(config?.comparisonGraphs || []),
@@ -690,6 +702,9 @@ let rightNowPage = null;
 const rightNowLingerUntil = new Map();
 let rightNowLingerTimer = null;
 let rightNowRefreshTimer = null;
+// Alarms going off, for the dot on the page's tab (see syncRightNowAlarmDot).
+let rightNowAlarmCount = 0;
+let rightNowAlarmTimer = null;
 // Long enough to see the switch-off land and to switch it back on.
 const RIGHT_NOW_LINGER_MS = 5000;
 const RIGHT_NOW_REFRESH_DELAY_MS = 150;
@@ -704,6 +719,8 @@ function loadRightNowRegistry() {
     .then((registry) => {
       rightNowRegistry = registry;
       if (isRightNowPageShowing()) renderQuickControls();
+      // A hidden or disabled alarm leaves the dot too, once the registry says so.
+      syncRightNowAlarmDot();
     })
     .catch((error) => {
       console.warn('[UI] Right now page is using states only:', error?.message || error);
@@ -716,7 +733,7 @@ function loadRightNowRegistry() {
 /** A renamed, hidden or re-assigned entity: the registry is read again when next needed. */
 function invalidateRightNowRegistry() {
   rightNowRegistry = null;
-  if (isRightNowPageShowing()) loadRightNowRegistry();
+  if (isRightNowPageShowing() || rightNowAlarmCount > 0) loadRightNowRegistry();
 }
 
 function computeRightNowPage() {
@@ -762,6 +779,7 @@ function getRightNowEntityIds() {
  * changed: a tile that stays is kept up to date like any other.
  */
 function refreshRightNowPage(changedEntityIds = []) {
+  scheduleRightNowAlarmDotSync(changedEntityIds);
   if (!isRightNowPageShowing() || !changedEntityIds.length || rightNowRefreshTimer) return;
   rightNowRefreshTimer = setTimeout(() => {
     rightNowRefreshTimer = null;
@@ -773,6 +791,57 @@ function refreshRightNowPage(changedEntityIds = []) {
       next.entityIds.every((id, index) => id === drawn[index]);
     if (!same) renderQuickControls();
   }, RIGHT_NOW_REFRESH_DELAY_MS);
+}
+
+// Only these can raise or clear an alarm (see right-now.js).
+function canChangeRightNowAlarms(entityId) {
+  return (
+    typeof entityId === 'string' &&
+    (entityId.startsWith('binary_sensor.') || entityId.startsWith('alarm_control_panel.'))
+  );
+}
+
+function scheduleRightNowAlarmDotSync(changedEntityIds = []) {
+  if (rightNowAlarmTimer || !changedEntityIds.some(canChangeRightNowAlarms)) return;
+  rightNowAlarmTimer = setTimeout(() => {
+    rightNowAlarmTimer = null;
+    syncRightNowAlarmDot();
+  }, RIGHT_NOW_REFRESH_DELAY_MS);
+}
+
+/**
+ * The red dot on the Right now tab: how many alarms are going off, on whichever page is shown, so
+ * a smoke or leak alarm is seen without opening the page. Nothing switches pages by itself. See
+ * docs/adr/0003-right-now-alarms-and-problems.md.
+ */
+function syncRightNowAlarmDot(button = document.querySelector('.right-now-tab-link')) {
+  const enabled = isRightNowPageEnabled(state.CONFIG);
+  rightNowAlarmCount = enabled ? findRightNowAlarms(state.STATES, rightNowRegistry).length : 0;
+  // Read once an alarm is seen, so a hidden or disabled one does not keep the dot lit.
+  if (rightNowAlarmCount > 0) loadRightNowRegistry();
+  if (!button) return;
+  let dot = button.querySelector('.right-now-alarm-dot');
+  button.classList.toggle('has-alarms', rightNowAlarmCount > 0);
+  if (!rightNowAlarmCount) {
+    dot?.remove();
+    button.title = t('What is on, open or needs attention right now');
+    return;
+  }
+  const text = t('Alarms going off: {{count}}', { count: formatNumber(rightNowAlarmCount) });
+  if (!dot) {
+    dot = document.createElement('span');
+    dot.className = 'right-now-alarm-dot';
+    const count = document.createElement('span');
+    count.className = 'right-now-alarm-dot-count';
+    count.setAttribute('aria-hidden', 'true');
+    const spoken = document.createElement('span');
+    spoken.className = 'sr-only';
+    dot.append(count, spoken);
+    button.appendChild(dot);
+  }
+  dot.querySelector('.right-now-alarm-dot-count').textContent = formatNumber(rightNowAlarmCount);
+  dot.querySelector('.sr-only').textContent = text;
+  button.title = text;
 }
 
 function notifyRightNowPageChanged() {
@@ -824,11 +893,13 @@ async function turnOffRightNowDevices(button) {
 }
 
 const RIGHT_NOW_SUMMARY_GROUPS = [
+  { group: 'alarms', label: 'Alarms', icon: 'siren' },
   { group: 'on', label: 'On', icon: 'lightbulb' },
   { group: 'media', label: 'Playing', icon: 'music' },
   { group: 'timers', label: 'Timers', icon: 'timer' },
   { group: 'open', label: 'Open', icon: 'door-open' },
   { group: 'unlocked', label: 'Unlocked', icon: 'lock-open' },
+  { group: 'problems', label: 'Problems', icon: 'circle-x' },
   { group: 'battery', label: 'Low battery', icon: 'battery' },
   { group: 'offline', label: 'Offline', icon: 'triangle-alert' },
 ];
@@ -871,7 +942,7 @@ function syncRightNowSummary(container, showing) {
     const message = document.createElement('p');
     message.className = 'right-now-empty-message';
     message.textContent = t(
-      'Lights left on, open doors and windows, running timers, low batteries and offline devices show up here.'
+      'Smoke and leak alarms, lights left on, open doors and windows, running timers, device problems, low batteries and offline devices show up here.'
     );
     summary.replaceChildren(icon, title, message);
     return;
@@ -1014,6 +1085,7 @@ function bindQuickAccessTabScroller(scroller) {
   // when the pages are buttons in a group). The switch rebuilds the bar, which puts focus back on
   // the button for the same page.
   bindTabListKeyboard(scroller, '.quick-access-tab-link');
+  scroller.addEventListener('keydown', handleQuickAccessPageMoveKeydown);
   scroller.addEventListener('scroll', () => updateQuickAccessTabOverflow(scroller), {
     passive: true,
   });
@@ -1045,6 +1117,85 @@ function bindQuickAccessTabScroller(scroller) {
       updateQuickAccessTabOverflow(scroller);
     }).observe(scroller);
   }
+}
+
+// Reorganize mode without a mouse: Alt and Left or Right move the page whose tab (or one of its
+// buttons) has focus one place along, as they move a tile. The rebuild gives focus back.
+function handleQuickAccessPageMoveKeydown(event) {
+  if (!isReorganizeMode) return;
+  if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+  const tabId = event.target?.closest?.('.quick-access-tab')?.dataset.tab;
+  const order = getQuickAccessPageStripIds(ensureQuickAccessConfig());
+  const index = order.indexOf(tabId);
+  if (index < 0) return;
+
+  event.preventDefault();
+  const forward =
+    (event.key === 'ArrowRight') !== (getTextDirection(event.currentTarget) === 'rtl');
+  moveQuickAccessPage(tabId, index + (forward ? 1 : -1));
+}
+
+// The ids along the page strip as drawn: the pages, with the Right now page at its place when it
+// is on.
+function getQuickAccessPageStripIds(config) {
+  return isRightNowPageEnabled(config)
+    ? getQuickAccessStripOrder(config).map((id) =>
+        id === RIGHT_NOW_STRIP_ID ? RIGHT_NOW_PAGE_ID : id
+      )
+    : (config.customTabs || []).map((tab) => tab.id);
+}
+
+// Puts a page, or the Right now page, at another place along the page strip and says where it
+// went. The page on screen stays the one on screen.
+function moveQuickAccessPage(tabId, toIndex) {
+  const config = ensureQuickAccessConfig();
+  const nextConfig = isRightNowPageEnabled(config)
+    ? moveQuickAccessStripItem(
+        config,
+        tabId === RIGHT_NOW_PAGE_ID ? RIGHT_NOW_STRIP_ID : tabId,
+        toIndex
+      )
+    : moveQuickAccessView(config, tabId, toIndex);
+  const before = getQuickAccessPageStripIds(config);
+  const after = getQuickAccessPageStripIds(nextConfig);
+  if (before.join('\n') === after.join('\n')) return null;
+  const pending = setQuickAccessConfig(nextConfig);
+  announceQuickAccessChange(
+    t('Moved to position {{position}} of {{total}}', {
+      position: formatNumber(after.indexOf(tabId) + 1),
+      total: formatNumber(after.length),
+    })
+  );
+  return pending;
+}
+
+// While reorganizing, the page tabs can be dragged along the strip. Sortable moves the tab on
+// screen; the drop saves the order, and the rebuild that follows draws the pages as saved.
+function syncQuickAccessPageSorting(scroller, reorganizing) {
+  if (!reorganizing) {
+    pageSortableInstance?.destroy();
+    pageSortableInstance = null;
+    return;
+  }
+  if (pageSortableInstance && pageSortableInstance.el === scroller) return;
+  pageSortableInstance?.destroy();
+  pageSortableInstance = Sortable.create(scroller, {
+    animation: 150,
+    direction: 'horizontal',
+    draggable: '.quick-access-tab',
+    ghostClass: 'sortable-ghost',
+    chosenClass: 'sortable-chosen',
+    dragClass: 'sortable-drag',
+    // The edit buttons and the rename field do their own work.
+    filter: '.qa-tab-btn, .qa-tab-rename-input',
+    preventOnFilter: false,
+    onEnd: (event) => {
+      const tabId = event.item?.dataset.tab;
+      if (!tabId || event.oldDraggableIndex === event.newDraggableIndex) return;
+      moveQuickAccessPage(tabId, event.newDraggableIndex);
+    },
+  });
 }
 
 // The buttons the bar rebuilds. Which one has focus is remembered so the rebuild can give it back
@@ -1122,11 +1273,12 @@ function renderQuickAccessTabs(config = ensureQuickAccessConfig()) {
     if (!child.classList.contains('sliding-indicator')) child.remove();
   });
   tabBar.classList.toggle('reorganize', reorganizing);
+  syncQuickAccessPageSorting(scroller, reorganizing);
 
   // In normal mode, only surface tabs once there is more than one page, or the Right now page
-  // beside the one. In reorganize mode, always show the bar so pages can be created/renamed; the
-  // Right now page is not among them, as it has nothing to arrange.
-  const withRightNow = !reorganizing && isRightNowPageEnabled(config);
+  // beside the one. In reorganize mode, always show the bar so pages can be created, renamed and
+  // moved; the Right now page is among them there too, to be moved like a page.
+  const withRightNow = isRightNowPageEnabled(config);
   const rightNowShowing = isRightNowPageShowing(config);
   const shouldShow = reorganizing || tabs.length > 1 || withRightNow;
   tabBar.classList.toggle('hidden', !shouldShow);
@@ -1161,7 +1313,11 @@ function renderQuickAccessTabs(config = ensureQuickAccessConfig()) {
       ? config.activeTabId
       : tabs[0]?.id;
 
+  const rightNowIndex = withRightNow ? getRightNowPageIndex(config) : -1;
   tabs.forEach((tab, index) => {
+    if (index === rightNowIndex) {
+      scroller.appendChild(createRightNowTab({ active: rightNowShowing, stopId, panel, asTabs }));
+    }
     const isActive = tab.id === config.activeTabId && !rightNowShowing;
 
     const tabEl = document.createElement('div');
@@ -1192,7 +1348,9 @@ function renderQuickAccessTabs(config = ensureQuickAccessConfig()) {
       button.setAttribute('aria-current', 'page');
     }
     // A long name is cut short with an ellipsis; the tooltip has all of it.
-    button.title = reorganizing ? `${tab.name}\n${t('Double-click to rename')}` : tab.name;
+    button.title = reorganizing
+      ? `${tab.name}\n${t('Double-click to rename')}\n${t('Drag to move')}`
+      : tab.name;
     button.addEventListener('click', () => switchQuickAccessPage(tab.id));
 
     if (reorganizing) {
@@ -1251,8 +1409,8 @@ function renderQuickAccessTabs(config = ensureQuickAccessConfig()) {
     scroller.appendChild(tabEl);
   });
 
-  if (withRightNow) {
-    scroller.appendChild(createRightNowTab({ active: rightNowShowing, stopId, panel }));
+  if (rightNowIndex === tabs.length) {
+    scroller.appendChild(createRightNowTab({ active: rightNowShowing, stopId, panel, asTabs }));
   }
 
   // A rebuild must not move a strip the person has scrolled; only the active page's visibility
@@ -1269,9 +1427,10 @@ function renderQuickAccessTabs(config = ensureQuickAccessConfig()) {
   updateQuickAccessTabOverflow(scroller);
 }
 
-// The Right now page's tab, after the person's own pages. It is marked with an icon, as it is not
-// a page they made and cannot be renamed, duplicated or deleted.
-function createRightNowTab({ active, stopId, panel }) {
+// The Right now page's tab, at its place among the person's own pages. It is marked with an icon,
+// as it is not a page they made and cannot be renamed, duplicated or deleted. While reorganizing
+// it can only be moved: its tiles are not the person's to arrange, so it does not open.
+function createRightNowTab({ active, stopId, panel, asTabs = true }) {
   const tabEl = document.createElement('div');
   tabEl.className = 'quick-access-tab right-now-tab';
   tabEl.classList.toggle('active', active);
@@ -1283,7 +1442,7 @@ function createRightNowTab({ active, stopId, panel }) {
   button.classList.toggle('active', active);
   button.id = 'quick-access-tab-right-now';
   button.dataset.tab = RIGHT_NOW_PAGE_ID;
-  button.tabIndex = stopId === RIGHT_NOW_PAGE_ID ? 0 : -1;
+  button.tabIndex = !asTabs || stopId === RIGHT_NOW_PAGE_ID ? 0 : -1;
   const icon = document.createElement('span');
   icon.className = 'right-now-tab-icon';
   icon.setAttribute('aria-hidden', 'true');
@@ -1292,12 +1451,19 @@ function createRightNowTab({ active, stopId, panel }) {
   label.className = 'quick-access-tab-label';
   label.textContent = t('Right now');
   button.append(icon, label);
+  if (!asTabs) {
+    button.title = `${t('Right now')}\n${t('Drag to move')}`;
+    button.setAttribute('aria-disabled', 'true');
+    tabEl.appendChild(button);
+    return tabEl;
+  }
   button.title = t('What is on, open or needs attention right now');
   button.setAttribute('role', 'tab');
   button.setAttribute('aria-selected', active ? 'true' : 'false');
   button.setAttribute('aria-controls', 'quick-controls');
   if (active) panel?.setAttribute('aria-labelledby', button.id);
   button.addEventListener('click', () => switchQuickAccessPage(RIGHT_NOW_PAGE_ID));
+  syncRightNowAlarmDot(button);
   tabEl.appendChild(button);
   return tabEl;
 }
@@ -2034,6 +2200,102 @@ function handleQuickAccessReorderKeydown(event) {
   }
 }
 
+// --- Moving a tile to another page ---
+
+// Moves a tile on the page on screen to the end of another page. The page on screen stays (the
+// person may be clearing several tiles off it), and a short note says where the tile went.
+function moveQuickAccessTileToPage(entityId, pageId) {
+  const config = ensureQuickAccessConfig();
+  if (isRightNowPageShowing(config)) return Promise.resolve(null);
+  const from = getActiveQuickAccessTab(config);
+  const to = config.customTabs.find((tab) => tab.id === pageId);
+  const nextConfig = moveTileToQuickAccessView(config, entityId, from?.id, pageId);
+  if (!to || JSON.stringify(nextConfig.customTabs) === JSON.stringify(config.customTabs)) {
+    return Promise.resolve(null);
+  }
+  return setQuickAccessConfig(nextConfig).then((result) => {
+    if (result.success)
+      dialogs.showToast(t('Moved to {{page}}', { page: to.name }), 'success', 1600);
+    return result;
+  });
+}
+
+// The pages a tile's menu offers to move it to: every page of the person's own but the one it is
+// on. None for a tile that is on no page (the Right now page's, a primary card's).
+function getTileMovePages(tile) {
+  const config = ensureQuickAccessConfig();
+  if (!tile?.closest?.('#quick-controls') || isRightNowPageShowing(config)) return [];
+  const from = getActiveQuickAccessTab(config);
+  if (!from?.entityIds.includes(tile.dataset.entityId)) return [];
+  return config.customTabs
+    .filter((tab) => tab.id !== from.id)
+    .map((tab) => ({ id: tab.id, name: tab.name }));
+}
+
+// While a tile is dragged, the tab of another of the person's pages under the pointer is where it
+// goes if dropped there. Native drags report the pointer with dragover; touch and pen drags, which
+// Sortable draws itself, with pointer and touch moves.
+let tileDropPageTab = null;
+const TILE_DROP_EVENTS = ['dragover', 'drop', 'dragleave', 'pointermove', 'touchmove'];
+
+function findTileDropPageTab(point) {
+  if (!point || typeof document.elementFromPoint !== 'function') return null;
+  const tab = document
+    .elementFromPoint(point.x, point.y)
+    ?.closest?.('#quick-access-tabs .quick-access-tab');
+  const config = ensureQuickAccessConfig();
+  const pageId = tab?.dataset.tab;
+  if (!pageId || pageId === config.activeTabId) return null;
+  return config.customTabs.some((page) => page.id === pageId) ? tab : null;
+}
+
+function getEventPoint(event) {
+  const source = event?.touches?.[0] || event?.changedTouches?.[0] || event;
+  return Number.isFinite(source?.clientX) && Number.isFinite(source?.clientY)
+    ? { x: source.clientX, y: source.clientY }
+    : null;
+}
+
+function setTileDropPageTab(tab) {
+  if (tileDropPageTab === tab) return;
+  tileDropPageTab?.classList.remove('tile-drop-target');
+  tileDropPageTab = tab;
+  tab?.classList.add('tile-drop-target');
+}
+
+function trackTileDropTarget(event) {
+  // Leaving the window drops nothing on a tab.
+  if (event.type === 'dragleave') {
+    if (!event.relatedTarget) setTileDropPageTab(null);
+    return;
+  }
+  if (event.type !== 'drop') setTileDropPageTab(findTileDropPageTab(getEventPoint(event)));
+  // Over a tab the drop is allowed (no "not here" cursor), and the browser does nothing of its own
+  // with what was dropped.
+  if (tileDropPageTab && (event.type === 'dragover' || event.type === 'drop')) {
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+  }
+}
+
+function startTileDropTracking() {
+  setTileDropPageTab(null);
+  TILE_DROP_EVENTS.forEach((name) =>
+    document.addEventListener(name, trackTileDropTarget, { capture: true, passive: false })
+  );
+}
+
+// Ends the tracking and returns the page the tile was dropped on, if any.
+function stopTileDropTracking(endEvent) {
+  TILE_DROP_EVENTS.forEach((name) =>
+    document.removeEventListener(name, trackTileDropTarget, { capture: true })
+  );
+  // A touch drag's last move can be its end.
+  const tab = tileDropPageTab || findTileDropPageTab(getEventPoint(endEvent));
+  setTileDropPageTab(null);
+  return tab?.dataset.tab || null;
+}
+
 // Reorganize mode without dragging: select a tile, then the tile that should take its place. The
 // selection ends with the move, with Escape, or with leaving reorganize mode.
 let pickedUpTile = null;
@@ -2438,9 +2700,18 @@ function toggleReorganizeMode() {
         handle: '.control-item', // Allow dragging by any part of the item
         filter: '.remove-btn, .rename-btn, .desktop-pin-quick-toggle', // Ignore edit controls
         preventOnFilter: false, // Allow clicks on filtered elements
+        onStart: () => startTileDropTracking(),
         onEnd: (evt) => {
           lastQuickAccessDragEnd = Date.now();
           clearPickedUpTile();
+          // Dropped on another page's tab: the tile goes to that page, and the order it was
+          // dragged through on the way is not saved (the redraw puts it back).
+          const pageId = stopTileDropTracking(evt?.originalEvent);
+          const entityId = evt?.item?.dataset?.entityId;
+          if (pageId && entityId) {
+            void moveQuickAccessTileToPage(entityId, pageId);
+            return;
+          }
           // SortableJS has already reordered the DOM
           // Just save the new order (pass moved item for duplicate cleanup)
           saveQuickAccessOrder(evt?.item || null);
@@ -3642,7 +3913,8 @@ function isQuickAccessTileActive(entity) {
 
 /**
  * A tile that must catch the eye whether or not the accent glow is on: an alarm that went off, a
- * lock that is jammed, a door that is unlocked. The look (a wash and an edge in the amber or red
+ * lock that is jammed, a door that is unlocked. A smoke, gas or leak sensor that is on is an alarm
+ * too, and a problem or tamper sensor that is on needs a look, as on the Right now page. The look (a wash and an edge in the amber or red
  * status colour, the icon and state line in it, and a badge on the icon) comes from data-attention
  * in the stylesheet.
  * @param {Object} entity - Home Assistant entity state object.
@@ -3652,6 +3924,11 @@ function getQuickAccessTileAttention(entity) {
   const domain = getEntityDomain(entity?.entity_id);
   const entityState = typeof entity?.state === 'string' ? entity.state.trim().toLowerCase() : '';
   if (domain === 'alarm_control_panel') return entityState === 'triggered' ? 'danger' : null;
+  if (domain === 'binary_sensor') {
+    const group = classifyRightNowEntity(entity);
+    if (group === 'alarms') return 'danger';
+    return group === 'problems' ? 'warning' : null;
+  }
   if (domain === 'lock') {
     return ['unlocked', 'unlocking', 'open', 'opening', 'jammed'].includes(entityState)
       ? 'warning'
@@ -10166,11 +10443,9 @@ let lastRenderedQuickAccessPage = null;
 let quickAccessEntrancePlayed = false;
 
 function playQuickAccessPageMotion(container, config) {
-  const tabs = config.customTabs || [];
-  // The Right now page sits after the person's pages.
+  // Pages slide in from the side they sit on along the strip, the Right now page at its place.
   const pageId = isRightNowPageShowing(config) ? RIGHT_NOW_PAGE_ID : config.activeTabId;
-  const index =
-    pageId === RIGHT_NOW_PAGE_ID ? tabs.length : tabs.findIndex((tab) => tab.id === pageId);
+  const index = getQuickAccessPageStripIds(config).indexOf(pageId);
   const previous = lastRenderedQuickAccessPage;
   lastRenderedQuickAccessPage = { id: pageId, index };
   if (isReorganizeMode || !container.children.length) return;
@@ -10862,7 +11137,8 @@ function createControlElement(entity, options = {}) {
       Promise.resolve(
         getRendererHost().showEntityContextMenu?.(
           entity.entity_id,
-          getDesktopPinSupportInfo(entity)
+          getDesktopPinSupportInfo(entity),
+          getTileMovePages(div)
         )
       ).catch((error) => {
         console.error('Error opening entity tile menu:', error);
@@ -16852,6 +17128,7 @@ function removeEscapeKeyListener() {
 }
 
 export {
+  moveQuickAccessTileToPage,
   requestAlarmCode,
   closeAllEntityDetailDialogs,
   ensureEntityCacheScope,

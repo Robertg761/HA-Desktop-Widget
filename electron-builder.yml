@@ -298,9 +298,10 @@ linux:
   maintainer: Robertg761 <robertgordon761@gmail.com>
   # Layer-shell helper for tiling Wayland compositors (issue #79). Built from
   # vendor/windowtolayer (GPL-3.0-or-later, spawned as a separate process; the
-  # COPYING file ships next to the binary). `npm run dist:linux` builds it.
+  # COPYING file ships next to the binary). `npm run dist:linux` builds it as a static musl
+  # binary (build:windowtolayer:static) so it starts on any glibc, not just the build machine's.
   extraResources:
-    - from: vendor/windowtolayer/target/release/windowtolayer
+    - from: vendor/windowtolayer/target/x86_64-unknown-linux-musl/release/windowtolayer
       to: helpers/windowtolayer
     - from: vendor/windowtolayer/COPYING
       to: helpers/windowtolayer-COPYING

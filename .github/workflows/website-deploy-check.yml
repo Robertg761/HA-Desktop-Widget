@@ -2,24 +2,40 @@ name: Website deploy check
 
 # The website is not deployed by GitHub: it is published by hand with the Vercel CLI, from an export
 # of main's website/ (the commands are under "Publishing the website" in docs/RELEASING.md). A
-# change merged to main is not live until someone does that. Run this after a deploy to compare
-# every page, asset and response header on the live site with the files on main. A failure means
-# the deploy did not happen, failed, or was made from something other than main's website/.
+# change merged to main is not live until someone does that. This compares every page, asset and
+# response header on the live site with the files on main. A failure means the deploy did not
+# happen, failed, or was made from something other than main's website/.
+#
+# It runs on its own, so a forgotten deploy fails a run (and GitHub emails about it) without anyone
+# having to remember to check:
+# - after a push to main that changes the site, waiting up to 30 minutes for the deploy to land;
+# - once a day, checking once, which also catches a deploy made from the wrong folder;
+# - by hand after a deploy, waiting up to 5 minutes.
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'website/**'
+      - 'scripts/check-website-deploy.cjs'
+      - '.github/workflows/website-deploy-check.yml'
+  schedule:
+    - cron: '41 9 * * *'
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# A newer push replaces a push run still waiting; a daily or manual run does not cancel it.
 concurrency:
-  group: website-deploy-check
+  group: website-deploy-check-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
   compare:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Room for the 30-minute wait after a push, plus the comparison itself.
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -33,4 +49,6 @@ jobs:
           node-version: '22'
 
       - name: Compare the deployed site with website/
-        run: node scripts/check-website-deploy.cjs --wait 300
+        env:
+          WAIT_SECONDS: ${{ github.event_name == 'push' && '1800' || github.event_name == 'schedule' && '0' || '300' }}
+        run: node scripts/check-website-deploy.cjs --wait "$WAIT_SECONDS"

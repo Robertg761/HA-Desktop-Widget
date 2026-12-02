@@ -4955,6 +4955,9 @@ function renderCloudSyncAccount() {
     .getElementById('profile-sync-cloud-signed-out')
     ?.classList.toggle('hidden', signedIn || !info.available);
   document.getElementById('profile-sync-cloud-signed-in')?.classList.toggle('hidden', !signedIn);
+  document.getElementById('profile-sync-cloud-devices')?.classList.toggle('hidden', !signedIn);
+  if (!signedIn) cloudSyncDevices = null;
+  renderCloudSyncDevices();
   // Until the service says which sign-in methods it offers, show both.
   const providers = info.providers?.length ? info.providers : ['google', 'github'];
   [
@@ -4986,6 +4989,7 @@ function updateProfileSyncProviderRows() {
   const cloud = isCloudSyncSelected();
   document.getElementById('profile-sync-folder-row')?.classList.toggle('hidden', cloud);
   document.getElementById('profile-sync-cloud-account')?.classList.toggle('hidden', !cloud);
+  if (!cloud) document.getElementById('profile-sync-cloud-devices')?.classList.add('hidden');
   document.getElementById('profile-sync-cloud-encryption-help')?.classList.toggle('hidden', !cloud);
   if (cloud) renderCloudSyncAccount();
 }
@@ -5001,6 +5005,144 @@ async function refreshCloudSyncAccount() {
   }
   syncCloudSyncProviderOption(!!cloudSyncInfo?.available);
   updateProfileSyncProviderRows();
+  if (cloudSyncInfo?.signedIn && isCloudSyncSelected()) await refreshCloudSyncDevices();
+}
+
+// The account's signed-in devices as the service last listed them: null until listed, or
+// { devices, error } once asked.
+let cloudSyncDevices = null;
+
+function describeCloudSyncDevice(device) {
+  const date = (value) => formatDateTime(value, { dateStyle: 'medium' });
+  const sameDay = (value) => value && new Date(value).toDateString() === new Date().toDateString();
+  const parts = [];
+  if (device.signedInAt) parts.push(t('Signed in {{date}}.', { date: date(device.signedInAt) }));
+  if (!device.current && device.lastUsedAt) {
+    parts.push(
+      sameDay(device.lastUsedAt)
+        ? t('Last used today.')
+        : t('Last used {{date}}.', { date: date(device.lastUsedAt) })
+    );
+  }
+  return parts.join(' ');
+}
+
+function renderCloudSyncDevices() {
+  const list = document.getElementById('profile-sync-cloud-devices-list');
+  const status = document.getElementById('profile-sync-cloud-devices-status');
+  const others = document.getElementById('profile-sync-cloud-sign-out-others');
+  if (!list) return;
+  const devices = cloudSyncDevices?.devices || [];
+  list.replaceChildren(
+    ...devices.map((device) => {
+      const item = document.createElement('li');
+      item.className = 'profile-sync-device';
+      const text = document.createElement('div');
+      text.className = 'profile-sync-device-text';
+      const name = document.createElement('span');
+      name.className = 'profile-sync-device-name';
+      name.textContent = device.name || t('Unknown computer');
+      if (device.current) {
+        const current = document.createElement('span');
+        current.className = 'profile-sync-device-current';
+        current.textContent = t('This computer');
+        name.append(current);
+      }
+      const when = document.createElement('span');
+      when.className = 'profile-sync-device-when';
+      when.textContent = describeCloudSyncDevice(device);
+      text.append(name, when);
+      item.append(text);
+      if (!device.current) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'btn btn-secondary btn-sm';
+        button.textContent = t('Sign out');
+        button.setAttribute(
+          'aria-label',
+          t('Sign out {{device}}', { device: device.name || t('Unknown computer') })
+        );
+        button.onclick = () => void signOutCloudSyncDevice(device);
+        item.append(button);
+      }
+      return item;
+    })
+  );
+  if (status) {
+    const message = cloudSyncDevices?.error
+      ? cloudSyncDevices.error
+      : cloudSyncDevices && devices.length <= 1
+        ? t('No other computers are signed in.')
+        : '';
+    status.textContent = message;
+    status.classList.toggle('hidden', !message);
+  }
+  others?.classList.toggle('hidden', !devices.some((device) => !device.current));
+}
+
+async function refreshCloudSyncDevices() {
+  if (!window.electronAPI?.listCloudSyncDevices) return;
+  try {
+    const result = await window.electronAPI.listCloudSyncDevices();
+    cloudSyncDevices = {
+      devices: Array.isArray(result?.devices) ? result.devices : [],
+      error: result?.success ? '' : result?.error || t('Signed-in devices are unavailable.'),
+    };
+  } catch (error) {
+    log.error('Failed to list Cloud Sync devices:', error);
+    cloudSyncDevices = { devices: [], error: t('Signed-in devices are unavailable.') };
+  }
+  renderCloudSyncDevices();
+}
+
+async function signOutCloudSyncDevice(device) {
+  const name = device.name || t('Unknown computer');
+  const confirmed = await showConfirm(
+    t('Sign out device'),
+    t(
+      'Sign out {{device}}? It stops syncing until someone signs in on it again. Settings already on it stay there.',
+      { device: name }
+    ),
+    { confirmText: t('Sign out'), confirmClass: 'btn-danger' }
+  );
+  if (!confirmed) return;
+  try {
+    const result = await window.electronAPI.signOutCloudSyncDevice(device.id);
+    if (!result?.success) {
+      showToast(result?.error || t('That device could not be signed out.'), 'error', 4000);
+    } else {
+      showToast(t('{{device}} was signed out.', { device: name }), 'success', 3000);
+    }
+    if (result?.status) updateProfileSyncStatusUi(result.status);
+  } catch (error) {
+    log.error('Failed to sign out a Cloud Sync device:', error);
+    showToast(t('That device could not be signed out.'), 'error', 4000);
+  }
+  await refreshCloudSyncDevices();
+}
+
+async function signOutOtherCloudSyncDevices() {
+  const confirmed = await showConfirm(
+    t('Sign out all other devices'),
+    t(
+      'Sign out every other computer on this account? They stop syncing until someone signs in on them again. This computer stays signed in.'
+    ),
+    { confirmText: t('Sign out others'), confirmClass: 'btn-danger' }
+  );
+  if (!confirmed) return;
+  try {
+    const result = await window.electronAPI.signOutOtherCloudSyncDevices();
+    if (!result?.success) {
+      showToast(result?.error || t('The other devices could not be signed out.'), 'error', 4000);
+    } else {
+      showToast(t('All other devices were signed out.'), 'success', 3000);
+    }
+    if (result?.status) updateProfileSyncStatusUi(result.status);
+  } catch (error) {
+    log.error('Failed to sign out other Cloud Sync devices:', error);
+    showToast(t('The other devices could not be signed out.'), 'error', 4000);
+  }
+  await refreshCloudSyncDevices();
 }
 
 async function signInToCloudSync(provider) {
@@ -5100,6 +5242,7 @@ function bindProfileSyncSettingsUi() {
     'profile-sync-cloud-terms': () => window.electronAPI.openExternal(CLOUD_SYNC_TERMS_URL),
     'profile-sync-cloud-sign-out': () => signOutOfCloudSync(),
     'profile-sync-cloud-delete': () => deleteCloudSyncAccount(),
+    'profile-sync-cloud-sign-out-others': () => signOutOtherCloudSyncDevices(),
   };
   Object.entries(cloudButtons).forEach(([id, handler]) => {
     const button = document.getElementById(id);

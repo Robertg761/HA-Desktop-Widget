@@ -4661,6 +4661,13 @@ body.first-run-active .widget-content > * {
   padding-inline-end: 2px;
 }
 
+/* A tile dragged over another page's tab goes to that page when dropped: the tab says so. */
+.quick-access-tabs.reorganize .quick-access-tab.tile-drop-target {
+  background: rgba(var(--accent-rgb), 0.22);
+  box-shadow: inset 0 0 0 2px var(--accent-text);
+  border-radius: var(--radius-md);
+}
+
 /* In reorganize mode the wrapper owns the active highlight. */
 .quick-access-tabs.reorganize .quick-access-tab.active .tab-link.active {
   background: transparent;
@@ -9078,6 +9085,89 @@ body.theme-light:not(.high-contrast)
   display: none;
 }
 
+/* The bell's two tabs: this computer's recent alerts and Home Assistant's own notifications. They
+   share the panel's width (the segmented control is otherwise only as wide as its options). */
+.segmented-control.notification-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  margin-bottom: var(--space-4);
+}
+
+.notification-tabs .segmented-option {
+  display: inline-flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.notification-tab-count {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-full);
+  background: rgba(var(--accent-rgb), 0.22);
+  color: var(--text-primary);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  line-height: 18px;
+  text-align: center;
+}
+
+/* A recent alert is a row to read; the ones whose entity is still here open it, so they are buttons
+   that look like the other rows. */
+.recent-alert-item {
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-3);
+  width: 100%;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+
+button.recent-alert-item {
+  cursor: pointer;
+}
+
+button.recent-alert-item:hover {
+  border-color: rgba(var(--accent-rgb), 0.35);
+}
+
+button.recent-alert-item:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.recent-alert-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  color: var(--text-secondary);
+  font-size: var(--font-size-lg);
+}
+
+.recent-alert-item .persistent-notification-content,
+.recent-alert-item .persistent-notification-title {
+  display: block;
+}
+
+.recent-alert-item .persistent-notification-time {
+  display: inline-block;
+}
+
+/* Held back by the rule's quiet hours, so it was listed rather than shown. */
+.recent-alert-held {
+  display: inline-block;
+  margin-top: var(--space-2);
+  margin-inline-start: var(--space-3);
+  color: var(--warning-text);
+  font-size: var(--font-size-xs-plus);
+  line-height: var(--line-height-tight);
+}
+
 .modal-footer {
   display: flex;
   justify-content: flex-end;
@@ -10527,6 +10617,25 @@ body.theme-light:not(.high-contrast)
   font-size: 1.15em;
 }
 
+/* An alarm going off lights a red dot with the count on the tab, whichever page is shown. White on
+   this red is past 4.5:1 in both themes. */
+.right-now-alarm-dot {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5em;
+  height: 1.5em;
+  padding: 0 0.4em;
+  border-radius: var(--radius-full);
+  background: #c62828;
+  color: #fff;
+  font-size: 0.75em;
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
 /* The page is in an order of its own making, so a wide player's tile need not leave a hole. */
 #quick-controls.right-now-page {
   /* Holds the tiles that fade out where they stood while the others slide into their places. */
@@ -10577,9 +10686,19 @@ body.theme-light:not(.high-contrast)
 }
 
 /* What needs a hand rather than a switch-off reads in the warning colour. */
-.right-now-chip:is([data-group='battery'], [data-group='offline'], [data-group='unlocked'])
+.right-now-chip:is(
+    [data-group='battery'],
+    [data-group='offline'],
+    [data-group='unlocked'],
+    [data-group='problems']
+  )
   .right-now-chip-icon {
   color: var(--warning-text);
+}
+
+/* An alarm going off reads in the error colour. */
+.right-now-chip[data-group='alarms'] :is(.right-now-chip-icon, .right-now-chip-count) {
+  color: var(--error-text);
 }
 
 .right-now-all-off {
@@ -16401,6 +16520,58 @@ body.theme-light
   flex-basis: auto;
   width: auto;
   field-sizing: content;
+}
+
+/* Signed-in devices: one line per computer, its name and dates on the left, Sign out on the right
+   (wrapping under them when narrow). */
+#settings-modal .profile-sync-device-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#settings-modal .profile-sync-device-list:empty {
+  display: none;
+}
+
+#settings-modal .profile-sync-device {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--tile-border);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+
+#settings-modal .profile-sync-device-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+#settings-modal .profile-sync-device-name {
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-medium);
+}
+
+#settings-modal .profile-sync-device-when {
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+}
+
+#settings-modal .profile-sync-device-current {
+  margin-inline-start: 6px;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--text-secondary);
+  padding: 1px 8px;
+  border: 1px solid var(--tile-border);
+  border-radius: var(--radius-full);
 }
 
 /* Backup names are long; give them the whole line and put Restore under them. A closed

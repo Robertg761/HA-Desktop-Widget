@@ -133,6 +133,7 @@ const { configureMainLogging } = require('./src/main-logging.cjs');
 const {
   SMOKE_TEST_PROFILE_PREFIX,
   removeSmokeTestProfile,
+  writeSmokeTestResult,
 } = require('./src/smoke-test-profile.cjs');
 const { cloneProductionProfile } = require('./src/dev-profile-clone.cjs');
 const {
@@ -1533,6 +1534,16 @@ function finishSmokeTest(success, error = '') {
       const message = error || 'Packaged runtime smoke test failed';
       log.error(`HA_WIDGET_SMOKE_TEST_FAILED: ${message}`);
       console.error(`HA_WIDGET_SMOKE_TEST_FAILED: ${message}`);
+    }
+    const resultLine = success
+      ? 'HA_WIDGET_SMOKE_TEST_OK'
+      : `HA_WIDGET_SMOKE_TEST_FAILED: ${error || 'Packaged runtime smoke test failed'}`;
+    const written = writeSmokeTestResult(resultLine);
+    if (!written.success) {
+      success = false;
+      console.error(
+        `HA_WIDGET_SMOKE_TEST_FAILED: Could not write the result file: ${written.error}`
+      );
     }
     app.exit(success ? 0 : 1);
   });
@@ -7378,7 +7389,37 @@ function entityTileEditMenuItems(reorganizing, requestTileAction) {
   ];
 }
 
-ipcRoutes.handle('show-entity-tile-menu', (sender, entityId, supportInfo = null) => {
+// Move to Page, listing the pages the renderer offers (every page of the person's own but the one
+// the tile is on). Only pages the config has are listed, by the names the renderer shows; an `&`
+// in a name is doubled so the menu shows it rather than reading it as a mnemonic.
+const MAX_TILE_MOVE_PAGES = 100;
+function entityTileMoveMenuItems(movePages, knownPageIds, requestMove) {
+  if (!Array.isArray(movePages)) return [];
+  const seen = new Set();
+  const pages = movePages
+    .filter(
+      (page) =>
+        typeof page?.id === 'string' &&
+        typeof page?.name === 'string' &&
+        page.name.trim() &&
+        knownPageIds.has(page.id) &&
+        !seen.has(page.id) &&
+        seen.add(page.id)
+    )
+    .slice(0, MAX_TILE_MOVE_PAGES);
+  if (!pages.length) return [];
+  return [
+    {
+      label: mainT('Move to Page'),
+      submenu: pages.map((page) => ({
+        label: page.name.trim().slice(0, 80).replace(/&/g, '&&'),
+        click: () => requestMove(page.id),
+      })),
+    },
+  ];
+}
+
+ipcRoutes.handle('show-entity-tile-menu', (sender, entityId, supportInfo = null, pages = null) => {
   const normalizedEntityId = normalizeEntityId(entityId);
   if (!normalizedEntityId) {
     return { success: false, error: 'Invalid entity ID' };
@@ -7410,8 +7451,21 @@ ipcRoutes.handle('show-entity-tile-menu', (sender, entityId, supportInfo = null)
       action,
     });
   });
+  const moveItems = entityTileMoveMenuItems(
+    pages,
+    new Set((Array.isArray(config?.customTabs) ? config.customTabs : []).map((tab) => tab?.id)),
+    (pageId) => {
+      senderWindow.focus();
+      senderWindow.webContents.send('entity-tile-action-requested', {
+        entityId: normalizedEntityId,
+        action: 'move-to-page',
+        pageId,
+      });
+    }
+  );
   const menu = Menu.buildFromTemplate([
     ...editItems,
+    ...moveItems,
     { type: 'separator' },
     ...hotkeyItems,
     ...(hotkeyItems.length ? [{ type: 'separator' }] : []),
@@ -7794,6 +7848,18 @@ ipcRoutes.handle('cloud-sync-open-billing', async () => {
 
 ipcRoutes.handle('cloud-sync-delete-account', async () => {
   return profileSyncEngine.cloudDeleteAccount();
+});
+
+ipcRoutes.handle('cloud-sync-list-devices', async () => {
+  return profileSyncEngine.cloudDevices();
+});
+
+ipcRoutes.handle('cloud-sync-sign-out-device', async (_sender, deviceId) => {
+  return profileSyncEngine.cloudSignOutDevice(typeof deviceId === 'string' ? deviceId : '');
+});
+
+ipcRoutes.handle('cloud-sync-sign-out-other-devices', async () => {
+  return profileSyncEngine.cloudSignOutOtherDevices();
 });
 
 ipcRoutes.handle('list-profile-sync-backups', async () => {

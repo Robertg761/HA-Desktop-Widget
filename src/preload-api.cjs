@@ -161,8 +161,8 @@ function createElectronApi(ipcRenderer, platform) {
       invoke('request-desktop-pin-action', entityId, action, payload),
     respondDesktopPinActionRequest: (requestId, response) =>
       invoke('desktop-pin-action-response', requestId, response),
-    showEntityTileMenu: (entityId, supportInfo = null) =>
-      invoke('show-entity-tile-menu', entityId, supportInfo),
+    showEntityTileMenu: (entityId, supportInfo = null, movePages = null) =>
+      invoke('show-entity-tile-menu', entityId, supportInfo, movePages),
     updateTrayEntityIcon: (payload) => invoke('update-tray-entity-icon', payload),
     chooseProfileSyncFolder: (provider, currentFolder = '') =>
       invoke('choose-profile-sync-folder', provider, currentFolder),
@@ -184,6 +184,9 @@ function createElectronApi(ipcRenderer, platform) {
     signOutOfCloudSync: () => invoke('cloud-sync-sign-out'),
     openCloudSyncBilling: () => invoke('cloud-sync-open-billing'),
     deleteCloudSyncAccount: () => invoke('cloud-sync-delete-account'),
+    listCloudSyncDevices: () => invoke('cloud-sync-list-devices'),
+    signOutCloudSyncDevice: (deviceId) => invoke('cloud-sync-sign-out-device', deviceId),
+    signOutOtherCloudSyncDevices: () => invoke('cloud-sync-sign-out-other-devices'),
 
     setOpacity: (opacity) => invokeChecked('set-opacity', opacity),
     previewWindowEffects: (effects) => invoke('preview-window-effects', effects),

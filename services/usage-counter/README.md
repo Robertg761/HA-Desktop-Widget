@@ -79,3 +79,5 @@ Anyone can send pings, so a determined person could inflate the count. The
 `PING_LIMITER` binding in `wrangler.toml` caps each address at 20 requests a
 minute to `/v1/ping` and `/v1/stats`, which slows that down without affecting
 real installs: each pings once a day and retries an hour later if turned away.
+An IPv6 address counts by its /64, which a home connection is usually given
+whole (`services/shared/rate-limit-key.js`).

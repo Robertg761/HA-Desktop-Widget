@@ -2,6 +2,7 @@ const {
   RIGHT_NOW_PAGE_ID,
   buildRightNowPage,
   classifyRightNowEntity,
+  findRightNowAlarms,
   isRightNowPageEnabled,
   mergeLingeringIds,
 } = require('../../src/right-now.js');
@@ -48,6 +49,15 @@ describe('Right now page', () => {
         'battery',
       ],
       [entity('binary_sensor.smoke_battery', 'on', { device_class: 'battery' }), 'battery'],
+      [entity('binary_sensor.hall_smoke', 'on', { device_class: 'smoke' }), 'alarms'],
+      [entity('binary_sensor.boiler_co', 'on', { device_class: 'carbon_monoxide' }), 'alarms'],
+      [entity('binary_sensor.kitchen_gas', 'on', { device_class: 'gas' }), 'alarms'],
+      [entity('binary_sensor.loft_heat', 'on', { device_class: 'heat' }), 'alarms'],
+      [entity('binary_sensor.sink_leak', 'on', { device_class: 'moisture' }), 'alarms'],
+      [entity('binary_sensor.boiler_safety', 'on', { device_class: 'safety' }), 'alarms'],
+      [entity('alarm_control_panel.house', 'triggered'), 'alarms'],
+      [entity('binary_sensor.printer_problem', 'on', { device_class: 'problem' }), 'problems'],
+      [entity('binary_sensor.door_tamper', 'on', { device_class: 'tamper' }), 'problems'],
     ])('puts %o in %s', (item, group) => {
       expect(classifyRightNowEntity(item, { now: NOW })).toBe(group);
     });
@@ -69,6 +79,12 @@ describe('Right now page', () => {
       entity('sensor.ups_battery', '5', { device_class: 'battery', unit_of_measurement: 'V' }),
       entity('binary_sensor.smoke_battery', 'off', { device_class: 'battery' }),
       entity('climate.hall', 'heat'),
+      entity('binary_sensor.hall_smoke', 'off', { device_class: 'smoke' }),
+      entity('binary_sensor.sink_leak', 'off', { device_class: 'moisture' }),
+      entity('binary_sensor.printer_problem', 'off', { device_class: 'problem' }),
+      entity('binary_sensor.door_tamper', 'off', { device_class: 'tamper' }),
+      entity('alarm_control_panel.house', 'armed_away'),
+      entity('alarm_control_panel.house', 'pending'),
     ])('leaves out %o', (item) => {
       expect(classifyRightNowEntity(item, { now: NOW })).toBeNull();
     });
@@ -117,6 +133,54 @@ describe('Right now page', () => {
       ]);
       expect(page.groups.on).toEqual(['light.alpha', 'light.zebra']);
       expect(page.groups.offline).toEqual(['switch.plug']);
+    });
+
+    it('puts alarms first and problems beside the batteries', () => {
+      const states = statesOf(
+        entity('sensor.remote_battery', '9', { device_class: 'battery' }),
+        entity('binary_sensor.printer_problem', 'on', { device_class: 'problem' }),
+        entity('light.desk', 'on'),
+        entity('binary_sensor.sink_leak', 'on', { device_class: 'moisture' }),
+        entity('lock.front', 'unlocked')
+      );
+      expect(buildRightNowPage(states, null, { now: NOW }).entityIds).toEqual([
+        'binary_sensor.sink_leak',
+        'light.desk',
+        'lock.front',
+        'binary_sensor.printer_problem',
+        'sensor.remote_battery',
+      ]);
+    });
+
+    it('keeps diagnostic alarms and problems, as it does batteries', () => {
+      const states = statesOf(
+        entity('binary_sensor.smoke', 'on', { device_class: 'smoke' }),
+        entity('binary_sensor.plug_overheating', 'on', { device_class: 'problem' }),
+        entity('binary_sensor.smoke_tamper', 'on', { device_class: 'tamper' }),
+        entity('binary_sensor.hidden_leak', 'on', { device_class: 'moisture' })
+      );
+      const registry = {
+        entities: [
+          { entity_id: 'binary_sensor.smoke', device_id: 'd1', entity_category: 'diagnostic' },
+          {
+            entity_id: 'binary_sensor.plug_overheating',
+            device_id: 'd2',
+            entity_category: 'diagnostic',
+          },
+          {
+            entity_id: 'binary_sensor.smoke_tamper',
+            device_id: 'd1',
+            entity_category: 'diagnostic',
+          },
+          { entity_id: 'binary_sensor.hidden_leak', device_id: 'd3', hidden_by: 'user' },
+        ],
+      };
+      const page = buildRightNowPage(states, registry, { now: NOW });
+      expect(page.groups.alarms).toEqual(['binary_sensor.smoke']);
+      expect(page.groups.problems).toEqual([
+        'binary_sensor.plug_overheating',
+        'binary_sensor.smoke_tamper',
+      ]);
     });
 
     it('names entities with the name it is given', () => {
@@ -197,6 +261,43 @@ describe('Right now page', () => {
     it('copes with no states', () => {
       expect(buildRightNowPage(undefined).entityIds).toEqual([]);
       expect(buildRightNowPage({ broken: null }).entityIds).toEqual([]);
+    });
+  });
+
+  describe('findRightNowAlarms', () => {
+    const states = statesOf(
+      entity('binary_sensor.hall_smoke', 'on', { device_class: 'smoke' }),
+      entity('alarm_control_panel.house', 'triggered'),
+      entity('binary_sensor.old_leak', 'on', { device_class: 'moisture' }),
+      entity('binary_sensor.printer_problem', 'on', { device_class: 'problem' }),
+      entity('light.desk', 'on')
+    );
+
+    it('finds only the alarms going off', () => {
+      expect(findRightNowAlarms(states).sort()).toEqual([
+        'alarm_control_panel.house',
+        'binary_sensor.hall_smoke',
+        'binary_sensor.old_leak',
+      ]);
+    });
+
+    it('agrees with the page about hidden and disabled alarms', () => {
+      const registry = {
+        entities: [
+          { entity_id: 'binary_sensor.old_leak', hidden_by: 'user' },
+          { entity_id: 'binary_sensor.hall_smoke', entity_category: 'diagnostic' },
+        ],
+      };
+      const alarms = findRightNowAlarms(states, registry).sort();
+      expect(alarms).toEqual(['alarm_control_panel.house', 'binary_sensor.hall_smoke']);
+      expect(buildRightNowPage(states, registry, { now: NOW }).groups.alarms.sort()).toEqual(
+        alarms
+      );
+    });
+
+    it('copes with no states', () => {
+      expect(findRightNowAlarms(undefined)).toEqual([]);
+      expect(findRightNowAlarms({ broken: null })).toEqual([]);
     });
   });
 

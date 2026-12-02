@@ -195,6 +195,16 @@ const FIELDS = [
     haProfile: true,
     default: [],
   },
+  // Where the Right now page sits among the pages: the id of the page it follows, '' before every
+  // page, none after every page. It travels with the pages it names (docs/adr).
+  {
+    key: 'rightNowPageAfter',
+    shape: 'string?',
+    sync: 'quickAccessLayout',
+    file: true,
+    haProfile: true,
+    seeded: false,
+  },
   {
     key: 'comparisonGraphs',
     shape: listOf(GRAPH),
