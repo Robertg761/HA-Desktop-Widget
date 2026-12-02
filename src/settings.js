@@ -3873,6 +3873,15 @@ function describeProfileSyncStatus(status = {}) {
       )
     );
   }
+  const heldBack = summary?.heldBack || [];
+  if (heldBack.length > 0 && status.lastSyncStatus !== 'error') {
+    parts.push(
+      t(
+        "This computer's {{sections}} settings hold a value your other computers cannot read, so they were not synced.",
+        { sections: formatProfileSyncSectionList(heldBack) }
+      )
+    );
+  }
   return parts.join(' ');
 }
 

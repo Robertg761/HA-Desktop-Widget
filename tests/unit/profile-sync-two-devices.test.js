@@ -114,6 +114,8 @@ describe('settings this computer holds in the wrong shape', () => {
     await desktop.sync();
     const { malformed } = await decodeFile();
     expect(malformed).toEqual({});
+    // Settings says which settings stayed here.
+    expect(desktop.status().lastRunSummary.heldBack).toEqual(['visualPersonalization']);
 
     await laptop.sync();
     expect(laptop.status().lastSyncError || '').toBe('');

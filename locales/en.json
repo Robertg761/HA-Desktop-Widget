@@ -1792,5 +1792,8 @@
   "Enlarges the reading on every desktop pin, and the name unless it has a size of its own. A tile's own settings can change it for its pin.": "Enlarges the reading on every desktop pin, and the name unless it has a size of its own. A tile's own settings can change it for its pin.",
   "Pin name size": "Pin name size",
   "The name at the top of this tile's desktop pin.": "The name at the top of this tile's desktop pin.",
-  "Enlarges the reading on this tile's desktop pin, and the name unless it has a size of its own.": "Enlarges the reading on this tile's desktop pin, and the name unless it has a size of its own."
+  "Enlarges the reading on this tile's desktop pin, and the name unless it has a size of its own.": "Enlarges the reading on this tile's desktop pin, and the name unless it has a size of its own.",
+  "Choose a valid HA Desktop Widget settings file. This one has a value in {{setting}} this version cannot read.": "Choose a valid HA Desktop Widget settings file. This one has a value in {{setting}} this version cannot read.",
+  "Could not export settings: {{setting}} holds a value this version cannot save.": "Could not export settings: {{setting}} holds a value this version cannot save.",
+  "This computer's {{sections}} settings hold a value your other computers cannot read, so they were not synced.": "This computer's {{sections}} settings hold a value your other computers cannot read, so they were not synced."
 }

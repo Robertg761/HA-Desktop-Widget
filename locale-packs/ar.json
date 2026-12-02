@@ -2,7 +2,7 @@
   "locale": "ar",
   "displayName": "العربية",
   "englishName": "Arabic",
-  "version": "1.2.89",
+  "version": "1.2.90",
   "minAppVersion": "3.4.1",
   "notes": "Arabic language pack for HA Desktop Widget.",
   "messages": {
@@ -2292,6 +2292,9 @@
     "Enlarges the reading on every desktop pin, and the name unless it has a size of its own. A tile's own settings can change it for its pin.": "يكبّر القراءة في كل العناصر المثبتة على سطح المكتب، والاسم أيضًا ما لم يكن له حجم خاص به. يمكن لإعدادات البطاقة تغييره لعنصرها المثبت.",
     "Pin name size": "حجم الاسم في العنصر المثبت",
     "The name at the top of this tile's desktop pin.": "الاسم أعلى العنصر المثبت على سطح المكتب لهذه البطاقة.",
-    "Enlarges the reading on this tile's desktop pin, and the name unless it has a size of its own.": "يكبّر القراءة في العنصر المثبت على سطح المكتب لهذه البطاقة، والاسم أيضًا ما لم يكن له حجم خاص به."
+    "Enlarges the reading on this tile's desktop pin, and the name unless it has a size of its own.": "يكبّر القراءة في العنصر المثبت على سطح المكتب لهذه البطاقة، والاسم أيضًا ما لم يكن له حجم خاص به.",
+    "Choose a valid HA Desktop Widget settings file. This one has a value in {{setting}} this version cannot read.": "اختر ملف إعدادات صالحًا لـ HA Desktop Widget. يحتوي هذا الملف على قيمة في {{setting}} لا يمكن لهذا الإصدار قراءتها.",
+    "Could not export settings: {{setting}} holds a value this version cannot save.": "تعذّر تصدير الإعدادات: يحتوي {{setting}} على قيمة لا يمكن لهذا الإصدار حفظها.",
+    "This computer's {{sections}} settings hold a value your other computers cannot read, so they were not synced.": "تحتوي إعدادات {{sections}} على هذا الكمبيوتر على قيمة لا تستطيع أجهزتك الأخرى قراءتها، لذا لم تتم مزامنتها."
   }
 }

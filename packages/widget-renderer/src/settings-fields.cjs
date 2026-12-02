@@ -423,9 +423,21 @@ const clone = (value) => (value === undefined ? undefined : JSON.parse(JSON.stri
 // ---- Settings files ----
 
 const DROP = Symbol('drop');
-function invalidSetting() {
-  return Object.assign(new Error('invalid_setting'), { code: 'invalid_setting' });
+/**
+ * The error for a value a settings file cannot carry. `setting` names where it is, as a path such
+ * as "ui.theme" or "alerts.sensor.door", so the person can be told which setting it is.
+ * @param {string} [setting]
+ */
+function invalidSetting(setting = '') {
+  return Object.assign(new Error('invalid_setting'), { code: 'invalid_setting', setting });
 }
+// A value that cannot be carried: left out when repairing this app's own config for an export,
+// otherwise (a file being imported) the whole file is refused.
+function unusable(repair, setting) {
+  if (repair) return DROP;
+  throw invalidSetting(setting);
+}
+const childPath = (path, key) => (path ? `${path}.${key}` : key);
 // Cuts at a character boundary: slicing between the halves of a surrogate pair leaves a broken one.
 // A lone high surrogate at the cut point is dropped too, which is harmless.
 function truncateText(value) {
@@ -436,58 +448,49 @@ function truncateText(value) {
   return value.slice(0, end);
 }
 
-function projectLeaf(value, shape, repair) {
+function projectLeaf(value, shape, repair, path) {
   const { names, nullable } = parseLeaf(shape);
   if (value === null && nullable) return null;
   const checked = names.length === 1 && LEAVES[names[0]].valid ? LEAVES[names[0]] : null;
   if (checked) {
     if (jsonType(value) === checked.json && checked.valid(value)) return value;
-    if (!repair) throw invalidSetting();
-    if (!checked.repair || jsonType(value) !== checked.json) return DROP;
+    if (!repair || !checked.repair || jsonType(value) !== checked.json) {
+      return unusable(repair, path);
+    }
     return checked.repair(value);
   }
   const name = names.find((candidate) => LEAVES[candidate].json === jsonType(value));
-  // A value of the wrong type in this app's own config (put there by a Home Assistant profile an
-  // earlier version stored unchecked) is left out of an export rather than failing it.
-  if (!name) {
-    if (repair) return DROP;
-    throw invalidSetting();
-  }
+  // A value of the wrong type in this app's own config (put there by an HA profile an earlier
+  // version stored unchecked) is left out of an export rather than failing it.
+  if (!name) return unusable(repair, path);
   if (name === 'text') return truncateText(value);
-  if (typeof value === 'string' && value.length > MAX_TEXT_LENGTH) throw invalidSetting();
+  if (typeof value === 'string' && value.length > MAX_TEXT_LENGTH) return unusable(repair, path);
   return value;
 }
 
-function projectShape(value, shape, repair) {
-  if (typeof shape === 'string') return projectLeaf(value, shape, repair);
+function projectShape(value, shape, repair, path = '') {
+  if (typeof shape === 'string') return projectLeaf(value, shape, repair, path);
   if (shape.oneOf) {
-    if (shape.oneOf.includes(value)) return value;
-    if (repair) return DROP;
-    throw invalidSetting();
+    return shape.oneOf.includes(value) ? value : unusable(repair, path);
   }
   if (shape.list) {
-    if (!Array.isArray(value)) {
-      if (repair) return DROP;
-      throw invalidSetting();
-    }
-    if (value.length > shape.max && !repair) throw invalidSetting();
+    if (!Array.isArray(value)) return unusable(repair, path);
+    if (value.length > shape.max && !repair) throw invalidSetting(path);
     return value
       .slice(0, shape.max)
-      .map((item) => projectShape(item, shape.list, repair))
+      .map((item) => projectShape(item, shape.list, repair, path))
       .filter((item) => item !== DROP);
   }
-  if (!isObject(value)) {
-    if (repair) return DROP;
-    throw invalidSetting();
-  }
+  if (!isObject(value)) return unusable(repair, path);
   const entries = shape.map
     ? Object.entries(value)
     : Object.entries(value).filter(([key]) => Object.hasOwn(shape, key));
   return Object.fromEntries(
     entries
       .map(([key, entry]) => {
-        if (key.length > MAX_TEXT_LENGTH) throw invalidSetting();
-        return [key, projectShape(entry, shape.map || shape[key], repair)];
+        const entryPath = childPath(path, key);
+        if (key.length > MAX_TEXT_LENGTH) return [key, unusable(repair, entryPath)];
+        return [key, projectShape(entry, shape.map || shape[key], repair, entryPath)];
       })
       .filter(([, entry]) => entry !== DROP)
   );
@@ -495,14 +498,14 @@ function projectShape(value, shape, repair) {
 
 // null marks a portable setting the exporting computer never set, so importing clears it and the
 // destination falls back to the same default.
-function projectClearable(value, shapes, repair) {
-  if (!isObject(value)) throw invalidSetting();
+function projectClearable(value, shapes, repair, path = '') {
+  if (!isObject(value)) throw invalidSetting(path);
   return Object.fromEntries(
     Object.entries(value)
       .filter(([key]) => Object.hasOwn(shapes, key))
       .map(([key, entry]) => {
         if (entry === null) return [key, null];
-        const projected = projectShape(entry, shapes[key], repair);
+        const projected = projectShape(entry, shapes[key], repair, childPath(path, key));
         return [key, projected === DROP ? null : projected];
       })
   );
@@ -516,9 +519,9 @@ const cleared = (keys) => Object.fromEntries(keys.map((key) => [key, null]));
 
 /**
  * The portable settings in `value`: only the fields a settings file carries, each in its shape.
- * Throws an error with code 'invalid_setting' when a field holds anything else, a list holds more
- * than it may, or a ui value is not one of its choices. The ui object can never be cleared as a
- * whole.
+ * Throws an error with code 'invalid_setting', and the path of the setting in `setting`, when a
+ * field holds anything else, a list holds more than it may, or a ui value is not one of its
+ * choices. The ui object can never be cleared as a whole.
  *
  * With `fromConfig`, `value` is this app's own config being exported: every portable setting it
  * lacks comes out as null, and a value that drifted outside its limits (a span, an alert delay, an
@@ -537,16 +540,16 @@ function projectPortableSettings(value, { fromConfig = false } = {}) {
   }
   const settings = projectClearable(source, { ...FILE_SHAPES, ui: 'object' }, fromConfig);
   if (Object.hasOwn(settings, 'ui'))
-    settings.ui = projectClearable(source.ui, UI_SHAPE, fromConfig);
+    settings.ui = projectClearable(source.ui, UI_SHAPE, fromConfig, 'ui');
   return settings;
 }
 
-// ---- Home Assistant profiles ----
+// ---- HA profile (what Home Assistant pushes with apply_profile) ----
 
-// The values of `record` this version knows, each left out unless it has its field's JSON type, which
-// is what profile sync on every other computer checks. A choice this version does not offer is kept,
-// as sync keeps it, for a later version that does; so are keys this version does not know.
-function repairKnownFields(record, shapes) {
+// The values of `record` this version knows, each left out unless it has its field's JSON type,
+// which is what profile sync on every other computer checks. A choice this version does not offer
+// is kept, as sync keeps it, for a later version that does; so are keys this version does not know.
+function keepFieldsOfTheirType(record, shapes) {
   if (!isObject(record)) return {};
   return Object.fromEntries(
     Object.entries(record).filter(
@@ -557,17 +560,17 @@ function repairKnownFields(record, shapes) {
 }
 
 /**
- * The shared ui values of a profile Home Assistant sent, each of its type. Stored unchecked,
- * a wrong-typed one (text where a switch belongs) read as damage to profile sync on every other
- * computer, which then stopped syncing, and failed this computer's export and import.
+ * The shared ui values of an HA profile, each of its type. Stored unchecked, a wrong-typed one
+ * (text where a switch belongs) read as damage to profile sync on every other computer, which
+ * then stopped syncing, and failed this computer's export and import.
  */
-function repairProfileUi(ui) {
-  return repairKnownFields(ui, UI_SHAPE);
+function repairHaProfileUi(ui) {
+  return keepFieldsOfTheirType(ui, UI_SHAPE);
 }
 
-/** One entity's tile options from a profile Home Assistant sent, each of its type. */
-function repairProfileTileOptions(options) {
-  return repairKnownFields(options, TILE_OPTIONS);
+/** One entity's tile options from an HA profile, each of its type. */
+function repairHaProfileTileOptions(options) {
+  return keepFieldsOfTheirType(options, TILE_OPTIONS);
 }
 
 // ---- Profile sync ----
@@ -761,8 +764,8 @@ module.exports = {
   LOCAL_ONLY_UI_KEYS,
   SETTING_CONTROLS,
   projectPortableSettings,
-  repairProfileUi,
-  repairProfileTileOptions,
+  repairHaProfileUi,
+  repairHaProfileTileOptions,
   hasSyncShape,
   mapEntityIds,
   defaultSettings,

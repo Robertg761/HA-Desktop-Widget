@@ -228,6 +228,21 @@ describe('settings files', () => {
     }
   });
 
+  test('a refused file names the setting that holds the unreadable value', () => {
+    expect(() => projectPortableSettings({ ui: { highContrast: 'yes' } })).toThrow(
+      expect.objectContaining({ code: 'invalid_setting', setting: 'ui.highContrast' })
+    );
+    expect(() =>
+      projectPortableSettings({
+        quickAccessTileOptions: { 'light.a': { pinShowIcon: 'no' } },
+      })
+    ).toThrow(
+      expect.objectContaining({
+        setting: expect.stringMatching(/^quickAccessTileOptions\.light\.a\.pinShowIcon$/),
+      })
+    );
+  });
+
   test('the import preview lists every entity the file refers to, wherever it is kept', () => {
     const settings = Object.fromEntries(
       Object.entries(SAMPLES).filter(([key]) => !key.startsWith('ui.'))

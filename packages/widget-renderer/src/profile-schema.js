@@ -67,7 +67,7 @@ function normalizeProfileDocument(document, currentConfig = {}) {
   const normalized = {};
 
   if (isPlainObject(document.ui)) {
-    normalized.ui = settingsFields.repairProfileUi(
+    normalized.ui = settingsFields.repairHaProfileUi(
       Object.fromEntries(
         Object.entries(document.ui).filter(([key]) => !LOCAL_ONLY_UI_KEYS.has(key))
       )
@@ -151,7 +151,8 @@ function normalizeProfileDocument(document, currentConfig = {}) {
   if ('quickAccessTileOptions' in document) {
     normalized.quickAccessTileOptions = normalizeObjectMap(
       document.quickAccessTileOptions,
-      (entry) => (isPlainObject(entry) ? settingsFields.repairProfileTileOptions(entry) : undefined)
+      (entry) =>
+        isPlainObject(entry) ? settingsFields.repairHaProfileTileOptions(entry) : undefined
     );
   }
 

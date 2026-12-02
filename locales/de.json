@@ -1792,5 +1792,8 @@
   "Enlarges the reading on every desktop pin, and the name unless it has a size of its own. A tile's own settings can change it for its pin.": "Vergrößert den Messwert in jedem Desktop-Pin und auch den Namen, solange er keine eigene Größe hat. Die Einstellungen einer Kachel können das für ihren Pin ändern.",
   "Pin name size": "Namensgröße des Pins",
   "The name at the top of this tile's desktop pin.": "Der Name oben im Desktop-Pin dieser Kachel.",
-  "Enlarges the reading on this tile's desktop pin, and the name unless it has a size of its own.": "Vergrößert den Messwert im Desktop-Pin dieser Kachel und auch den Namen, solange er keine eigene Größe hat."
+  "Enlarges the reading on this tile's desktop pin, and the name unless it has a size of its own.": "Vergrößert den Messwert im Desktop-Pin dieser Kachel und auch den Namen, solange er keine eigene Größe hat.",
+  "Choose a valid HA Desktop Widget settings file. This one has a value in {{setting}} this version cannot read.": "Wähle eine gültige HA Desktop Widget-Einstellungsdatei. Diese enthält in {{setting}} einen Wert, den diese Version nicht lesen kann.",
+  "Could not export settings: {{setting}} holds a value this version cannot save.": "Einstellungen konnten nicht exportiert werden: {{setting}} enthält einen Wert, den diese Version nicht speichern kann.",
+  "This computer's {{sections}} settings hold a value your other computers cannot read, so they were not synced.": "Die Einstellungen für {{sections}} auf diesem Computer enthalten einen Wert, den deine anderen Computer nicht lesen können, daher wurden sie nicht synchronisiert."
 }
