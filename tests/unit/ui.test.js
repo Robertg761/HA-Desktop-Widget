@@ -1827,7 +1827,7 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
       });
     });
 
-    describe('a press with a mouse', () => {
+    describe('a press on a tile', () => {
       const press = (type, target) =>
         target.dispatchEvent(new MouseEvent(type, { button: 0, bubbles: true, cancelable: true }));
       const renderLights = () => {
@@ -1850,6 +1850,48 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
         press('pointerup', bedroom);
         expect(mockCallService).toHaveBeenCalledTimes(1);
         expect(mockCallService.mock.calls[0][2]).toEqual({ entity_id: 'light.bedroom' });
+      });
+
+      const touch = (type, target) => {
+        const event = new MouseEvent(type, { button: 0, bubbles: true, cancelable: true });
+        Object.defineProperty(event, 'pointerType', { value: 'touch' });
+        target.dispatchEvent(event);
+      };
+
+      it('opens the controls on a long press, without running the tile', () => {
+        jest.useFakeTimers();
+        try {
+          const [bedroom] = renderLights();
+          press('pointerdown', bedroom);
+          jest.advanceTimersByTime(500);
+          press('pointerup', bedroom);
+          press('click', bedroom);
+          expect(document.querySelector('.brightness-modal')).toBeTruthy();
+          expect(mockCallService).not.toHaveBeenCalled();
+        } finally {
+          jest.clearAllTimers();
+          jest.useRealTimers();
+        }
+      });
+
+      it('runs a tile tapped by touch once, and opens its controls on a touch long press', () => {
+        jest.useFakeTimers();
+        try {
+          const [bedroom, livingRoom] = renderLights();
+          touch('pointerdown', bedroom);
+          touch('pointerup', bedroom);
+          press('click', bedroom);
+          expect(mockCallService).toHaveBeenCalledTimes(1);
+
+          touch('pointerdown', livingRoom);
+          jest.advanceTimersByTime(500);
+          touch('pointerup', livingRoom);
+          expect(document.querySelector('.brightness-modal')).toBeTruthy();
+          expect(mockCallService).toHaveBeenCalledTimes(1);
+        } finally {
+          jest.clearAllTimers();
+          jest.useRealTimers();
+        }
       });
 
       it('does not run a tile a press started elsewhere is released over', () => {
