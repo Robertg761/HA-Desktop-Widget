@@ -2,7 +2,7 @@
   "locale": "ar",
   "displayName": "العربية",
   "englishName": "Arabic",
-  "version": "1.2.92",
+  "version": "1.2.93",
   "minAppVersion": "3.4.1",
   "notes": "Arabic language pack for HA Desktop Widget.",
   "messages": {
@@ -2300,6 +2300,7 @@
     "Its window crashed several times in a few minutes, so it was not restarted again. Click to restart it.": "تعطلت نافذته عدة مرات خلال دقائق قليلة، لذا لم تتم إعادة تشغيله مرة أخرى. انقر لإعادة تشغيله.",
     "Its window crashed and could not be restarted. Click to try again.": "تعطلت نافذته وتعذّرت إعادة تشغيله. انقر للمحاولة مرة أخرى.",
     "A desktop pin stopped working": "توقف عنصر مثبت على سطح المكتب عن العمل",
-    "The desktop pin for {{name}} crashed several times in a few minutes, so it was closed. Click to bring it back.": "تعطل العنصر المثبت على سطح المكتب لـ {{name}} عدة مرات خلال دقائق قليلة، لذا أُغلق. انقر لإعادته."
+    "The desktop pin for {{name}} crashed several times in a few minutes, so it was closed. Click to bring it back.": "تعطل العنصر المثبت على سطح المكتب لـ {{name}} عدة مرات خلال دقائق قليلة، لذا أُغلق. انقر لإعادته.",
+    "Confirm unlock?": "تأكيد فتح القفل؟"
   }
 }
