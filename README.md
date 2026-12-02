@@ -490,8 +490,11 @@ npm run dist:linux  # Build Linux AppImage and deb artifacts
 ```
 
 Building the Linux artifacts additionally requires a Rust toolchain, 1.80 or newer
-(`.mise.toml` pins 1.98.0), and `python3`: `npm run dist:linux` compiles the bundled
-`windowtolayer` layer-shell helper from `vendor/windowtolayer` before packaging.
+(`.mise.toml` pins 1.98.0) with the `x86_64-unknown-linux-musl` target
+(`rustup target add x86_64-unknown-linux-musl`), and `python3`: `npm run dist:linux` compiles
+the bundled `windowtolayer` layer-shell helper from `vendor/windowtolayer` as a static binary
+before packaging, so it runs on older distributions too, and checks that it needs no newer glibc
+than 2.31 (`scripts/check-glibc-floor.cjs`, which uses `readelf` from binutils).
 
 [CONTRIBUTING.md](CONTRIBUTING.md#climate-ui-demo) describes `npm run dev:climate-demo` and its
 `dev:climate-overlay` variant. [docs/RELEASING.md](docs/RELEASING.md) covers release channels,

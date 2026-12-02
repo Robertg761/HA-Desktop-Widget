@@ -21,7 +21,8 @@
     "dist:win": "npm run build:renderer && electron-builder --win nsis",
     "dist:mac": "npm run build:renderer && electron-builder --mac dmg zip --universal",
     "build:windowtolayer": "cargo build --release --manifest-path vendor/windowtolayer/Cargo.toml",
-    "dist:linux": "npm run build:renderer && npm run build:windowtolayer && electron-builder --linux AppImage deb",
+    "build:windowtolayer:release": "cargo build --release --locked --target x86_64-unknown-linux-musl --manifest-path vendor/windowtolayer/Cargo.toml && node scripts/check-glibc-floor.cjs vendor/windowtolayer/target/x86_64-unknown-linux-musl/release/windowtolayer",
+    "dist:linux": "npm run build:renderer && npm run build:windowtolayer:release && electron-builder --linux AppImage deb",
     "postinstall": "electron-builder install-app-deps",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
@@ -35,7 +36,7 @@
     "build:preload": "vite build --config vite.preload.config.js",
     "prebuild:renderer": "npm run build:preload",
     "prebuild:renderer:dev": "npm run build:preload",
-    "dist:arch": "npm run build:renderer && npm run build:windowtolayer && electron-builder --linux dir && node scripts/build-arch-package.cjs"
+    "dist:arch": "npm run build:renderer && npm run build:windowtolayer:release && electron-builder --linux dir && node scripts/build-arch-package.cjs"
   },
   "keywords": [
     "home-assistant",
