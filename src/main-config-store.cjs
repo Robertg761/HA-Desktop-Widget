@@ -14,6 +14,7 @@
  */
 
 const nodeFs = require('fs');
+const { writeFileDurably, writeFileDurablySync } = require('./durable-file.cjs');
 const path = require('path');
 const { AsyncLocalStorage } = require('async_hooks');
 const { createSerializedTaskRunner } = require('./serialized-task-runner.cjs');
@@ -187,35 +188,13 @@ function createConfigStore({
     }
   }
 
-  // The text is on disk before the rename puts it in place. Without the fsync, a power cut on a
-  // filesystem that may order the rename first (XFS, some NTFS and network setups) can leave
-  // config.json empty or garbage, and the widget would open on the first-run wizard.
-  async function writeDurably(tempPath, text) {
-    await fs.promises.writeFile(tempPath, text, 'utf8');
-    // fsync covers the file whichever handle asks.
-    const handle = await fs.promises.open(tempPath, 'r+');
-    try {
-      await handle.sync();
-    } finally {
-      await handle.close();
-    }
-  }
-
-  function writeDurablySync(tempPath, text) {
-    fs.writeFileSync(tempPath, text, 'utf8');
-    const fd = fs.openSync(tempPath, 'r+');
-    try {
-      fs.fsyncSync(fd);
-    } finally {
-      fs.closeSync(fd);
-    }
-  }
-
   async function writeSnapshot(snapshot) {
     try {
       if (writeBlockedReason) throw new Error(writeBlockedReason);
       await fs.promises.mkdir(path.dirname(filePath), { recursive: true });
-      await writeDurably(snapshot.tempPath, snapshot.text);
+      // Durable before the rename, so a power cut cannot leave config.json empty and open the
+      // first-run wizard.
+      await writeFileDurably(fs, snapshot.tempPath, snapshot.text);
       if (shutdownPending || snapshot.epoch !== writeEpoch) {
         await fs.promises.unlink(snapshot.tempPath).catch(() => {});
         return false;
@@ -442,7 +421,7 @@ function createConfigStore({
       }
       try {
         fs.mkdirSync(path.dirname(filePath), { recursive: true });
-        writeDurablySync(snapshot.tempPath, snapshot.text);
+        writeFileDurablySync(fs, snapshot.tempPath, snapshot.text);
         fs.renameSync(snapshot.tempPath, filePath);
         settleWrites(snapshot.version, { success: true });
         return { success: true };

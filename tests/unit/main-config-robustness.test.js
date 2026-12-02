@@ -335,20 +335,88 @@ describe('config backups', () => {
     });
   });
 
-  // loadConfig is too wired to the app to run here; what it does with a damaged file is pinned to
-  // its source instead.
-  test('loadConfig restores a damaged config.json from a backup before starting over', () => {
+  // What loadConfig does with a damaged config.json, run against a real folder.
+  describe('a damaged config.json at startup', () => {
+    const os = require('os');
+    let userData;
+    let configPath;
+    let context;
+    const write = (name, content) =>
+      fs.writeFileSync(
+        path.join(userData, name),
+        typeof content === 'string' ? content : JSON.stringify(content)
+      );
+    const filesIn = () => fs.readdirSync(userData).sort();
+    const recover = () => {
+      context = loadBackupFunctions(userData);
+      context.configRecoveryNotice = null;
+      context.log.error = () => {};
+      vm.runInContext(
+        sliceMain('function quarantineCorruptConfig(', '\n/**\n * Load the application') +
+          '\nthis.recoverDamagedConfig = recoverDamagedConfig;',
+        context
+      );
+      return context.recoverDamagedConfig(configPath);
+    };
+    beforeEach(() => {
+      userData = fs.mkdtempSync(path.join(os.tmpdir(), 'ha-widget-damaged-'));
+      configPath = path.join(userData, 'config.json');
+      write('config.json', '{"ui": {');
+    });
+    afterEach(() => fs.rmSync(userData, { recursive: true, force: true }));
+
+    test('is replaced by the last good backup, on disk at once, and the damaged file is kept', () => {
+      write('config.backup.json', { ui: { theme: 'backup' } });
+
+      const { recovery, restored } = recover();
+
+      expect(restored.config).toEqual({ ui: { theme: 'backup' } });
+      expect(JSON.parse(fs.readFileSync(configPath, 'utf8'))).toEqual({ ui: { theme: 'backup' } });
+      expect(fs.readFileSync(recovery.path, 'utf8')).toBe('{"ui": {');
+      expect(context.configRecoveryNotice).toEqual({
+        recovered: true,
+        damagedConfigPath: recovery.path,
+        restoredFrom: path.join(userData, 'config.backup.json'),
+        error: '',
+      });
+    });
+
+    test('with no backup that parses, is moved aside and left for the caller to start over', () => {
+      write('config.backup.json', '');
+
+      const { recovery, restored } = recover();
+
+      expect(recovery.success).toBe(true);
+      expect(restored).toBeNull();
+      expect(filesIn()).toEqual(['config.backup.json', path.basename(recovery.path)]);
+      // The empty backup is left as it was, for the start-over defaults not to replace.
+      expect(fs.readFileSync(path.join(userData, 'config.backup.json'), 'utf8')).toBe('');
+      expect(context.configRecoveryNotice).toBeNull();
+    });
+
+    test('that cannot be moved aside is not replaced by a backup', () => {
+      write('config.backup.json', { ui: { theme: 'backup' } });
+      const renameSync = fs.renameSync;
+      fs.renameSync = () => {
+        throw new Error('read-only');
+      };
+      try {
+        const { recovery, restored } = recover();
+        expect(recovery).toEqual({ success: false, error: 'read-only' });
+        expect(restored).toBeNull();
+      } finally {
+        fs.renameSync = renameSync;
+      }
+      expect(fs.readFileSync(configPath, 'utf8')).toBe('{"ui": {');
+    });
+  });
+
+  test('loadConfig starts over without backing the defaults up over the last backup', () => {
     const loadConfig = sliceMain('function loadConfig(', '\nfunction backupConfig(');
-    const quarantine = loadConfig.indexOf('recovery = quarantineCorruptConfig(configPath)');
-    const restore = loadConfig.indexOf('findRestorableConfigBackup(path.dirname(configPath))');
     const startOver = loadConfig.indexOf('if (recovery && !restored)');
-    expect(quarantine).toBeGreaterThan(-1);
-    expect(restore).toBeGreaterThan(quarantine);
-    expect(startOver).toBeGreaterThan(restore);
-    expect(loadConfig).toContain('userConfig = restored.config;');
-    expect(loadConfig).toContain('restoredFrom: restored.path');
-    // Starting over must not back the defaults up over the last good backup.
-    expect(loadConfig.indexOf('configBackupCreatedThisRun = true;', startOver)).toBeLessThan(
+    expect(loadConfig).toContain('({ recovery, restored } = recoverDamagedConfig(configPath));');
+    expect(loadConfig).toContain('if (restored) userConfig = restored.config;');
+    expect(loadConfig.indexOf('configBackupSettledThisRun = true;', startOver)).toBeLessThan(
       loadConfig.indexOf('adoptConfig(defaultConfig);', startOver)
     );
   });

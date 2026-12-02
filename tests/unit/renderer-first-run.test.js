@@ -1165,7 +1165,7 @@ describe('Renderer first-run Home Assistant authorization', () => {
         ...unconfiguredConfig(),
         configRecovery: {
           recovered: true,
-          backupPath: '/tmp/config.corrupt.2026-07-27.json',
+          damagedConfigPath: '/tmp/config.corrupt.2026-07-27.json',
           error: '',
         },
       },
@@ -1182,7 +1182,7 @@ describe('Renderer first-run Home Assistant authorization', () => {
       ...mockState.CONFIG,
       configRecovery: {
         recovered: true,
-        backupPath: '/tmp/config.corrupt.2026-07-27.json',
+        damagedConfigPath: '/tmp/config.corrupt.2026-07-27.json',
       },
     });
     await flushAsync();
@@ -1196,7 +1196,7 @@ describe('Renderer first-run Home Assistant authorization', () => {
         ...tokenConfig(),
         configRecovery: {
           recovered: true,
-          backupPath: '/tmp/config.corrupt.2026-07-27.json',
+          damagedConfigPath: '/tmp/config.corrupt.2026-07-27.json',
           restoredFrom: '/tmp/config.backup.json',
           error: '',
         },
