@@ -289,8 +289,50 @@ describe('main-process Home Assistant authorization recovery', () => {
       const timer = extractBlock('function scheduleHomeAssistantOAuthRefresh');
       expect(timer).toContain('refreshHomeAssistantOAuthSession().catch(');
       const startup = extractBlock('function schedulePostWindowStartupTasks');
-      expect(startup).toContain('void refreshHomeAssistantOAuthSession().catch(');
-      expect(startup).not.toContain('await refreshHomeAssistantOAuthSession');
+      expect(startup).toContain('startHomeAssistantOAuthRestore();');
+      const restore = extractBlock('function startHomeAssistantOAuthRestore');
+      expect(restore).toContain('void refreshHomeAssistantOAuthSession().catch(');
+      expect(restore).not.toContain('await refreshHomeAssistantOAuthSession');
+    });
+
+    it('lets update-config, run through the IPC config queue, save while it waits', async () => {
+      const { createIpcRoutes } = require('../../src/ipc-routes.cjs');
+      const { context, store, refreshing, answer } = slowRefresh();
+      // The queue update-config runs in, as main.js builds it.
+      vm.runInNewContext(
+        'let quitFinalizationStarted = false;\n' +
+          extractBlock('const serializeConfigMutationHandler =', '\n  };\n') +
+          'this.serializeConfigMutationHandler = serializeConfigMutationHandler;',
+        context
+      );
+      const handlers = {};
+      const mainWebContents = {};
+      const mainWindow = { webContents: mainWebContents, isDestroyed: () => false };
+      const routes = createIpcRoutes({
+        ipcMain: { handle: (channel, handler) => (handlers[channel] = handler) },
+        BrowserWindow: { fromWebContents: () => mainWindow },
+        log: { warn: jest.fn() },
+        roles: {
+          main: () => [{ window: mainWindow }],
+          'desktop-pin': () => [],
+          'alert-popup': () => [],
+        },
+        queues: { config: context.serializeConfigMutationHandler },
+      });
+      routes.handle('update-config', async (_sender, patch) => {
+        await context.configStore.apply((current) => Object.assign(current, patch));
+        return { success: true };
+      });
+      await flushAsync();
+
+      // The refresh is still out; the opacity change goes through and is saved.
+      await expect(
+        handlers['update-config']({ sender: mainWebContents, senderFrame: null }, { opacity: 0.5 })
+      ).resolves.toEqual({ success: true });
+      expect(store.written()?.opacity).toBe(0.5);
+
+      answer().resolve({ accessToken: 'access-2', authorizationId: 'authorization-1' });
+      await expect(refreshing).resolves.toBe('applied');
     });
 
     it('applies the new token once it comes', async () => {
