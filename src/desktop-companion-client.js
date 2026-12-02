@@ -20,6 +20,18 @@ const SNAPSHOT_REJECTION_MAX_BACKOFF_MS = 30 * 60 * 1000;
 // set up, "integration_not_loaded" during a reload) says nothing about the layout, and the same
 // layout is sent again once the wait is over.
 const SNAPSHOT_INVALID_CODES = new Set(['invalid_format']);
+// What the integration answers a report, an acknowledgement or a layout from a desktop it no
+// longer has a companion session for on this connection: the integration was reloaded or is
+// still loading, the desktop was removed from its device page, or another copy of the app took
+// the session with the same desktop ID. Home Assistant sends nothing when a subscription ends on
+// its side, so the heartbeat's report is how the app finds out, and it registers again.
+const SESSION_LOST_CODES = new Set(['desktop_unavailable', 'integration_not_loaded']);
+// A session lost again within this long of being set up counts as a loss in a row. The first
+// loss is recovered at once; losses in a row wait like a failed session, and past
+// MAX_QUICK_SESSION_LOSSES the app stops taking the session back more than every half hour, so
+// two copies of the app with the same desktop ID do not take it from each other every minute.
+const QUICK_SESSION_LOSS_MS = 10 * 60 * 1000;
+const MAX_QUICK_SESSION_LOSSES = 3;
 const MAX_COMMAND_HISTORY = 100;
 // A command carries the time Home Assistant gave it up at, and this computer reads its own clock
 // against it. A clock that runs ahead (an unsynchronised VM, a dual-boot RTC offset) would refuse
@@ -58,6 +70,17 @@ function normalizeState(value) {
 // Home Assistant answers commands from an integration that is not installed with unknown_command.
 function isUnknownCommand(error) {
   return error?.code === 'unknown_command';
+}
+
+function isSessionLost(error) {
+  return SESSION_LOST_CODES.has(error?.code);
+}
+
+function toRequestError(error, fallbackMessage) {
+  if (error instanceof Error) return error;
+  const requestError = new Error(error?.message || fallbackMessage);
+  requestError.code = error?.code || 'desktop_companion_request_failed';
+  return requestError;
 }
 
 function assertSuccessfulResponse(response, fallbackMessage) {
@@ -106,6 +129,10 @@ class DesktopCompanionClient {
     this.sessionRetryTimer = null;
     this.sessionRetryAttempt = 0;
     this.lastSessionFailure = '';
+    // When the current session was set up, and how many sessions in a row Home Assistant ended
+    // soon after that (see QUICK_SESSION_LOSS_MS).
+    this.sessionStartedAt = 0;
+    this.quickSessionLosses = 0;
     this.generation = 0;
     this.unsubscribeCommands = null;
     this.heartbeatTimer = null;
@@ -206,7 +233,9 @@ class DesktopCompanionClient {
       this.sessionRetryAttempt = 0;
       this.integrationMissingLogged = false;
       this.lastSessionFailure = '';
+      this.quickSessionLosses = 0;
     }
+    this.sessionStartedAt = 0;
     // A replacement socket can authenticate without a close event, so this is also a new session.
     this.pendingCommands.clear();
     this.lastConfigSnapshot = null;
@@ -249,16 +278,11 @@ class DesktopCompanionClient {
       );
       if (!this.isCurrentSession(generation)) return false;
 
-      this.unsubscribeCommands = this.websocket.subscribeMessage(
-        {
-          type: 'ha_desktop_widget/subscribe_commands',
-          desktop_id: registration.desktop_id,
-        },
-        (command) =>
-          this.isCurrentSession(generation)
-            ? this.handleCommand(registration.desktop_id, command)
-            : Promise.resolve()
-      );
+      // Home Assistant can refuse the subscription (the integration is reloading, or the
+      // registration has not reached it yet). Without this wait the session counted as set up,
+      // and show, hide and apply_profile stayed dead until the socket dropped.
+      await this.subscribeCommands(registration.desktop_id, generation);
+      if (!this.isCurrentSession(generation)) return false;
       await this.reportState(registration.desktop_id);
       if (!this.isCurrentSession(generation)) return false;
       await this.reportConfigSnapshot(registration.desktop_id);
@@ -275,6 +299,7 @@ class DesktopCompanionClient {
       }, this.heartbeatIntervalMs);
       this.sessionRetryAttempt = 0;
       this.lastSessionFailure = '';
+      this.sessionStartedAt = Date.now();
       this.log.info('Registered this desktop with HA Desktop Widget Companion');
       return true;
     } catch (error) {
@@ -294,6 +319,73 @@ class DesktopCompanionClient {
       }
       return false;
     }
+  }
+
+  // Subscribes to this desktop's commands and resolves once Home Assistant accepts, or rejects with
+  // its refusal so the session is tried again.
+  subscribeCommands(desktopId, generation) {
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      this.unsubscribeCommands = this.websocket.subscribeMessage(
+        { type: 'ha_desktop_widget/subscribe_commands', desktop_id: desktopId },
+        (command) =>
+          this.isCurrentSession(generation)
+            ? this.handleCommand(desktopId, command)
+            : Promise.resolve(),
+        {
+          onResult: (outcome) => {
+            if (settled) return;
+            settled = true;
+            if (outcome?.success) resolve();
+            else reject(toRequestError(outcome?.error, 'Desktop command subscription failed'));
+          },
+        }
+      );
+    });
+  }
+
+  // Home Assistant no longer has this desktop's companion session (see SESSION_LOST_CODES): set it
+  // up again. Only the session that found out acts, once: everything still running for it is
+  // left behind.
+  recoverLostSession(generation, error) {
+    if (!this.isCurrentSession(generation)) return;
+    const next = ++this.generation;
+    const reason = String(error?.message || error);
+    // A session that was still being set up counts as lost soon after it started.
+    const quick =
+      this.sessionStartedAt === 0 || Date.now() - this.sessionStartedAt < QUICK_SESSION_LOSS_MS;
+    this.quickSessionLosses = quick ? this.quickSessionLosses + 1 : 1;
+    this.sessionStartedAt = 0;
+    this.clearSessionRetry();
+    if (this.heartbeatTimer) {
+      clearInterval(this.heartbeatTimer);
+      this.heartbeatTimer = null;
+    }
+    if (this.quickSessionLosses === 1) {
+      this.log.info(
+        "Home Assistant ended this desktop's companion session; registering again:",
+        reason
+      );
+      void this.initializeSession({ retry: true });
+      return;
+    }
+    let delay;
+    if (this.quickSessionLosses > MAX_QUICK_SESSION_LOSSES) {
+      if (this.quickSessionLosses === MAX_QUICK_SESSION_LOSSES + 1) {
+        this.log.warn(
+          "Home Assistant keeps ending this desktop's companion session soon after it starts. " +
+            'Another copy of the app may be using the same desktop ID; trying again every 30 minutes.'
+        );
+      }
+      delay = this.integrationMissingRetryMs;
+    } else {
+      const delays = this.sessionRetryDelaysMs;
+      delay = delays[Math.min(this.quickSessionLosses - 2, delays.length - 1)];
+    }
+    this.sessionRetryTimer = setTimeout(() => {
+      this.sessionRetryTimer = null;
+      if (next === this.generation) void this.initializeSession({ retry: true });
+    }, delay);
   }
 
   async reportState(desktopId = null, explicitState = null) {
@@ -317,6 +409,7 @@ class DesktopCompanionClient {
     } catch (error) {
       if (!this.isCurrentSession(generation)) return false;
       if (isUnknownCommand(error)) this.noteIntegrationMissing();
+      else if (isSessionLost(error)) this.recoverLostSession(generation, error);
       else this.log.warn('Failed to report desktop companion state:', error?.message || error);
       return false;
     }
@@ -364,6 +457,11 @@ class DesktopCompanionClient {
         this.log.info('The HA Desktop Widget Companion integration does not store layouts.');
         return false;
       }
+      // Says nothing about the layout: the session is gone, and the next one sends it again.
+      if (isSessionLost(error)) {
+        this.recoverLostSession(generation, error);
+        return false;
+      }
       this.snapshotRejections += 1;
       this.snapshotRetryAt =
         Date.now() +
@@ -386,7 +484,7 @@ class DesktopCompanionClient {
     }
   }
 
-  async acknowledge(desktopId, commandId, result) {
+  async acknowledge(desktopId, commandId, result, generation = this.generation) {
     const payload = {
       type: 'ha_desktop_widget/ack_command',
       desktop_id: desktopId,
@@ -401,7 +499,9 @@ class DesktopCompanionClient {
         'Desktop command acknowledgement failed'
       );
     } catch (error) {
-      this.log.warn('Failed to acknowledge desktop companion command:', error?.message || error);
+      if (isSessionLost(error)) this.recoverLostSession(generation, error);
+      else
+        this.log.warn('Failed to acknowledge desktop companion command:', error?.message || error);
     }
   }
 
@@ -412,7 +512,7 @@ class DesktopCompanionClient {
     const generation = this.generation;
     const previousResult = this.commandResults.get(key);
     if (previousResult) {
-      await this.acknowledge(desktopId, commandId, previousResult);
+      await this.acknowledge(desktopId, commandId, previousResult, generation);
       return;
     }
 
@@ -437,7 +537,9 @@ class DesktopCompanionClient {
     }
     const result = await pending;
     if (this.pendingCommands.get(key) === pending) this.pendingCommands.delete(key);
-    if (generation === this.generation) await this.acknowledge(desktopId, commandId, result);
+    if (generation === this.generation) {
+      await this.acknowledge(desktopId, commandId, result, generation);
+    }
   }
 
   async executeReceivedCommand(command) {

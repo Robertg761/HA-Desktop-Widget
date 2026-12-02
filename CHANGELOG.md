@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Ask Home Assistant to send its messages in batches, as its own frontend does. A burst of state changes, such as a scene or a restart, now arrives in a few frames instead of hundreds.
 - Turn humidifiers and sirens on and off from the command palette, as their tiles already could. Palette on/off commands now update the tile at once, like a tile click.
 - Toggle automations from the Omarchy bar, as the widget already did.
 - Show the website's download count from a small file counted at each stable release, instead of having every visitor's browser fetch every release from GitHub (about 3 MB) to add it up.
@@ -45,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Stop the widget's memory from growing a little with every page switch. Sensor tiles a page switch removed were kept in memory, with their charts, for as long as the widget ran.
 - Check an HA profile (the settings Home Assistant pushes with `apply_profile`) before keeping it. A setting of the wrong type in it, such as text where a switch belongs, is now left out. Kept, it stopped profile sync on your other computers and made **Export** and **Import** fail with "Choose a valid HA Desktop Widget settings file". Settings this computer already holds in the wrong shape stay on this computer, and Settings says which ones were not synced. Export leaves them out instead of failing, and a settings file that is refused now names the setting it could not read.
 - Ship the Linux layer-shell helper as a static binary, so tiling Wayland desktops on older distributions (Debian 12, Ubuntu 22.04, RHEL 9) get the desktop layer again instead of a normal tiled window.
+- Keep Home Assistant's show, hide and apply profile actions working after the HA Desktop Widget Companion integration is reloaded. The computer stopped answering them until its connection dropped; it now registers again within about a minute. The same goes for a computer that Home Assistant refused to subscribe at startup.
 
 ## [4.2.1] - 2026-11-21
 
