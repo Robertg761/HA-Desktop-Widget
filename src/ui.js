@@ -12692,9 +12692,18 @@ function showCalendarDetails(entity) {
 function setupPressAndHoldToggle(div, entity, onLongPress) {
   try {
     const liveEntity = () => state.STATES?.[entity.entity_id] || entity;
-    let pressTimer = null;
-    let longPressTriggered = false;
-    let shortPressHandled = false;
+    // The press in progress on this tile.
+    const press = {
+      // Whether the press being released started on this tile. A mouse has no implicit capture,
+      // so a press on another tile, the grid gap or a page tab released over this one reaches it
+      // as a pointerup too; a native button does not click then, and neither does a tile.
+      started: false,
+      // The long-press timer while it runs, and whether it fired.
+      timer: null,
+      longPressed: false,
+      // The release ran the action, so the click that follows must not run it again.
+      shortPressHandled: false,
+    };
 
     const startPress = (e) => {
       if (e && typeof e.button === 'number' && e.button !== 0) return;
@@ -12709,16 +12718,17 @@ function setupPressAndHoldToggle(div, entity, onLongPress) {
       if (blocked) {
         return;
       }
-      longPressTriggered = false;
-      shortPressHandled = false;
-      if (pressTimer) {
-        clearTimeout(pressTimer);
-        activePressTimers.delete(pressTimer);
+      press.started = true;
+      press.longPressed = false;
+      press.shortPressHandled = false;
+      if (press.timer) {
+        clearTimeout(press.timer);
+        activePressTimers.delete(press.timer);
       }
-      pressTimer = setTimeout(() => {
-        longPressTriggered = true;
-        activePressTimers.delete(pressTimer);
-        pressTimer = null;
+      press.timer = setTimeout(() => {
+        press.longPressed = true;
+        activePressTimers.delete(press.timer);
+        press.timer = null;
         emitUiDebug('quick_access.long_press', {
           entityId: entity.entity_id,
           domain: entity.entity_id.split('.')[0],
@@ -12726,25 +12736,28 @@ function setupPressAndHoldToggle(div, entity, onLongPress) {
         });
         onLongPress(liveEntity());
       }, 500);
-      activePressTimers.add(pressTimer);
+      activePressTimers.add(press.timer);
     };
 
     const cancelPress = () => {
       emitUiDebug('quick_access.pointer_cancel', {
         entityId: entity.entity_id,
-        hadActiveTimer: !!pressTimer,
+        hadActiveTimer: !!press.timer,
       });
-      if (pressTimer) {
-        clearTimeout(pressTimer);
-        activePressTimers.delete(pressTimer);
-        pressTimer = null;
+      press.started = false;
+      if (press.timer) {
+        clearTimeout(press.timer);
+        activePressTimers.delete(press.timer);
+        press.timer = null;
       }
     };
 
     const endPress = (e) => {
       if (e && typeof e.button === 'number' && e.button !== 0) return;
-      const wasLongPress = longPressTriggered;
+      // Read before cancelPress clears them.
+      const { started, longPressed: wasLongPress } = press;
       cancelPress();
+      if (!started) return;
       const blocked = shouldBlockInteraction(div);
       emitUiDebug('quick_access.pointer_up', {
         entityId: entity.entity_id,
@@ -12758,7 +12771,7 @@ function setupPressAndHoldToggle(div, entity, onLongPress) {
         return;
       }
 
-      shortPressHandled = true;
+      press.shortPressHandled = true;
       emitUiDebug('quick_access.short_press_toggle', {
         entityId: entity.entity_id,
         domain: entity.entity_id.split('.')[0],
@@ -12766,7 +12779,7 @@ function setupPressAndHoldToggle(div, entity, onLongPress) {
       });
       executeEntityPrimaryAction(liveEntity(), { source: 'quick-access-short-press' });
       setTimeout(() => {
-        shortPressHandled = false;
+        press.shortPressHandled = false;
       }, 0);
     };
 
@@ -12779,11 +12792,11 @@ function setupPressAndHoldToggle(div, entity, onLongPress) {
       emitUiDebug('quick_access.click', {
         entityId: entity.entity_id,
         blocked,
-        shortPressHandled,
-        longPressTriggered,
+        shortPressHandled: press.shortPressHandled,
+        longPressTriggered: press.longPressed,
         reorganizeMode: isReorganizeMode,
       });
-      if (shortPressHandled || blocked || longPressTriggered) {
+      if (press.shortPressHandled || blocked || press.longPressed) {
         e.preventDefault();
         e.stopPropagation();
         return;
