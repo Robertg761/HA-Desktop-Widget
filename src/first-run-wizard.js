@@ -4,10 +4,12 @@
  *
  * It owns its dialog, its step, its status line and the browser authorization it starts. The
  * renderer creates one and calls `sync()` whenever the configuration may have changed; the
- * wizard decides whether it should be showing and which step. Everything it needs from the rest
- * of the app comes in through the options, so it can be driven on its own in tests.
+ * wizard decides whether it should be showing and which step. What it needs from the renderer
+ * comes in through the options; it also uses the shared modules it imports (dialogs, the page
+ * starter in ui.js, connection helpers) and the Settings dialog's markup for its detour there.
  */
 import log from './logger.js';
+import { createActionButton, createTextElement } from './dom-elements.js';
 import * as dialogs from './dialogs.js';
 import * as ui from './ui.js';
 import { formatNumber, getLocaleState, t } from './i18n.js';
@@ -26,22 +28,6 @@ import {
 // How long the browser gets to open before the status line adds what to do if none appeared.
 export const WIZARD_WAIT_NOTICE_DELAY_MS = 4000;
 
-function createTextElement(tagName, className, text) {
-  const element = document.createElement(tagName);
-  if (className) element.className = className;
-  element.textContent = text;
-  return element;
-}
-
-function createActionButton(label, className, onClick) {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = className;
-  button.textContent = label;
-  button.addEventListener('click', onClick);
-  return button;
-}
-
 /**
  * @param {object} app What the wizard needs from the rest of the app.
  * @param {() => object} app.getConfig The current configuration.
@@ -52,7 +38,8 @@ function createActionButton(label, className, onClick) {
  * @param {() => Promise<void>} app.refreshLocale Reloads the interface language.
  * @param {() => void} app.renderCurrentMode Redraws the window in the new language.
  * @param {() => void} [app.onVisibilityChange] Called after the wizard shows or hides.
- * @param {number} [app.waitNoticeDelayMs]
+ * @param {number} [app.waitNoticeDelayMs] How long the browser gets to open before the status
+ *   line adds what to do if none appeared.
  */
 export function createFirstRunWizard({
   getConfig,
@@ -629,10 +616,13 @@ export function createFirstRunWizard({
     return wizard;
   }
 
-  // Whether onboarding should be showing for the current configuration, and show or hide it to
-  // match. `blocked` is the renderer's own reasons to stay away (a desktop pin window, saved
-  // credentials still unlocking, a saved token that needs entering again). Returns whether the
-  // wizard is showing.
+  /**
+   * Shows or hides the wizard to match the current configuration.
+   * @param {object} [options]
+   * @param {boolean} [options.blocked] The renderer's own reasons to stay away: a desktop pin
+   *   window, saved credentials still unlocking, a saved token that needs entering again.
+   * @returns {boolean} Whether the wizard is showing.
+   */
   function sync({ blocked = false } = {}) {
     const config = getConfig();
     if (wizard?.visible && wizard.step === 3 && isConfigured(config)) return true;
@@ -659,8 +649,17 @@ export function createFirstRunWizard({
 
   return {
     sync,
+    /** Whether the wizard is showing. */
     get visible() {
       return !!wizard?.visible;
+    },
+    /** The step showing, from 0 (welcome) to 3 (first page); 0 before it has ever shown. */
+    get step() {
+      return wizard?.step ?? 0;
+    },
+    /** What the status line says, and its kind ('error', 'pending', or '' for nothing). */
+    get status() {
+      return { message: wizard?.statusMessage || '', type: wizard?.statusType || '' };
     },
   };
 }

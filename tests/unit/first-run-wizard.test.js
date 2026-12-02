@@ -35,7 +35,12 @@ const connected = (url = 'http://ha.local:8123') => ({
   homeAssistant: { url, token: 'access', authMethod: 'oauth', oauthStatus: 'connected' },
 });
 
-function setup({ config = unconfigured(), entities = false, oauth } = {}) {
+function setup({
+  config = unconfigured(),
+  entities = false,
+  oauth,
+  waitNoticeDelayMs = 4000,
+} = {}) {
   let current = config;
   const app = {
     getConfig: () => current,
@@ -48,7 +53,7 @@ function setup({ config = unconfigured(), entities = false, oauth } = {}) {
     refreshLocale: jest.fn(async () => {}),
     renderCurrentMode: jest.fn(),
     onVisibilityChange: jest.fn(),
-    waitNoticeDelayMs: 4000,
+    waitNoticeDelayMs,
   };
   window.electronAPI = {
     startHomeAssistantOAuth: jest.fn(
@@ -238,6 +243,33 @@ describe('First-run wizard', () => {
     expect(window.electronAPI.cancelHomeAssistantOAuth).toHaveBeenCalled();
     expect(heading()).toBe('Authorize in Home Assistant');
     expect(statusText()).toBe('');
+  });
+
+  it('reports its step and status through its interface', async () => {
+    const { wizard } = setup();
+    expect(wizard.step).toBe(0);
+    wizard.sync();
+    await click('Next');
+    await click('Next');
+
+    expect(wizard.step).toBe(1);
+    expect(wizard.status).toEqual({
+      message: 'Home Assistant URL cannot be empty',
+      type: 'error',
+    });
+  });
+
+  it('adds what to do if no browser opened once the wait notice delay has passed', async () => {
+    const { wizard } = setup({ oauth: () => new Promise(() => {}), waitNoticeDelayMs: 0 });
+    wizard.sync();
+    await click('Next');
+    typeUrl('http://ha.local:8123');
+    await click('Next');
+    button('Connect').click();
+    await flushAsync();
+
+    expect(wizard.status.type).toBe('pending');
+    expect(wizard.status.message).toContain('If it did not open');
   });
 
   it('detours to Settings and comes back once Settings closes without a connection', async () => {

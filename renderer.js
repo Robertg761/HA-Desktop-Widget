@@ -79,6 +79,7 @@ import {
 import oauthAccessToken from './src/oauth-access-token.cjs';
 import { initializeAlertPopup } from './src/alert-popup-view.js';
 import { createFirstRunWizard } from './src/first-run-wizard.js';
+import { createActionButton, createTextElement } from './src/dom-elements.js';
 
 // Shared renderer modules reach the desktop surface only through this host. The panel preview
 // injects its own before it boots this file; it must not be replaced by one that says Electron.
@@ -818,22 +819,6 @@ function openQuickAccessModal() {
   dialogs.openDialog(modal, { initialFocus: '#quick-controls-search' });
 }
 
-function createTextElement(tagName, className, text) {
-  const element = document.createElement(tagName);
-  if (className) element.className = className;
-  element.textContent = text;
-  return element;
-}
-
-function createActionButton(label, className, onClick) {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = className;
-  button.textContent = label;
-  button.addEventListener('click', onClick);
-  return button;
-}
-
 function hasDashboardEntities() {
   return normalizeQuickAccessConfig(state.CONFIG || {}).customTabs.some(
     (tab) => Array.isArray(tab.entityIds) && tab.entityIds.length > 0
@@ -1301,7 +1286,7 @@ function renderMainWidgetState() {
   removeWidgetStatePanel();
 }
 
-// Whether onboarding should be showing now; the First-run wizard decides the rest.
+// Whether the First-run wizard should be showing now; the wizard decides the rest.
 function maybeShowFirstRunWizard() {
   return getFirstRunWizard().sync({
     blocked: IS_DESKTOP_PIN_MODE || isSecureStoragePending() || needsTokenReentry(),
