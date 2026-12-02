@@ -18,6 +18,7 @@ const RESETTABLE_SETTINGS = [
   'opacity',
   'customTabs',
   'activeTabId',
+  'rightNowPageAfter',
   'entityAlerts',
   'primaryCards',
   'primaryMediaPlayer',
@@ -1086,6 +1087,9 @@ function buildConfig(haUrl) {
     selectedWeatherEntity: 'weather.home',
     customTabs: PAGE_SETS.default,
     activeTabId: 'default',
+    // Right now after every page, as it always was. Null rather than left out, so the runner's
+    // reset after a scene that moved it reaches the app.
+    rightNowPageAfter: null,
     comparisonGraphs: [],
     quickAccessTileOptions: {},
     omarchyThemeDefaultApplied: true,
