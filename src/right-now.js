@@ -13,7 +13,7 @@ const LOW_BATTERY_PERCENT = 20;
 // The groups in the order the page shows them: an alarm first, as nothing else matters while one
 // is going off, then what can be switched off, then what is open, then what needs a hand (a
 // device reporting a problem, a battery to change, a device to bring back). See
-// docs/adr/0001-right-now-alarms-and-problems.md.
+// docs/adr/0003-right-now-alarms-and-problems.md.
 const RIGHT_NOW_GROUPS = [
   'alarms',
   'on',

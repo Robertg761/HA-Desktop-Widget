@@ -27,7 +27,7 @@ the deep-module vocabulary: a **deep** module hides a lot of behaviour behind a 
 - **Alarm** (Right now): a smoke, carbon monoxide, gas, heat, leak or safety binary sensor that is
   on, or a triggered alarm panel. First on the Right now page, and counted by the red **alarm
   dot** on its tab from any page. Not an alert: an alert comes from an alert rule the person set
-  up. See `docs/adr/0001-right-now-alarms-and-problems.md`.
+  up. See `docs/adr/0003-right-now-alarms-and-problems.md`.
 - **Problem** (Right now): a `problem` or `tamper` binary sensor that is on. It needs a look, like
   a low battery, and does not light the alarm dot.
 - **Hidden pins**: desktop pins put out of sight from the tray (Hide Desktop Pins) until shown

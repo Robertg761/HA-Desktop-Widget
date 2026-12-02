@@ -1248,7 +1248,7 @@ const DESKTOP_PIN_SNAPSHOT_REQUEST_COALESCE_MS = 5000;
 let desktopPinEditMode = false;
 const hasConfiguredDesktopPins = () => Object.keys(config?.desktopPins || {}).length > 0;
 // Hide Desktop Pins and Pause Hotkeys from the tray. Session state only: a restart brings pins and
-// hotkeys back (docs/adr/0004-tray-quick-actions-are-session-state.md).
+// hotkeys back (docs/adr/0009-tray-quick-actions-are-session-state.md).
 const trayQuickActions = createTrayQuickActions({
   log,
   applyPinsHidden: (hidden) => {

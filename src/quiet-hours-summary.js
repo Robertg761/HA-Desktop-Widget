@@ -8,7 +8,7 @@
  * next quiet hours start: a widget that was asleep or closed at the end of quiet hours shows the
  * summary when it next runs, but not a day late. A rule whose quiet hours are gone since (turned
  * off, or the rule deleted) makes its held alerts due at once, for a day. See
- * docs/adr/0002-quiet-hours-summarize-held-alerts.md.
+ * docs/adr/0007-quiet-hours-summarize-held-alerts.md.
  */
 
 import { getQuietHoursAfter, isHeldAlertStillTrue } from './alert-rules.js';
