@@ -62,7 +62,7 @@ describe('main-process Home Assistant authorization recovery', () => {
       oauthExpiresAt: 1_000_000 - 60_000,
     });
     handlers.resume();
-    expect(events).toEqual([]);
+    // The token request starts at once; it does not wait behind queued config work.
     await flushAsync();
     expect(context.refreshHomeAssistantOAuthSession).toHaveBeenCalledTimes(1);
     expect(events).toEqual(['refresh', ['tray-entities-refresh-needed', { reconnect: true }]]);
@@ -146,6 +146,7 @@ describe('main-process Home Assistant authorization recovery', () => {
     const context = {
       config,
       configStore: store.configStore,
+      runSerializedConfigMutation: (task) => store.configStore.serialize(task),
       HOME_ASSISTANT_TOKEN_PLACEHOLDER: 'YOUR_LONG_LIVED_ACCESS_TOKEN',
       HOME_ASSISTANT_OAUTH_RETRY_MS: 60_000,
       getHomeAssistantOAuthClient: () => ({ refresh }),
@@ -158,7 +159,8 @@ describe('main-process Home Assistant authorization recovery', () => {
     vm.runInNewContext(
       `const process = { platform: 'linux' };\n` +
         extractBlock('function describeLinuxKeyringOAuthError') +
-        extractBlock('async function refreshHomeAssistantOAuthSession'),
+        extractBlock('async function refreshHomeAssistantOAuthSession') +
+        extractBlock('async function recordHomeAssistantOAuthRefreshFailure'),
       context
     );
     await vm.runInNewContext('refreshHomeAssistantOAuthSession()', context);
@@ -183,9 +185,11 @@ describe('main-process Home Assistant authorization recovery', () => {
 
   it('keeps the failure code for the renderer when a refresh fails while offline', async () => {
     const config = { homeAssistant: { authMethod: 'oauth', oauthStatus: 'connected' } };
+    const { configStore } = createMainConfigStore(config);
     const context = {
       config,
-      configStore: createMainConfigStore(config).configStore,
+      configStore,
+      runSerializedConfigMutation: (task) => configStore.serialize(task),
       HOME_ASSISTANT_OAUTH_RETRY_MS: 60_000,
       getHomeAssistantOAuthClient: () => ({
         refresh: () =>
@@ -200,7 +204,8 @@ describe('main-process Home Assistant authorization recovery', () => {
     vm.runInNewContext(
       `const process = { platform: 'linux' };\n` +
         extractBlock('function describeLinuxKeyringOAuthError') +
-        extractBlock('async function refreshHomeAssistantOAuthSession'),
+        extractBlock('async function refreshHomeAssistantOAuthSession') +
+        extractBlock('async function recordHomeAssistantOAuthRefreshFailure'),
       context
     );
     await vm.runInNewContext('refreshHomeAssistantOAuthSession()', context);
@@ -211,6 +216,112 @@ describe('main-process Home Assistant authorization recovery', () => {
       oauthLastErrorCode: 'OAUTH_TOKEN_NETWORK',
     });
     expect(context.scheduleHomeAssistantOAuthRefresh).toHaveBeenCalledWith(null, 60_000);
+  });
+
+  describe('a refresh Home Assistant is slow to answer', () => {
+    // A Home Assistant that silently drops packets holds the request for its full timeout.
+    function slowRefresh(homeAssistant = {}) {
+      const config = {
+        homeAssistant: {
+          authMethod: 'oauth',
+          oauthStatus: 'connected',
+          oauthAuthorizationId: 'authorization-1',
+          ...homeAssistant,
+        },
+        opacity: 0.9,
+      };
+      const store = createMainConfigStore(config);
+      let answer;
+      const context = {
+        config,
+        configStore: store.configStore,
+        runSerializedConfigMutation: (task) => store.configStore.serialize(task),
+        HOME_ASSISTANT_TOKEN_PLACEHOLDER: 'YOUR_LONG_LIVED_ACCESS_TOKEN',
+        HOME_ASSISTANT_OAUTH_RETRY_MS: 60_000,
+        getHomeAssistantOAuthClient: () => ({
+          refresh: () =>
+            new Promise((resolve, reject) => {
+              answer = { resolve, reject };
+            }),
+        }),
+        applyHomeAssistantOAuthSession: jest.fn(async () => 'applied'),
+        clearHomeAssistantOAuthRefreshTimer: jest.fn(),
+        scheduleHomeAssistantOAuthRefresh: jest.fn(),
+      };
+      vm.runInNewContext(
+        `const process = { platform: 'linux' };\n` +
+          extractBlock('function describeLinuxKeyringOAuthError') +
+          extractBlock('async function refreshHomeAssistantOAuthSession') +
+          extractBlock('async function recordHomeAssistantOAuthRefreshFailure'),
+        context
+      );
+      const refreshing = vm.runInNewContext('refreshHomeAssistantOAuthSession()', context);
+      return { context, store, refreshing, answer: () => answer };
+    }
+
+    it('does not hold up a settings change while it waits, however it was asked for', async () => {
+      const { createSerializedTaskRunner } = require('../../src/serialized-task-runner.cjs');
+      const { context, handlers } = createContext({
+        authMethod: 'oauth',
+        oauthStatus: 'connected',
+        oauthExpiresAt: 1_000_000 - 60_000,
+      });
+      context.runSerializedConfigMutation = createSerializedTaskRunner();
+      const answers = [];
+      context.refreshHomeAssistantOAuthSession.mockImplementation(
+        () => new Promise((resolve) => answers.push(resolve))
+      );
+      // The renderer asks after Home Assistant rejected the token; the computer wakes.
+      const asked = handlers['refresh-home-assistant-oauth']({});
+      handlers.resume();
+      await flushAsync();
+      expect(answers).toHaveLength(2);
+
+      await expect(context.runSerializedConfigMutation(async () => 'saved')).resolves.toBe('saved');
+      answers.forEach((resolve) => resolve());
+      await expect(asked).resolves.toMatchObject({ success: true });
+    });
+
+    it('is not queued behind config work by its timer or at startup', () => {
+      expect(mainSource).not.toMatch(
+        /run(Serialized|Background)ConfigMutation\(\s*\(\) => refreshHomeAssistantOAuthSession\(\)/
+      );
+      const timer = extractBlock('function scheduleHomeAssistantOAuthRefresh');
+      expect(timer).toContain('refreshHomeAssistantOAuthSession().catch(');
+      const startup = extractBlock('function schedulePostWindowStartupTasks');
+      expect(startup).toContain('void refreshHomeAssistantOAuthSession().catch(');
+      expect(startup).not.toContain('await refreshHomeAssistantOAuthSession');
+    });
+
+    it('applies the new token once it comes', async () => {
+      const { context, refreshing, answer } = slowRefresh();
+      await flushAsync();
+      const session = { accessToken: 'access-2', authorizationId: 'authorization-1' };
+      answer().resolve(session);
+      await expect(refreshing).resolves.toBe('applied');
+      expect(context.applyHomeAssistantOAuthSession).toHaveBeenCalledWith(session);
+    });
+
+    it('drops its outcome when a new authorization replaced the one it was for', async () => {
+      const { context, refreshing, answer } = slowRefresh();
+      await flushAsync();
+      context.config.homeAssistant.oauthAuthorizationId = 'authorization-2';
+      answer().reject(Object.assign(new Error('invalid_grant'), { code: 'OAUTH_INVALID_GRANT' }));
+      await expect(refreshing).resolves.toBeNull();
+
+      expect(context.config.homeAssistant.oauthStatus).toBe('connected');
+      expect(context.config.homeAssistant.oauthAuthorizationId).toBe('authorization-2');
+      expect(context.applyHomeAssistantOAuthSession).not.toHaveBeenCalled();
+    });
+
+    it('drops its outcome when the user disconnected meanwhile', async () => {
+      const { context, refreshing, answer } = slowRefresh();
+      await flushAsync();
+      context.config.homeAssistant = { authMethod: 'token', token: 'YOUR_LONG_LIVED_ACCESS_TOKEN' };
+      answer().resolve({ accessToken: 'access-2', authorizationId: 'authorization-1' });
+      await expect(refreshing).resolves.toBeNull();
+      expect(context.applyHomeAssistantOAuthSession).not.toHaveBeenCalled();
+    });
   });
 
   it('never saves the runtime authorization error fields', () => {
