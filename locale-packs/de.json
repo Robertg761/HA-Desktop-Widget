@@ -2,7 +2,7 @@
   "locale": "de",
   "displayName": "Deutsch",
   "englishName": "German",
-  "version": "1.2.88",
+  "version": "1.2.89",
   "minAppVersion": "3.4.1",
   "notes": "German language pack for HA Desktop Widget.",
   "messages": {
@@ -2292,6 +2292,8 @@
     "Enlarges the reading on every desktop pin, and the name unless it has a size of its own. A tile's own settings can change it for its pin.": "Vergrößert den Messwert in jedem Desktop-Pin und auch den Namen, solange er keine eigene Größe hat. Die Einstellungen einer Kachel können das für ihren Pin ändern.",
     "Pin name size": "Namensgröße des Pins",
     "The name at the top of this tile's desktop pin.": "Der Name oben im Desktop-Pin dieser Kachel.",
-    "Enlarges the reading on this tile's desktop pin, and the name unless it has a size of its own.": "Vergrößert den Messwert im Desktop-Pin dieser Kachel und auch den Namen, solange er keine eigene Größe hat."
+    "Enlarges the reading on this tile's desktop pin, and the name unless it has a size of its own.": "Vergrößert den Messwert im Desktop-Pin dieser Kachel und auch den Namen, solange er keine eigene Größe hat.",
+    "HA Desktop Widget stopped working": "HA Desktop Widget funktioniert nicht mehr",
+    "Its window crashed several times in a few minutes, so it was not restarted again. Click to restart it.": "Das Fenster ist innerhalb weniger Minuten mehrmals abgestürzt und wurde daher nicht erneut gestartet. Klicke hier, um es neu zu starten."
   }
 }
