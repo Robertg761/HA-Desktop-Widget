@@ -661,6 +661,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      # To start CI on the commit this job pushes (see the last step).
+      actions: write
     steps:
       # Main, not the tag: a promoted beta's commit is days old by the time it is released, and
       # main may have moved on since a manual tag too. Pushing the tag commit would not fast-forward.
@@ -676,6 +678,7 @@ jobs:
           node-version: '22'
 
       - name: Record the release on main
+        id: record
         shell: bash
         env:
           RELEASE_TAG: ${{ needs.validate.outputs.release_tag }}
@@ -720,6 +723,7 @@ jobs:
             git commit -m "$subject"
             if git push origin HEAD:main; then
               echo "Recorded $RELEASE_TAG on main (attempt $attempt)."
+              echo "pushed=true" >> "$GITHUB_OUTPUT"
               exit 0
             fi
             echo "Push to main was refused; retrying from the latest main." >&2
@@ -728,3 +732,15 @@ jobs:
 
           echo "Could not record $RELEASE_TAG on main. Land the version bump and CHANGELOG section by hand." >&2
           exit 1
+
+      # A push made with GITHUB_TOKEN starts no on-push workflow, so CI would never run on the
+      # commit above. The nightly beta and Tag Release both need a green CI run for main's HEAD,
+      # and that commit also rewrites CHANGELOG.md and a fixture the tests read. A dispatch is
+      # the one event GITHUB_TOKEN may start. If main moves on first, the run checks the newer
+      # HEAD, which has CI of its own, so nothing is left unchecked.
+      - name: Run CI on the recorded release
+        if: steps.record.outputs.pushed == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main

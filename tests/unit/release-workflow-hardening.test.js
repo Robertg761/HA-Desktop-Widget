@@ -68,6 +68,21 @@ describe('release workflow hardening', () => {
     expect(release.split('sync-version:')[1]).toContain('ref: main');
   });
 
+  test('starts CI on the release commit that sync-version pushes to main', () => {
+    // GITHUB_TOKEN pushes start no on-push workflow, and the nightly beta and Tag Release
+    // both refuse a main HEAD without a green CI run, so the job dispatches CI itself.
+    const syncVersion = release.split('sync-version:')[1];
+    expect(syncVersion).toMatch(/permissions:\s*\n\s+contents: write\n(\s+#.*\n)*\s+actions: write/);
+    expect(syncVersion).toContain('echo "pushed=true" >> "$GITHUB_OUTPUT"');
+    expect(syncVersion).toContain("if: steps.record.outputs.pushed == 'true'");
+    expect(syncVersion).toContain('gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main');
+    // The push has to come before the dispatch, or CI would check the commit before it.
+    expect(syncVersion.indexOf('git push origin HEAD:main')).toBeLessThan(
+      syncVersion.indexOf('gh workflow run ci.yml')
+    );
+    expect(ci).toMatch(/^on:\n(\s+.*\n)*?\s+workflow_dispatch:/m);
+  });
+
   test('requires exact-SHA CI before either manual or nightly tag creation', () => {
     for (const workflow of [tagRelease, nightlyBeta]) {
       expect(workflow).toContain('--workflow ci.yml');
