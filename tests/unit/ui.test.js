@@ -1862,6 +1862,85 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
       );
     });
 
+    describe('a press on a tile', () => {
+      const press = (type, target) =>
+        target.dispatchEvent(new MouseEvent(type, { button: 0, bubbles: true, cancelable: true }));
+      const renderLights = () => {
+        const ids = ['light.bedroom', 'light.living_room'];
+        const config = state.CONFIG;
+        config.favoriteEntities = ids;
+        config.customTabs = [{ id: 'main', name: 'Main', entityIds: ids }];
+        config.activeTabId = 'main';
+        state.setConfig(config);
+        state.setStates(Object.fromEntries(ids.map((id) => [id, sampleStates[id]])));
+        ui.renderActiveTab();
+        return ids.map((id) =>
+          document.querySelector(`#quick-controls .control-item[data-entity-id="${id}"]`)
+        );
+      };
+
+      it('runs a tile pressed and released on it', () => {
+        const [bedroom] = renderLights();
+        press('pointerdown', bedroom);
+        press('pointerup', bedroom);
+        expect(mockCallService).toHaveBeenCalledTimes(1);
+        expect(mockCallService.mock.calls[0][2]).toEqual({ entity_id: 'light.bedroom' });
+      });
+
+      const touch = (type, target) => {
+        const event = new MouseEvent(type, { button: 0, bubbles: true, cancelable: true });
+        Object.defineProperty(event, 'pointerType', { value: 'touch' });
+        target.dispatchEvent(event);
+      };
+
+      it('opens the controls on a long press, without running the tile', () => {
+        jest.useFakeTimers();
+        try {
+          const [bedroom] = renderLights();
+          press('pointerdown', bedroom);
+          jest.advanceTimersByTime(500);
+          press('pointerup', bedroom);
+          press('click', bedroom);
+          expect(document.querySelector('.brightness-modal')).toBeTruthy();
+          expect(mockCallService).not.toHaveBeenCalled();
+        } finally {
+          jest.clearAllTimers();
+          jest.useRealTimers();
+        }
+      });
+
+      it('runs a tile tapped by touch once, and opens its controls on a touch long press', () => {
+        jest.useFakeTimers();
+        try {
+          const [bedroom, livingRoom] = renderLights();
+          touch('pointerdown', bedroom);
+          touch('pointerup', bedroom);
+          press('click', bedroom);
+          expect(mockCallService).toHaveBeenCalledTimes(1);
+
+          touch('pointerdown', livingRoom);
+          jest.advanceTimersByTime(500);
+          touch('pointerup', livingRoom);
+          expect(document.querySelector('.brightness-modal')).toBeTruthy();
+          expect(mockCallService).toHaveBeenCalledTimes(1);
+        } finally {
+          jest.clearAllTimers();
+          jest.useRealTimers();
+        }
+      });
+
+      it('does not run a tile a press started elsewhere is released over', () => {
+        const [bedroom, livingRoom] = renderLights();
+        press('pointerdown', bedroom);
+        press('pointerleave', bedroom);
+        press('pointerup', livingRoom);
+        // A press on the grid gap, a page tab or a button that keeps its own pointerdown.
+        press('pointerdown', document.getElementById('quick-controls'));
+        press('pointerup', livingRoom);
+        expect(mockCallService).not.toHaveBeenCalled();
+      });
+    });
+
     it('follows the tiles where they are drawn when a wide tile parts the screen from the DOM order', () => {
       const ids = ['light.bedroom', 'switch.bedroom', 'light.living_room', 'light.office'];
       const config = state.CONFIG;
