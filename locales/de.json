@@ -1812,5 +1812,12 @@
   "No alerts in the last 7 days": "Keine Warnungen in den letzten 7 Tagen",
   "{{count}} alerts in the last 7 days": "{{count}} Warnungen in den letzten 7 Tagen",
   "During quiet hours": "Während der Ruhezeiten",
-  "Clear alerts": "Warnungen löschen"
+  "Clear alerts": "Warnungen löschen",
+  "1 alert during quiet hours": "1 Warnung während der Ruhezeiten",
+  "{{count}} alerts during quiet hours": "{{count}} Warnungen während der Ruhezeiten",
+  "{{name}} is still {{state}}": "{{name}} ist noch {{state}}",
+  "{{message}} at {{time}}": "{{message}} um {{time}}",
+  "{{message}}, {{count}} times, last at {{time}}": "{{message}}, {{count}}-mal, zuletzt um {{time}}",
+  "And {{count}} more": "Und {{count}} weitere",
+  "Show alerts": "Warnungen anzeigen"
 }

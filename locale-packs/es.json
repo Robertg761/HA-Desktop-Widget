@@ -2,7 +2,7 @@
   "locale": "es",
   "displayName": "Español",
   "englishName": "Spanish",
-  "version": "1.2.95",
+  "version": "1.2.96",
   "minAppVersion": "3.4.1",
   "notes": "Spanish language pack for HA Desktop Widget.",
   "messages": {
@@ -2314,6 +2314,13 @@
     "No alerts in the last 7 days": "No hay alertas en los últimos 7 días",
     "{{count}} alerts in the last 7 days": "{{count}} alertas en los últimos 7 días",
     "During quiet hours": "Durante el modo silencioso",
-    "Clear alerts": "Borrar alertas"
+    "Clear alerts": "Borrar alertas",
+    "1 alert during quiet hours": "1 alerta durante el modo silencioso",
+    "{{count}} alerts during quiet hours": "{{count}} alertas durante el modo silencioso",
+    "{{name}} is still {{state}}": "{{name}} sigue {{state}}",
+    "{{message}} at {{time}}": "{{message}} a las {{time}}",
+    "{{message}}, {{count}} times, last at {{time}}": "{{message}}, {{count}} veces, la última a las {{time}}",
+    "And {{count}} more": "Y {{count}} más",
+    "Show alerts": "Mostrar alertas"
   }
 }

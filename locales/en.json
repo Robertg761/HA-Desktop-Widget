@@ -1812,5 +1812,12 @@
   "No alerts in the last 7 days": "No alerts in the last 7 days",
   "{{count}} alerts in the last 7 days": "{{count}} alerts in the last 7 days",
   "During quiet hours": "During quiet hours",
-  "Clear alerts": "Clear alerts"
+  "Clear alerts": "Clear alerts",
+  "1 alert during quiet hours": "1 alert during quiet hours",
+  "{{count}} alerts during quiet hours": "{{count}} alerts during quiet hours",
+  "{{name}} is still {{state}}": "{{name}} is still {{state}}",
+  "{{message}} at {{time}}": "{{message}} at {{time}}",
+  "{{message}}, {{count}} times, last at {{time}}": "{{message}}, {{count}} times, last at {{time}}",
+  "And {{count}} more": "And {{count}} more",
+  "Show alerts": "Show alerts"
 }

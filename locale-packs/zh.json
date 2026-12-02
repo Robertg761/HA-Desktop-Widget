@@ -2,7 +2,7 @@
   "locale": "zh",
   "displayName": "简体中文",
   "englishName": "Chinese (Simplified)",
-  "version": "1.2.95",
+  "version": "1.2.96",
   "minAppVersion": "3.4.1",
   "notes": "Simplified Chinese language pack for HA Desktop Widget.",
   "messages": {
@@ -2314,6 +2314,13 @@
     "No alerts in the last 7 days": "过去 7 天内没有警报",
     "{{count}} alerts in the last 7 days": "过去 7 天内有 {{count}} 条警报",
     "During quiet hours": "免打扰时段内",
-    "Clear alerts": "清除警报"
+    "Clear alerts": "清除警报",
+    "1 alert during quiet hours": "免打扰时段内有 1 条警报",
+    "{{count}} alerts during quiet hours": "免打扰时段内有 {{count}} 条警报",
+    "{{name}} is still {{state}}": "{{name}} 仍为 {{state}}",
+    "{{message}} at {{time}}": "{{time}}：{{message}}",
+    "{{message}}, {{count}} times, last at {{time}}": "{{message}}，共 {{count}} 次，最近一次在 {{time}}",
+    "And {{count}} more": "还有 {{count}} 条",
+    "Show alerts": "显示警报"
   }
 }

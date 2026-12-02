@@ -2,7 +2,7 @@
   "locale": "hi",
   "displayName": "हिन्दी",
   "englishName": "Hindi",
-  "version": "1.2.96",
+  "version": "1.2.97",
   "minAppVersion": "3.4.1",
   "notes": "Hindi language pack for HA Desktop Widget.",
   "messages": {
@@ -2314,6 +2314,13 @@
     "No alerts in the last 7 days": "पिछले 7 दिनों में कोई अलर्ट नहीं",
     "{{count}} alerts in the last 7 days": "पिछले 7 दिनों में {{count}} अलर्ट",
     "During quiet hours": "शांत घंटों के दौरान",
-    "Clear alerts": "अलर्ट साफ़ करें"
+    "Clear alerts": "अलर्ट साफ़ करें",
+    "1 alert during quiet hours": "शांत घंटों के दौरान 1 अलर्ट",
+    "{{count}} alerts during quiet hours": "शांत घंटों के दौरान {{count}} अलर्ट",
+    "{{name}} is still {{state}}": "{{name}} अभी भी {{state}} है",
+    "{{message}} at {{time}}": "{{time}} पर: {{message}}",
+    "{{message}}, {{count}} times, last at {{time}}": "{{message}}, {{count}} बार, आख़िरी बार {{time}} पर",
+    "And {{count}} more": "और {{count}} अन्य",
+    "Show alerts": "अलर्ट दिखाएँ"
   }
 }

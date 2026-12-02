@@ -32,6 +32,11 @@ the deep-module vocabulary: a **deep** module hides a lot of behaviour behind a 
   bell's other tab.
 - **Held alert**: an alert that went off during its rule's quiet hours. It is not shown (no toast,
   system notification or pop-up card) but is listed in recent alerts, marked as held.
+- **Quiet hours summary**: the one notification shown when a rule's quiet hours end, counting the
+  alerts they held and naming those still true; it opens recent alerts at the held ones. A widget
+  that was not running then shows it when it next runs, until that rule's quiet hours start again.
+- **Still true**: a held alert whose entity is still in the condition it was held for: the state a
+  State Change rule saw it change to, or still meeting a Specific State or threshold rule.
 - **Unseen alerts**: recent alerts that arrived after the Alerts tab was last opened. The bell
   counts them with Home Assistant's notifications.
 - **Profile** has three meanings; name which one:
