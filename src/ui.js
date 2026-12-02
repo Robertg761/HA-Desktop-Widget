@@ -99,6 +99,7 @@ import pageNameRules from './page-names.cjs';
 import {
   RIGHT_NOW_PAGE_ID,
   buildRightNowPage,
+  classifyRightNowEntity,
   findRightNowAlarms,
   isRightNowPageEnabled,
   mergeLingeringIds,
@@ -3701,7 +3702,8 @@ function isQuickAccessTileActive(entity) {
 
 /**
  * A tile that must catch the eye whether or not the accent glow is on: an alarm that went off, a
- * lock that is jammed, a door that is unlocked. The look (a wash and an edge in the amber or red
+ * lock that is jammed, a door that is unlocked. A smoke, gas or leak sensor that is on is an alarm
+ * too, and a problem or tamper sensor that is on needs a look, as on the Right now page. The look (a wash and an edge in the amber or red
  * status colour, the icon and state line in it, and a badge on the icon) comes from data-attention
  * in the stylesheet.
  * @param {Object} entity - Home Assistant entity state object.
@@ -3711,6 +3713,11 @@ function getQuickAccessTileAttention(entity) {
   const domain = getEntityDomain(entity?.entity_id);
   const entityState = typeof entity?.state === 'string' ? entity.state.trim().toLowerCase() : '';
   if (domain === 'alarm_control_panel') return entityState === 'triggered' ? 'danger' : null;
+  if (domain === 'binary_sensor') {
+    const group = classifyRightNowEntity(entity);
+    if (group === 'alarms') return 'danger';
+    return group === 'problems' ? 'warning' : null;
+  }
   if (domain === 'lock') {
     return ['unlocked', 'unlocking', 'open', 'opening', 'jammed'].includes(entityState)
       ? 'warning'
