@@ -201,6 +201,23 @@ function deleteQuickAccessView(config, tabId) {
   });
 }
 
+// Moves a page to another place in the page order. The page on screen stays the same one; a place
+// past either end is the end.
+function moveQuickAccessView(config, tabId, toIndex) {
+  const normalized = normalizeQuickAccessConfig(config);
+  const fromIndex = normalized.customTabs.findIndex((tab) => tab.id === tabId);
+  if (fromIndex < 0 || !Number.isFinite(toIndex)) return normalized;
+  const targetIndex = Math.max(0, Math.min(Math.trunc(toIndex), normalized.customTabs.length - 1));
+  if (targetIndex === fromIndex) return normalized;
+  const nextTabs = [...normalized.customTabs];
+  const [moved] = nextTabs.splice(fromIndex, 1);
+  nextTabs.splice(targetIndex, 0, moved);
+  return normalizeQuickAccessConfig({
+    ...normalized,
+    customTabs: nextTabs,
+  });
+}
+
 function setActiveQuickAccessView(config, tabId) {
   const normalized = normalizeQuickAccessConfig(config);
   if (!normalized.customTabs.some((tab) => tab.id === tabId)) return normalized;
@@ -296,6 +313,7 @@ export {
   getActiveQuickAccessTab,
   getFavoriteEntityUnion,
   moveEntityToQuickAccessView,
+  moveQuickAccessView,
   normalizeQuickAccessConfig,
   removeEntityFromQuickAccessView,
   removeEntityFromQuickAccessViews,

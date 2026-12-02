@@ -8,6 +8,7 @@ const {
   removeEntityFromQuickAccessViews,
   renameQuickAccessView,
   reorderQuickAccessView,
+  moveQuickAccessView,
 } = require('../../src/quick-access-tabs.js');
 
 describe('quick-access-tabs helpers', () => {
@@ -189,5 +190,42 @@ describe('quick-access-tabs helpers', () => {
     expect(Date.now() - started).toBeLessThan(2000);
     expect(new Set(config.customTabs.map((tab) => tab.id)).size).toBe(20000);
     expect(config.customTabs[19999].id).toBe('page-20000');
+  });
+
+  describe('moveQuickAccessView', () => {
+    const pages = () =>
+      normalizeQuickAccessConfig({
+        activeTabId: 'b',
+        customTabs: [
+          { id: 'a', name: 'A', entityIds: ['light.a'] },
+          { id: 'b', name: 'B', entityIds: ['light.b'] },
+          { id: 'c', name: 'C', entityIds: ['light.c'] },
+        ],
+      });
+    const order = (config) => config.customTabs.map((tab) => tab.id);
+
+    test('moves a page later and earlier, keeping the page on screen', () => {
+      expect(order(moveQuickAccessView(pages(), 'a', 2))).toEqual(['b', 'c', 'a']);
+      const moved = moveQuickAccessView(pages(), 'c', 0);
+      expect(order(moved)).toEqual(['c', 'a', 'b']);
+      expect(moved.activeTabId).toBe('b');
+    });
+
+    test('keeps each page whole and the favourites in the new page order', () => {
+      const moved = moveQuickAccessView(pages(), 'c', 0);
+      expect(moved.customTabs[0]).toEqual({ id: 'c', name: 'C', entityIds: ['light.c'] });
+      expect(moved.favoriteEntities).toEqual(['light.c', 'light.a', 'light.b']);
+    });
+
+    test('takes a place past either end as the end', () => {
+      expect(order(moveQuickAccessView(pages(), 'b', 99))).toEqual(['a', 'c', 'b']);
+      expect(order(moveQuickAccessView(pages(), 'b', -4))).toEqual(['b', 'a', 'c']);
+    });
+
+    test('changes nothing for an unknown page, the same place or no place', () => {
+      expect(order(moveQuickAccessView(pages(), 'missing', 0))).toEqual(['a', 'b', 'c']);
+      expect(order(moveQuickAccessView(pages(), 'b', 1))).toEqual(['a', 'b', 'c']);
+      expect(order(moveQuickAccessView(pages(), 'b', Number.NaN))).toEqual(['a', 'b', 'c']);
+    });
   });
 });
