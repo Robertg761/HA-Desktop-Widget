@@ -2,7 +2,7 @@
   "locale": "fr",
   "displayName": "Français",
   "englishName": "French",
-  "version": "1.2.97",
+  "version": "1.2.98",
   "minAppVersion": "3.4.1",
   "notes": "French language pack for HA Desktop Widget.",
   "messages": {
@@ -2341,6 +2341,9 @@
     "{{message}} at {{time}}": "{{message}} à {{time}}",
     "{{message}}, {{count}} times, last at {{time}}": "{{message}}, {{count}} fois, la dernière à {{time}}",
     "And {{count}} more": "Et {{count}} de plus",
-    "Show alerts": "Afficher les alertes"
+    "Show alerts": "Afficher les alertes",
+    "Drag to move": "Glissez pour déplacer",
+    "Move to Page": "Déplacer vers la page",
+    "Moved to {{page}}": "Déplacé vers {{page}}"
   }
 }

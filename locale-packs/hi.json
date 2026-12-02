@@ -2,7 +2,7 @@
   "locale": "hi",
   "displayName": "हिन्दी",
   "englishName": "Hindi",
-  "version": "1.2.98",
+  "version": "1.2.99",
   "minAppVersion": "3.4.1",
   "notes": "Hindi language pack for HA Desktop Widget.",
   "messages": {
@@ -2341,6 +2341,9 @@
     "{{message}} at {{time}}": "{{time}} पर: {{message}}",
     "{{message}}, {{count}} times, last at {{time}}": "{{message}}, {{count}} बार, आख़िरी बार {{time}} पर",
     "And {{count}} more": "और {{count}} अन्य",
-    "Show alerts": "अलर्ट दिखाएँ"
+    "Show alerts": "अलर्ट दिखाएँ",
+    "Drag to move": "ले जाने के लिए खींचें",
+    "Move to Page": "पेज पर ले जाएं",
+    "Moved to {{page}}": "{{page}} पर ले जाया गया"
   }
 }

@@ -1841,5 +1841,8 @@
   "{{message}} at {{time}}": "{{message}} at {{time}}",
   "{{message}}, {{count}} times, last at {{time}}": "{{message}}, {{count}} times, last at {{time}}",
   "And {{count}} more": "And {{count}} more",
-  "Show alerts": "Show alerts"
+  "Show alerts": "Show alerts",
+  "Drag to move": "Drag to move",
+  "Move to Page": "Move to Page",
+  "Moved to {{page}}": "Moved to {{page}}"
 }

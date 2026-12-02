@@ -1841,5 +1841,8 @@
   "{{message}} at {{time}}": "{{message}} um {{time}}",
   "{{message}}, {{count}} times, last at {{time}}": "{{message}}, {{count}}-mal, zuletzt um {{time}}",
   "And {{count}} more": "Und {{count}} weitere",
-  "Show alerts": "Warnungen anzeigen"
+  "Show alerts": "Warnungen anzeigen",
+  "Drag to move": "Zum Verschieben ziehen",
+  "Move to Page": "Auf Seite verschieben",
+  "Moved to {{page}}": "Nach {{page}} verschoben"
 }

@@ -2,7 +2,7 @@
   "locale": "ar",
   "displayName": "العربية",
   "englishName": "Arabic",
-  "version": "1.2.98",
+  "version": "1.2.99",
   "minAppVersion": "3.4.1",
   "notes": "Arabic language pack for HA Desktop Widget.",
   "messages": {
@@ -2341,6 +2341,9 @@
     "{{message}} at {{time}}": "{{message}} عند {{time}}",
     "{{message}}, {{count}} times, last at {{time}}": "{{message}}، {{count}} مرات، آخرها عند {{time}}",
     "And {{count}} more": "و{{count}} أخرى",
-    "Show alerts": "عرض التنبيهات"
+    "Show alerts": "عرض التنبيهات",
+    "Drag to move": "اسحب للنقل",
+    "Move to Page": "نقل إلى صفحة",
+    "Moved to {{page}}": "تم النقل إلى {{page}}"
   }
 }

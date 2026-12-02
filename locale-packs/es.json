@@ -2,7 +2,7 @@
   "locale": "es",
   "displayName": "Español",
   "englishName": "Spanish",
-  "version": "1.2.97",
+  "version": "1.2.98",
   "minAppVersion": "3.4.1",
   "notes": "Spanish language pack for HA Desktop Widget.",
   "messages": {
@@ -2341,6 +2341,9 @@
     "{{message}} at {{time}}": "{{message}} a las {{time}}",
     "{{message}}, {{count}} times, last at {{time}}": "{{message}}, {{count}} veces, la última a las {{time}}",
     "And {{count}} more": "Y {{count}} más",
-    "Show alerts": "Mostrar alertas"
+    "Show alerts": "Mostrar alertas",
+    "Drag to move": "Arrastra para mover",
+    "Move to Page": "Mover a la página",
+    "Moved to {{page}}": "Movido a {{page}}"
   }
 }

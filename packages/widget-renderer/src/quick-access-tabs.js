@@ -190,14 +190,87 @@ function deleteQuickAccessView(config, tabId) {
   // Deleting the page on screen moves to its neighbour (the next page, or the previous one when
   // it was last) instead of jumping back to the first page.
   const deletedIndex = normalized.customTabs.findIndex((tab) => tab.id === tabId);
+  // Right now stays where it was along the strip: after the page before the deleted one.
+  const rightNowIndex = getRightNowPageIndex(normalized);
+  const rightNowPlace =
+    normalized.rightNowPageAfter === tabId
+      ? { rightNowPageAfter: rightNowPageAfterAt(nextTabs, rightNowIndex - 1) }
+      : {};
   const activeTabId =
     normalized.activeTabId === tabId
       ? nextTabs[Math.min(deletedIndex, nextTabs.length - 1)].id
       : normalized.activeTabId;
   return normalizeQuickAccessConfig({
     ...normalized,
+    ...rightNowPlace,
     customTabs: nextTabs,
     activeTabId,
+  });
+}
+
+// Moves a page to another place in the page order. The page on screen stays the same one; a place
+// past either end is the end. Right now keeps its own place (see moveQuickAccessStripItem).
+function moveQuickAccessView(config, tabId, toIndex) {
+  const normalized = normalizeQuickAccessConfig(config);
+  const fromIndex = normalized.customTabs.findIndex((tab) => tab.id === tabId);
+  if (fromIndex < 0 || !Number.isFinite(toIndex)) return normalized;
+  const targetIndex = Math.max(0, Math.min(Math.trunc(toIndex), normalized.customTabs.length - 1));
+  if (targetIndex === fromIndex) return normalized;
+  const nextTabs = [...normalized.customTabs];
+  const [moved] = nextTabs.splice(fromIndex, 1);
+  nextTabs.splice(targetIndex, 0, moved);
+  return normalizeQuickAccessConfig({
+    ...normalized,
+    customTabs: nextTabs,
+  });
+}
+
+// --- Right now's place among the pages ---
+// Right now is not a stored page, so its place is kept beside the pages as the page it follows
+// (`rightNowPageAfter`): '' puts it before every page, and none (or a page that is gone) after
+// every page. See the ADR on Right now's place in docs/adr/.
+const RIGHT_NOW_STRIP_ID = 'right-now';
+
+// Where Right now sits among the pages: 0 before the first, customTabs.length after the last.
+function getRightNowPageIndex(config) {
+  const tabs = Array.isArray(config?.customTabs) ? config.customTabs : [];
+  const after = config?.rightNowPageAfter;
+  if (after === '') return 0;
+  const index = typeof after === 'string' ? tabs.findIndex((tab) => tab?.id === after) : -1;
+  return index < 0 ? tabs.length : index + 1;
+}
+
+// The ids along the page strip: the pages, with Right now at its place.
+function getQuickAccessStripOrder(config) {
+  const ids = (Array.isArray(config?.customTabs) ? config.customTabs : []).map((tab) => tab.id);
+  ids.splice(getRightNowPageIndex(config), 0, RIGHT_NOW_STRIP_ID);
+  return ids;
+}
+
+// The stored value for Right now at `index` among `tabs`; null (none) is after every page.
+function rightNowPageAfterAt(tabs, index) {
+  if (index >= tabs.length) return null;
+  return index <= 0 ? '' : tabs[index - 1].id;
+}
+
+// Moves a page, or Right now (RIGHT_NOW_STRIP_ID), to another place along the strip of pages with
+// Right now among them. Moving one past the other changes Right now's place, not a page's.
+function moveQuickAccessStripItem(config, itemId, toIndex) {
+  const normalized = normalizeQuickAccessConfig(config);
+  const order = getQuickAccessStripOrder(normalized);
+  const fromIndex = order.indexOf(itemId);
+  if (fromIndex < 0 || !Number.isFinite(toIndex)) return normalized;
+  const targetIndex = Math.max(0, Math.min(Math.trunc(toIndex), order.length - 1));
+  if (targetIndex === fromIndex) return normalized;
+  order.splice(fromIndex, 1);
+  order.splice(targetIndex, 0, itemId);
+
+  const tabsById = new Map(normalized.customTabs.map((tab) => [tab.id, tab]));
+  const customTabs = order.filter((id) => id !== RIGHT_NOW_STRIP_ID).map((id) => tabsById.get(id));
+  return normalizeQuickAccessConfig({
+    ...normalized,
+    customTabs,
+    rightNowPageAfter: rightNowPageAfterAt(customTabs, order.indexOf(RIGHT_NOW_STRIP_ID)),
   });
 }
 
@@ -269,6 +342,20 @@ function removeEntityFromQuickAccessView(config, entityId, tabId) {
   });
 }
 
+// Moves a tile from one page to the end of another. The same entity on any third page stays, and
+// a page that already shows it keeps its one tile: the moved tile just leaves where it was.
+function moveTileToQuickAccessView(config, entityId, fromTabId, toTabId) {
+  const normalized = normalizeQuickAccessConfig(config);
+  const from = normalized.customTabs.find((tab) => tab.id === fromTabId);
+  const to = normalized.customTabs.find((tab) => tab.id === toTabId);
+  if (!from || !to || from === to || !from.entityIds.includes(entityId)) return normalized;
+  return addEntityToQuickAccessView(
+    removeEntityFromQuickAccessView(normalized, entityId, fromTabId),
+    entityId,
+    toTabId
+  );
+}
+
 function reorderQuickAccessView(config, tabId, entityIds) {
   const normalized = normalizeQuickAccessConfig(config);
   const targetTab = normalized.customTabs.find((tab) => tab.id === tabId);
@@ -288,6 +375,7 @@ function reorderQuickAccessView(config, tabId, entityIds) {
 }
 
 export {
+  RIGHT_NOW_STRIP_ID,
   DEFAULT_QUICK_ACCESS_TAB_ID,
   DEFAULT_QUICK_ACCESS_TAB_NAME,
   addEntityToQuickAccessView,
@@ -295,7 +383,12 @@ export {
   deleteQuickAccessView,
   getActiveQuickAccessTab,
   getFavoriteEntityUnion,
+  getQuickAccessStripOrder,
+  getRightNowPageIndex,
   moveEntityToQuickAccessView,
+  moveQuickAccessStripItem,
+  moveQuickAccessView,
+  moveTileToQuickAccessView,
   normalizeQuickAccessConfig,
   removeEntityFromQuickAccessView,
   removeEntityFromQuickAccessViews,

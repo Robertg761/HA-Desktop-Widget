@@ -161,8 +161,8 @@ function createElectronApi(ipcRenderer, platform) {
       invoke('request-desktop-pin-action', entityId, action, payload),
     respondDesktopPinActionRequest: (requestId, response) =>
       invoke('desktop-pin-action-response', requestId, response),
-    showEntityTileMenu: (entityId, supportInfo = null) =>
-      invoke('show-entity-tile-menu', entityId, supportInfo),
+    showEntityTileMenu: (entityId, supportInfo = null, movePages = null) =>
+      invoke('show-entity-tile-menu', entityId, supportInfo, movePages),
     updateTrayEntityIcon: (payload) => invoke('update-tray-entity-icon', payload),
     chooseProfileSyncFolder: (provider, currentFolder = '') =>
       invoke('choose-profile-sync-folder', provider, currentFolder),

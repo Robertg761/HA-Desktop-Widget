@@ -4661,6 +4661,13 @@ body.first-run-active .widget-content > * {
   padding-inline-end: 2px;
 }
 
+/* A tile dragged over another page's tab goes to that page when dropped: the tab says so. */
+.quick-access-tabs.reorganize .quick-access-tab.tile-drop-target {
+  background: rgba(var(--accent-rgb), 0.22);
+  box-shadow: inset 0 0 0 2px var(--accent-text);
+  border-radius: var(--radius-md);
+}
+
 /* In reorganize mode the wrapper owns the active highlight. */
 .quick-access-tabs.reorganize .quick-access-tab.active .tab-link.active {
   background: transparent;

@@ -7322,7 +7322,37 @@ function entityTileEditMenuItems(reorganizing, requestTileAction) {
   ];
 }
 
-ipcRoutes.handle('show-entity-tile-menu', (sender, entityId, supportInfo = null) => {
+// Move to Page, listing the pages the renderer offers (every page of the person's own but the one
+// the tile is on). Only pages the config has are listed, by the names the renderer shows; an `&`
+// in a name is doubled so the menu shows it rather than reading it as a mnemonic.
+const MAX_TILE_MOVE_PAGES = 100;
+function entityTileMoveMenuItems(movePages, knownPageIds, requestMove) {
+  if (!Array.isArray(movePages)) return [];
+  const seen = new Set();
+  const pages = movePages
+    .filter(
+      (page) =>
+        typeof page?.id === 'string' &&
+        typeof page?.name === 'string' &&
+        page.name.trim() &&
+        knownPageIds.has(page.id) &&
+        !seen.has(page.id) &&
+        seen.add(page.id)
+    )
+    .slice(0, MAX_TILE_MOVE_PAGES);
+  if (!pages.length) return [];
+  return [
+    {
+      label: mainT('Move to Page'),
+      submenu: pages.map((page) => ({
+        label: page.name.trim().slice(0, 80).replace(/&/g, '&&'),
+        click: () => requestMove(page.id),
+      })),
+    },
+  ];
+}
+
+ipcRoutes.handle('show-entity-tile-menu', (sender, entityId, supportInfo = null, pages = null) => {
   const normalizedEntityId = normalizeEntityId(entityId);
   if (!normalizedEntityId) {
     return { success: false, error: 'Invalid entity ID' };
@@ -7354,8 +7384,21 @@ ipcRoutes.handle('show-entity-tile-menu', (sender, entityId, supportInfo = null)
       action,
     });
   });
+  const moveItems = entityTileMoveMenuItems(
+    pages,
+    new Set((Array.isArray(config?.customTabs) ? config.customTabs : []).map((tab) => tab?.id)),
+    (pageId) => {
+      senderWindow.focus();
+      senderWindow.webContents.send('entity-tile-action-requested', {
+        entityId: normalizedEntityId,
+        action: 'move-to-page',
+        pageId,
+      });
+    }
+  );
   const menu = Menu.buildFromTemplate([
     ...editItems,
+    ...moveItems,
     { type: 'separator' },
     ...hotkeyItems,
     ...(hotkeyItems.length ? [{ type: 'separator' }] : []),
