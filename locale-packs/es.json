@@ -2,7 +2,7 @@
   "locale": "es",
   "displayName": "Español",
   "englishName": "Spanish",
-  "version": "1.2.93",
+  "version": "1.2.94",
   "minAppVersion": "3.4.1",
   "notes": "Spanish language pack for HA Desktop Widget.",
   "messages": {
@@ -2301,6 +2301,7 @@
     "Its window crashed and could not be restarted. Click to try again.": "Su ventana se cerró inesperadamente y no se pudo reiniciar. Haz clic para volver a intentarlo.",
     "A desktop pin stopped working": "Un elemento anclado al escritorio dejó de funcionar",
     "The desktop pin for {{name}} crashed several times in a few minutes, so it was closed. Click to bring it back.": "El elemento anclado al escritorio de {{name}} se cerró inesperadamente varias veces en pocos minutos, así que se cerró. Haz clic para recuperarlo.",
+    "Confirm unlock?": "¿Confirmar desbloqueo?",
     "Alerts and notifications": "Alertas y notificaciones",
     "No alerts in the last 7 days": "No hay alertas en los últimos 7 días",
     "{{count}} alerts in the last 7 days": "{{count}} alertas en los últimos 7 días",
