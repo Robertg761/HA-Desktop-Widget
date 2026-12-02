@@ -240,6 +240,8 @@ describe('owner connection lifecycle', () => {
     const handlers = new Map();
     runtime.mainWindow.webContents.on = (event, callback) => handlers.set(event, callback);
     runtime.mainWindow.on = (event, callback) => handlers.set(event, callback);
+    // Restarting after a crash is tests/unit/renderer-crash-recovery.test.js's.
+    runtime.rendererRecovery = { watchMainWindow: jest.fn() };
     const start = mainSource.indexOf("  mainWindow.webContents.on('did-start-loading'");
     const end = mainSource.indexOf('  // Load the index.html file', start);
     vm.runInNewContext(mainSource.slice(start, end), runtime);

@@ -418,6 +418,7 @@ const {
   supportsAutoUpdater,
   isSoftwareRendering,
 } = require('./src/platform.cjs');
+const { createRendererRecovery } = require('./src/renderer-crash-recovery.cjs');
 const { supportsNativeGlass } = require('./src/window-glass.cjs');
 const {
   boundsVisibleOnAnyWorkArea,
@@ -3175,6 +3176,8 @@ function createDesktopPinWindow(entityId, options = {}) {
     }
   });
 
+  rendererRecovery.watchDesktopPin(normalizedEntityId, pinWindow);
+
   pinWindow.on('closed', () => {
     desktopPinWindows.delete(normalizedEntityId);
     clearTimeout(pinWindow.__desktopPinSnapBackTimer);
@@ -5154,6 +5157,7 @@ function createWindow() {
     setHotkeyRecording(false);
     invalidateHaConnectionState('disconnected');
   });
+  rendererRecovery.watchMainWindow(mainWindow.webContents);
   mainWindow.on('unresponsive', () => invalidateHaConnectionState('disconnected'));
   mainWindow.on('responsive', () => requestTrayEntityIconRefresh(true));
   // Load the index.html file
@@ -7722,6 +7726,40 @@ ipcRoutes.handle('get-login-item-settings', () => {
 
 ipcRoutes.handle('set-login-item-settings', (_sender, openAtLogin) => {
   return loginItem.setOpenAtLogin(openAtLogin);
+});
+
+// Notifications kept until they are dismissed or clicked: one that nothing refers to can be
+// collected after show(), taking its click handler with it on some platforms.
+const shownRendererCrashNotifications = new Set();
+function showRendererCrashNotification({ title, body, onClick }) {
+  if (!ElectronNotification.isSupported?.()) return;
+  try {
+    const notification = new ElectronNotification({ title, body });
+    const forget = () => shownRendererCrashNotifications.delete(notification);
+    notification.on('click', () => {
+      forget();
+      onClick();
+    });
+    notification.on('close', forget);
+    shownRendererCrashNotifications.add(notification);
+    notification.show();
+  } catch (error) {
+    log.warn('Could not say that a widget window keeps crashing:', error?.message || error);
+  }
+}
+
+// Crashed renderers come back on their own, within limits; see src/renderer-crash-recovery.cjs.
+const rendererRecovery = createRendererRecovery({
+  env: process.env,
+  restartApp: () => restartApplication(),
+  closePin: (entityId) => closeDesktopPinWindow(entityId),
+  recreatePins: () => syncDesktopPinWindowsWithConfig(),
+  isPinned: (entityId) => !!config?.desktopPins?.[entityId],
+  pinName: (entityId) => getTrayEntityDisplayName(entityId),
+  notify: showRendererCrashNotification,
+  canRecover: () => !IS_SMOKE_TEST_MODE && !isQuitting && !quitFinalized,
+  t: mainT,
+  log,
 });
 
 async function restartApplication() {

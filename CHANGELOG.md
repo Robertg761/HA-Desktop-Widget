@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Stop the popup hotkey mode settings from replacing your settings with an error after a failed save.
 - Show an error instead of a success message when clearing the weather override is not saved.
 - Stop an entity rename from saying it updated references to an entity you never used.
+- Bring the widget back by itself when its window crashes, for example when the system runs out of memory during a long camera preview or the graphics driver resets. The widget restarts and reconnects, and a crashed desktop pin is made again, each a little later than the time before. A fourth crash within five minutes stops it trying and shows a notification you can click to try again.
 - Restore your settings from the last backup when the config file is damaged, for example by a power cut, instead of opening the setup screen with everything gone. The notice names the backup it used. The config file is also now fully on disk before it replaces the old one, so a power cut is less likely to damage it in the first place.
 - Alert about a door that opened, or a leak that started, while the computer slept, the network dropped or Home Assistant restarted. The alert now comes once the widget reconnects, after its wait if the rule has one.
 - Show alerts and pop-up cards for a doorbell press or button that turns on and back off within a second while the widget is in the tray. Such a press was missed.
