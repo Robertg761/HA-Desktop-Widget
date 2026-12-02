@@ -14,6 +14,7 @@
  */
 
 const nodeFs = require('fs');
+const { writeFileDurably, writeFileDurablySync } = require('./durable-file.cjs');
 const path = require('path');
 const { AsyncLocalStorage } = require('async_hooks');
 const { createSerializedTaskRunner } = require('./serialized-task-runner.cjs');
@@ -191,7 +192,9 @@ function createConfigStore({
     try {
       if (writeBlockedReason) throw new Error(writeBlockedReason);
       await fs.promises.mkdir(path.dirname(filePath), { recursive: true });
-      await fs.promises.writeFile(snapshot.tempPath, snapshot.text, 'utf8');
+      // Durable before the rename, so a power cut cannot leave config.json empty and open the
+      // first-run wizard.
+      await writeFileDurably(fs, snapshot.tempPath, snapshot.text);
       if (shutdownPending || snapshot.epoch !== writeEpoch) {
         await fs.promises.unlink(snapshot.tempPath).catch(() => {});
         return false;
@@ -418,7 +421,7 @@ function createConfigStore({
       }
       try {
         fs.mkdirSync(path.dirname(filePath), { recursive: true });
-        fs.writeFileSync(snapshot.tempPath, snapshot.text, 'utf8');
+        writeFileDurablySync(fs, snapshot.tempPath, snapshot.text);
         fs.renameSync(snapshot.tempPath, filePath);
         settleWrites(snapshot.version, { success: true });
         return { success: true };

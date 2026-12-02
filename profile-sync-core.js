@@ -405,6 +405,11 @@ function isStaleFileCopy(remoteAt, agreedAt, nowMs) {
  * behind, and only a copy earlier by more than the clock tolerance counts as stale (see
  * isStaleFileCopy).
  *
+ * A section this device would write but holds in a shape other devices cannot read (a wrong-typed
+ * field an HA profile left in an earlier version, say) is held back instead (`heldBack`): every
+ * other device would read it as damage and stop syncing it. The file's copy stays as it is, and
+ * the section is listed with `unchanged` so the rest of the run treats it as not synced.
+ *
  * @param {object} options
  * @param {string[]} options.sectionKeys in-scope sections on this device
  * @param {Object<string, object>} options.localSections section data from this device
@@ -417,9 +422,9 @@ function isStaleFileCopy(remoteAt, agreedAt, nowMs) {
  * @param {string[]|null} [options.forceSections] limits a forced direction to these sections;
  *   the rest merge as in 'auto'
  * @param {number} [options.now] this device's clock, for edit times that lie in its future
- * @returns {{push: string[], pull: string[], unchanged: string[], discardsRemote: string[],
- *   discardsLocal: string[], staleRemote: string[], localHashes: Object<string, string>,
- *   remoteHashes: Object<string, string>}}
+ * @returns {{push: string[], pull: string[], unchanged: string[], heldBack: string[],
+ *   discardsRemote: string[], discardsLocal: string[], staleRemote: string[],
+ *   localHashes: Object<string, string>, remoteHashes: Object<string, string>}}
  */
 function planSectionSync({
   sectionKeys,
@@ -436,6 +441,7 @@ function planSectionSync({
     push: [],
     pull: [],
     unchanged: [],
+    heldBack: [],
     discardsRemote: [],
     discardsLocal: [],
     staleRemote: [],
@@ -444,6 +450,16 @@ function planSectionSync({
   };
   const safeBaseline = isObject(baseline) ? baseline : {};
   const safeAgreed = isObject(agreedUpdatedAt) ? agreedUpdatedAt : {};
+  // Whether this device's copy of a section may go to the file; see heldBack above.
+  const push = (key, discardsRemote) => {
+    if (!hasValidSectionFields(key, localSections[key])) {
+      plan.heldBack.push(key);
+      plan.unchanged.push(key);
+      return;
+    }
+    plan.push.push(key);
+    if (discardsRemote) plan.discardsRemote.push(key);
+  };
 
   sectionKeys.forEach((key) => {
     const localHash = computeSectionHash(key, localSections[key]);
@@ -452,7 +468,8 @@ function planSectionSync({
     if (!isObject(remoteEntry)) {
       const pullOnly =
         direction === 'pull' && (!Array.isArray(forceSections) || forceSections.includes(key));
-      (pullOnly ? plan.unchanged : plan.push).push(key);
+      if (pullOnly) plan.unchanged.push(key);
+      else push(key, false);
       return;
     }
 
@@ -491,8 +508,7 @@ function planSectionSync({
     }
 
     if (winner === 'push') {
-      plan.push.push(key);
-      if (remoteChanged) plan.discardsRemote.push(key);
+      push(key, remoteChanged);
     } else {
       plan.pull.push(key);
       if (localChanged) plan.discardsLocal.push(key);

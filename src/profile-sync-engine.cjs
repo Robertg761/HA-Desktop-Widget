@@ -34,6 +34,7 @@ const {
 const { isPathInsideDirectory, validateProfileSyncCopyPaths } = require('./main-security.cjs');
 const { createLatestTaskCoalescer } = require('./serialized-task-runner.cjs');
 const { replaceConfigContents } = require('./main-config-store.cjs');
+const { writeFileDurably } = require('./durable-file.cjs');
 
 const PROFILE_SYNC_PUSH_DEBOUNCE_MS = 2000;
 // After Cloud Sync refuses a save for want of a subscription, automatic runs only download
@@ -1326,19 +1327,13 @@ function createProfileSyncEngine({
       path.dirname(filePath),
       `.${path.basename(filePath)}.tmp-${Date.now()}-${nodeCrypto.randomBytes(4).toString('hex')}`
     );
-    let handle = null;
     try {
-      await fs.promises.writeFile(tempPath, serialized, { encoding: 'utf8', flag: 'wx' });
       // On disk before the rename, so a crash or power cut cannot leave the sync file pointing
-      // at contents that were never written. fsync covers the file whichever handle asks.
-      handle = await fs.promises.open(tempPath, 'r+');
-      await handle.sync();
-      await handle.close();
-      handle = null;
+      // at contents that were never written.
+      await writeFileDurably(fs, tempPath, serialized, { flag: 'wx' });
       // Replaces the file in one step, on Windows too.
       await fs.promises.rename(tempPath, filePath);
     } catch (error) {
-      await handle?.close().catch(() => {});
       await fs.promises.unlink(tempPath).catch(() => {});
       throwSyncFileSystemError(error);
     }
@@ -2882,6 +2877,8 @@ function createProfileSyncEngine({
         forceSections: options.forceSections || null,
         now: runStartedMs,
       });
+      // The planner held back what this computer holds in a shape other computers cannot read.
+      const heldBack = [...plan.heldBack];
       const nextBaseline = {};
       // The edit time of each agreed version, which tells a stale copy of the file from an edit.
       const nextBaselineUpdatedAt = {};
@@ -2918,10 +2915,13 @@ function createProfileSyncEngine({
           const appliedHash = profileSyncCore.computeSectionHash(key, currentLocalSections[key]);
           if (appliedHash === plan.remoteHashes[key]) {
             agreeOnRemote(key, appliedHash);
-          } else {
+          } else if (profileSyncCore.hasValidSectionFields(key, currentLocalSections[key])) {
             // The file lacked fields this version keeps (an older writer), so the
             // applied section still differs; write it back so both sides agree.
             pushKeys.push(key);
+          } else {
+            // Fields the pull did not replace are still in a shape others cannot read.
+            heldBack.push(key);
           }
         });
       }
@@ -2952,6 +2952,7 @@ function createProfileSyncEngine({
           replacedLocal: plan.discardsLocal,
           replacedRemote: [],
           staleRemote: [],
+          heldBack,
         };
         updateProfileSyncStatus(
           'error',
@@ -3082,7 +3083,15 @@ function createProfileSyncEngine({
         // A stale copy was not an edit on another computer, so it is reported on its own.
         replacedRemote: plan.discardsRemote.filter((key) => !plan.staleRemote.includes(key)),
         staleRemote: plan.staleRemote,
+        // Not synced, and said so in Settings: see planSectionSync's heldBack.
+        heldBack,
       };
+      if (heldBack.length > 0) {
+        log.warn(
+          'Not syncing settings this computer holds in a shape other computers cannot read:',
+          heldBack.join(', ')
+        );
+      }
       updateProfileSyncStatus('success', '');
       setupProfileSyncInterval();
       profileSyncRuntime.inFlight = false;
