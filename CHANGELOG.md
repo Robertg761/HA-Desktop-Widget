@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Stop the popup hotkey mode settings from replacing your settings with an error after a failed save.
 - Show an error instead of a success message when clearing the weather override is not saved.
 - Stop an entity rename from saying it updated references to an entity you never used.
+- Run a tile once when Enter or Space is held on it. A held key repeated the tile's action about 30 times a second, so a script ran dozens of times and a cover flipped between open and stop.
 
 ## [4.2.1] - 2026-11-21
 
