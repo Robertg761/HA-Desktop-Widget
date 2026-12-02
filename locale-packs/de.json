@@ -2,7 +2,7 @@
   "locale": "de",
   "displayName": "Deutsch",
   "englishName": "German",
-  "version": "1.2.92",
+  "version": "1.2.93",
   "minAppVersion": "3.4.1",
   "notes": "German language pack for HA Desktop Widget.",
   "messages": {
@@ -2301,6 +2301,7 @@
     "Its window crashed and could not be restarted. Click to try again.": "Das Fenster ist abgestürzt und konnte nicht neu gestartet werden. Klicke hier, um es erneut zu versuchen.",
     "A desktop pin stopped working": "Ein Desktop-Pin funktioniert nicht mehr",
     "The desktop pin for {{name}} crashed several times in a few minutes, so it was closed. Click to bring it back.": "Der Desktop-Pin für {{name}} ist innerhalb weniger Minuten mehrmals abgestürzt und wurde daher geschlossen. Klicke hier, um ihn zurückzuholen.",
+    "Confirm unlock?": "Entsperren bestätigen?",
     "Alarms": "Alarme",
     "Problems": "Probleme",
     "Alarms going off: {{count}}": "Ausgelöste Alarme: {{count}}",

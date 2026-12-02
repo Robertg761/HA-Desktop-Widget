@@ -2,7 +2,7 @@
   "locale": "hi",
   "displayName": "हिन्दी",
   "englishName": "Hindi",
-  "version": "1.2.93",
+  "version": "1.2.94",
   "minAppVersion": "3.4.1",
   "notes": "Hindi language pack for HA Desktop Widget.",
   "messages": {
@@ -2301,6 +2301,7 @@
     "Its window crashed and could not be restarted. Click to try again.": "इसकी विंडो क्रैश हो गई और इसे फिर से शुरू नहीं किया जा सका। फिर से कोशिश करने के लिए क्लिक करें।",
     "A desktop pin stopped working": "एक डेस्कटॉप पिन ने काम करना बंद कर दिया",
     "The desktop pin for {{name}} crashed several times in a few minutes, so it was closed. Click to bring it back.": "{{name}} का डेस्कटॉप पिन कुछ ही मिनटों में कई बार क्रैश हुआ, इसलिए उसे बंद कर दिया गया। उसे वापस लाने के लिए क्लिक करें।",
+    "Confirm unlock?": "अनलॉक की पुष्टि करें?",
     "Alarms": "अलार्म",
     "Problems": "समस्याएँ",
     "Alarms going off: {{count}}": "बज रहे अलार्म: {{count}}",

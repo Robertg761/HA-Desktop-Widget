@@ -1799,6 +1799,7 @@
   "Its window crashed and could not be restarted. Click to try again.": "Its window crashed and could not be restarted. Click to try again.",
   "A desktop pin stopped working": "A desktop pin stopped working",
   "The desktop pin for {{name}} crashed several times in a few minutes, so it was closed. Click to bring it back.": "The desktop pin for {{name}} crashed several times in a few minutes, so it was closed. Click to bring it back.",
+  "Confirm unlock?": "Confirm unlock?",
   "Alarms": "Alarms",
   "Problems": "Problems",
   "Alarms going off: {{count}}": "Alarms going off: {{count}}",

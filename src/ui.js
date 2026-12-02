@@ -134,6 +134,7 @@ import {
 } from './tab-navigation.js';
 import { duplicateQuickAccessView } from './page-duplication.js';
 import { releasePageUrl } from './update-thanks.js';
+import { createPressConfirmation } from './press-confirmation.js';
 import { getRendererHost } from '@hadw/renderer/host.js';
 import {
   COMPARISON_GRAPH_SPAN_OPTIONS,
@@ -3618,9 +3619,6 @@ function updateEntityInUI(entity, options = {}) {
       if (item.classList.contains('reorganize-mode')) {
         newControl.classList.add('reorganize-mode');
       }
-      if (item.classList.contains('camera-preview-tile')) {
-        camera.disposeCameraPreview(item);
-      }
       const focused = document.activeElement;
       const hadFocus = item.contains(focused);
       const focusedControl = hadFocus
@@ -3633,6 +3631,7 @@ function updateEntityInUI(entity, options = {}) {
           ].find((selector) => focused.matches(selector))
         : null;
       const wasActive = item.dataset.active === 'true';
+      releaseTile(item);
       item.replaceWith(newControl);
       if (isQuickAccessTile && !wasActive && newControl.dataset.active === 'true') {
         pulse(newControl.querySelector('.control-icon'));
@@ -4904,13 +4903,19 @@ function fitSensorTileValue(readout) {
 
 // Refits a reading when its tile's width changes (a resize, a different number of columns). The
 // height changes with the font size, so only a change of width counts, or fitting would loop.
+// Chromium's observer holds what it watches, and a readout holds its whole tile (the chart and
+// about a hundred nodes), so a tile that leaves the page has to be let go: where the widget removes
+// or replaces a tile (releaseSensorTileValueFit), and as the observer reports any other one leaving.
 const sensorValueFitObserver =
   typeof ResizeObserver === 'function'
     ? new ResizeObserver((entries) => {
         // Fitting changes layout, which an observer must not do while it is being delivered.
         requestAnimationFrame(() => {
           for (const { target } of entries) {
-            if (target.dataset.fitWidth !== String(target.clientWidth)) fitSensorTileValue(target);
+            if (!target.isConnected) sensorValueFitObserver.unobserve(target);
+            else if (target.dataset.fitWidth !== String(target.clientWidth)) {
+              fitSensorTileValue(target);
+            }
           }
         });
       })
@@ -4925,9 +4930,36 @@ if (typeof document !== 'undefined' && document.body && document.defaultView) {
   watchSensorValueFitInputs(document, refitSensorTileValues);
 }
 
+/**
+ * Refits a tile's reading whenever the tile's width changes; see sensorValueFitObserver.
+ * @param {Element} tile
+ */
 function observeSensorTileValueFit(tile) {
   const readout = tile?.querySelector('.control-sensor-readout');
   if (readout) sensorValueFitObserver?.observe(readout);
+}
+
+/**
+ * Lets go of everything the page keeps for a tile that is about to be removed or replaced: its
+ * camera preview (stream, timers, observer) and the observer that refits its readings. Both hold
+ * the whole tile, so a tile that skips this stays in memory after it leaves.
+ * @param {Element} tile
+ */
+function releaseTile(tile) {
+  camera.disposeCameraPreview(tile);
+  releaseSensorTileValueFit(tile);
+}
+
+/**
+ * Stops refitting the readings of a tile that is about to leave the page; see
+ * sensorValueFitObserver.
+ * @param {Element} tile
+ */
+function releaseSensorTileValueFit(tile) {
+  if (!sensorValueFitObserver || !tile?.querySelectorAll) return;
+  tile
+    .querySelectorAll('.control-sensor-readout')
+    .forEach((readout) => sensorValueFitObserver.unobserve(readout));
 }
 
 function mountSensorTileChart(tile, entity) {
@@ -8698,37 +8730,18 @@ function getDesktopPinToggleActionAriaLabel(entity) {
 // A pinned lock sits on the desktop, easy to hit by accident, and a pin window is too small for the
 // confirmation dialog a tile asks. Unlocking from one takes two presses: the first turns its button
 // into "Confirm" for a few seconds, and the second within them unlocks.
-const PIN_UNLOCK_CONFIRM_MS = 4000;
-const pinUnlockConfirmations = new WeakMap();
-
-function cancelPinUnlockConfirmation(button) {
-  const pending = pinUnlockConfirmations.get(button);
-  if (!pending) return;
-  clearTimeout(pending.timer);
-  pinUnlockConfirmations.delete(button);
-  delete button.dataset.confirming;
-  setDesktopPinButtonLabel(button, pending.label);
-  if (pending.ariaLabel) button.setAttribute('aria-label', pending.ariaLabel);
-}
-
-// Whether this press may unlock: only the second one, inside the window the first opened.
-function confirmPinUnlock(button) {
-  if (pinUnlockConfirmations.has(button)) {
-    cancelPinUnlockConfirmation(button);
-    return true;
-  }
-  const label = button.querySelector('.desktop-pin-panel-button-label')?.textContent ?? '';
-  const ariaLabel = button.getAttribute('aria-label') || '';
-  button.dataset.confirming = 'true';
-  setDesktopPinButtonLabel(button, t('Confirm'));
-  if (ariaLabel) button.setAttribute('aria-label', `${t('Confirm')}: ${ariaLabel}`);
-  pinUnlockConfirmations.set(button, {
-    label,
-    ariaLabel,
-    timer: setTimeout(() => cancelPinUnlockConfirmation(button), PIN_UNLOCK_CONFIRM_MS),
-  });
-  return false;
-}
+const pinUnlockConfirmation = createPressConfirmation({
+  ask(button) {
+    const label = button.querySelector('.desktop-pin-panel-button-label')?.textContent ?? '';
+    const ariaLabel = button.getAttribute('aria-label') || '';
+    setDesktopPinButtonLabel(button, t('Confirm'));
+    if (ariaLabel) button.setAttribute('aria-label', `${t('Confirm')}: ${ariaLabel}`);
+    return () => {
+      setDesktopPinButtonLabel(button, label);
+      if (ariaLabel) button.setAttribute('aria-label', ariaLabel);
+    };
+  },
+});
 
 function createDesktopPinToggleEntityControlElement(entity) {
   const domain = getEntityDomain(entity.entity_id);
@@ -8776,7 +8789,7 @@ function createDesktopPinToggleEntityControlElement(entity) {
   if (isSwitch) setDesktopPinPowerButtonState(action, isOn);
   bindDesktopPinButton(action, () => {
     const live = state.STATES?.[entity.entity_id] || entity;
-    if (isLock && live.state === 'locked' && !confirmPinUnlock(action)) return;
+    if (isLock && live.state === 'locked' && !pinUnlockConfirmation.confirm(action)) return;
     toggleEntity(live);
   });
 
@@ -8814,9 +8827,9 @@ function updateExistingDesktopPinToggleEntityControl(root, entity) {
     setDesktopPinPowerButtonState(action, isOn);
   } else if (action) {
     // Something changed the lock while its button asked to be confirmed: the question is stale.
-    if (!(isLock && isOn)) cancelPinUnlockConfirmation(action);
+    if (!(isLock && isOn)) pinUnlockConfirmation.cancel(action);
     // A button that is asking keeps asking until it is answered or times out.
-    if (!pinUnlockConfirmations.has(action)) {
+    if (!pinUnlockConfirmation.isAsking(action)) {
       setDesktopPinButtonLabel(action, getDesktopPinToggleVerb(entity));
       const ariaLabel = getDesktopPinToggleActionAriaLabel(entity);
       if (ariaLabel) action.setAttribute('aria-label', ariaLabel);
@@ -10353,7 +10366,7 @@ function renderQuickControls() {
       // Released while it is still on the page: Chromium keeps a loaded <img> that had its source
       // cleared after it was detached, and with it the whole tile (about a hundred nodes) for every
       // page switch.
-      camera.disposeCameraPreview(removed);
+      releaseTile(removed);
       container.removeChild(removed);
     });
     camera.pruneCameraPreviews();
