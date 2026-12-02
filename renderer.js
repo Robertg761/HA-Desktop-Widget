@@ -744,6 +744,9 @@ function drawStateChanges(changes) {
 }
 
 // A state the widget put there itself is not news from Home Assistant, so no alert rule hears it.
+// The rules hear each change as it arrives, not the batch: a batch keeps only an entity's last
+// change, and a doorbell or button that goes on and back off inside one (about a second while the
+// window is hidden, which is when alerts matter most) would look like nothing happened.
 function checkAlertsForStateChanges(changes) {
   changes.forEach(({ entity, local }) => {
     if (entity && !local) alerts.checkEntityAlerts(entity.entity_id, entity.state);
@@ -773,7 +776,7 @@ if (!IS_SPECIAL_PIN_MODE) {
     ui.refreshRightNowPage?.(changes.map((change) => change.entityId))
   );
 }
-haSession.subscribe(checkAlertsForStateChanges);
+haSession.subscribe(checkAlertsForStateChanges, { immediate: true });
 if (!IS_DESKTOP_PIN_MODE) {
   haSession.subscribe(updateTrayForStateChanges);
   haSession.subscribe(updateTrayWhileHidden, { immediate: true });
