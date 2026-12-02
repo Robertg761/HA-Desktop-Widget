@@ -25,6 +25,15 @@ the deep-module vocabulary: a **deep** module hides a lot of behaviour behind a 
 - **Pop-up card** (pop-up alert card): a small window an alert rule can open instead of a system
   notification, with a camera and up to two buttons (`popup` on the rule; `src/alert-popup*.cjs`,
   `src/alert-popup-view.js`). Its buttons are run by Entity Actions in the app window.
+- **Recent alerts**: the alerts this computer's alert rules raised in the last week (the newest
+  50), listed in the bell's **Alerts** tab so one that went off while nobody was looking can still
+  be read. Kept on this computer only, never synced. Not the same as Home Assistant's
+  **notifications**, which Home Assistant keeps until someone dismisses them and which have the
+  bell's other tab.
+- **Held alert**: an alert that went off during its rule's quiet hours. It is not shown (no toast,
+  system notification or pop-up card) but is listed in recent alerts, marked as held.
+- **Unseen alerts**: recent alerts that arrived after the Alerts tab was last opened. The bell
+  counts them with Home Assistant's notifications.
 - **Profile** has three meanings; name which one:
   - **synced profile**: the document profile sync reads and writes, made of **sync sections**;
   - **HA profile**: the part of the config Home Assistant can push with `apply_profile`;

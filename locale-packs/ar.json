@@ -2,7 +2,7 @@
   "locale": "ar",
   "displayName": "العربية",
   "englishName": "Arabic",
-  "version": "1.2.95",
+  "version": "1.2.96",
   "minAppVersion": "3.4.1",
   "notes": "Arabic language pack for HA Desktop Widget.",
   "messages": {
@@ -2309,6 +2309,11 @@
     "Problems": "المشكلات",
     "Alarms going off: {{count}}": "الإنذارات النشطة: {{count}}",
     "Smoke and leak alarms, lights left on, open doors and windows, running timers, device problems, low batteries and offline devices show up here.": "تظهر هنا إنذارات الدخان والتسرب، والأضواء المتروكة مضاءة، والأبواب والنوافذ المفتوحة، والمؤقتات الجارية، ومشكلات الأجهزة، والبطاريات المنخفضة، والأجهزة غير المتصلة.",
-    "A page that fills itself with smoke and leak alarms, lights left on, open doors and windows, running timers, device problems, low batteries and offline devices.": "صفحة تملأ نفسها بإنذارات الدخان والتسرب، والأضواء المتروكة مضاءة، والأبواب والنوافذ المفتوحة، والمؤقتات الجارية، ومشكلات الأجهزة، والبطاريات المنخفضة، والأجهزة غير المتصلة."
+    "A page that fills itself with smoke and leak alarms, lights left on, open doors and windows, running timers, device problems, low batteries and offline devices.": "صفحة تملأ نفسها بإنذارات الدخان والتسرب، والأضواء المتروكة مضاءة، والأبواب والنوافذ المفتوحة، والمؤقتات الجارية، ومشكلات الأجهزة، والبطاريات المنخفضة، والأجهزة غير المتصلة.",
+    "Alerts and notifications": "التنبيهات والإشعارات",
+    "No alerts in the last 7 days": "لا توجد تنبيهات خلال آخر 7 أيام",
+    "{{count}} alerts in the last 7 days": "{{count}} تنبيهات خلال آخر 7 أيام",
+    "During quiet hours": "خلال ساعات الهدوء",
+    "Clear alerts": "مسح التنبيهات"
   }
 }

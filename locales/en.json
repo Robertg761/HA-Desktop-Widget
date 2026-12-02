@@ -1809,5 +1809,10 @@
   "Problems": "Problems",
   "Alarms going off: {{count}}": "Alarms going off: {{count}}",
   "Smoke and leak alarms, lights left on, open doors and windows, running timers, device problems, low batteries and offline devices show up here.": "Smoke and leak alarms, lights left on, open doors and windows, running timers, device problems, low batteries and offline devices show up here.",
-  "A page that fills itself with smoke and leak alarms, lights left on, open doors and windows, running timers, device problems, low batteries and offline devices.": "A page that fills itself with smoke and leak alarms, lights left on, open doors and windows, running timers, device problems, low batteries and offline devices."
+  "A page that fills itself with smoke and leak alarms, lights left on, open doors and windows, running timers, device problems, low batteries and offline devices.": "A page that fills itself with smoke and leak alarms, lights left on, open doors and windows, running timers, device problems, low batteries and offline devices.",
+  "Alerts and notifications": "Alerts and notifications",
+  "No alerts in the last 7 days": "No alerts in the last 7 days",
+  "{{count}} alerts in the last 7 days": "{{count}} alerts in the last 7 days",
+  "During quiet hours": "During quiet hours",
+  "Clear alerts": "Clear alerts"
 }

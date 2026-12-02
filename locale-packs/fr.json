@@ -2,7 +2,7 @@
   "locale": "fr",
   "displayName": "Français",
   "englishName": "French",
-  "version": "1.2.94",
+  "version": "1.2.95",
   "minAppVersion": "3.4.1",
   "notes": "French language pack for HA Desktop Widget.",
   "messages": {
@@ -2309,6 +2309,11 @@
     "Problems": "Problèmes",
     "Alarms going off: {{count}}": "Alarmes déclenchées : {{count}}",
     "Smoke and leak alarms, lights left on, open doors and windows, running timers, device problems, low batteries and offline devices show up here.": "Les alarmes de fumée et de fuite, les lumières restées allumées, les portes et fenêtres ouvertes, les minuteurs en cours, les problèmes d'appareils, les piles faibles et les appareils hors ligne s'affichent ici.",
-    "A page that fills itself with smoke and leak alarms, lights left on, open doors and windows, running timers, device problems, low batteries and offline devices.": "Une page qui se remplit d'elle-même avec les alarmes de fumée et de fuite, les lumières restées allumées, les portes et fenêtres ouvertes, les minuteurs en cours, les problèmes d'appareils, les piles faibles et les appareils hors ligne."
+    "A page that fills itself with smoke and leak alarms, lights left on, open doors and windows, running timers, device problems, low batteries and offline devices.": "Une page qui se remplit d'elle-même avec les alarmes de fumée et de fuite, les lumières restées allumées, les portes et fenêtres ouvertes, les minuteurs en cours, les problèmes d'appareils, les piles faibles et les appareils hors ligne.",
+    "Alerts and notifications": "Alertes et notifications",
+    "No alerts in the last 7 days": "Aucune alerte au cours des 7 derniers jours",
+    "{{count}} alerts in the last 7 days": "{{count}} alertes au cours des 7 derniers jours",
+    "During quiet hours": "Pendant les heures silencieuses",
+    "Clear alerts": "Effacer les alertes"
   }
 }
