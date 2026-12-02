@@ -28,6 +28,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Show an error instead of a success message when clearing the weather override is not saved.
 - Stop an entity rename from saying it updated references to an entity you never used.
 - Only switch a light, fan, cover or thermostat tile when the press started on it. Pressing elsewhere and releasing the mouse over such a tile switched it, so dragging off one tile to cancel could switch another.
+- Run a tile once when Enter or Space is held on it. A held key repeated the tile's action about 30 times a second, so a script ran dozens of times and a cover flipped between open and stop.
+- Let a large Home Assistant finish sending its states over a slow link. If the first download took more than about 45 seconds, the widget closed the connection, said Home Assistant did not answer, and started the download over, so such an instance never loaded.
+- Stop Settings, opacity, pin moves and hotkeys from freezing for up to 15 seconds while the widget renews a Home Assistant sign-in that cannot reach the server, such as a laptop away from home. Quitting at such a moment no longer fails with "Could not save settings".
+- Bring the widget back by itself when its window crashes, for example when the system runs out of memory during a long camera preview or the graphics driver resets. The widget restarts and reconnects, and a crashed desktop pin is made again, each a little later than the time before. A fourth crash within five minutes stops it trying and shows a notification you can click to try again.
+- Restore your settings from the last backup when the config file is damaged, for example by a power cut, instead of opening the setup screen with everything gone. The notice names the backup it used. The config file is also now fully on disk before it replaces the old one, so a power cut is less likely to damage it in the first place.
+- Alert about a door that opened, or a leak that started, while the computer slept, the network dropped or Home Assistant restarted. The alert now comes once the widget reconnects, after its wait if the rule has one.
+- Show alerts and pop-up cards for a doorbell press or button that turns on and back off within a second while the widget is in the tray. Such a press was missed.
+- Stop logging in again with a token Home Assistant turned down each time the computer wakes or the network comes back. Home Assistant counted each one as a failed login and could ban the computer's address. Retry and a new token still connect.
+- Stop entity hotkeys from running their action while you record a new hotkey in Settings. Pressing a chord that is already in use now records it instead of switching your lights.
 
 ## [4.2.1] - 2026-11-21
 
