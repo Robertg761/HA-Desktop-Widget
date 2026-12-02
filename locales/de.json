@@ -1807,5 +1807,10 @@
   "Problems": "Probleme",
   "Alarms going off: {{count}}": "Ausgelöste Alarme: {{count}}",
   "Smoke and leak alarms, lights left on, open doors and windows, running timers, device problems, low batteries and offline devices show up here.": "Rauch- und Wassermelder-Alarme, eingeschaltete Lichter, offene Türen und Fenster, laufende Timer, Geräteprobleme, schwache Akkus und Geräte, die offline sind, erscheinen hier.",
-  "A page that fills itself with smoke and leak alarms, lights left on, open doors and windows, running timers, device problems, low batteries and offline devices.": "Eine Seite, die sich selbst mit Rauch- und Wassermelder-Alarmen, eingeschalteten Lichtern, offenen Türen und Fenstern, laufenden Timern, Geräteproblemen, schwachen Akkus und Geräten füllt, die offline sind."
+  "A page that fills itself with smoke and leak alarms, lights left on, open doors and windows, running timers, device problems, low batteries and offline devices.": "Eine Seite, die sich selbst mit Rauch- und Wassermelder-Alarmen, eingeschalteten Lichtern, offenen Türen und Fenstern, laufenden Timern, Geräteproblemen, schwachen Akkus und Geräten füllt, die offline sind.",
+  "Alerts and notifications": "Warnungen und Benachrichtigungen",
+  "No alerts in the last 7 days": "Keine Warnungen in den letzten 7 Tagen",
+  "{{count}} alerts in the last 7 days": "{{count}} Warnungen in den letzten 7 Tagen",
+  "During quiet hours": "Während der Ruhezeiten",
+  "Clear alerts": "Warnungen löschen"
 }

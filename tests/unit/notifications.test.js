@@ -118,8 +118,26 @@ describe('persistent notification helpers', () => {
             <button id="close-persistent-notifications" class="close-btn">Close</button>
           </div>
           <div class="modal-body">
-            <div id="persistent-notifications-list"></div>
-            <div id="persistent-notifications-empty"></div>
+            <div id="notification-tabs" role="tablist">
+              <button id="notifications-tab-alerts" role="tab" aria-controls="recent-alerts-panel"
+                data-notification-tab="alerts">Alerts <span id="recent-alerts-unseen"></span></button>
+              <button id="notifications-tab-home-assistant" role="tab"
+                aria-controls="persistent-notifications-panel"
+                data-notification-tab="home-assistant">Home Assistant
+                <span id="persistent-notifications-tab-count"></span></button>
+            </div>
+            <div id="recent-alerts-panel" role="tabpanel">
+              <div id="recent-alerts-list"></div>
+              <div id="recent-alerts-empty"></div>
+            </div>
+            <div id="persistent-notifications-panel" role="tabpanel">
+              <div id="persistent-notifications-list"></div>
+              <div id="persistent-notifications-empty"></div>
+            </div>
+          </div>
+          <div id="recent-alerts-toolbar" class="hidden">
+            <span id="recent-alerts-summary"></span>
+            <button id="clear-recent-alerts">Clear alerts</button>
           </div>
           <div id="persistent-notifications-toolbar" class="hidden">
             <span id="persistent-notifications-summary"></span>
@@ -343,6 +361,7 @@ describe('persistent notification helpers', () => {
 
       test('shows how many there are and a Dismiss all, for two or more', () => {
         load('a');
+        document.getElementById('persistent-notifications-btn').click();
         expect(toolbar().classList).toContain('hidden');
 
         send({ type: 'added', notifications: { b: notification('b') } });
@@ -615,24 +634,31 @@ describe('persistent notification helpers', () => {
     const describedBy = button.getAttribute('aria-describedby');
     expect(describedBy).toBe('persistent-notifications-count');
     expect(button.contains(document.getElementById(describedBy))).toBe(true);
-    expect(button.getAttribute('aria-label')).toBe('Home Assistant notifications');
+    expect(button.getAttribute('aria-label')).toBe('Alerts and notifications');
   });
 
-  it('calls the bell, its panel and the Settings switch by one name', () => {
+  it('calls the bell and its panel by one name, and its tabs by the names Settings uses', () => {
     // The bell said "Home Assistant Notifications", the panel "Persistent Notifications" and the
-    // switch "Home Assistant notifications": three names for one thing.
+    // switch "Home Assistant notifications": three names for one thing. The bell now holds the
+    // recent alerts as well, so it and its panel name both; the tabs say which is which.
     const html = require('fs').readFileSync(
       require('path').resolve(__dirname, '../../index.html'),
       'utf8'
     );
     document.body.innerHTML = html.slice(html.indexOf('<body'), html.lastIndexOf('</body>'));
-    const name = 'Home Assistant notifications';
+    const name = 'Alerts and notifications';
     const button = document.getElementById('persistent-notifications-btn');
     expect(button.dataset.i18nAriaLabel).toBe(name);
     expect(button.dataset.i18nTitle).toBe(name);
     expect(document.getElementById('persistent-notifications-title').dataset.i18n).toBe(name);
     expect(document.querySelector('label[for="persistent-notification-toasts"]').dataset.i18n).toBe(
-      name
+      'Home Assistant notifications'
+    );
+    const tab = (id) => document.querySelector(`#${id} [data-i18n]`).dataset.i18n;
+    expect(tab('notifications-tab-alerts')).toBe('Alerts');
+    expect(tab('notifications-tab-home-assistant')).toBe('Home Assistant');
+    expect(document.getElementById('notifications-tab-alerts').getAttribute('aria-controls')).toBe(
+      'recent-alerts-panel'
     );
   });
 });

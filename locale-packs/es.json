@@ -2,7 +2,7 @@
   "locale": "es",
   "displayName": "Español",
   "englishName": "Spanish",
-  "version": "1.2.94",
+  "version": "1.2.95",
   "minAppVersion": "3.4.1",
   "notes": "Spanish language pack for HA Desktop Widget.",
   "messages": {
@@ -2309,6 +2309,11 @@
     "Problems": "Problemas",
     "Alarms going off: {{count}}": "Alarmas activadas: {{count}}",
     "Smoke and leak alarms, lights left on, open doors and windows, running timers, device problems, low batteries and offline devices show up here.": "Aquí aparecen las alarmas de humo y fugas, las luces encendidas, las puertas y ventanas abiertas, los temporizadores en marcha, los problemas de dispositivos, las baterías bajas y los dispositivos sin conexión.",
-    "A page that fills itself with smoke and leak alarms, lights left on, open doors and windows, running timers, device problems, low batteries and offline devices.": "Una página que se llena sola con alarmas de humo y fugas, luces encendidas, puertas y ventanas abiertas, temporizadores en marcha, problemas de dispositivos, baterías bajas y dispositivos sin conexión."
+    "A page that fills itself with smoke and leak alarms, lights left on, open doors and windows, running timers, device problems, low batteries and offline devices.": "Una página que se llena sola con alarmas de humo y fugas, luces encendidas, puertas y ventanas abiertas, temporizadores en marcha, problemas de dispositivos, baterías bajas y dispositivos sin conexión.",
+    "Alerts and notifications": "Alertas y notificaciones",
+    "No alerts in the last 7 days": "No hay alertas en los últimos 7 días",
+    "{{count}} alerts in the last 7 days": "{{count}} alertas en los últimos 7 días",
+    "During quiet hours": "Durante el modo silencioso",
+    "Clear alerts": "Borrar alertas"
   }
 }

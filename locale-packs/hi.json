@@ -2,7 +2,7 @@
   "locale": "hi",
   "displayName": "हिन्दी",
   "englishName": "Hindi",
-  "version": "1.2.95",
+  "version": "1.2.96",
   "minAppVersion": "3.4.1",
   "notes": "Hindi language pack for HA Desktop Widget.",
   "messages": {
@@ -2309,6 +2309,11 @@
     "Problems": "समस्याएँ",
     "Alarms going off: {{count}}": "बज रहे अलार्म: {{count}}",
     "Smoke and leak alarms, lights left on, open doors and windows, running timers, device problems, low batteries and offline devices show up here.": "धुएँ और रिसाव के अलार्म, जलती रह गई लाइटें, खुले दरवाज़े और खिड़कियाँ, चल रहे टाइमर, डिवाइस की समस्याएँ, कम बैटरी और ऑफ़लाइन डिवाइस यहाँ दिखते हैं।",
-    "A page that fills itself with smoke and leak alarms, lights left on, open doors and windows, running timers, device problems, low batteries and offline devices.": "एक पेज जो अपने आप धुएँ और रिसाव के अलार्म, जलती रह गई लाइटों, खुले दरवाज़ों और खिड़कियों, चल रहे टाइमरों, डिवाइस की समस्याओं, कम बैटरी और ऑफ़लाइन डिवाइसों से भर जाता है।"
+    "A page that fills itself with smoke and leak alarms, lights left on, open doors and windows, running timers, device problems, low batteries and offline devices.": "एक पेज जो अपने आप धुएँ और रिसाव के अलार्म, जलती रह गई लाइटों, खुले दरवाज़ों और खिड़कियों, चल रहे टाइमरों, डिवाइस की समस्याओं, कम बैटरी और ऑफ़लाइन डिवाइसों से भर जाता है।",
+    "Alerts and notifications": "अलर्ट और सूचनाएं",
+    "No alerts in the last 7 days": "पिछले 7 दिनों में कोई अलर्ट नहीं",
+    "{{count}} alerts in the last 7 days": "पिछले 7 दिनों में {{count}} अलर्ट",
+    "During quiet hours": "शांत घंटों के दौरान",
+    "Clear alerts": "अलर्ट साफ़ करें"
   }
 }
