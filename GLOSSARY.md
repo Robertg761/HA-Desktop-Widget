@@ -21,6 +21,18 @@ the deep-module vocabulary: a **deep** module hides a lot of behaviour behind a 
   - **HA profile**: the part of the config Home Assistant can push with `apply_profile`;
   - **profile folder**: the app's own data folder (`IS_ISOLATED_PROFILE`).
 
+## Home Assistant companion
+
+- **Companion integration**: the optional Home Assistant custom integration (HA Desktop Widget
+  Companion) that lists the computers running the app and can show, hide, switch the page of, or
+  send an **HA profile** to each.
+- **Desktop ID**: the random ID that names one installation of the app to the companion
+  integration. Not shared by profile sync.
+- **Companion session**: one computer's live link with the companion integration over one
+  connection, from its registration and command subscription until either side ends it. Home
+  Assistant can end it without saying so; the app then registers again. _Avoid_: command link,
+  companion connection.
+
 ## Modules
 
 - **Entity Actions** (`src/entity-actions.cjs`): what an entity can do and doing it.
