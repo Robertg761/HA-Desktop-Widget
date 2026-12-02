@@ -852,7 +852,9 @@ let systemShutdownRequested = false;
 let lastConfigPersistenceWarningSignature = '';
 let lastConfigPersistenceWarningAt = 0;
 let configRecoveryNotice = null;
-let configBackupCreatedThisRun = false;
+// True once this run's backup of config.json is settled: made, or skipped on purpose because the
+// config is a fresh start whose defaults must not replace the last backup.
+let configBackupSettledThisRun = false;
 let preservedEncryptedTokenForRecovery = null;
 const configStore = createConfigStore({
   filePath: path.join(app.getPath('userData'), CONFIG_FILE_NAME),
@@ -3601,6 +3603,37 @@ function quarantineCorruptConfig(configPath) {
 }
 
 /**
+ * Moves a damaged config.json aside and, when a backup parses, puts that backup in its place: on
+ * disk at once, because a crash before the first save would otherwise find no config.json and open
+ * the first-run wizard. A restore sets the notice the renderer shows; starting over is left to the
+ * caller, which knows the defaults.
+ *
+ * @param {string} configPath The damaged config.json.
+ * @returns {{recovery: {success: boolean, path?: string, error?: string},
+ *   restored: {path: string, config: Object}|null}} Where the damaged file went, and the backup
+ *   restored from, or null when none parses or the damaged file could not be moved.
+ */
+function recoverDamagedConfig(configPath) {
+  const recovery = quarantineCorruptConfig(configPath);
+  const restored = recovery.success ? findRestorableConfigBackup(path.dirname(configPath)) : null;
+  if (!restored) return { recovery, restored };
+  log.warn('Restored the config from a backup:', restored.path);
+  try {
+    // A copy keeps the backup's private mode.
+    fs.copyFileSync(restored.path, configPath);
+  } catch (copyError) {
+    log.warn('Restored config could not be written yet:', copyError?.message || copyError);
+  }
+  configRecoveryNotice = {
+    recovered: true,
+    damagedConfigPath: recovery.path,
+    restoredFrom: restored.path,
+    error: '',
+  };
+  return { recovery, restored };
+}
+
+/**
  * Load the application's configuration into the in-memory `config` variable.
  *
  * Loads user configuration from the userData config.json, merges it with sensible defaults,
@@ -3687,11 +3720,15 @@ function loadConfig(options = {}) {
         });
         configRecoveryNotice = {
           recovered: false,
-          backupPath: '',
+          damagedConfigPath: '',
           error: writeBlockedReason,
         };
         throw error;
       }
+      // Set when config.json is damaged: where it was moved aside, and the backup it was restored
+      // from, if one parses.
+      let recovery = null;
+      let restored = null;
       try {
         userConfig = JSON.parse(serializedConfig);
         if (!isPlainObject(userConfig)) {
@@ -3699,7 +3736,13 @@ function loadConfig(options = {}) {
         }
       } catch (error) {
         log.error('Configuration could not be parsed:', error.message);
-        const recovery = quarantineCorruptConfig(configPath);
+        ({ recovery, restored } = recoverDamagedConfig(configPath));
+        if (restored) userConfig = restored.config;
+      }
+      if (recovery && !restored) {
+        // No backup parses, so the widget starts over. These defaults must not become this run's
+        // backup in place of whatever config.backup.json still holds.
+        configBackupSettledThisRun = true;
         adoptConfig(defaultConfig);
         pruneConfig(config);
         ensureDateTimeFormatConfigDefaults(config);
@@ -3714,7 +3757,7 @@ function loadConfig(options = {}) {
           const persisted = configStore.flushSync({ shutdown: false, origin: 'startup' });
           configRecoveryNotice = {
             recovered: persisted.success,
-            backupPath: recovery.path,
+            damagedConfigPath: recovery.path,
             error: persisted.success ? '' : persisted.error,
           };
         } else {
@@ -3725,7 +3768,7 @@ function loadConfig(options = {}) {
           adoptConfig(config);
           configRecoveryNotice = {
             recovered: false,
-            backupPath: '',
+            damagedConfigPath: '',
             error: writeBlockedReason,
           };
         }
@@ -3961,7 +4004,7 @@ function loadConfig(options = {}) {
       });
       configRecoveryNotice = {
         recovered: false,
-        backupPath: '',
+        damagedConfigPath: '',
         error: writeBlockedReason,
       };
     }
@@ -4162,8 +4205,8 @@ function backupConfig(reason = 'migration') {
 }
 
 function ensureConfigBackupBeforeFirstWrite(reason = 'pre-save') {
-  if (configBackupCreatedThisRun) return;
-  configBackupCreatedThisRun = backupConfig(reason);
+  if (configBackupSettledThisRun) return;
+  configBackupSettledThisRun = backupConfig(reason);
 }
 
 // Returns the config text with a plaintext Home Assistant token blanked. Text
@@ -4207,17 +4250,8 @@ let configBackupsScrubbedThisRun = false;
 function scrubPlaintextTokensFromConfigBackups(userDataDir) {
   if (configBackupsScrubbedThisRun) return;
   configBackupsScrubbedThisRun = true;
-  let names;
-  try {
-    names = fs.readdirSync(userDataDir);
-  } catch {
-    return;
-  }
-  for (const name of names) {
-    if (name === CONFIG_FILE_NAME || !/^config\..+\.json$/.test(name)) continue;
-    const filePath = path.join(userDataDir, name);
+  for (const { name, filePath } of listConfigBackupFiles(userDataDir)) {
     try {
-      if (!fs.lstatSync(filePath).isFile()) continue;
       const content = fs.readFileSync(filePath, 'utf8');
       const redacted = redactPlaintextTokenFromConfigText(content);
       if (redacted !== content) {
@@ -4230,6 +4264,65 @@ function scrubPlaintextTokensFromConfigBackups(userDataDir) {
       log.warn('Could not check an old config backup:', name, error?.message || error);
     }
   }
+}
+
+/**
+ * The config.*.json files beside config.json: config.backup.json, the timestamped backups
+ * (config.pre-save.*, config.migration.*) and damaged files moved aside (config.corrupt.*). Only
+ * regular files; a link or folder with such a name is left alone.
+ *
+ * @param {string} userDataDir
+ * @returns {{name: string, filePath: string, modified: number}[]} Empty when the folder cannot be
+ *   read.
+ */
+function listConfigBackupFiles(userDataDir) {
+  let names;
+  try {
+    names = fs.readdirSync(userDataDir);
+  } catch {
+    return [];
+  }
+  const files = [];
+  for (const name of names) {
+    if (name === CONFIG_FILE_NAME || !/^config\..+\.json$/.test(name)) continue;
+    const filePath = path.join(userDataDir, name);
+    try {
+      const stat = fs.lstatSync(filePath);
+      if (stat.isFile()) files.push({ name, filePath, modified: stat.mtimeMs });
+    } catch {
+      // Gone or unreadable: nothing to list.
+    }
+  }
+  return files;
+}
+
+/**
+ * The config to start from when config.json is damaged: config.backup.json, else the newest
+ * timestamped backup (config.pre-save.*, config.migration.*), whichever parses first. A backup is
+ * the user's last good config, so restoring it beats starting over from the first-run wizard.
+ * Damaged files moved aside (config.corrupt.*) are not backups.
+ *
+ * @param {string} userDataDir
+ * @returns {{path: string, config: Object}|null} null when none parses.
+ */
+function findRestorableConfigBackup(userDataDir) {
+  const candidates = listConfigBackupFiles(userDataDir).filter(
+    ({ name }) => !name.startsWith('config.corrupt.')
+  );
+  candidates.sort((a, b) => {
+    if (a.name === 'config.backup.json') return -1;
+    if (b.name === 'config.backup.json') return 1;
+    return b.modified - a.modified;
+  });
+  for (const { filePath } of candidates) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+      if (isPlainObject(parsed)) return { path: filePath, config: parsed };
+    } catch (error) {
+      log.warn('Config backup could not be used:', filePath, error?.message || error);
+    }
+  }
+  return null;
 }
 
 /**

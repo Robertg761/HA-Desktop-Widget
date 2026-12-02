@@ -2,7 +2,7 @@
   "locale": "de",
   "displayName": "Deutsch",
   "englishName": "German",
-  "version": "1.2.89",
+  "version": "1.2.90",
   "minAppVersion": "3.4.1",
   "notes": "German language pack for HA Desktop Widget.",
   "messages": {
@@ -2294,6 +2294,7 @@
     "The name at the top of this tile's desktop pin.": "Der Name oben im Desktop-Pin dieser Kachel.",
     "Enlarges the reading on this tile's desktop pin, and the name unless it has a size of its own.": "Vergrößert den Messwert im Desktop-Pin dieser Kachel und auch den Namen, solange er keine eigene Größe hat.",
     "A hotkey you already use may run its action instead of being recorded.": "Ein Tastenkürzel, das du schon verwendest, könnte seine Aktion ausführen, statt aufgenommen zu werden.",
-    "Some hotkeys could not be turned back on. Turn hotkeys off and on again to restore them.": "Einige Tastenkürzel konnten nicht wieder eingeschaltet werden. Schalte die Tastenkürzel aus und wieder ein, um sie wiederherzustellen."
+    "Some hotkeys could not be turned back on. Turn hotkeys off and on again to restore them.": "Einige Tastenkürzel konnten nicht wieder eingeschaltet werden. Schalte die Tastenkürzel aus und wieder ein, um sie wiederherzustellen.",
+    "The configuration file was damaged, so the app restored your settings from a backup: {{backup}}. The damaged file was kept at {{path}}": "Die Konfigurationsdatei war beschädigt, daher hat die App deine Einstellungen aus einer Sicherung wiederhergestellt: {{backup}}. Die beschädigte Datei wurde unter {{path}} aufbewahrt"
   }
 }
