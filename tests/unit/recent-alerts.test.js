@@ -63,6 +63,15 @@ describe('recent alerts', () => {
     expect(new Set(ids).size).toBe(2);
   });
 
+  test('keeps the raw state an alert was about, when given', () => {
+    const { alerts } = setup();
+    alerts.record({ entityId: 'cover.garage', message: 'Garage is now Open', state: 'open' });
+    alerts.record({ entityId: 'light.a', message: 'No state' });
+    const [withoutState, withState] = alerts.list();
+    expect(withState.state).toBe('open');
+    expect(withoutState).not.toHaveProperty('state');
+  });
+
   test('keeps only the newest 50', () => {
     const { alerts, advance } = setup();
     for (let index = 0; index < RECENT_ALERT_LIMIT + 5; index += 1) {

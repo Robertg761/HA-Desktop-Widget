@@ -8,9 +8,10 @@
  * has its own list. It holds the newest {@link RECENT_ALERT_LIMIT} alerts from the last
  * {@link RECENT_ALERT_MAX_AGE_MS}; older ones are dropped as the list is read or written.
  *
- * An entry is `{ id, entityId, message, at, held }`: `message` is the alert's text as it was shown
- * ("Front door is now Open"), `at` the time in epoch milliseconds, and `held` says that quiet hours
- * held the alert back, so it was listed without being shown.
+ * An entry is `{ id, entityId, message, at, held, state? }`: `message` is the alert's text as it was
+ * shown ("Front door is now Open"), `at` the time in epoch milliseconds, `held` says that quiet hours
+ * held the alert back, so it was listed without being shown, and `state` is the raw Home Assistant
+ * state the alert was about ("on"), so it can be compared with the entity as it is now.
  */
 
 import state from './state.js';
@@ -35,7 +36,9 @@ function normalizeEntry(entry) {
   if (typeof id !== 'string' || !id) return null;
   if (typeof entityId !== 'string' || typeof message !== 'string') return null;
   if (!Number.isFinite(at)) return null;
-  return { id, entityId, message, at, held: entry.held === true };
+  const normalized = { id, entityId, message, at, held: entry.held === true };
+  if (typeof entry.state === 'string') normalized.state = entry.state;
+  return normalized;
 }
 
 /** Newest first, at most the limit, and nothing older than the age limit. */
@@ -101,9 +104,9 @@ function createRecentAlerts({
 
   /**
    * Adds an alert to the list and returns the entry, or null when it is not one.
-   * @param {{ entityId: string, message: string, at?: number, held?: boolean }} alert
+   * @param {{ entityId: string, message: string, at?: number, held?: boolean, state?: string }} alert
    */
-  const record = ({ entityId, message, at = now(), held = false } = {}) => {
+  const record = ({ entityId, message, at = now(), held = false, state: rawState } = {}) => {
     sequence += 1;
     const entry = normalizeEntry({
       id: `${at.toString(36)}-${sequence.toString(36)}`,
@@ -111,6 +114,7 @@ function createRecentAlerts({
       message,
       at,
       held,
+      state: rawState,
     });
     if (!entry) return null;
     const list = read();
