@@ -161,7 +161,7 @@ jobs:
 
       # Static musl, then checked so it never needs a newer glibc than the oldest distro we support.
       - name: Build layer-shell helper
-        run: npm run build:windowtolayer:release
+        run: npm run build:windowtolayer:static
 
       - name: Package Linux app
         run: npx electron-builder --dir --linux --x64 --publish never

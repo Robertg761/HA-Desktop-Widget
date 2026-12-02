@@ -4,7 +4,7 @@ const {
   checkGlibcFloor,
   parseGlibcNeeds,
   compareVersions,
-  DEFAULT_FLOOR,
+  GLIBC_FLOOR,
 } = require('../../scripts/check-glibc-floor.cjs');
 
 // `readelf --wide --version-info` for windowtolayer built for x86_64-unknown-linux-gnu on
@@ -44,7 +44,7 @@ describe('glibc floor check for shipped Linux binaries', () => {
     expect(checkGlibcFloor(MUSL_BUILD)).toEqual({
       ok: true,
       newest: null,
-      floor: DEFAULT_FLOOR,
+      floor: GLIBC_FLOOR,
       usesGlibc: false,
     });
   });
@@ -83,19 +83,19 @@ describe('glibc floor check for shipped Linux binaries', () => {
     const read = (file) => fs.readFileSync(path.resolve(__dirname, '../..', file), 'utf8');
     const pkg = JSON.parse(read('package.json'));
     const helper = 'vendor/windowtolayer/target/x86_64-unknown-linux-musl/release/windowtolayer';
-    expect(pkg.scripts['build:windowtolayer:release']).toContain(
+    expect(pkg.scripts['build:windowtolayer:static']).toContain(
       '--target x86_64-unknown-linux-musl'
     );
-    expect(pkg.scripts['build:windowtolayer:release']).toContain(
+    expect(pkg.scripts['build:windowtolayer:static']).toContain(
       `node scripts/check-glibc-floor.cjs ${helper}`
     );
-    expect(pkg.scripts['dist:linux']).toContain('npm run build:windowtolayer:release');
-    expect(pkg.scripts['dist:arch']).toContain('npm run build:windowtolayer:release');
+    expect(pkg.scripts['dist:linux']).toContain('npm run build:windowtolayer:static');
+    expect(pkg.scripts['dist:arch']).toContain('npm run build:windowtolayer:static');
     expect(read('electron-builder.yml')).toContain(`- from: ${helper}`);
     for (const workflow of ['ci.yml', 'release.yml']) {
       const text = read(`.github/workflows/${workflow}`);
       expect(text).toContain('targets: x86_64-unknown-linux-musl');
     }
-    expect(read('.github/workflows/ci.yml')).toContain('npm run build:windowtolayer:release');
+    expect(read('.github/workflows/ci.yml')).toContain('npm run build:windowtolayer:static');
   });
 });
