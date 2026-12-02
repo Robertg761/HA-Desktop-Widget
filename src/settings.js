@@ -44,6 +44,7 @@ import {
   flashHotkeyRow,
   formatHotkey,
   recordKeyEvent,
+  startHotkeyRecording,
 } from './hotkeys.js';
 import { getNextTabIndex, getTextDirection, syncRovingTabIndex } from './tab-navigation.js';
 import { prefersReducedMotion, syncSlidingIndicator } from './motion.js';
@@ -8502,6 +8503,8 @@ function populateMediaPlayerSelect(selected = state.CONFIG.primaryMediaPlayer ||
 
 // Popup Hotkey Management
 let isCapturingPopupHotkey = false;
+// The running popup hotkey recording (from startHotkeyRecording), ended once when it stops.
+let popupHotkeyRecording = null;
 let popupHotkeyAvailable = null;
 
 // What the main process last said about this desktop (Hyprland, desktop-layer mode), for the notes
@@ -8984,6 +8987,8 @@ function startCapturingPopupHotkey() {
     setBtn.classList.remove('btn-secondary');
   }
   setPopupHotkeyControlsRecording(true);
+  // Frees the global shortcuts, so an entity's chord reaches this recorder instead of acting.
+  popupHotkeyRecording = startHotkeyRecording();
 
   // Capture keydown event
   const captureHandler = async (e) => {
@@ -9011,6 +9016,8 @@ function startCapturingPopupHotkey() {
       return;
     }
     const hotkey = recorded.accelerator;
+    // The recording is over: main registers the shortcuts again before it checks this one.
+    popupHotkeyRecording?.end();
 
     try {
       const result = await window.electronAPI.registerPopupHotkey(hotkey);
@@ -9069,6 +9076,8 @@ function startCapturingPopupHotkey() {
 
 function stopCapturingPopupHotkey({ keepFocus = false } = {}) {
   isCapturingPopupHotkey = false;
+  popupHotkeyRecording?.end();
+  popupHotkeyRecording = null;
   const input = document.getElementById('popup-hotkey-input');
   const setBtn = document.getElementById('popup-hotkey-set-btn');
 
