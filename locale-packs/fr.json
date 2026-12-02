@@ -2,7 +2,7 @@
   "locale": "fr",
   "displayName": "Français",
   "englishName": "French",
-  "version": "1.2.93",
+  "version": "1.2.94",
   "minAppVersion": "3.4.1",
   "notes": "French language pack for HA Desktop Widget.",
   "messages": {
@@ -2304,6 +2304,11 @@
     "Confirm unlock?": "Confirmer le déverrouillage ?",
     "Choose a valid HA Desktop Widget settings file. This one has a value in {{setting}} this version cannot read.": "Choisissez un fichier de paramètres HA Desktop Widget valide. Celui-ci contient dans {{setting}} une valeur que cette version ne peut pas lire.",
     "Could not export settings: {{setting}} holds a value this version cannot save.": "Impossible d'exporter les paramètres : {{setting}} contient une valeur que cette version ne peut pas enregistrer.",
-    "This computer's {{sections}} settings hold a value your other computers cannot read, so they were not synced.": "Les paramètres {{sections}} de cet ordinateur contiennent une valeur que vos autres ordinateurs ne peuvent pas lire, ils n'ont donc pas été synchronisés."
+    "This computer's {{sections}} settings hold a value your other computers cannot read, so they were not synced.": "Les paramètres {{sections}} de cet ordinateur contiennent une valeur que vos autres ordinateurs ne peuvent pas lire, ils n'ont donc pas été synchronisés.",
+    "Alarms": "Alarmes",
+    "Problems": "Problèmes",
+    "Alarms going off: {{count}}": "Alarmes déclenchées : {{count}}",
+    "Smoke and leak alarms, lights left on, open doors and windows, running timers, device problems, low batteries and offline devices show up here.": "Les alarmes de fumée et de fuite, les lumières restées allumées, les portes et fenêtres ouvertes, les minuteurs en cours, les problèmes d'appareils, les piles faibles et les appareils hors ligne s'affichent ici.",
+    "A page that fills itself with smoke and leak alarms, lights left on, open doors and windows, running timers, device problems, low batteries and offline devices.": "Une page qui se remplit d'elle-même avec les alarmes de fumée et de fuite, les lumières restées allumées, les portes et fenêtres ouvertes, les minuteurs en cours, les problèmes d'appareils, les piles faibles et les appareils hors ligne."
   }
 }

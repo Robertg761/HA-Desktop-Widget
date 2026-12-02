@@ -10527,6 +10527,25 @@ body.theme-light:not(.high-contrast)
   font-size: 1.15em;
 }
 
+/* An alarm going off lights a red dot with the count on the tab, whichever page is shown. White on
+   this red is past 4.5:1 in both themes. */
+.right-now-alarm-dot {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5em;
+  height: 1.5em;
+  padding: 0 0.4em;
+  border-radius: var(--radius-full);
+  background: #c62828;
+  color: #fff;
+  font-size: 0.75em;
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
 /* The page is in an order of its own making, so a wide player's tile need not leave a hole. */
 #quick-controls.right-now-page {
   /* Holds the tiles that fade out where they stood while the others slide into their places. */
@@ -10577,9 +10596,19 @@ body.theme-light:not(.high-contrast)
 }
 
 /* What needs a hand rather than a switch-off reads in the warning colour. */
-.right-now-chip:is([data-group='battery'], [data-group='offline'], [data-group='unlocked'])
+.right-now-chip:is(
+    [data-group='battery'],
+    [data-group='offline'],
+    [data-group='unlocked'],
+    [data-group='problems']
+  )
   .right-now-chip-icon {
   color: var(--warning-text);
+}
+
+/* An alarm going off reads in the error colour. */
+.right-now-chip[data-group='alarms'] :is(.right-now-chip-icon, .right-now-chip-count) {
+  color: var(--error-text);
 }
 
 .right-now-all-off {
