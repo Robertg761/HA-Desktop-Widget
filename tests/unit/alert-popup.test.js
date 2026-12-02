@@ -434,11 +434,25 @@ describe('a request to open a pop-up', () => {
           action: 'unlock',
           label: 'Unlock',
           name: 'Front Door',
+          // Whatever the request says, an unlock asks first.
+          confirm: true,
         },
       ],
       seconds: 30,
       at: 1700000000000,
     });
+  });
+
+  it('makes every unlock ask first, whatever the request says, and no other button', () => {
+    const { actions } = sanitizeAlertPopupRequest({
+      ...request,
+      actions: [
+        { ...request.actions[0], confirm: false },
+        { entityId: 'light.porch', action: 'turn_on', label: 'Turn on', confirm: true },
+      ],
+    });
+    expect(actions[0].confirm).toBe(true);
+    expect(actions[1]).not.toHaveProperty('confirm');
   });
 
   it('drops buttons with an action a card may not run on their entity', () => {

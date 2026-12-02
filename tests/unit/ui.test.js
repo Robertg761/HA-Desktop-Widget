@@ -1748,6 +1748,74 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
     });
   });
 
+  describe('the value-fit observer on sensor tiles', () => {
+    // Readouts an earlier test left behind are not this test's.
+    let earlier = new Set();
+    const allWatchedReadouts = () =>
+      resizeObservers.flatMap((observer) =>
+        [...observer.targets].filter((target) =>
+          target.classList?.contains('control-sensor-readout')
+        )
+      );
+    const watchedReadouts = () => allWatchedReadouts().filter((target) => !earlier.has(target));
+    const showPage = (id) => {
+      const config = state.CONFIG;
+      config.activeTabId = id;
+      state.setConfig(config);
+      ui.renderActiveTab();
+    };
+
+    beforeEach(() => {
+      earlier = new Set(allWatchedReadouts());
+      const config = state.CONFIG;
+      config.favoriteEntities = ['sensor.temperature', 'light.bedroom'];
+      config.customTabs = [
+        { id: 'sensors', name: 'Sensors', entityIds: ['sensor.temperature'] },
+        { id: 'lights', name: 'Lights', entityIds: ['light.bedroom'] },
+      ];
+      state.setConfig(config);
+      state.setStates({
+        'sensor.temperature': sampleStates['sensor.temperature'],
+        'light.bedroom': sampleStates['light.bedroom'],
+      });
+    });
+
+    it('lets go of the readouts of tiles a page switch removes, however often', () => {
+      for (let round = 0; round < 3; round += 1) {
+        showPage('sensors');
+        expect(watchedReadouts()).toHaveLength(1);
+        expect(watchedReadouts()[0].isConnected).toBe(true);
+        showPage('lights');
+        expect(watchedReadouts()).toEqual([]);
+      }
+    });
+
+    it('lets go of a readout whose tile is drawn again', () => {
+      showPage('sensors');
+      const first = watchedReadouts()[0];
+      ui.updateEntityInUI({ ...sampleStates['sensor.temperature'], state: 'unavailable' });
+      ui.updateEntityInUI(sampleStates['sensor.temperature']);
+      expect(watchedReadouts()).not.toContain(first);
+      expect(watchedReadouts().every((readout) => readout.isConnected)).toBe(true);
+    });
+
+    it('lets go of a readout the observer reports leaving the page', () => {
+      showPage('sensors');
+      const [readout] = watchedReadouts();
+      readout.closest('.control-item').remove();
+      const frame = jest.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+        callback(0);
+        return 0;
+      });
+      try {
+        reportResize(readout);
+      } finally {
+        frame.mockRestore();
+      }
+      expect(watchedReadouts()).toEqual([]);
+    });
+  });
+
   describe('Quick Access keyboard and filter polish', () => {
     it('keeps left and right arrows within the row on screen in both directions', () => {
       const ids = ['light.bedroom', 'switch.bedroom', 'light.living_room'];
@@ -1824,6 +1892,120 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
 
       expect(mockCallService).toHaveBeenCalledWith('switch', 'turn_off', {
         entity_id: 'switch.bedroom',
+      });
+    });
+
+    it('runs a tile once for a held Enter or Space, and still keeps the key from scrolling', () => {
+      const config = state.CONFIG;
+      config.favoriteEntities = ['script.chime', 'switch.bedroom'];
+      config.customTabs = [
+        { id: 'main', name: 'Main', entityIds: ['script.chime', 'switch.bedroom'] },
+      ];
+      config.activeTabId = 'main';
+      state.setConfig(config);
+      state.setStates({
+        'script.chime': {
+          entity_id: 'script.chime',
+          state: 'off',
+          attributes: { friendly_name: 'Chime' },
+        },
+        'switch.bedroom': sampleStates['switch.bedroom'],
+      });
+      ui.renderActiveTab();
+      const tiles = Array.from(document.querySelectorAll('#quick-controls .control-item'));
+
+      for (const [tile, key] of [
+        [tiles[0], 'Enter'],
+        [tiles[1], ' '],
+      ]) {
+        const presses = [false, true, true, true].map(
+          (repeat) => new KeyboardEvent('keydown', { key, repeat, bubbles: true, cancelable: true })
+        );
+        presses.forEach((press) => tile.dispatchEvent(press));
+        expect(presses.every((press) => press.defaultPrevented)).toBe(true);
+      }
+
+      expect(mockCallService.mock.calls.map(([domain, service]) => `${domain}.${service}`)).toEqual(
+        ['script.turn_on', 'switch.turn_off']
+      );
+    });
+
+    describe('a press on a tile', () => {
+      const press = (type, target) =>
+        target.dispatchEvent(new MouseEvent(type, { button: 0, bubbles: true, cancelable: true }));
+      const renderLights = () => {
+        const ids = ['light.bedroom', 'light.living_room'];
+        const config = state.CONFIG;
+        config.favoriteEntities = ids;
+        config.customTabs = [{ id: 'main', name: 'Main', entityIds: ids }];
+        config.activeTabId = 'main';
+        state.setConfig(config);
+        state.setStates(Object.fromEntries(ids.map((id) => [id, sampleStates[id]])));
+        ui.renderActiveTab();
+        return ids.map((id) =>
+          document.querySelector(`#quick-controls .control-item[data-entity-id="${id}"]`)
+        );
+      };
+
+      it('runs a tile pressed and released on it', () => {
+        const [bedroom] = renderLights();
+        press('pointerdown', bedroom);
+        press('pointerup', bedroom);
+        expect(mockCallService).toHaveBeenCalledTimes(1);
+        expect(mockCallService.mock.calls[0][2]).toEqual({ entity_id: 'light.bedroom' });
+      });
+
+      const touch = (type, target) => {
+        const event = new MouseEvent(type, { button: 0, bubbles: true, cancelable: true });
+        Object.defineProperty(event, 'pointerType', { value: 'touch' });
+        target.dispatchEvent(event);
+      };
+
+      it('opens the controls on a long press, without running the tile', () => {
+        jest.useFakeTimers();
+        try {
+          const [bedroom] = renderLights();
+          press('pointerdown', bedroom);
+          jest.advanceTimersByTime(500);
+          press('pointerup', bedroom);
+          press('click', bedroom);
+          expect(document.querySelector('.brightness-modal')).toBeTruthy();
+          expect(mockCallService).not.toHaveBeenCalled();
+        } finally {
+          jest.clearAllTimers();
+          jest.useRealTimers();
+        }
+      });
+
+      it('runs a tile tapped by touch once, and opens its controls on a touch long press', () => {
+        jest.useFakeTimers();
+        try {
+          const [bedroom, livingRoom] = renderLights();
+          touch('pointerdown', bedroom);
+          touch('pointerup', bedroom);
+          press('click', bedroom);
+          expect(mockCallService).toHaveBeenCalledTimes(1);
+
+          touch('pointerdown', livingRoom);
+          jest.advanceTimersByTime(500);
+          touch('pointerup', livingRoom);
+          expect(document.querySelector('.brightness-modal')).toBeTruthy();
+          expect(mockCallService).toHaveBeenCalledTimes(1);
+        } finally {
+          jest.clearAllTimers();
+          jest.useRealTimers();
+        }
+      });
+
+      it('does not run a tile a press started elsewhere is released over', () => {
+        const [bedroom, livingRoom] = renderLights();
+        press('pointerdown', bedroom);
+        press('pointerleave', bedroom);
+        press('pointerup', livingRoom);
+        // A press on the grid gap, a page tab or a button that keeps its own pointerdown.
+        press('pointerdown', document.getElementById('quick-controls'));
+        press('pointerup', livingRoom);
+        expect(mockCallService).not.toHaveBeenCalled();
       });
     });
 
@@ -7222,6 +7404,23 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
       expect(mockCallService).toHaveBeenCalledWith('scene', 'turn_on', {
         entity_id: 'scene.movie',
       });
+    });
+
+    it('runs a scene pin once for a held key', () => {
+      state.setStates({
+        'scene.movie': {
+          entity_id: 'scene.movie',
+          state: 'scening',
+          attributes: { friendly_name: 'Movie time' },
+        },
+      });
+      ui.renderDesktopPinnedTile('scene.movie', state.STATES['scene.movie']);
+      const control = document.querySelector('.desktop-pin-scene-control');
+
+      [false, true, true].forEach((repeat) =>
+        control.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', repeat, bubbles: true }))
+      );
+      expect(mockCallService).toHaveBeenCalledTimes(1);
     });
 
     it('does not run a scene pin from the keyboard while the pin is being arranged', () => {
