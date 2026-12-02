@@ -1396,7 +1396,7 @@ function startConfiguredRuntime() {
     ensureDesktopCompanionClient()?.start();
     hotkeys.setupHotkeyEventListeners();
     initializeAlertRules();
-    notifications.initializePersistentNotifications();
+    notifications.initializePersistentNotifications({ openEntity: ui.openEntityControls });
     if (updateThanksPending) {
       updateThanksPending = false;
       scheduleUpdateThanks();
@@ -2213,6 +2213,7 @@ haSession.on('snapshot', ({ entityIds }) => {
 
   if (!IS_SPECIAL_PIN_MODE) {
     initializeAlertRules();
+    alerts.startQuietHoursSummary?.();
   }
 });
 

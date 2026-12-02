@@ -9078,6 +9078,89 @@ body.theme-light:not(.high-contrast)
   display: none;
 }
 
+/* The bell's two tabs: this computer's recent alerts and Home Assistant's own notifications. They
+   share the panel's width (the segmented control is otherwise only as wide as its options). */
+.segmented-control.notification-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  margin-bottom: var(--space-4);
+}
+
+.notification-tabs .segmented-option {
+  display: inline-flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.notification-tab-count {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-full);
+  background: rgba(var(--accent-rgb), 0.22);
+  color: var(--text-primary);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  line-height: 18px;
+  text-align: center;
+}
+
+/* A recent alert is a row to read; the ones whose entity is still here open it, so they are buttons
+   that look like the other rows. */
+.recent-alert-item {
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-3);
+  width: 100%;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+
+button.recent-alert-item {
+  cursor: pointer;
+}
+
+button.recent-alert-item:hover {
+  border-color: rgba(var(--accent-rgb), 0.35);
+}
+
+button.recent-alert-item:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.recent-alert-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  color: var(--text-secondary);
+  font-size: var(--font-size-lg);
+}
+
+.recent-alert-item .persistent-notification-content,
+.recent-alert-item .persistent-notification-title {
+  display: block;
+}
+
+.recent-alert-item .persistent-notification-time {
+  display: inline-block;
+}
+
+/* Held back by the rule's quiet hours, so it was listed rather than shown. */
+.recent-alert-held {
+  display: inline-block;
+  margin-top: var(--space-2);
+  margin-inline-start: var(--space-3);
+  color: var(--warning-text);
+  font-size: var(--font-size-xs-plus);
+  line-height: var(--line-height-tight);
+}
+
 .modal-footer {
   display: flex;
   justify-content: flex-end;
@@ -10527,6 +10610,25 @@ body.theme-light:not(.high-contrast)
   font-size: 1.15em;
 }
 
+/* An alarm going off lights a red dot with the count on the tab, whichever page is shown. White on
+   this red is past 4.5:1 in both themes. */
+.right-now-alarm-dot {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5em;
+  height: 1.5em;
+  padding: 0 0.4em;
+  border-radius: var(--radius-full);
+  background: #c62828;
+  color: #fff;
+  font-size: 0.75em;
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
 /* The page is in an order of its own making, so a wide player's tile need not leave a hole. */
 #quick-controls.right-now-page {
   /* Holds the tiles that fade out where they stood while the others slide into their places. */
@@ -10577,9 +10679,19 @@ body.theme-light:not(.high-contrast)
 }
 
 /* What needs a hand rather than a switch-off reads in the warning colour. */
-.right-now-chip:is([data-group='battery'], [data-group='offline'], [data-group='unlocked'])
+.right-now-chip:is(
+    [data-group='battery'],
+    [data-group='offline'],
+    [data-group='unlocked'],
+    [data-group='problems']
+  )
   .right-now-chip-icon {
   color: var(--warning-text);
+}
+
+/* An alarm going off reads in the error colour. */
+.right-now-chip[data-group='alarms'] :is(.right-now-chip-icon, .right-now-chip-count) {
+  color: var(--error-text);
 }
 
 .right-now-all-off {

@@ -9,7 +9,7 @@ themselves.
 - **Stable releases**: Land the version bump (`package.json`, `package-lock.json`) and a `CHANGELOG.md` section for the version on `main`, wait for CI to pass there, then run the **Tag Release** workflow from the Actions tab with the version. It tags `main` and starts the release workflow, which publishes a normal release. Windows installer and Linux AppImage users can receive it through the in-app updater; portable, macOS, Linux deb, and Arch package users download it from GitHub Releases.
 - **Tester prereleases**: Push a SemVer prerelease tag like `v4.1.0-beta.1`. GitHub Actions marks it as a prerelease. Only users who enable **Receive beta updates** in Settings → Advanced are offered these builds.
 - **Nightly betas**: At 07:17 UTC, GitHub Actions checks `main` against the last successfully published beta in the active series. When unreleased changes exist, it creates the next `vX.Y.Z-beta.N` tag and runs the normal release workflow. The job can also be started manually from the Actions tab.
-- **Beta promotion**: Every day at 14:37 UTC the **Promote Beta** workflow looks at the newest published beta. Once it has been out 72 hours with no newer beta, it tags that beta's commit `vX.Y.Z` and runs the release workflow with `promoted_from` set, so the stable release is a fresh build of exactly what testers ran, with its own signed `SHA256SUMS`. Its notes are the beta commit's `[Unreleased]` changelog section (or a `[X.Y.Z]` section, if the commit has one). After publishing, the release workflow commits `chore: release X.Y.Z` to `main`: the version bump, those entries moved under a dated `## [X.Y.Z]` heading, and the release's keys in `tests/fixtures/locale-pack-released-keys.json`. A manual run is a dry run unless **Dry run** is unticked, and **min_age_hours** can promote sooner. To pause scheduled promotion, set the repository variable `BETA_AUTO_PROMOTE` to `false`; scheduled runs then only report what they would do. Releasing the version by hand with **Tag Release** first also stops it.
+- **Beta promotion**: Every day at 14:37 UTC the **Promote Beta** workflow looks at the newest published beta. Once it has been out 72 hours with no newer beta, it tags that beta's commit `vX.Y.Z` and runs the release workflow with `promoted_from` set, so the stable release is a fresh build of exactly what testers ran, with its own signed `SHA256SUMS`. Its notes are the beta commit's `[Unreleased]` changelog section (or a `[X.Y.Z]` section, if the commit has one). After publishing, the release workflow commits `chore: release X.Y.Z` to `main`: the version bump, those entries moved under a dated `## [X.Y.Z]` heading, and the release's keys in `tests/fixtures/locale-pack-released-keys.json`. A push the workflow makes starts no CI of its own, so it then starts `ci.yml` on `main`; the next nightly beta waits for that run to pass. A manual run is a dry run unless **Dry run** is unticked, and **min_age_hours** can promote sooner. To pause scheduled promotion, set the repository variable `BETA_AUTO_PROMOTE` to `false`; scheduled runs then only report what they would do. Releasing the version by hand with **Tag Release** first also stops it.
 - **Manual-update builds**: Portable, macOS, Linux deb, and Arch package users update from GitHub Releases. The update checker shows the appropriate stable or prerelease download when beta updates are enabled.
 
 The minimum planned beta version is stored in `.github/beta-target`. The nightly job starts the
@@ -20,8 +20,9 @@ series instead.
 Release builds align their package version from the tag. Manually prepared betas commit matching
 prerelease metadata before tagging; automated nightly betas align it only inside the build.
 If a stable tag's version is not yet in `package.json` and `package-lock.json` on `main`, the
-release workflow commits it there after publishing. With the bump landed first, as above, it has
-nothing to commit.
+release workflow commits it there after publishing and starts CI on that commit, which a push from
+the workflow would not start on its own. With the bump landed first, as above, it has nothing to
+commit.
 
 ## Signed checksums
 
@@ -62,6 +63,12 @@ folder that may be stale or have uncommitted edits:
 )
 ```
 
-Then run the Website deploy check workflow, which checks out `main` and compares every live page,
-asset and response header with it. (`node scripts/check-website-deploy.cjs` does the same against
-your own checkout, so it only proves anything on a clean, up-to-date `main`.)
+The download count on the home page comes from `website/downloads.json`, which the release workflow
+refreshes (with `scripts/count-downloads.cjs`) in the commit that records each stable release on
+`main`; deploy after a stable release to put the new count live.
+
+The Website deploy check workflow checks out `main` and compares every live page, asset and
+response header with it. It runs by itself after a push to `main` that changes `website/` (waiting
+up to 30 minutes for the deploy) and once a day, so a deploy that was forgotten shows up as a failed
+run; run it by hand after a deploy to confirm it at once. (`node scripts/check-website-deploy.cjs`
+does the same against your own checkout, so it only proves anything on a clean, up-to-date `main`.)
