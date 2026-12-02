@@ -249,7 +249,11 @@ function mountAlertPopup(container, popup, { send } = {}) {
   let deadline = 0;
   let countdownTimer = null;
   let pointedAt = false;
-  const isHeld = () => pointedAt || view.root.contains(document.activeElement);
+  // Focus holds the card only while its window has it: a click on Open or the camera leaves the
+  // button focused after the user has moved on to the widget or another window, and the card,
+  // always on top, would then stay until closed by hand.
+  const isHeld = () =>
+    pointedAt || (document.hasFocus() && view.root.contains(document.activeElement));
   const resumeCountdown = () => {
     if (countdownTimer || !(remainingMs > 0) || leaving || isHeld()) return;
     deadline = Date.now() + remainingMs;
@@ -290,6 +294,12 @@ function mountAlertPopup(container, popup, { send } = {}) {
   view.root.addEventListener('focusin', holdCountdown);
   // Focus moving from one button to the next passes through the body for a moment.
   view.root.addEventListener('focusout', () => setTimeout(resumeCountdown, 0));
+  const onWindowBlur = () => setTimeout(resumeCountdown, 0);
+  const onWindowFocus = () => {
+    if (isHeld()) holdCountdown();
+  };
+  window.addEventListener('blur', onWindowBlur);
+  window.addEventListener('focus', onWindowFocus);
 
   const runAction = async (button, index, action) => {
     if (button.disabled) return;
@@ -390,6 +400,8 @@ function mountAlertPopup(container, popup, { send } = {}) {
       clearTimeout(leaveTimer);
       clearTimeout(countdownTimer);
       document.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('blur', onWindowBlur);
+      window.removeEventListener('focus', onWindowFocus);
     },
   };
 }
