@@ -1,5 +1,8 @@
 /** @jest-environment node */
-const { planLaunches } = require('../../scripts/smoke-launch-release.cjs');
+const {
+  planLaunches,
+  removeRetainedWindowsProfiles,
+} = require('../../scripts/smoke-launch-release.cjs');
 
 // What electron-builder leaves in dist/ before the publish job renames "HA Desktop Widget-".
 const WINDOWS = [
@@ -64,5 +67,30 @@ describe('release smoke launches', () => {
     );
     expect(() => planLaunches('win32', WINDOWS, '4.3.1')).toThrow('found 0');
     expect(() => planLaunches('freebsd', [], '4.3.0')).toThrow('No release formats');
+  });
+
+  test('leaves a still-locked Windows profile behind instead of failing the launch', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const fsModule = {
+      readdirSync: () => ['ha-desktop-widget-smoke-a1', 'ha-desktop-widget-smoke-b2', 'other'],
+      rmSync: jest.fn((target) => {
+        if (target.endsWith('a1')) {
+          throw Object.assign(new Error('EBUSY: resource busy or locked'), { code: 'EBUSY' });
+        }
+      }),
+    };
+    try {
+      expect(removeRetainedWindowsProfiles('/tmp', fsModule)).toEqual([
+        'ha-desktop-widget-smoke-a1',
+      ]);
+      expect(fsModule.rmSync).toHaveBeenCalledTimes(2);
+      expect(fsModule.rmSync).not.toHaveBeenCalledWith(
+        expect.stringContaining('other'),
+        expect.anything()
+      );
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('EBUSY'));
+    } finally {
+      warn.mockRestore();
+    }
   });
 });
