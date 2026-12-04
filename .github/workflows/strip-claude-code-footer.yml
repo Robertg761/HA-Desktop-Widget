@@ -4,9 +4,11 @@ name: Strip Claude Code footer
 # request, comment, review and discussion body it writes here, and adds it again when it edits
 # that body. This repo does not want that line anywhere, and there is no setting that turns it
 # off, so this removes it (with the rule above it) as soon as such a body is written or edited.
-# The hourly run checks everything updated in the last three hours, for bodies whose event did not
+# The hourly run checks everything updated in the last two days, for bodies whose event did not
 # start a run (for example on a pull request that does not merge cleanly, or one from a fork, whose
-# token can't edit). Run it by hand with a longer window to clean older bodies.
+# token can't edit). GitHub starts scheduled runs only when it has room, which here has been about
+# twice a day rather than hourly, so the window is far longer than an hour. Run it by hand with a
+# longer window to clean older bodies.
 #
 # Pull requests use the pull_request event, not pull_request_target: GitHub blocks
 # pull_request_target on public repositories unless an Actions policy allows it, and every run
@@ -89,5 +91,5 @@ jobs:
       - name: Remove the footer
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          SWEEP_HOURS: ${{ inputs.hours || '3' }}
+          SWEEP_HOURS: ${{ inputs.hours || '48' }}
         run: node scripts/strip-claude-code-footer.cjs

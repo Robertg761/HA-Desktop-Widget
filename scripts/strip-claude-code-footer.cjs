@@ -312,7 +312,7 @@ async function run({ env = process.env, argv = process.argv.slice(2), log = cons
     return;
   }
 
-  const hours = args.hours ?? Number(env.SWEEP_HOURS || 3);
+  const hours = args.hours ?? Number(env.SWEEP_HOURS || 48);
   if (!Number.isFinite(hours) || hours <= 0) throw new Error(`Bad sweep window: ${hours} hours.`);
   const since = new Date(Date.now() - hours * 60 * 60 * 1000);
   const found = await findFootersSince(gh, since);
