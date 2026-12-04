@@ -261,7 +261,7 @@ describe('run', () => {
       '/graphqlDC_1',
     ]);
     expect(log).toHaveBeenLastCalledWith(
-      'Checked everything updated in the last 3 hours: 4 footer(s) removed.'
+      'Checked everything updated in the last 48 hours: 4 footer(s) removed.'
     );
   });
 
