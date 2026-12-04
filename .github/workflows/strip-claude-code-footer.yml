@@ -5,16 +5,21 @@ name: Strip Claude Code footer
 # that body. This repo does not want that line anywhere, and there is no setting that turns it
 # off, so this removes it (with the rule above it) as soon as such a body is written or edited.
 # The hourly run checks everything updated in the last three hours, for bodies whose event did not
-# start a run (for example a review on a pull request that does not merge cleanly). Run it by hand
-# with a longer window to clean older bodies.
+# start a run (for example on a pull request that does not merge cleanly, or one from a fork, whose
+# token can't edit). Run it by hand with a longer window to clean older bodies.
+#
+# Pull requests use the pull_request event, not pull_request_target: GitHub blocks
+# pull_request_target on public repositories unless an Actions policy allows it, and every run
+# ended in startup_failure. A branch in this repo gets a token that can edit; the hourly run covers
+# the rest.
 #
 # Edits made with GITHUB_TOKEN do not start workflow runs, so a removal never triggers itself.
-# No step runs code from a pull request: the script always comes from main.
+# The script always comes from main, not from the pull request.
 
 on:
   issues:
     types: [opened, edited]
-  pull_request_target:
+  pull_request:
     types: [opened, edited]
   issue_comment:
     types: [created, edited]
@@ -61,7 +66,7 @@ jobs:
         || github.event_name == 'pull_request_review' && github.event.review.body
         || github.event_name == 'discussion' && github.event.discussion.body
         || github.event_name == 'issues' && github.event.issue.body
-        || github.event_name == 'pull_request_target' && github.event.pull_request.body
+        || github.event_name == 'pull_request' && github.event.pull_request.body
         || '',
         'Claude Code')
     runs-on: ubuntu-latest

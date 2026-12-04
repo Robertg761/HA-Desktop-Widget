@@ -178,7 +178,7 @@ describe('run', () => {
     });
     global.fetch = fetchImpl;
     await run({
-      env: eventEnv('pull_request_target', { pull_request: { number: 12 } }),
+      env: eventEnv('pull_request', { pull_request: { number: 12 } }),
       argv: [],
       log: () => {},
     });
@@ -288,8 +288,7 @@ describe('Strip Claude Code footer workflow', () => {
   );
 
   test('never runs code from a pull request', () => {
-    // pull_request_target runs with a write token, so only main's copy of the script may run.
-    expect(workflow).toContain('pull_request_target:');
+    // Only main's copy of the script runs, whatever the pull request changes.
     expect(workflow).toMatch(/ref: main\n/);
     expect(workflow).toContain('persist-credentials: false');
     expect(workflow).not.toMatch(/github\.event\.pull_request\.head/);
@@ -297,9 +296,11 @@ describe('Strip Claude Code footer workflow', () => {
   });
 
   test('covers every kind of body the footer is added to', () => {
+    // GitHub refuses to start pull_request_target on a public repository by default.
+    expect(workflow).not.toMatch(/^\s+pull_request_target:/m);
     for (const event of [
       'issues:',
-      'pull_request_target:',
+      'pull_request:',
       'issue_comment:',
       'pull_request_review:',
       'pull_request_review_comment:',
