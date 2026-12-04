@@ -116,14 +116,28 @@ function smokeLaunch(executable, platform) {
 }
 
 // The app cannot delete its own profile while Windows still holds its file handles, so the
-// launcher removes any it left behind once it has exited.
-function removeRetainedWindowsProfiles() {
-  const temp = os.tmpdir();
-  for (const name of fs.readdirSync(temp)) {
-    if (name.startsWith(SMOKE_TEST_PROFILE_PREFIX)) {
-      fs.rmSync(path.join(temp, name), { recursive: true, force: true, maxRetries: 20 });
+// launcher removes any it left behind once it has exited. Chromium's helper processes can hold a
+// cache file for a while after the launcher returns (the portable build's self-extractor returns
+// as soon as the app's main process does), so a profile still locked after the retries is left for
+// the runner to throw away: it is clean-up, not part of the smoke test, and must not hide or replace
+// the launch's own result.
+function removeRetainedWindowsProfiles(temp = os.tmpdir(), fsModule = fs) {
+  const left = [];
+  for (const name of fsModule.readdirSync(temp)) {
+    if (!name.startsWith(SMOKE_TEST_PROFILE_PREFIX)) continue;
+    try {
+      fsModule.rmSync(path.join(temp, name), {
+        recursive: true,
+        force: true,
+        maxRetries: 40,
+        retryDelay: 500,
+      });
+    } catch (error) {
+      left.push(name);
+      console.warn(`Left the smoke-test profile ${name} behind: ${error.message}`);
     }
   }
+  return left;
 }
 
 /** The installed app of a per-user one-click NSIS install: one folder under Programs holds it. */
@@ -224,4 +238,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { planLaunches, smokeLaunchRelease };
+module.exports = { planLaunches, removeRetainedWindowsProfiles, smokeLaunchRelease };
