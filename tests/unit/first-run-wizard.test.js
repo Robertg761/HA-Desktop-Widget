@@ -221,6 +221,32 @@ describe('First-run wizard', () => {
     expect(app.startConfiguredRuntime).not.toHaveBeenCalled();
   });
 
+  it.each([
+    [
+      'OAUTH_SERVER_NOT_HOME_ASSISTANT',
+      "Something answers at that address, but it isn't Home Assistant. Check the address and port (usually 8123).",
+    ],
+    [
+      'OAUTH_SERVER_CERTIFICATE_UNTRUSTED',
+      "Home Assistant uses a certificate this computer doesn't trust. Use its http:// address on your network, or install the certificate.",
+    ],
+    [
+      'OAUTH_SERVER_NEEDS_HTTPS',
+      'Home Assistant at that address uses https. Change http:// to https:// and try again.',
+    ],
+  ])('says what the address check found when it fails with %s', async (code, message) => {
+    const { wizard } = setup({
+      oauth: async () => ({ success: false, code, error: 'main-process text' }),
+    });
+    wizard.sync();
+    await click('Next');
+    typeUrl('http://ha.local:8123');
+    await click('Next');
+    await click('Connect');
+
+    expect(wizard.status).toEqual({ message, type: 'error' });
+  });
+
   it('cancels a waiting authorization from the Cancel button and keeps the step', async () => {
     let finish;
     const { wizard } = setup({

@@ -539,7 +539,7 @@ const {
 const {
   HomeAssistantOAuthClient,
   normalizeHomeAssistantBaseUrl,
-  probeHomeAssistantWithElectronNet,
+  checkHomeAssistantAddress,
   requestFormWithElectronNet,
 } = require('./src/ha-oauth.cjs');
 const { CloudSyncClient, resolveCloudSyncServiceUrl } = require('./src/cloud-sync-client.cjs');
@@ -6558,7 +6558,7 @@ function getHomeAssistantOAuthClient() {
       // The browser pages shown after Home Assistant redirects back to the app.
       translate: (key) => mainT(key),
       getLocale: mainLocale,
-      probeServer: (baseUrl, signal) => probeHomeAssistantWithElectronNet(net, baseUrl, { signal }),
+      checkAddress: (baseUrl, signal) => checkHomeAssistantAddress(net, baseUrl, { signal }),
       isSecureStorageAvailable: isSecureProfileSyncStorageAvailable,
       log,
     });

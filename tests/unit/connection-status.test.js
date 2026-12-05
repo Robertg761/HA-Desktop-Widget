@@ -20,13 +20,16 @@ const {
   renderConnectionStatus,
 } = require('../../src/connection-status.js');
 
-// Every failure code src/ha-oauth.cjs can hand to the renderer.
+// Every failure code src/ha-oauth.cjs can hand to the renderer, with the Address check's, which
+// src/address-check.cjs declares for it.
 const OAUTH_CODES = [
   ...new Set(
-    fs
-      .readFileSync(path.resolve(__dirname, '../../src/ha-oauth.cjs'), 'utf8')
-      .match(/'OAUTH_[A-Z_]+'/g)
-      .map((code) => code.slice(1, -1))
+    ['../../src/ha-oauth.cjs', '../../src/address-check.cjs'].flatMap((file) =>
+      fs
+        .readFileSync(path.resolve(__dirname, file), 'utf8')
+        .match(/'OAUTH_[A-Z_]+'/g)
+        .map((code) => code.slice(1, -1))
+    )
   ),
 ];
 
@@ -67,17 +70,19 @@ describe('Home Assistant authorization failure messages', () => {
   });
 
   describe('refresh failures', () => {
-    it.each(['OAUTH_TOKEN_NETWORK', 'OAUTH_TOKEN_TIMEOUT', 'OAUTH_TOKEN_EXCHANGE_FAILED'])(
-      'reports %s as Home Assistant being offline',
-      (code) => {
-        expect(
-          describeHomeAssistantOAuthRefreshError({
-            oauthLastError: 'connect ECONNREFUSED 127.0.0.1:8123',
-            oauthLastErrorCode: code,
-          })
-        ).toBe('[fr] Home Assistant is offline. Authorization will retry automatically.');
-      }
-    );
+    it.each([
+      'OAUTH_TOKEN_NETWORK',
+      'OAUTH_TOKEN_TIMEOUT',
+      'OAUTH_TOKEN_EXCHANGE_FAILED',
+      'OAUTH_TOKEN_NOT_HOME_ASSISTANT',
+    ])('reports %s as Home Assistant being offline', (code) => {
+      expect(
+        describeHomeAssistantOAuthRefreshError({
+          oauthLastError: 'connect ECONNREFUSED 127.0.0.1:8123',
+          oauthLastErrorCode: code,
+        })
+      ).toBe('[fr] Home Assistant is offline. Authorization will retry automatically.');
+    });
 
     it('explains an unreadable saved authorization', () => {
       expect(

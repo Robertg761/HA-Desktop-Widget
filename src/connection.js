@@ -1,4 +1,5 @@
 import { t } from './i18n.js';
+import addressCheck from './address-check.cjs';
 
 const HOME_ASSISTANT_TOKEN_PLACEHOLDER = 'YOUR_LONG_LIVED_ACCESS_TOKEN';
 const URL_PLACEHOLDER_VALUES = new Set(['YOUR_HOME_ASSISTANT_URL', 'HOME_ASSISTANT_URL']);
@@ -78,7 +79,9 @@ const EXPECTED_PAIRING_FAILURE_CODES = new Set([
   'OAUTH_AUTHORIZATION_DECLINED',
   'OAUTH_AUTHORIZATION_TIMEOUT',
   'OAUTH_INVALID_URL',
-  'OAUTH_SERVER_UNREACHABLE',
+  // Every way the Address check can find the address wrong.
+  ...Object.values(addressCheck.ADDRESS_CHECK_CODES),
+  'OAUTH_TOKEN_NOT_HOME_ASSISTANT',
   'OAUTH_STATE_MISMATCH',
   'OAUTH_TOKEN_NETWORK',
   'OAUTH_TOKEN_TIMEOUT',

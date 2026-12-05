@@ -1978,5 +1978,9 @@
   "A page that fills itself with lights left on, open doors and windows, running timers, low batteries and offline devices.": {
     "retiredIn": "4.2.2",
     "reason": "Reworded to name alarms and device problems on the Right now page"
+  },
+  "The certificate is not trusted.": {
+    "retiredIn": "4.2.2",
+    "reason": "Reworded to say what to do about an untrusted certificate"
   }
 }

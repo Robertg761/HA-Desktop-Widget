@@ -34,6 +34,7 @@ module.exports = [
       'src/main-config-store.cjs',
       'src/profile-sync-engine.cjs',
       'src/desktop-pin-ipc.cjs',
+      'src/address-check.cjs',
       'src/ha-oauth.cjs',
       'src/ha-protocol.cjs',
       'src/ipc-routes.cjs',

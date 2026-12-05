@@ -1,6 +1,7 @@
 import { applyDesktopAppearance } from './desktop-appearance.js';
 import { getAlertStateSuggestions, normalizeAlertState } from './alert-rules.js';
 import alertPopup from './alert-popup.cjs';
+import addressCheck from './address-check.cjs';
 import { initializeSettingsSearch } from './settings-search.js';
 import { initializeSettingsFiles } from './settings-files-ui.js';
 import { createWindowDisplaySettings } from './window-display-settings.js';
@@ -49,6 +50,7 @@ import {
 import { getNextTabIndex, getTextDirection, syncRovingTabIndex } from './tab-navigation.js';
 import { prefersReducedMotion, syncSlidingIndicator } from './motion.js';
 import {
+  describeHomeAssistantOAuthError,
   describeHomeAssistantOAuthFailure,
   describeHomeAssistantOAuthReauthReason,
   describeHomeAssistantOAuthRefreshError,
@@ -6757,19 +6759,23 @@ function getConnectionTestMessage(resultOrError) {
   // The main process passes Chromium's own error name along (net::ERR_CERT_AUTHORITY_INVALID).
   // A certificate Chromium refuses is one problem; an https:// address that reaches a server
   // speaking plain http (net::ERR_SSL_PROTOCOL_ERROR) is another, with the scheme or port to fix.
-  if (/ERR_CERT_|certificate/i.test(detail)) {
-    return { type: 'error', text: t('The certificate is not trusted.') };
-  }
-  if (/ERR_SSL_|ERR_TLS_|\b(?:ssl|tls)\b/i.test(detail)) {
+  // Both are worded as the first-run Address check words them.
+  const failure = addressCheck.classifyNetworkFailure(detail);
+  if (failure === 'certificate') {
     return {
       type: 'error',
-      text: t(
-        'The secure connection failed. Check whether the URL should start with http:// or https://, and the port.'
+      text: describeHomeAssistantOAuthError(addressCheck.ADDRESS_CHECK_CODES.certificateUntrusted),
+    };
+  }
+  if (failure === 'secure-connection') {
+    return {
+      type: 'error',
+      text: describeHomeAssistantOAuthError(
+        addressCheck.ADDRESS_CHECK_CODES.secureConnectionFailed
       ),
     };
   }
-  // "Request timed out" from the main process, net::ERR_CONNECTION_TIMED_OUT and net::ERR_TIMED_OUT.
-  if (/time(?:d)?[\s_-]*out/i.test(detail)) {
+  if (failure === 'timeout') {
     return { type: 'error', text: t('Timed out. Check the URL and port.') };
   }
   return {

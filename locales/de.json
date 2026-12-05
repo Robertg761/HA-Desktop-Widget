@@ -1319,7 +1319,6 @@
   "Authentication failed. Check your long-lived access token.": "Authentifizierung fehlgeschlagen. Prüfe dein langlebiges Zugriffstoken.",
   "Authentication failed. Check your long-lived access token in Settings.": "Authentifizierung fehlgeschlagen. Prüfe dein langlebiges Zugriffstoken in den Einstellungen.",
   "HTTP {{status}}: check the URL and port.": "HTTP {{status}}: Prüfe URL und Port.",
-  "The certificate is not trusted.": "Dem Zertifikat wird nicht vertraut.",
   "Timed out. Check the URL and port.": "Zeitüberschreitung. Prüfe URL und Port.",
   "Saving does not switch servers. Select Reconnect with Home Assistant to use this address, or restore the saved one.": "Speichern wechselt nicht den Server. Wähle „Erneut mit Home Assistant verbinden“, um diese Adresse zu verwenden, oder stelle die gespeicherte wieder her.",
   "Disconnect this widget from Home Assistant? You will need to authorize again.": "Dieses Widget von Home Assistant trennen? Du musst es danach erneut autorisieren.",
@@ -1845,5 +1844,10 @@
   "Moved to {{page}}": "Nach {{page}} verschoben",
   "Hide Desktop Pins": "Desktop-Pins ausblenden",
   "Pause Hotkeys": "Tastenkürzel pausieren",
-  "Restart Widget": "Widget neu starten"
+  "Restart Widget": "Widget neu starten",
+  "Something answers at that address, but it isn't Home Assistant. Check the address and port (usually 8123).": "Unter dieser Adresse antwortet etwas, aber nicht Home Assistant. Prüfe Adresse und Port (meist 8123).",
+  "Home Assistant uses a certificate this computer doesn't trust. Use its http:// address on your network, or install the certificate.": "Home Assistant verwendet ein Zertifikat, dem dieser Computer nicht vertraut. Verwende im Heimnetz die http://-Adresse oder installiere das Zertifikat.",
+  "Home Assistant at that address uses https. Change http:// to https:// and try again.": "Home Assistant verwendet unter dieser Adresse https. Ändere http:// in https:// und versuche es erneut.",
+  "Home Assistant at that address uses http. Change https:// to http:// and try again.": "Home Assistant verwendet unter dieser Adresse http. Ändere https:// in http:// und versuche es erneut.",
+  "Something in front of Home Assistant, such as a proxy, access gateway or redirect, answered instead of it. Use an address that reaches Home Assistant directly.": "Etwas vor Home Assistant, etwa ein Proxy, ein Zugangs-Gateway oder eine Weiterleitung, hat statt Home Assistant geantwortet. Verwende eine Adresse, die Home Assistant direkt erreicht."
 }
