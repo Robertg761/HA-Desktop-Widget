@@ -2,7 +2,7 @@
   "locale": "zh",
   "displayName": "简体中文",
   "englishName": "Chinese (Simplified)",
-  "version": "1.2.100",
+  "version": "1.2.101",
   "minAppVersion": "3.4.1",
   "notes": "Simplified Chinese language pack for HA Desktop Widget.",
   "messages": {
@@ -2351,6 +2351,7 @@
     "Home Assistant uses a certificate this computer doesn't trust. Use its http:// address on your network, or install the certificate.": "Home Assistant 使用的证书不受此电脑信任。请在局域网内使用它的 http:// 地址，或安装该证书。",
     "Home Assistant at that address uses https. Change http:// to https:// and try again.": "该地址上的 Home Assistant 使用 https。请将 http:// 改为 https:// 后重试。",
     "Home Assistant at that address uses http. Change https:// to http:// and try again.": "该地址上的 Home Assistant 使用 http。请将 https:// 改为 http:// 后重试。",
-    "Something in front of Home Assistant, such as a proxy, access gateway or redirect, answered instead of it. Use an address that reaches Home Assistant directly.": "Home Assistant 前面的某个组件（如代理、访问网关或重定向）代替它作出了响应。请使用能直接访问 Home Assistant 的地址。"
+    "Something in front of Home Assistant, such as a proxy, access gateway or redirect, answered instead of it. Use an address that reaches Home Assistant directly.": "Home Assistant 前面的某个组件（如代理、访问网关或重定向）代替它作出了响应。请使用能直接访问 Home Assistant 的地址。",
+    "Nothing answered at that address, with or without port 8123 (Home Assistant uses one or the other). Check the address and that Home Assistant is on.": "该地址没有任何响应，无论是否加上 8123 端口（Home Assistant 使用其中之一）。请检查地址，并确认 Home Assistant 已开启。"
   }
 }

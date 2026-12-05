@@ -189,6 +189,22 @@ describe('First-run wizard', () => {
     expect(ui.showAddPageModal).toHaveBeenCalledWith({ starter: true });
   });
 
+  it.each([
+    ['abcdef123.ui.nabu.casa', 'https://abcdef123.ui.nabu.casa'],
+    ['fe80::1', 'http://[fe80::1]'],
+    ['http:/ha.local:8123', 'http://ha.local:8123'],
+  ])('reads %p as %p before authorizing', async (typed, address) => {
+    const { wizard } = setup();
+    wizard.sync();
+    await click('Next');
+    typeUrl(typed);
+    await click('Next');
+
+    expect(document.querySelector('.first-run-url').textContent).toBe(address);
+    await click('Connect');
+    expect(window.electronAPI.startHomeAssistantOAuth).toHaveBeenCalledWith(address);
+  });
+
   it('closes straight away when the reconnected setup already has pages', async () => {
     const { wizard, app } = setup({ entities: true });
     wizard.sync();

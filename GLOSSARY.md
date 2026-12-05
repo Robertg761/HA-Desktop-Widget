@@ -116,7 +116,13 @@ the deep-module vocabulary: a **deep** module hides a lot of behaviour behind a 
   Home Assistant address before the browser opens to sign in. It asks `/auth/providers`, which
   Home Assistant answers with JSON, follows redirects to the address sign-in will use, and tells
   apart unreachable, not Home Assistant, a gateway in front of it (an access proxy's sign-in page),
-  an untrusted certificate, and http/https typed the wrong way round. The First-run wizard and Settings word each outcome the same way.
+  an untrusted certificate, and http/https typed the wrong way round. When the port typed (8123 or
+  none) finds nothing that is Home Assistant it tries the other once. Its `normalizeAddress` is
+  the one reading of a typed address, in the renderer and main alike. The First-run wizard and
+  Settings word each outcome the same way.
+- **Home Assistant port**: 8123, which Home Assistant has always used and still uses in a
+  container and on installs set up before 2026.8. Home Assistant OS installed since then answers
+  on the scheme's own port (no `:8123`). Neither is "legacy".
 - **Dialogs** (`src/dialogs.js`): opening and closing dialogs, focus trapping and toasts.
 - **Colour maths** (`src/color-math.js`): pure colour and contrast helpers; never mocked in tests.
 

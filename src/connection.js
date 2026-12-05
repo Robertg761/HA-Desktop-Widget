@@ -2,7 +2,7 @@ import { t } from './i18n.js';
 import addressCheck from './address-check.cjs';
 
 const HOME_ASSISTANT_TOKEN_PLACEHOLDER = 'YOUR_LONG_LIVED_ACCESS_TOKEN';
-const URL_PLACEHOLDER_VALUES = new Set(['YOUR_HOME_ASSISTANT_URL', 'HOME_ASSISTANT_URL']);
+const URL_PLACEHOLDER_VALUES = addressCheck.PLACEHOLDER_ADDRESSES;
 
 function normalizePlaceholderValue(value) {
   return typeof value === 'string' ? value.trim() : '';
@@ -18,29 +18,9 @@ function isPlaceholderOrEmptyToken(token) {
   return isPlaceholderOrEmptyValue(token, [HOME_ASSISTANT_TOKEN_PLACEHOLDER]);
 }
 
+// One reading of a typed address for the whole app (see the Address check).
 function normalizeBaseUrl(rawUrl) {
-  const trimmed = typeof rawUrl === 'string' ? rawUrl.trim() : '';
-  if (!trimmed || URL_PLACEHOLDER_VALUES.has(trimmed)) return null;
-
-  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) && !/^https?:\/\//i.test(trimmed)) {
-    return null;
-  }
-
-  const withProtocol = /^https?:\/\//i.test(trimmed) ? trimmed : `http://${trimmed}`;
-  let parsed;
-  try {
-    parsed = new URL(withProtocol);
-  } catch {
-    return null;
-  }
-
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
-  // Chromium's URL parser percent-encodes spaces and other characters no host name can contain
-  // ("ha local" becomes "ha%20local") instead of rejecting them. Accept only real host names
-  // (letters, digits, dots, hyphens, underscores; international names arrive as punycode) and
-  // bracketed IPv6 addresses.
-  if (!/^(?:[a-z0-9_.-]+|\[[0-9a-f:.]+\])$/i.test(parsed.hostname)) return null;
-  return parsed.origin.replace(/\/+$/, '');
+  return addressCheck.normalizeAddress(rawUrl);
 }
 
 function isConfigured(config) {

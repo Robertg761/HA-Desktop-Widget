@@ -46,7 +46,7 @@ The app runs on Windows 10 and 11 (x64), macOS 13 Ventura or later (Intel and Ap
 
 ### First-Time Setup
 
-1. **Get your Home Assistant URL**: Use the exact address you normally open in your browser, such as `http://homeassistant.local`, a legacy `http://your-ha-ip:8123` address, or `https://your-ha-domain.com`
+1. **Get your Home Assistant URL**: Use the address you normally open in your browser, such as `http://homeassistant.local:8123`, `http://192.168.1.10:8123` or `https://your-ha-domain.com`. Home Assistant OS installed since 2026.8 answers without the `:8123`. If the port you type finds nothing, the app tries Home Assistant's other usual port (8123 or none) by itself, and a Nabu Casa address (`*.ui.nabu.casa`) gets `https://` when you leave the scheme out
 2. **Connect the widget**: Enter that URL and click **Connect**. The app opens Home Assistant in
    your system browser so you can sign in and approve it; your Home Assistant password never enters
    the desktop app.

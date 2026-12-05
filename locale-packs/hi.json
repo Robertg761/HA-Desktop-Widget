@@ -2,7 +2,7 @@
   "locale": "hi",
   "displayName": "हिन्दी",
   "englishName": "Hindi",
-  "version": "1.2.101",
+  "version": "1.2.102",
   "minAppVersion": "3.4.1",
   "notes": "Hindi language pack for HA Desktop Widget.",
   "messages": {
@@ -2351,6 +2351,7 @@
     "Home Assistant uses a certificate this computer doesn't trust. Use its http:// address on your network, or install the certificate.": "Home Assistant ऐसे प्रमाणपत्र का उपयोग करता है जिस पर यह कंप्यूटर भरोसा नहीं करता। अपने नेटवर्क पर उसका http:// पता उपयोग करें, या प्रमाणपत्र इंस्टॉल करें।",
     "Home Assistant at that address uses https. Change http:// to https:// and try again.": "उस पते पर Home Assistant https का उपयोग करता है। http:// को https:// में बदलें और फिर से प्रयास करें।",
     "Home Assistant at that address uses http. Change https:// to http:// and try again.": "उस पते पर Home Assistant http का उपयोग करता है। https:// को http:// में बदलें और फिर से प्रयास करें।",
-    "Something in front of Home Assistant, such as a proxy, access gateway or redirect, answered instead of it. Use an address that reaches Home Assistant directly.": "Home Assistant के आगे मौजूद किसी चीज़, जैसे प्रॉक्सी, एक्सेस गेटवे या रीडायरेक्ट, ने उसकी जगह जवाब दिया। ऐसा पता उपयोग करें जो सीधे Home Assistant तक पहुंचे।"
+    "Something in front of Home Assistant, such as a proxy, access gateway or redirect, answered instead of it. Use an address that reaches Home Assistant directly.": "Home Assistant के आगे मौजूद किसी चीज़, जैसे प्रॉक्सी, एक्सेस गेटवे या रीडायरेक्ट, ने उसकी जगह जवाब दिया। ऐसा पता उपयोग करें जो सीधे Home Assistant तक पहुंचे।",
+    "Nothing answered at that address, with or without port 8123 (Home Assistant uses one or the other). Check the address and that Home Assistant is on.": "उस पते पर कोई जवाब नहीं मिला, न पोर्ट 8123 के साथ और न उसके बिना (Home Assistant इनमें से किसी एक का उपयोग करता है)। पता जाँचें और देखें कि Home Assistant चालू है।"
   }
 }
