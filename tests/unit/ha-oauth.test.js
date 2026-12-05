@@ -64,7 +64,7 @@ describe('Home Assistant OAuth', () => {
     }
   });
 
-  test('normalizes Home Assistant URLs without accepting credentials or foreign schemes', () => {
+  test('normalizes Home Assistant URLs, dropping credentials and refusing foreign schemes', () => {
     expect(normalizeHomeAssistantBaseUrl(' homeassistant.local:8123/path ')).toBe(
       'http://homeassistant.local:8123'
     );
@@ -72,7 +72,7 @@ describe('Home Assistant OAuth', () => {
       'https://ha.example.test'
     );
     expect(normalizeHomeAssistantBaseUrl('javascript:alert(1)')).toBeNull();
-    expect(normalizeHomeAssistantBaseUrl('http://user:secret@ha.local')).toBeNull();
+    expect(normalizeHomeAssistantBaseUrl('http://user:secret@ha.local')).toBe('http://ha.local');
   });
 
   test('builds an authorization URL with an exact loopback client and state', () => {
@@ -677,9 +677,135 @@ describe('Home Assistant OAuth', () => {
         'http://ha.local/auth/providers': { error: 'net::ERR_EMPTY_RESPONSE' },
       });
       await expect(checkHomeAssistantAddress(net, 'http://ha.local')).rejects.toMatchObject({
-        code: 'OAUTH_SERVER_UNREACHABLE',
+        code: 'OAUTH_SERVER_UNREACHABLE_BOTH_PORTS',
       });
-      expect(net.request).toHaveBeenCalledTimes(1);
+      expect(net.request.mock.calls.map(([options]) => options.url)).toEqual([
+        'http://ha.local/auth/providers',
+        'http://ha.local:8123/auth/providers',
+      ]);
+    });
+
+    describe("Home Assistant's other port", () => {
+      test.each([
+        // Typed without a port; Home Assistant is on 8123, as before 2026.8 and in a container.
+        ['http://192.168.1.10', 'http://192.168.1.10:8123', 'refused'],
+        ['https://ha.example.com', 'https://ha.example.com:8123', 'refused'],
+        ['http://[fe80::1]', 'http://[fe80::1]:8123', 'refused'],
+        ['http://192.168.1.10', 'http://192.168.1.10:8123', 'timed out'],
+        // A router's own page on port 80 is not Home Assistant either.
+        ['http://192.168.1.10', 'http://192.168.1.10:8123', 'a router page'],
+        // Typed with 8123 out of habit; Home Assistant OS since 2026.8 answers without a port.
+        ['http://homeassistant.local:8123', 'http://homeassistant.local', 'refused'],
+      ])('finds %p at %p when the typed one is %s', async (typed, found, firstAnswer) => {
+        const first = {
+          refused: { error: 'net::ERR_CONNECTION_REFUSED' },
+          'timed out': 'hang',
+          'a router page': { status: 200, body: '<html>Router login</html>' },
+        }[firstAnswer];
+        const { net } = createNet({
+          [`${typed}/auth/providers`]: first,
+          [`${found}/auth/providers`]: { status: 200, body: HA_PROVIDERS },
+        });
+        await expect(checkHomeAssistantAddress(net, typed, { timeoutMs: 10 })).resolves.toEqual({
+          baseUrl: found,
+        });
+      });
+
+      test('says nothing answered with or without 8123 when neither port does', async () => {
+        const { net } = createNet({});
+        await expect(checkHomeAssistantAddress(net, 'http://192.168.1.10')).rejects.toMatchObject({
+          code: 'OAUTH_SERVER_UNREACHABLE_BOTH_PORTS',
+        });
+        expect(net.request).toHaveBeenCalledTimes(2);
+      });
+
+      test('keeps saying it is not Home Assistant when the other port has nothing', async () => {
+        const { net } = createNet({
+          'http://192.168.1.10/auth/providers': { status: 200, body: '<html>Router</html>' },
+        });
+        await expect(checkHomeAssistantAddress(net, 'http://192.168.1.10')).rejects.toMatchObject({
+          code: 'OAUTH_SERVER_NOT_HOME_ASSISTANT',
+        });
+        expect(net.request).toHaveBeenCalledTimes(2);
+      });
+
+      test.each([
+        [
+          'a port chosen on purpose',
+          'http://ha.local:8124',
+          { error: 'net::ERR_CONNECTION_REFUSED' },
+        ],
+        [
+          'a name nothing resolves',
+          'http://homeassistant.invalid',
+          { error: 'net::ERR_NAME_NOT_RESOLVED' },
+        ],
+        [
+          'an untrusted certificate',
+          'https://ha.example.com',
+          { error: 'net::ERR_CERT_AUTHORITY_INVALID' },
+        ],
+        ['a failed handshake', 'https://ha.example.com', { error: 'net::ERR_SSL_PROTOCOL_ERROR' }],
+      ])('does not try the other port after %s', async (_, typed, firstAnswer) => {
+        const { net } = createNet({ [`${typed}/auth/providers`]: firstAnswer });
+        await expect(checkHomeAssistantAddress(net, typed)).rejects.toBeTruthy();
+        expect(net.request).toHaveBeenCalledTimes(1);
+      });
+
+      test.each([
+        [
+          'uses https there',
+          'http://192.168.1.10',
+          {
+            'http://192.168.1.10:8123/auth/providers': { error: 'net::ERR_EMPTY_RESPONSE' },
+            'https://192.168.1.10:8123/auth/providers': { status: 200, body: HA_PROVIDERS },
+          },
+          'OAUTH_SERVER_NEEDS_HTTPS',
+        ],
+        [
+          'has a certificate this computer does not trust',
+          'https://192.168.1.10',
+          {
+            'https://192.168.1.10:8123/auth/providers': {
+              error: 'net::ERR_CERT_AUTHORITY_INVALID',
+            },
+          },
+          'OAUTH_SERVER_CERTIFICATE_UNTRUSTED',
+        ],
+        [
+          'is not Home Assistant',
+          'http://192.168.1.10',
+          {
+            'http://192.168.1.10:8123/auth/providers': { status: 200, body: '<html>NAS</html>' },
+          },
+          'OAUTH_SERVER_NOT_HOME_ASSISTANT',
+        ],
+      ])('says what answered on the other port when it %s', async (_, typed, routes, code) => {
+        await expect(probe(routes, typed)).rejects.toMatchObject({ code });
+      });
+
+      test('does not try the other port when a redirect led to another host that failed', async () => {
+        const { net } = createNet({
+          'https://ha.example.com/auth/providers': { redirect: 'https://auth.example.net/' },
+        });
+        await expect(
+          checkHomeAssistantAddress(net, 'https://ha.example.com')
+        ).rejects.toMatchObject({ code: 'OAUTH_SERVER_UNREACHABLE' });
+        expect(net.request).toHaveBeenCalledTimes(1);
+      });
+
+      test('does not try the other port when a redirect left for a gateway', async () => {
+        const { net } = createNet({
+          'https://ha.example.com/auth/providers': {
+            redirect: 'https://gateway.example.net/login',
+          },
+          'https://gateway.example.net/login': { status: 200, body: '<html>Sign in</html>' },
+        });
+        await expect(
+          checkHomeAssistantAddress(net, 'https://ha.example.com')
+        ).rejects.toMatchObject({ code: 'OAUTH_SERVER_ANSWERED_BY_GATEWAY' });
+        expect(net.request).toHaveBeenCalledTimes(1);
+      });
     });
 
     test('reports a connection failure as an unreachable server', async () => {
@@ -696,9 +822,9 @@ describe('Home Assistant OAuth', () => {
     });
 
     test('gives up on a server that never answers', async () => {
-      const { net, requests } = createNet({ 'http://10.255.255.1:8123/auth/providers': 'hang' });
+      const { net, requests } = createNet({ 'http://10.255.255.1:8124/auth/providers': 'hang' });
       await expect(
-        checkHomeAssistantAddress(net, 'http://10.255.255.1:8123', { timeoutMs: 10 })
+        checkHomeAssistantAddress(net, 'http://10.255.255.1:8124', { timeoutMs: 10 })
       ).rejects.toMatchObject({ code: 'OAUTH_SERVER_UNREACHABLE' });
       expect(requests[0].abort).toHaveBeenCalled();
     });

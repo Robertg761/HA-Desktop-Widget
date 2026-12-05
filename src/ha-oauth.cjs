@@ -5,10 +5,13 @@ const nodeCrypto = require('crypto');
 const { isRtlLocale } = require('../packages/widget-renderer/src/rtl-locales.cjs');
 const {
   ADDRESS_CHECK_CODES,
+  HOME_ASSISTANT_PORT,
   classifyNetworkFailure,
   isAuthProvidersAnswer,
   isAuthProvidersUrl,
   isHttpsUrl,
+  normalizeAddress,
+  withOtherHomeAssistantPort,
   withOtherScheme,
 } = require('./address-check.cjs');
 
@@ -20,6 +23,8 @@ const OAUTH_HTTP_TIMEOUT_MS = 15 * 1000;
 const OAUTH_PROBE_TIMEOUT_MS = 8 * 1000;
 const OAUTH_MAX_RESPONSE_BYTES = 64 * 1024;
 const OAUTH_PROBE_MAX_REDIRECTS = 5;
+// Chromium's error for a host name nothing resolves.
+const UNKNOWN_HOST = /ERR_NAME_NOT_RESOLVED\b/i;
 
 function createOAuthError(message, code, status = 0) {
   const error = new Error(message);
@@ -28,21 +33,9 @@ function createOAuthError(message, code, status = 0) {
   return error;
 }
 
+// One reading of a typed address for the whole app (see the Address check).
 function normalizeHomeAssistantBaseUrl(rawUrl) {
-  const trimmed = typeof rawUrl === 'string' ? rawUrl.trim() : '';
-  if (!trimmed) return null;
-  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) && !/^https?:\/\//i.test(trimmed)) {
-    return null;
-  }
-  const withProtocol = /^https?:\/\//i.test(trimmed) ? trimmed : `http://${trimmed}`;
-  try {
-    const parsed = new URL(withProtocol);
-    if (!['http:', 'https:'].includes(parsed.protocol) || !parsed.hostname) return null;
-    if (parsed.username || parsed.password) return null;
-    return parsed.origin.replace(/\/+$/, '');
-  } catch {
-    return null;
-  }
+  return normalizeAddress(rawUrl);
 }
 
 function isLoopbackOAuthClient(clientId, redirectUri) {
@@ -483,70 +476,110 @@ function sameHost(a, b) {
 }
 
 /**
+ * Throws NEEDS_HTTPS or NEEDS_HTTP when a failed attempt looks like the wrong scheme and the other
+ * scheme on the same host and port answers as Home Assistant (or, for https, with a certificate
+ * problem, which still says the port speaks https). Returns when it does not.
+ */
+async function throwIfWrongScheme(electronNet, outcome, address, { signal, timeoutMs }) {
+  const otherScheme = withOtherScheme(normalizeAddress(outcome.finalUrl) || address);
+  if (!otherScheme || !mightBeWrongScheme(outcome)) return;
+  const second = await requestAuthProviders(electronNet, otherScheme, { signal, timeoutMs });
+  const toHttps = isHttpsUrl(otherScheme);
+  const answers =
+    second.kind === 'home-assistant' ||
+    (toHttps && second.kind === 'failure' && second.reason === 'certificate');
+  if (!answers) return;
+  throw toHttps
+    ? createOAuthError(
+        'Home Assistant at that address uses https://',
+        ADDRESS_CHECK_CODES.needsHttps
+      )
+    : createOAuthError(
+        'Home Assistant at that address uses http://',
+        ADDRESS_CHECK_CODES.needsHttp
+      );
+}
+
+/** The error that says what a failed attempt at an address found. */
+function describeOutcome(outcome, address) {
+  if (outcome.kind === 'not-home-assistant') {
+    return sameHost(outcome.finalUrl, address)
+      ? createOAuthError(
+          'Something answers at that address, but it is not Home Assistant',
+          ADDRESS_CHECK_CODES.notHomeAssistant,
+          outcome.status
+        )
+      : createOAuthError(
+          `The address redirects to ${outcome.finalUrl}, which is not Home Assistant`,
+          ADDRESS_CHECK_CODES.answeredByGateway,
+          outcome.status
+        );
+  }
+  if (outcome.reason === 'certificate') {
+    return createOAuthError(outcome.detail, ADDRESS_CHECK_CODES.certificateUntrusted);
+  }
+  if (outcome.reason === 'secure-connection') {
+    return createOAuthError(outcome.detail, ADDRESS_CHECK_CODES.secureConnectionFailed);
+  }
+  return createOAuthError(
+    'Could not reach Home Assistant at that URL',
+    ADDRESS_CHECK_CODES.unreachable
+  );
+}
+
+/**
  * The Address check, made before a browser is opened: is Home Assistant at this address? A wrong
  * address would otherwise leave the user waiting out the whole pairing in a browser that can never
  * finish, so each way it can be wrong is told apart (see ADDRESS_CHECK_CODES).
  *
+ * Home Assistant is on port 8123 or, on Home Assistant OS installed since 2026.8, on none at all.
+ * When the port given (or not) finds nothing that is Home Assistant, the other is tried once, so
+ * "192.168.1.10" finds 192.168.1.10:8123 and an old ":8123" habit finds a new install.
+ *
  * @param {{ request: Function }} electronNet Electron's `net`.
  * @param {string} baseUrl A normalized address (scheme, host and port).
  * @param {{ signal?: AbortSignal | null, timeoutMs?: number }} [options] Each request gets its
- *   own `timeoutMs`; a second one is made only to test the other scheme.
+ *   own `timeoutMs`. Further requests test the other scheme (only with a port) and the other
+ *   port, so a check that finds nothing can take a few of them.
  * @returns {Promise<{ baseUrl: string }>} The address sign-in should use: where any redirects
- *   ended, which is the typed one when there were none.
+ *   ended, which is the typed one when there were none, or the other port where Home Assistant
+ *   was found there.
  */
 async function checkHomeAssistantAddress(
   electronNet,
   baseUrl,
   { signal = null, timeoutMs = OAUTH_PROBE_TIMEOUT_MS } = {}
 ) {
-  const first = await requestAuthProviders(electronNet, baseUrl, { signal, timeoutMs });
+  const options = { signal, timeoutMs };
+  const first = await requestAuthProviders(electronNet, baseUrl, options);
   if (first.kind === 'home-assistant') return { baseUrl: first.baseUrl };
+  await throwIfWrongScheme(electronNet, first, baseUrl, options);
 
-  const failedBase = normalizeHomeAssistantBaseUrl(first.finalUrl) || baseUrl;
-  const otherScheme = withOtherScheme(failedBase);
-  if (otherScheme && mightBeWrongScheme(first)) {
-    const second = await requestAuthProviders(electronNet, otherScheme, { signal, timeoutMs });
-    const toHttps = isHttpsUrl(otherScheme);
-    // A certificate problem on the https side still says the port speaks https.
-    const answers =
-      second.kind === 'home-assistant' ||
-      (toHttps && second.kind === 'failure' && second.reason === 'certificate');
-    if (answers) {
-      throw toHttps
-        ? createOAuthError(
-            'Home Assistant at that address uses https://',
-            ADDRESS_CHECK_CODES.needsHttps
-          )
-        : createOAuthError(
-            'Home Assistant at that address uses http://',
-            ADDRESS_CHECK_CODES.needsHttp
-          );
+  // The other port is worth a try unless the typed host answered in a way a port will not change:
+  // a redirect to another host (a gateway decides there), a certificate or handshake failure
+  // (something speaks https there, and is what to fix), or a name that does not resolve.
+  const atOtherPort = withOtherHomeAssistantPort(baseUrl);
+  const worthTryingPort =
+    sameHost(first.finalUrl, baseUrl) &&
+    (first.kind === 'not-home-assistant' ||
+      (!['certificate', 'secure-connection'].includes(first.reason) &&
+        !UNKNOWN_HOST.test(first.detail)));
+  if (atOtherPort && worthTryingPort) {
+    const onPort = await requestAuthProviders(electronNet, atOtherPort, options);
+    if (onPort.kind === 'home-assistant') return { baseUrl: onPort.baseUrl };
+    if (first.kind === 'failure') {
+      if (onPort.kind === 'failure' && ['unreachable', 'timeout'].includes(onPort.reason)) {
+        throw createOAuthError(
+          `Could not reach Home Assistant at that URL, with or without port ${HOME_ASSISTANT_PORT}`,
+          ADDRESS_CHECK_CODES.unreachableOnBothPorts
+        );
+      }
+      // Nothing on the typed port, but something on the other: say what that is.
+      await throwIfWrongScheme(electronNet, onPort, atOtherPort, options);
+      throw describeOutcome(onPort, atOtherPort);
     }
   }
-
-  if (first.kind === 'not-home-assistant') {
-    throw sameHost(first.finalUrl, baseUrl)
-      ? createOAuthError(
-          'Something answers at that address, but it is not Home Assistant',
-          ADDRESS_CHECK_CODES.notHomeAssistant,
-          first.status
-        )
-      : createOAuthError(
-          `The address redirects to ${first.finalUrl}, which is not Home Assistant`,
-          ADDRESS_CHECK_CODES.answeredByGateway,
-          first.status
-        );
-  }
-  if (first.reason === 'certificate') {
-    throw createOAuthError(first.detail, ADDRESS_CHECK_CODES.certificateUntrusted);
-  }
-  if (first.reason === 'secure-connection') {
-    throw createOAuthError(first.detail, ADDRESS_CHECK_CODES.secureConnectionFailed);
-  }
-  throw createOAuthError(
-    'Could not reach Home Assistant at that URL',
-    ADDRESS_CHECK_CODES.unreachable
-  );
+  throw describeOutcome(first, baseUrl);
 }
 
 function parseTokenResponse(response, { requireRefreshToken = false } = {}) {

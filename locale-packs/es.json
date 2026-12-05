@@ -2,7 +2,7 @@
   "locale": "es",
   "displayName": "Español",
   "englishName": "Spanish",
-  "version": "1.2.100",
+  "version": "1.2.101",
   "minAppVersion": "3.4.1",
   "notes": "Spanish language pack for HA Desktop Widget.",
   "messages": {
@@ -2351,6 +2351,7 @@
     "Home Assistant uses a certificate this computer doesn't trust. Use its http:// address on your network, or install the certificate.": "Home Assistant usa un certificado en el que este equipo no confía. Usa su dirección http:// en tu red o instala el certificado.",
     "Home Assistant at that address uses https. Change http:// to https:// and try again.": "Home Assistant usa https en esa dirección. Cambia http:// por https:// y vuelve a intentarlo.",
     "Home Assistant at that address uses http. Change https:// to http:// and try again.": "Home Assistant usa http en esa dirección. Cambia https:// por http:// y vuelve a intentarlo.",
-    "Something in front of Home Assistant, such as a proxy, access gateway or redirect, answered instead of it. Use an address that reaches Home Assistant directly.": "Algo delante de Home Assistant, como un proxy, una pasarela de acceso o una redirección, respondió en su lugar. Usa una dirección que llegue directamente a Home Assistant."
+    "Something in front of Home Assistant, such as a proxy, access gateway or redirect, answered instead of it. Use an address that reaches Home Assistant directly.": "Algo delante de Home Assistant, como un proxy, una pasarela de acceso o una redirección, respondió en su lugar. Usa una dirección que llegue directamente a Home Assistant.",
+    "Nothing answered at that address, with or without port 8123 (Home Assistant uses one or the other). Check the address and that Home Assistant is on.": "No respondió nada en esa dirección, ni con el puerto 8123 ni sin él (Home Assistant usa uno u otro). Comprueba la dirección y que Home Assistant esté encendido."
   }
 }
