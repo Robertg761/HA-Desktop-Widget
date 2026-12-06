@@ -339,6 +339,27 @@ describe('package metadata', () => {
     expect(config.linux.maintainer).toMatch(/^[^<>]+ <[^<>@\s]+@[^<>@\s]+>$/);
   });
 
+  // The older AppImage runtime needs libfuse2, which Ubuntu stopped installing with 22.04 and
+  // renamed in 24.04: a double-clicked AppImage did nothing there. The static runtime carries its
+  // own FUSE code.
+  it('builds the AppImage on the static runtime, which starts without libfuse2', () => {
+    expect(config.toolsets).toEqual({ appimage: '1.0.3' });
+    // The installed electron-builder has to know that toolset, or it falls back or fails.
+    const known = fs.readFileSync(
+      path.join(root, 'node_modules/app-builder-lib/out/configuration.d.ts'),
+      'utf8'
+    );
+    expect(known).toMatch(/readonly appimage\?: [^;]*"1\.0\.3"/);
+  });
+
+  // Debian and Ubuntu ship the Ayatana library; the old name is only a virtual package there.
+  it('lets the .deb take the indicator library under either name, and still asks for a keyring', () => {
+    expect(config.deb.recommends).toEqual([
+      'libayatana-appindicator3-1 | libappindicator3-1',
+      'gnome-keyring',
+    ]);
+  });
+
   it('files the macOS app as a utility that lives in the menu bar', () => {
     expect(config.mac.category).toBe('public.app-category.utilities');
     expect(config.mac.extendInfo.LSUIElement).toBe(true);

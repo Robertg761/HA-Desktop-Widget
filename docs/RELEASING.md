@@ -33,8 +33,11 @@ been checked as a set (see `docs/adr/0001-exact-release-file-set-before-signing.
   files. Windows installs the `Setup.exe` silently and launches the installed app, then launches
   the portable `.exe`. macOS launches the app from the mounted `.dmg` and from the update `.zip`.
   Linux launches the AppImage, installs and launches the `.deb`, and on a stable release unpacks
-  and launches the Arch tarball. Each launch is the app's `--smoke-test`, which must exit 0 and
-  write `HA_WIDGET_SMOKE_TEST_OK` to the file named in `HA_WIDGET_SMOKE_TEST_RESULT`.
+  and launches the Arch tarball. The AppImage is refused before it is launched if its runtime
+  loads `libfuse.so.2`, the library current Ubuntu does not install, or any other library from the
+  system (see [docs/linux-appimage.md](linux-appimage.md#what-the-appimage-needs-to-start)). Each
+  launch is the app's `--smoke-test`, which must exit 0 and write `HA_WIDGET_SMOKE_TEST_OK` to the
+  file named in `HA_WIDGET_SMOKE_TEST_RESULT`.
 - **The release file set**: `scripts/check-release-files.cjs` holds the exact list of files a
   stable release and a beta carry. Before signing, the files must be exactly that list, and
   `latest.yml`, `latest-mac.yml`, `latest-linux.yml` and the Arch `PKGBUILD` must name files in the

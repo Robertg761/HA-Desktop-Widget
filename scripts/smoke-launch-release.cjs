@@ -16,9 +16,12 @@
  * that hides the app's exit code or output (the portable build's self-extractor) cannot pass by
  * accident.
  *
- * Linux needs xvfb-run and dbus-run-session; the release workflow installs them, FUSE for the
- * AppImage, and lifts Ubuntu's AppArmor block on unprivileged user namespaces, so the AppImage and
- * the tarball start with Chromium's sandbox on, as they do on Fedora or Arch.
+ * Linux needs xvfb-run and dbus-run-session; the release workflow installs them and lifts Ubuntu's
+ * AppArmor block on unprivileged user namespaces, so the AppImage and the tarball start with
+ * Chromium's sandbox on, as they do on Fedora or Arch. The AppImage must start without libfuse2,
+ * which current Ubuntu no longer installs: the workflow does not install it, and the AppImage is
+ * refused before it is launched if its runtime still asks for that library, so a runner that
+ * happens to have it cannot hide the difference.
  */
 
 const { spawnSync } = require('child_process');
@@ -156,6 +159,76 @@ function findInstalledWindowsApp() {
   return found[0];
 }
 
+/**
+ * The runtime at the front of an AppImage: the ELF program that mounts the image and starts the
+ * app. The image follows the program's section headers, which is how the runtime finds it too.
+ * @param {Buffer} head - The start of the AppImage, at least its ELF header.
+ * @returns {number} How many bytes the runtime takes.
+ */
+function appImageRuntimeLength(head) {
+  const isElf64 =
+    head.length >= 64 &&
+    head.subarray(0, 4).equals(Buffer.from('\x7fELF', 'latin1')) &&
+    head[4] === 2;
+  // Little-endian only: x86-64 and arm64, the systems an AppImage of this app could be built for.
+  if (!isElf64 || head[5] !== 1)
+    throw new Error('The AppImage does not start with a 64-bit ELF runtime');
+  const sectionHeaders = Number(head.readBigUInt64LE(0x28));
+  const length = sectionHeaders + head.readUInt16LE(0x3a) * head.readUInt16LE(0x3c);
+  if (length <= 64) throw new Error('The AppImage runtime has no section headers to measure it by');
+  return length;
+}
+
+// PT_INTERP: the program header that names the loader of a program built on shared libraries.
+const ELF_PROGRAM_INTERPRETER = 3;
+
+/**
+ * Whether an ELF program asks for a loader, which is to say whether it needs shared libraries
+ * from the system it runs on. A static program has no such header.
+ * @param {Buffer} program - A 64-bit little-endian ELF program, from its first byte.
+ */
+function elfNamesALoader(program) {
+  const start = Number(program.readBigUInt64LE(0x20));
+  const size = program.readUInt16LE(0x36);
+  const count = program.readUInt16LE(0x38);
+  for (let index = 0; index < count; index += 1) {
+    const at = start + index * size;
+    if (at + 4 > program.length) throw new Error('The AppImage runtime is cut off in its headers');
+    if (program.readUInt32LE(at) === ELF_PROGRAM_INTERPRETER) return true;
+  }
+  return false;
+}
+
+/**
+ * Fails unless the AppImage is built on the static runtime (see `toolsets` in
+ * electron-builder.yml). The runtime electron-builder used before loads libfuse.so.2 by name when
+ * it starts, and that name is in its program text; the static one has its FUSE code built in and
+ * asks the system for no library at all.
+ */
+function assertAppImageNeedsNoLibfuse2(file, fsModule = fs) {
+  const descriptor = fsModule.openSync(file, 'r');
+  try {
+    const header = Buffer.alloc(64);
+    fsModule.readSync(descriptor, header, 0, header.length, 0);
+    const runtime = Buffer.alloc(appImageRuntimeLength(header));
+    const read = fsModule.readSync(descriptor, runtime, 0, runtime.length, 0);
+    if (read !== runtime.length) throw new Error(`${file} is shorter than its own runtime`);
+    const keep = 'Keep "toolsets: appimage" in electron-builder.yml on the static runtime.';
+    if (runtime.includes('libfuse.so.2')) {
+      throw new Error(
+        `${path.basename(file)} is built on the AppImage runtime that needs libfuse2, which Ubuntu 22.04 and later do not install. ${keep}`
+      );
+    }
+    if (elfNamesALoader(runtime)) {
+      throw new Error(
+        `${path.basename(file)} is built on an AppImage runtime that loads shared libraries from the system it starts on, so it can fail to start where one is missing. ${keep}`
+      );
+    }
+  } finally {
+    fsModule.closeSync(descriptor);
+  }
+}
+
 function macAppExecutable(folder) {
   return path.join(folder, `${APP_NAME}.app`, 'Contents', 'MacOS', APP_NAME);
 }
@@ -188,6 +261,7 @@ const LAUNCHERS = {
     }
   },
   appimage(file) {
+    assertAppImageNeedsNoLibfuse2(file);
     fs.chmodSync(file, 0o755);
     smokeLaunch(file, 'linux');
   },
@@ -238,4 +312,10 @@ if (require.main === module) {
   }
 }
 
-module.exports = { planLaunches, removeRetainedWindowsProfiles, smokeLaunchRelease };
+module.exports = {
+  appImageRuntimeLength,
+  assertAppImageNeedsNoLibfuse2,
+  planLaunches,
+  removeRetainedWindowsProfiles,
+  smokeLaunchRelease,
+};
