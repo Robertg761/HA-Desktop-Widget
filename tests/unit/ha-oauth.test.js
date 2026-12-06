@@ -18,6 +18,10 @@ const {
   checkHomeAssistantAddress,
 } = require('../../src/ha-oauth.cjs');
 
+const flushPromises = async () => {
+  for (let index = 0; index < 10; index += 1) await Promise.resolve();
+};
+
 function createTemporaryDirectory() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'ha-widget-oauth-'));
 }
@@ -107,12 +111,13 @@ describe('Home Assistant OAuth', () => {
         const callbackUrl = new URL(authorizationUrl.searchParams.get('redirect_uri'));
         callbackUrl.searchParams.set('code', 'one-time-code');
         callbackUrl.searchParams.set('state', authorizationUrl.searchParams.get('state'));
-        callbackStatus = await requestCallback(callbackUrl);
+        // The browser's answer comes once the code is exchanged, after authorization returns.
+        callbackStatus = requestCallback(callbackUrl);
       },
       exchangeCode,
     });
 
-    expect(callbackStatus).toBe(200);
+    await expect(callbackStatus).resolves.toBe(200);
     expect(result.code).toBe('one-time-code');
     expect(result.clientId).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/$/);
     expect(result.redirectUri).toBe(`${result.clientId.replace(/\/$/, '')}/oauth/callback`);
@@ -164,10 +169,11 @@ describe('Home Assistant OAuth', () => {
         const callbackUrl = new URL(authorizationUrl.searchParams.get('redirect_uri'));
         callbackUrl.searchParams.set('code', 'one-time-code');
         callbackUrl.searchParams.set('state', authorizationUrl.searchParams.get('state'));
-        page = await requestCallbackPage(callbackUrl);
+        page = requestCallbackPage(callbackUrl);
       },
       exchangeCode: jest.fn(async () => ({})),
     });
+    page = await page;
 
     expect(page.statusCode).toBe(200);
     expect(page.body).toContain('<title>HA Desktop Widget verbunden</title>');
@@ -188,11 +194,11 @@ describe('Home Assistant OAuth', () => {
           const callbackUrl = new URL(authorizationUrl.searchParams.get('redirect_uri'));
           callbackUrl.searchParams.set('code', 'one-time-code');
           callbackUrl.searchParams.set('state', authorizationUrl.searchParams.get('state'));
-          page = await requestCallbackPage(callbackUrl);
+          page = requestCallbackPage(callbackUrl);
         },
         exchangeCode: jest.fn(async () => ({})),
       });
-      return page.body;
+      return (await page).body;
     }
 
     test('lays an Arabic page out right to left and in the language it is written in', async () => {
@@ -249,6 +255,224 @@ describe('Home Assistant OAuth', () => {
     });
     expect(page.statusCode).toBe(400);
     expect(page.body).toContain('<h1>Autorisierung abgelehnt</h1>');
+  });
+
+  // A loopback listener without sockets, so the pairing's own timers can be faked: the browser's
+  // visit is a call of the request handler, and its answer is what the handler writes.
+  function createFakeLoopback() {
+    const loopback = { handler: null, closed: false, unref: jest.fn() };
+    loopback.createServer = (handler) => {
+      loopback.handler = handler;
+      return {
+        once: jest.fn(),
+        removeListener: jest.fn(),
+        listen: (_port, _host, ready) => ready(),
+        address: () => ({ port: 40123 }),
+        unref: loopback.unref,
+        closeAllConnections: jest.fn(),
+        close: (done) => {
+          loopback.closed = true;
+          done?.();
+        },
+      };
+    };
+    // What the browser gets for a visit with these query fields (state defaults to the real one).
+    loopback.visit = (fields = {}) => {
+      const callback = new URL('http://127.0.0.1:40123/oauth/callback');
+      for (const [key, value] of Object.entries({ state: loopback.state, ...fields })) {
+        callback.searchParams.set(key, value);
+      }
+      const page = {};
+      page.done = new Promise((resolve) => {
+        loopback.handler(
+          { method: 'GET', url: `${callback.pathname}${callback.search}` },
+          {
+            writeHead: (statusCode) => {
+              page.statusCode = statusCode;
+            },
+            end: (body) => {
+              page.body = String(body || '');
+              resolve(page);
+            },
+          }
+        );
+      });
+      return page;
+    };
+    loopback.openExternal = jest.fn(async (url) => {
+      loopback.state = new URL(url).searchParams.get('state');
+    });
+    return loopback;
+  }
+
+  describe('browser sign-in timing', () => {
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    test('answers the browser only once the code is exchanged', async () => {
+      const loopback = createFakeLoopback();
+      let finishExchange;
+      const pairing = authorizeWithLoopback({
+        baseUrl: 'http://ha.local:8123',
+        createServer: loopback.createServer,
+        openExternal: loopback.openExternal,
+        exchangeCode: () =>
+          new Promise((resolve) => {
+            finishExchange = resolve;
+          }),
+      });
+      await flushPromises();
+
+      const page = loopback.visit({ code: 'one-time-code' });
+      await flushPromises();
+      expect(page.statusCode).toBeUndefined();
+
+      finishExchange({ saved: true });
+      await expect(pairing).resolves.toEqual({ saved: true });
+      await expect(page.done).resolves.toMatchObject({ statusCode: 200 });
+      expect(page.body).toContain('HA Desktop Widget connected');
+    });
+
+    test('never tells the browser it connected when saving the connection failed', async () => {
+      const loopback = createFakeLoopback();
+      const failure = Object.assign(new Error('keyring locked'), { code: 'OAUTH_KEYRING_LOCKED' });
+      const pairing = authorizeWithLoopback({
+        baseUrl: 'http://ha.local:8123',
+        createServer: loopback.createServer,
+        openExternal: loopback.openExternal,
+        exchangeCode: async () => {
+          throw failure;
+        },
+      });
+      await flushPromises();
+
+      const page = loopback.visit({ code: 'one-time-code' });
+
+      await expect(pairing).rejects.toBe(failure);
+      await expect(page.done).resolves.toMatchObject({ statusCode: 500 });
+      expect(page.body).toContain('Sign-in did not finish');
+      expect(page.body).not.toContain('connected');
+    });
+
+    test('says which address it opened once the browser has been asked to open it', async () => {
+      const loopback = createFakeLoopback();
+      const onBrowserOpened = jest.fn();
+      const pairing = authorizeWithLoopback({
+        baseUrl: 'http://ha.local:8123',
+        createServer: loopback.createServer,
+        openExternal: loopback.openExternal,
+        onBrowserOpened,
+        exchangeCode: async () => ({}),
+      });
+      await flushPromises();
+
+      expect(onBrowserOpened).toHaveBeenCalledTimes(1);
+      const opened = new URL(onBrowserOpened.mock.calls[0][0]);
+      expect(opened.origin + opened.pathname).toBe('http://ha.local:8123/auth/authorize');
+      expect(opened.searchParams.get('client_id')).toBe('http://127.0.0.1:40123/');
+      expect(onBrowserOpened.mock.calls[0][0]).toBe(loopback.openExternal.mock.calls[0][0]);
+
+      loopback.visit({ code: 'one-time-code' });
+      await pairing;
+    });
+
+    test('offers the sign-in address when no browser could be opened, and keeps waiting', async () => {
+      const loopback = createFakeLoopback();
+      const onBrowserOpened = jest.fn();
+      const pairing = authorizeWithLoopback({
+        baseUrl: 'http://ha.local:8123',
+        createServer: loopback.createServer,
+        openExternal: jest.fn(async (url) => {
+          loopback.state = new URL(url).searchParams.get('state');
+          throw new Error('xdg-open failed');
+        }),
+        onBrowserOpened,
+        log: { warn: jest.fn() },
+        exchangeCode: async ({ code }) => ({ code }),
+      });
+      await flushPromises();
+
+      expect(onBrowserOpened).toHaveBeenCalledWith(expect.stringContaining('/auth/authorize?'), {
+        browserFailed: true,
+      });
+      // The link copied into another browser still finishes the sign-in.
+      loopback.visit({ code: 'pasted-link-code' });
+      await expect(pairing).resolves.toEqual({ code: 'pasted-link-code' });
+    });
+
+    test('offers the sign-in address when the browser takes a while to say it opened', async () => {
+      jest.useFakeTimers();
+      const loopback = createFakeLoopback();
+      const onBrowserOpened = jest.fn();
+      const pairing = authorizeWithLoopback({
+        baseUrl: 'http://ha.local:8123',
+        createServer: loopback.createServer,
+        openExternal: (url) => {
+          loopback.state = new URL(url).searchParams.get('state');
+          return new Promise(() => {});
+        },
+        onBrowserOpened,
+        exchangeCode: async ({ code }) => ({ code }),
+      });
+      await flushPromises();
+      expect(onBrowserOpened).not.toHaveBeenCalled();
+
+      jest.advanceTimersByTime(3000);
+      expect(onBrowserOpened).toHaveBeenCalledWith(expect.stringContaining('/auth/authorize?'), {
+        browserFailed: false,
+      });
+
+      loopback.visit({ code: 'one-time-code' });
+      await expect(pairing).resolves.toEqual({ code: 'one-time-code' });
+    });
+
+    test('still accepts an approval ten minutes in', async () => {
+      jest.useFakeTimers();
+      const loopback = createFakeLoopback();
+      const pairing = authorizeWithLoopback({
+        baseUrl: 'http://ha.local:8123',
+        createServer: loopback.createServer,
+        openExternal: loopback.openExternal,
+        exchangeCode: async ({ code }) => ({ code }),
+      });
+      await flushPromises();
+
+      jest.advanceTimersByTime(10 * 60 * 1000);
+      const page = loopback.visit({ code: 'late-code' });
+
+      await expect(pairing).resolves.toEqual({ code: 'late-code' });
+      await expect(page.done).resolves.toMatchObject({ statusCode: 200 });
+    });
+
+    test('expires after fifteen minutes and tells a late browser so with a page', async () => {
+      jest.useFakeTimers();
+      const loopback = createFakeLoopback();
+      const exchangeCode = jest.fn();
+      const pairing = authorizeWithLoopback({
+        baseUrl: 'http://ha.local:8123',
+        createServer: loopback.createServer,
+        openExternal: loopback.openExternal,
+        exchangeCode,
+      });
+      const outcome = expect(pairing).rejects.toMatchObject({
+        code: 'OAUTH_AUTHORIZATION_TIMEOUT',
+      });
+      await flushPromises();
+
+      jest.advanceTimersByTime(15 * 60 * 1000);
+      await outcome;
+
+      const page = await loopback.visit({ code: 'too-late' }).done;
+      expect(page.statusCode).toBe(410);
+      expect(page.body).toContain('This sign-in expired');
+      expect(exchangeCode).not.toHaveBeenCalled();
+      // The listener does not keep the app running, and goes once nobody will come back to it.
+      expect(loopback.unref).toHaveBeenCalled();
+      expect(loopback.closed).toBe(false);
+      jest.advanceTimersByTime(60 * 60 * 1000);
+      expect(loopback.closed).toBe(true);
+    });
   });
 
   test('abandons a pairing attempt and releases the loopback port when cancelled', async () => {
@@ -426,6 +650,55 @@ describe('Home Assistant OAuth', () => {
     expect(openedUrls).toEqual(['https://ha.example.com']);
     client.cancelPairing();
     await expect(pairing).rejects.toMatchObject({ code: 'OAUTH_AUTHORIZATION_CANCELED' });
+  });
+
+  test('reports its progress and opens only its own sign-in address again', async () => {
+    const userDataPath = createTemporaryDirectory();
+    temporaryDirectories.push(userDataPath);
+    const openExternal = jest.fn(async () => {});
+    const progress = [];
+    const client = new HomeAssistantOAuthClient({
+      safeStorage: createSafeStorage(),
+      platform: 'linux',
+      userDataPath,
+      openExternal,
+      postForm: jest.fn(),
+      checkAddress: jest.fn(async (baseUrl) => ({ baseUrl })),
+      isSecureStorageAvailable: () => true,
+      onPairingProgress: (event) => progress.push(event),
+    });
+    await expect(client.reopenPairingBrowser()).resolves.toBe(false);
+
+    const pairing = client.pair('http://ha.local:8123');
+    pairing.catch(() => {});
+    for (let attempt = 0; attempt < 50 && progress.length < 2; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+
+    expect(progress.map((event) => event.stage)).toEqual([
+      'checking-address',
+      'waiting-for-approval',
+    ]);
+    expect(progress[1].browserFailed).toBe(false);
+    const { authorizationUrl } = progress[1];
+    expect(authorizationUrl).toBe(openExternal.mock.calls[0][0]);
+    expect(authorizationUrl).toMatch(/^http:\/\/ha\.local:8123\/auth\/authorize\?/);
+
+    await expect(client.reopenPairingBrowser()).resolves.toBe(true);
+    expect(openExternal).toHaveBeenCalledTimes(2);
+    expect(openExternal.mock.calls[1][0]).toBe(authorizationUrl);
+
+    // A window that asks for the same sign-in again is told where it has got to.
+    const joined = client.pair('http://ha.local:8123');
+    joined.catch(() => {});
+    await flushPromises();
+    expect(progress).toHaveLength(3);
+    expect(progress[2]).toEqual(progress[1]);
+
+    client.cancelPairing();
+    await expect(pairing).rejects.toMatchObject({ code: 'OAUTH_AUTHORIZATION_CANCELED' });
+    await expect(client.reopenPairingBrowser()).resolves.toBe(false);
+    expect(progress).toHaveLength(3);
   });
 
   test('does not open a browser for a server that cannot be reached', async () => {

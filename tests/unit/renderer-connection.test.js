@@ -202,7 +202,12 @@ describe('Renderer Home Assistant connection lifecycle', () => {
       );
       findButton('Reconnect with Home Assistant').click();
       await flushAsync();
+      // The bar says only what has happened: nothing is waited for before the browser opened.
+      expect(panelText()).toContain('Checking the address...');
+      triggerMockEvent('homeAssistantOAuthProgress', { stage: 'waiting-for-approval' });
       expect(panelText()).toContain('Waiting for you to approve in your browser...');
+      triggerMockEvent('homeAssistantOAuthProgress', { stage: 'finishing' });
+      expect(panelText()).toContain('Finishing sign-in...');
       findButton('Cancel').click();
       expect(mockElectronAPI.cancelHomeAssistantOAuth).toHaveBeenCalled();
 

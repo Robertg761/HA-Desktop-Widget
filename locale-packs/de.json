@@ -2,7 +2,7 @@
   "locale": "de",
   "displayName": "Deutsch",
   "englishName": "German",
-  "version": "1.2.101",
+  "version": "1.2.102",
   "minAppVersion": "3.4.1",
   "notes": "German language pack for HA Desktop Widget.",
   "messages": {
@@ -2352,6 +2352,20 @@
     "Home Assistant at that address uses https. Change http:// to https:// and try again.": "Home Assistant verwendet unter dieser Adresse https. Ändere http:// in https:// und versuche es erneut.",
     "Home Assistant at that address uses http. Change https:// to http:// and try again.": "Home Assistant verwendet unter dieser Adresse http. Ändere https:// in http:// und versuche es erneut.",
     "Something in front of Home Assistant, such as a proxy, access gateway or redirect, answered instead of it. Use an address that reaches Home Assistant directly.": "Etwas vor Home Assistant, etwa ein Proxy, ein Zugangs-Gateway oder eine Weiterleitung, hat statt Home Assistant geantwortet. Verwende eine Adresse, die Home Assistant direkt erreicht.",
-    "Nothing answered at that address, with or without port 8123 (Home Assistant uses one or the other). Check the address and that Home Assistant is on.": "Unter dieser Adresse hat nichts geantwortet, weder mit noch ohne Port 8123 (Home Assistant nutzt das eine oder das andere). Prüfe die Adresse und ob Home Assistant eingeschaltet ist."
+    "Nothing answered at that address, with or without port 8123 (Home Assistant uses one or the other). Check the address and that Home Assistant is on.": "Unter dieser Adresse hat nichts geantwortet, weder mit noch ohne Port 8123 (Home Assistant nutzt das eine oder das andere). Prüfe die Adresse und ob Home Assistant eingeschaltet ist.",
+    "Choose Connect to open Home Assistant in your browser. Sign in and approve HA Desktop Widget, which Home Assistant lists as http://127.0.0.1, then come back here.": "Wähle Verbinden, um Home Assistant in deinem Browser zu öffnen. Melde dich an und genehmige HA Desktop Widget, das Home Assistant als http://127.0.0.1 anzeigt, und kehre dann hierher zurück.",
+    "Checking the address...": "Adresse wird geprüft...",
+    "Finishing sign-in...": "Anmeldung wird abgeschlossen...",
+    "Waiting for you to approve HA Desktop Widget in your browser. If it did not open, open it again or copy the link into a browser.": "Warte darauf, dass du HA Desktop Widget in deinem Browser genehmigst. Falls er sich nicht geöffnet hat, öffne ihn erneut oder kopiere den Link in einen Browser.",
+    "Open again": "Erneut öffnen",
+    "Copy link": "Link kopieren",
+    "Link copied. Paste it into your browser.": "Link kopiert. Füge ihn in deinen Browser ein.",
+    "Could not copy the link.": "Der Link konnte nicht kopiert werden.",
+    "The browser approval expired. Choose Connect to start again.": "Die Genehmigung im Browser ist abgelaufen. Wähle Verbinden, um neu zu beginnen.",
+    "Sign-in did not finish": "Anmeldung nicht abgeschlossen",
+    "HA Desktop Widget could not finish connecting. Return to the app to see why, then try again.": "HA Desktop Widget konnte die Verbindung nicht abschließen. Kehre zur App zurück, um den Grund zu sehen, und versuche es dann erneut.",
+    "This sign-in expired": "Diese Anmeldung ist abgelaufen",
+    "Return to HA Desktop Widget and choose Connect to start again.": "Kehre zu HA Desktop Widget zurück und wähle Verbinden, um neu zu beginnen.",
+    "Could not open the browser. Copy the link into a browser instead.": "Der Browser konnte nicht geöffnet werden. Kopiere den Link stattdessen in einen Browser."
   }
 }

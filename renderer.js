@@ -247,7 +247,7 @@ let oauthAuthRecoveryAttempted = false;
 let homeAssistantRejectedCredentials = false;
 let oauthAuthRefreshInFlight = false;
 // The main window's own reconnect prompt for an expired or revoked authorization.
-let oauthReauthorization = { pending: false, error: '' };
+let oauthReauthorization = { pending: false, error: '', stage: '' };
 function updateMainConnectionState(nextState) {
   mainConnectionState = nextState;
   if (nextState === 'connected') {
@@ -1018,8 +1018,14 @@ async function reauthorizeHomeAssistant() {
     openSettingsModal();
     return;
   }
-  oauthReauthorization = { pending: true, error: '' };
+  oauthReauthorization = { pending: true, error: '', stage: 'checking-address' };
   renderMainWidgetState();
+  // The bar says only what has happened: approval is waited for once the browser was opened.
+  const stopProgress = window.electronAPI.onHomeAssistantOAuthProgress?.((progress) => {
+    if (!oauthReauthorization.pending || !progress?.stage) return;
+    oauthReauthorization.stage = progress.stage;
+    renderMainWidgetState();
+  });
   try {
     const result = await startHomeAssistantPairing(window.electronAPI, url);
     if (!result?.config) throw new Error(t('Home Assistant did not return a saved connection.'));
@@ -1041,6 +1047,7 @@ async function reauthorizeHomeAssistant() {
       oauthReauthorization.error = describeHomeAssistantOAuthFailure(error);
     }
   } finally {
+    if (typeof stopProgress === 'function') stopProgress();
     oauthReauthorization.pending = false;
     renderCurrentMode();
   }
@@ -1095,10 +1102,14 @@ function getOAuthStatePanel() {
     return {
       tone: 'error',
       title: t('Home Assistant authorization expired'),
-      // Pending, the browser has been opened and the widget waits for the answer; the bar says so.
+      // Pending, the bar says where the sign-in has got to: the address checked, the browser
+      // waiting for an approval, or the sign-in being finished.
       busy: pending,
       message: pending
-        ? t('Waiting for you to approve in your browser...')
+        ? {
+            'waiting-for-approval': t('Waiting for you to approve in your browser...'),
+            finishing: t('Finishing sign-in...'),
+          }[oauthReauthorization.stage] || t('Checking the address...')
         : error ||
           describeHomeAssistantOAuthReauthReason(state.CONFIG.homeAssistant) ||
           t(

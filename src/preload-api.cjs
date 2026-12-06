@@ -247,6 +247,9 @@ function createElectronApi(ipcRenderer, platform) {
     // context bridge keeps only its message, and callers need the code (canceled, unreachable).
     startHomeAssistantOAuth: (url) => invoke('start-home-assistant-oauth', url),
     cancelHomeAssistantOAuth: () => invokeChecked('cancel-home-assistant-oauth'),
+    reopenHomeAssistantOAuth: () => invoke('reopen-home-assistant-oauth'),
+    onHomeAssistantOAuthProgress: (callback) =>
+      subscribe('home-assistant-oauth-progress', callback),
     refreshHomeAssistantOAuth: () => invoke('refresh-home-assistant-oauth'),
     disconnectHomeAssistantOAuth: () => invokeChecked('disconnect-home-assistant-oauth'),
     getDesktopCompanionRegistration: async () =>

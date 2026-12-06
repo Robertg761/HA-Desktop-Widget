@@ -6,6 +6,7 @@ const {
   createMockElectronAPI,
   resetMockElectronAPI,
   getMockConfig,
+  triggerMockEvent,
 } = require('../mocks/electron.js');
 const { sampleStates, sampleConfig } = require('../fixtures/ha-data.js');
 const windowGlass = require('../../src/window-glass.cjs');
@@ -1091,6 +1092,9 @@ describe('Settings + Config Integration', () => {
       expect(document.getElementById('connect-ha-oauth-btn').disabled).toBe(true);
       expect(status.dataset.busy).toBe('true');
       expect(status.querySelectorAll('.connection-progress')).toHaveLength(1);
+      // Each stage says only what has happened.
+      expect(status.textContent).toBe('Checking the address...');
+      triggerMockEvent('homeAssistantOAuthProgress', { stage: 'waiting-for-approval' });
       expect(status.textContent).toBe('Waiting for you to approve in your browser...');
 
       cancelButton.click();

@@ -6561,6 +6561,13 @@ function getHomeAssistantOAuthClient() {
       checkAddress: (baseUrl, signal) => checkHomeAssistantAddress(net, baseUrl, { signal }),
       isSecureStorageAvailable: isSecureProfileSyncStorageAvailable,
       log,
+      // The wizard, Settings and the reconnect bar say where sign-in has got to; the wizard
+      // also offers the sign-in address again.
+      onPairingProgress: (progress) => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send('home-assistant-oauth-progress', progress);
+        }
+      },
     });
   }
   return homeAssistantOAuthClient;
@@ -6814,6 +6821,15 @@ ipcRoutes.handle('start-home-assistant-oauth', async (_sender, rawUrl) => {
     } finally {
       resumeAutoHide();
     }
+  }
+});
+
+// Opens the waiting sign-in's address in the browser again, when the first one did not appear.
+ipcRoutes.handle('reopen-home-assistant-oauth', async () => {
+  try {
+    return { success: await getHomeAssistantOAuthClient().reopenPairingBrowser() };
+  } catch (error) {
+    return { success: false, error: error?.message || 'Could not open the browser' };
   }
 });
 

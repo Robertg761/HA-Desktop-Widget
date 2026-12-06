@@ -10416,6 +10416,15 @@ button.recent-alert-item:focus-visible {
   line-height: 1.5;
 }
 
+/* Open again and Copy link, once the browser should have opened: a row under the note that wraps
+   in a narrow window rather than squeezing its labels. */
+.first-run-browser-help {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+}
+
 /* A short window: the smallest is 360px tall, and large text makes the default one as short.
    The card's own padding and the space around it left the welcome step scrolling inside the card,
    its buttons cut off at the bottom, and step 3 has more to say than fits even without them. When

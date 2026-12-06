@@ -18,7 +18,13 @@ const {
 const OAUTH_CREDENTIALS_VERSION = 1;
 const OAUTH_CREDENTIALS_FILE = 'home-assistant-oauth.json';
 const OAUTH_CALLBACK_PATH = '/oauth/callback';
-const OAUTH_PAIRING_TIMEOUT_MS = 5 * 60 * 1000;
+// Long enough to find the browser, sign in (with two-factor authentication) and approve.
+const OAUTH_PAIRING_TIMEOUT_MS = 15 * 60 * 1000;
+// How long an expired sign-in's listener stays to tell a late browser that it expired, rather than
+// leaving it a connection error.
+const OAUTH_EXPIRED_PAGE_MS = 60 * 60 * 1000;
+// How long the browser may take to say it opened before the sign-in address is offered anyway.
+const OAUTH_BROWSER_SLOW_MS = 3 * 1000;
 const OAUTH_HTTP_TIMEOUT_MS = 15 * 1000;
 const OAUTH_PROBE_TIMEOUT_MS = 8 * 1000;
 const OAUTH_MAX_RESPONSE_BYTES = 64 * 1024;
@@ -110,6 +116,11 @@ async function authorizeWithLoopback({
   // which language they are in.
   translate: t = (text) => text,
   getLocale = () => 'en',
+  // Told the sign-in address once the browser has been asked to open it, so the app can offer to
+  // open it again or copy it.
+  onBrowserOpened = () => {},
+  expiredPageMs = OAUTH_EXPIRED_PAGE_MS,
+  log = console,
 }) {
   const normalizedBaseUrl = normalizeHomeAssistantBaseUrl(baseUrl);
   if (!normalizedBaseUrl) {
@@ -129,6 +140,10 @@ async function authorizeWithLoopback({
   let settleCallback;
   let rejectCallback;
   let settled = false;
+  let expired = false;
+  // The browser's request that brought the code back. It is answered only once the code has been
+  // exchanged and the connection saved, so the browser never says connected while the app failed.
+  let waitingBrowser = null;
   const callbackPromise = new Promise((resolve, reject) => {
     settleCallback = resolve;
     rejectCallback = reject;
@@ -157,6 +172,14 @@ async function authorizeWithLoopback({
     }
     const send = (status, title, message) =>
       sendCallbackPage(response, status, title, message, getLocale());
+    if (expired) {
+      send(
+        410,
+        t('This sign-in expired'),
+        t('Return to HA Desktop Widget and choose Connect to start again.')
+      );
+      return;
+    }
     if (settled) {
       send(409, t('Authorization already handled'), t('Return to the app.'));
       return;
@@ -205,13 +228,29 @@ async function authorizeWithLoopback({
       return;
     }
 
-    send(
-      200,
-      t('HA Desktop Widget connected'),
-      t('You can close this browser tab and return to the desktop app.')
-    );
+    waitingBrowser = send;
     settleCallback(code);
   });
+  const answerBrowser = (connected) => {
+    const send = waitingBrowser;
+    waitingBrowser = null;
+    if (!send) return;
+    if (connected) {
+      send(
+        200,
+        t('HA Desktop Widget connected'),
+        t('You can close this browser tab and return to the desktop app.')
+      );
+    } else {
+      send(
+        500,
+        t('Sign-in did not finish'),
+        t(
+          'HA Desktop Widget could not finish connecting. Return to the app to see why, then try again.'
+        )
+      );
+    }
+  };
 
   try {
     await new Promise((resolve, reject) => {
@@ -238,31 +277,70 @@ async function authorizeWithLoopback({
   const redirectUri = `${callbackOrigin}${OAUTH_CALLBACK_PATH}`;
   const authorizationUrl = buildAuthorizationUrl(normalizedBaseUrl, clientId, redirectUri, state);
 
+  let timedOut = false;
   const timeoutId = setTimeout(() => {
     if (settled) return;
     settled = true;
+    timedOut = true;
     rejectCallback(
       createOAuthError('Home Assistant authorization timed out', 'OAUTH_AUTHORIZATION_TIMEOUT')
     );
   }, timeoutMs);
   timeoutId.unref?.();
+  let browserSlowTimer = null;
 
   try {
-    await openExternal(authorizationUrl);
+    // Not awaited before waiting for the code: an operating system that only resolves once the
+    // browser is done must not hold up a callback that is waiting for its answer. Whether the
+    // browser opened, failed to, or is still being asked after a few seconds, the sign-in address
+    // is reported, so the person can open it again or copy it into a browser; the code can
+    // still arrive from either until the pairing times out.
+    let reported = false;
+    const reportBrowser = (browserFailed) => {
+      if (reported || settled) return;
+      reported = true;
+      clearTimeout(browserSlowTimer);
+      onBrowserOpened(authorizationUrl, { browserFailed });
+    };
+    browserSlowTimer = setTimeout(() => reportBrowser(false), OAUTH_BROWSER_SLOW_MS);
+    browserSlowTimer.unref?.();
+    Promise.resolve()
+      .then(() => openExternal(authorizationUrl))
+      .then(
+        () => reportBrowser(false),
+        (error) => {
+          log.warn?.('Could not open the browser for Home Assistant sign-in:', error?.message);
+          reportBrowser(true);
+        }
+      );
     const code = await callbackPromise;
-    return await exchangeCode({
+    const result = await exchangeCode({
       baseUrl: normalizedBaseUrl,
       clientId,
       redirectUri,
       code,
     });
+    answerBrowser(true);
+    return result;
   } finally {
+    answerBrowser(false);
     clearTimeout(timeoutId);
+    clearTimeout(browserSlowTimer);
     signal?.removeEventListener('abort', onAbort);
-    // A cancelled pairing may still hold an idle keep-alive socket, which would
-    // otherwise keep server.close() from ever calling back.
-    if (signal?.aborted) server.closeAllConnections?.();
-    await new Promise((resolve) => server.close(() => resolve()));
+    if (timedOut && !signal?.aborted) {
+      // A browser approved late gets a page saying the sign-in expired, not a connection error.
+      expired = true;
+      server.unref?.();
+      setTimeout(() => {
+        server.closeAllConnections?.();
+        server.close();
+      }, expiredPageMs).unref?.();
+    } else {
+      // A cancelled pairing may still hold an idle keep-alive socket, which would
+      // otherwise keep server.close() from ever calling back.
+      if (signal?.aborted) server.closeAllConnections?.();
+      await new Promise((resolve) => server.close(() => resolve()));
+    }
   }
 }
 
@@ -634,6 +712,10 @@ class HomeAssistantOAuthClient {
     log = console,
     translate = (text) => text,
     getLocale = () => 'en',
+    // Told how a pairing is getting on, as { stage, authorizationUrl? }: 'checking-address', then
+    // 'waiting-for-approval' once the browser was asked to open the sign-in address, then
+    // 'finishing' once Home Assistant sent the browser back with a code.
+    onPairingProgress = () => {},
   }) {
     this.safeStorage = safeStorage;
     this.platform = platform;
@@ -652,6 +734,9 @@ class HomeAssistantOAuthClient {
     this.pairingPromise = null;
     this.pairingController = null;
     this.pairingBaseUrl = null;
+    this.pairingAuthorizationUrl = null;
+    this.pairingProgress = null;
+    this.onPairingProgress = onPairingProgress;
   }
 
   assertSecureStorage() {
@@ -831,6 +916,12 @@ class HomeAssistantOAuthClient {
       // One for another server must not: it would silently wait on the old server's approval.
       // A canceled pairing is only waiting to settle as canceled; a new request starts afresh.
       if (this.pairingBaseUrl === normalizedBaseUrl && !this.pairingController?.signal.aborted) {
+        // A window that asks again (after a reload, say) is told where the sign-in has got to.
+        const controller = this.pairingController;
+        const latest = this.pairingProgress;
+        if (controller && latest) {
+          queueMicrotask(() => this.reportPairingProgress(controller, latest));
+        }
         return this.pairingPromise;
       }
       this.cancelPairing();
@@ -843,6 +934,7 @@ class HomeAssistantOAuthClient {
       // Sign-in goes to the address the check ended at, after any redirects.
       let signInBaseUrl = baseUrl;
       if (normalizedBaseUrl && this.checkAddress) {
+        this.reportPairingProgress(controller, { stage: 'checking-address' });
         const checked = await this.checkAddress(normalizedBaseUrl, controller.signal);
         signInBaseUrl = normalizeHomeAssistantBaseUrl(checked?.baseUrl) || baseUrl;
       }
@@ -852,7 +944,20 @@ class HomeAssistantOAuthClient {
         openExternal: this.openExternal,
         translate: this.translate,
         getLocale: this.getLocale,
+        log: this.log,
+        onBrowserOpened: (authorizationUrl, { browserFailed = false } = {}) => {
+          if (this.pairingController !== controller) return;
+          this.pairingAuthorizationUrl = authorizationUrl;
+          this.reportPairingProgress(controller, {
+            stage: 'waiting-for-approval',
+            authorizationUrl,
+            browserFailed,
+          });
+        },
         exchangeCode: async ({ baseUrl: resolvedBaseUrl, clientId, redirectUri, code }) => {
+          // The browser has come back: there is nothing left to open again.
+          if (this.pairingController === controller) this.pairingAuthorizationUrl = null;
+          this.reportPairingProgress(controller, { stage: 'finishing' });
           const response = await this.postForm(`${resolvedBaseUrl}/auth/token`, {
             grant_type: 'authorization_code',
             code,
@@ -892,9 +997,36 @@ class HomeAssistantOAuthClient {
       if (this.pairingPromise === pairing) {
         this.pairingPromise = null;
         this.pairingBaseUrl = null;
+        this.pairingAuthorizationUrl = null;
+        this.pairingProgress = null;
       }
       if (this.pairingController === controller) this.pairingController = null;
     }
+  }
+
+  // Progress of the pairing this controller runs; a superseded or canceled one says nothing more.
+  reportPairingProgress(controller, progress) {
+    if (this.pairingController !== controller || controller.signal.aborted) return;
+    this.pairingProgress = progress;
+    try {
+      this.onPairingProgress(progress);
+    } catch (error) {
+      this.log.warn?.('Could not report Home Assistant sign-in progress:', error?.message);
+    }
+  }
+
+  /**
+   * Opens the waiting pairing's sign-in address in the browser again, for when it did not open or
+   * was closed. Only the address this pairing opened, never one the caller passes.
+   * @returns {Promise<boolean>} Whether there was one to open.
+   */
+  async reopenPairingBrowser() {
+    const authorizationUrl = this.pairingAuthorizationUrl;
+    if (!authorizationUrl || !this.pairingController || this.pairingController.signal.aborted) {
+      return false;
+    }
+    await this.openExternal(authorizationUrl);
+    return true;
   }
 
   cancelPairing() {

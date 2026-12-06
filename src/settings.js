@@ -6969,7 +6969,15 @@ async function startHomeAssistantOAuthFromSettings() {
   // Show the address that will be used (a bare host gains its scheme, a dashboard path goes).
   if (haUrl) haUrl.value = validation.url;
   setHomeAssistantOAuthBusy(true, { cancellable: true });
-  setHomeAssistantOAuthStatus(t('Waiting for you to approve in your browser...'), 'pending');
+  // Each stage says only what has happened: approval is waited for once the browser was opened.
+  setHomeAssistantOAuthStatus(t('Checking the address...'), 'pending');
+  const stopProgress = window.electronAPI.onHomeAssistantOAuthProgress?.((progress) => {
+    if (progress?.stage === 'waiting-for-approval') {
+      setHomeAssistantOAuthStatus(t('Waiting for you to approve in your browser...'), 'pending');
+    } else if (progress?.stage === 'finishing') {
+      setHomeAssistantOAuthStatus(t('Finishing sign-in...'), 'pending');
+    }
+  });
   try {
     const result = await startHomeAssistantPairing(window.electronAPI, validation.url);
     configStore.adopt(result.config);
@@ -6989,6 +6997,7 @@ async function startHomeAssistantOAuthFromSettings() {
       setHomeAssistantOAuthStatus(describeHomeAssistantOAuthFailure(error), 'error');
     }
   } finally {
+    if (typeof stopProgress === 'function') stopProgress();
     setHomeAssistantOAuthBusy(false);
   }
 }

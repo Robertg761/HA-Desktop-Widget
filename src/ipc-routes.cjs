@@ -44,6 +44,7 @@ const IPC_ROUTES = deepFreeze({
   'start-home-assistant-oauth': { roles: MAIN },
   'refresh-home-assistant-oauth': { roles: MAIN },
   'cancel-home-assistant-oauth': { roles: MAIN },
+  'reopen-home-assistant-oauth': { roles: MAIN },
   'disconnect-home-assistant-oauth': { roles: MAIN },
   'test-ha-connection': { roles: MAIN },
   'get-desktop-companion-registration': { roles: MAIN },
