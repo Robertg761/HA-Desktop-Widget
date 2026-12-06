@@ -124,6 +124,10 @@ function describeHomeAssistantOAuthError(code) {
       return t('Could not start the local listener that receives the authorization. Try again.');
     case ADDRESS_CHECK_CODES.unreachable:
       return t('Could not reach Home Assistant at that URL.');
+    case ADDRESS_CHECK_CODES.unreachableOnBothPorts:
+      return t(
+        'Nothing answered at that address, with or without port 8123 (Home Assistant uses one or the other). Check the address and that Home Assistant is on.'
+      );
     // The Address check's other outcomes (src/address-check.cjs). Settings' connection test says
     // the same for the same problem.
     case ADDRESS_CHECK_CODES.notHomeAssistant:
