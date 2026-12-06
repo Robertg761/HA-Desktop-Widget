@@ -157,6 +157,7 @@ function loadCreateWindow({
       isElevated: () => false,
     },
     keepOutOfTaskbarWhenShown: jest.fn(),
+    announceStillRunning: jest.fn(),
     applyWindowOpacity: jest.fn(() => 0.95),
     applyFrostedGlass: jest.fn(),
     wireWindowEffectsRefresh: jest.fn(),
@@ -580,6 +581,7 @@ describe('the title bar minimize button', () => {
       trayHostMissing: !!noTray,
       minimizedWithoutTrayHost: false,
       hideMainWindowToTray: jest.fn(),
+      announceStillRunning: jest.fn(),
     };
     vm.runInNewContext(
       sliceMain('function minimizeMainWindow()', "ipcRoutes.handle('minimize-window'"),
@@ -593,6 +595,8 @@ describe('the title bar minimize button', () => {
     context.minimizeMainWindow();
     expect(context.mainWindow.minimize).toHaveBeenCalledTimes(1);
     expect(context.hideMainWindowToTray).not.toHaveBeenCalled();
+    // The window's own minimize listener hides it, and says so there.
+    expect(context.announceStillRunning).not.toHaveBeenCalled();
   });
 
   it('hides to the tray on native Wayland, which cannot minimize reliably', () => {
@@ -607,6 +611,7 @@ describe('the title bar minimize button', () => {
     context.minimizeMainWindow();
     expect(context.hideMainWindowToTray).toHaveBeenCalledTimes(1);
     expect(context.mainWindow.minimize).not.toHaveBeenCalled();
+    expect(context.announceStillRunning).toHaveBeenCalledTimes(1);
   });
 
   it('minimizes into the switcher when no tray host exists to bring the widget back', () => {
@@ -620,6 +625,8 @@ describe('the title bar minimize button', () => {
     expect(context.hideMainWindowToTray).not.toHaveBeenCalled();
     expect(context.mainWindow.setSkipTaskbar).toHaveBeenCalledWith(false);
     expect(context.mainWindow.minimize).toHaveBeenCalledTimes(1);
+    // It is in the switcher, in plain sight: nothing went anywhere to be told about.
+    expect(context.announceStillRunning).not.toHaveBeenCalled();
     expect(context.minimizedWithoutTrayHost).toBe(true);
   });
 
@@ -642,6 +649,58 @@ describe('the title bar minimize button', () => {
     window.emit('minimize', event);
     expect(event.preventDefault).toHaveBeenCalledTimes(1);
     expect(window.hide).toHaveBeenCalledTimes(1);
+  });
+});
+
+// The widget hides where another app would quit or leave a taskbar button, so the ways of doing
+// that say where it went (src/still-running-notice.cjs decides whether anyone needs telling).
+describe('saying the widget is still running', () => {
+  function createdWindow(options) {
+    const runtime = loadCreateWindow(options);
+    runtime.context.createWindow();
+    return { ...runtime, window: runtime.windows[0] };
+  }
+
+  it('says it when the X, Ctrl+W or Alt+F4 hides the window', () => {
+    const { context, window } = createdWindow({ platform: 'darwin' });
+    const event = { preventDefault: jest.fn() };
+
+    window.emit('close', event);
+
+    expect(event.preventDefault).toHaveBeenCalledTimes(1);
+    expect(window.hide).toHaveBeenCalledTimes(1);
+    expect(context.announceStillRunning).toHaveBeenCalledTimes(1);
+  });
+
+  // On every platform: where a minimize is a hide, it went somewhere too. (GNOME with no tray
+  // used to be told only after the X.)
+  it.each(['darwin', 'linux'])('says it when a minimize hides the window on %s', (platform) => {
+    const { context, window } = createdWindow({ platform });
+
+    window.emit('minimize', { preventDefault: jest.fn() });
+
+    expect(window.hide).toHaveBeenCalledTimes(1);
+    expect(context.announceStillRunning).toHaveBeenCalledTimes(1);
+  });
+
+  it('says nothing for a window minimized into the switcher, which is still in sight', () => {
+    const { context, window } = createdWindow({ platform: 'linux' });
+    context.minimizedWithoutTrayHost = true;
+
+    window.emit('minimize', { preventDefault: jest.fn() });
+
+    expect(context.announceStillRunning).not.toHaveBeenCalled();
+  });
+
+  it('says nothing when the window closes because the app is quitting', () => {
+    const { context, window } = createdWindow({ platform: 'darwin' });
+    context.isQuitting = true;
+    const event = { preventDefault: jest.fn() };
+
+    window.emit('close', event);
+
+    expect(event.preventDefault).not.toHaveBeenCalled();
+    expect(context.announceStillRunning).not.toHaveBeenCalled();
   });
 });
 

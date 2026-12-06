@@ -421,6 +421,7 @@ const {
   isSoftwareRendering,
 } = require('./src/platform.cjs');
 const { createRendererRecovery } = require('./src/renderer-crash-recovery.cjs');
+const { createStillRunningNotice } = require('./src/still-running-notice.cjs');
 const { supportsNativeGlass } = require('./src/window-glass.cjs');
 const {
   boundsVisibleOnAnyWorkArea,
@@ -5411,6 +5412,7 @@ function createWindow() {
     if (minimizedWithoutTrayHost) return;
     event.preventDefault();
     mainWindow.hide();
+    announceStillRunning();
   });
   mainWindow.on('restore', () => {
     if (!minimizedWithoutTrayHost) return;
@@ -5489,7 +5491,7 @@ function createWindow() {
         return;
       }
       mainWindow.hide();
-      announceHiddenWithoutTray();
+      announceStillRunning();
     }
   });
 
@@ -8303,25 +8305,36 @@ ipcRoutes.handle('restart-app', async () => {
   }
 });
 
-// Stock GNOME has no tray without an AppIndicator extension, so a widget its X, Ctrl+W or Alt+F4
-// hid has no icon to come back from, and looks as if it quit. Say once per run where it went.
-let announcedHiddenWithoutTray = false;
-function announceHiddenWithoutTray() {
-  if (process.platform !== 'linux' || !trayHostMissing || !isGnome()) return;
-  if (announcedHiddenWithoutTray || !ElectronNotification.isSupported?.()) return;
-  announcedHiddenWithoutTray = true;
-  try {
-    const notification = new ElectronNotification({
-      title: mainT('HA Desktop Widget is still running'),
-      body: mainT(
-        'Open it from your app launcher to bring it back. GNOME shows its tray icon only with an AppIndicator extension.'
-      ),
-    });
-    notification.on('click', () => showMainWindowFromTray());
-    notification.show();
-  } catch (error) {
-    log.warn('Could not say where the hidden widget went:', error?.message || error);
-  }
+// The X, Ctrl+W, Alt+F4 and the minimize button hide the widget instead of quitting it, which
+// looks the same as quitting to someone who has not found its icon yet (and stock GNOME shows
+// none). The notice says where it went; src/still-running-notice.cjs decides who is told and how
+// often.
+const stillRunningNoticeFile = () => path.join(userDataPath, 'still-running-notice.json');
+const stillRunningNotice = createStillRunningNotice({
+  platform: process.platform,
+  Notification: ElectronNotification,
+  translate: (key) => mainT(key),
+  onClick: () => showMainWindowFromTray(),
+  isTrayMissing: () => trayHostMissing,
+  isGnome: () => isGnome(),
+  // Kept on this computer only, beside the config: another computer has its own icon to point at.
+  store: {
+    // No file yet is the normal case, not something to warn about.
+    read: () =>
+      fs.existsSync(stillRunningNoticeFile())
+        ? JSON.parse(fs.readFileSync(stillRunningNoticeFile(), 'utf8'))?.told === true
+        : false,
+    write: () =>
+      fs.writeFileSync(stillRunningNoticeFile(), JSON.stringify({ told: true }), { mode: 0o600 }),
+  },
+  log,
+});
+
+/** Call when a close or a minimize has just hidden the main window. */
+function announceStillRunning() {
+  // A packaging check closes the window itself, with nobody there to tell.
+  if (IS_SMOKE_TEST_MODE || isQuitting) return;
+  stillRunningNotice.announce();
 }
 
 /**
@@ -8343,6 +8356,7 @@ function minimizeMainWindow() {
   // behind a hidden window. Native Wayland cannot minimize a toplevel reliably.
   if (usesCompositorOwnedPlacement || process.platform === 'darwin') {
     hideMainWindowToTray();
+    announceStillRunning();
   } else {
     mainWindow.minimize();
   }

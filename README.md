@@ -238,7 +238,7 @@ activating a tray value toggles the widget; on macOS, clicking opens its menu.
 
 ### System Integration
 
-- **Hide to Tray**: The minimize button, the title-bar X, Ctrl+W (Cmd+W on macOS) and Alt+F4 all hide the widget to the system tray, and it keeps running. Choose **Quit** from the tray menu (or the app menu on macOS) to exit
+- **Hide to Tray**: The minimize button, the title-bar X, Ctrl+W (Cmd+W on macOS) and Alt+F4 all hide the widget to the system tray, and it keeps running. The first time, on Windows and macOS, a notification says so and where the icon is (the notification area, or the menu bar); opening the app again also brings the widget back. Choose **Quit** from the tray menu (or the app menu on macOS) to exit
 - **Hide on Focus Loss**: Enable “Hide to tray when focus is lost” (“Hide to menu bar when focus is lost” on macOS) under General → Window & behavior to dismiss the widget when switching apps. This is off by default. Reopen it from the tray or with the popup hotkey. Desktop pins and Linux desktop-layer mode stay visible.
 - **Updates**: Windows installer and Linux AppImage builds download and install updates themselves. Portable, macOS, Linux deb, and Arch package builds are told once per new version and open the GitHub Releases download. The app checks 30 seconds after it starts and then every six hours, and **What's new** under the update buttons opens the release notes of the running version. Turn on **Receive beta updates** under Settings → Advanced to be offered prerelease builds
 - **Start at Login**: Enable or disable startup from Settings > General
