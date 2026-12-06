@@ -27,6 +27,118 @@
   <link rel="preload" href="/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/plus-jakarta-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/styles.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Is HA Desktop Widget free?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. The app is free and open source under the MIT license, and it needs no account. Free folder Profile Sync is built in. Cloud Sync is an optional service for syncing settings without a sync folder: USD 24 a year after a 14-day free trial, as the subscription terms set out."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Which computers does it run on?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Windows: Windows 10 and 11 (x64), as an installer or a portable .exe. macOS: macOS 13 Ventura or later, on Intel and Apple Silicon, as a .dmg or .zip. Linux: 64-bit desktops, as an AppImage or a .deb package. Arch and Omarchy users can build a pacman package. The download page picks the right build for your computer."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Is this the official Home Assistant app?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No. HA Desktop Widget is an independent project, made by one person. It is not affiliated with or endorsed by Home Assistant or the Open Home Foundation. It connects to your own Home Assistant server and does not need Home Assistant Cloud."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How does it sign in to Home Assistant? Does it see my password?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "It never sees your password. You enter the address you use for Home Assistant, and the app opens Home Assistant's own sign-in page in your browser for you to approve it. The login it gets back is stored in your operating system's keychain when one is available. A long-lived access token still works as an advanced option."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does it work away from home?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "It connects to whatever Home Assistant address you give it. A local address such as http://homeassistant.local:8123 works on your home network, and an https:// address you already use to reach Home Assistant remotely works anywhere."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "What can I control with it?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Lights (with brightness), switches, fans, covers, locks, climate, media players, cameras, scenes, scripts, buttons, vacuums, helpers, timers, alarm panels, to-do lists and calendars, plus any sensor. You can compare up to seven sensors on one 24-hour graph, control devices from any app with global hotkeys, pin a tile to your desktop as its own little window, and get desktop alerts when a door stays open or a reading crosses a threshold."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Can Home Assistant automations control the widget?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes, with the free companion integration. It installs through HACS and turns each desktop running the widget into a Home Assistant device that automations can show, hide, switch pages on, or push a profile to."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Can I use the same layout on more than one computer?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. Profile Sync keeps your layout and theme in step through a folder you already sync, such as Dropbox or OneDrive, with optional passphrase encryption. Cloud Sync does the same job without a sync folder. Sign-in tokens, desktop pins, window positions and hotkeys always stay on each computer."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does it collect any data?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No telemetry, analytics or crash reports, and your settings and logs stay on your computer. The app talks to your own Home Assistant server and to GitHub, for update checks and language packs. Beyond that it only reaches what you use: album art a media player points to, Cloud Sync if you turn it on, and Stripe if you donate by card. An anonymous install count exists but stays off unless you turn it on. The privacy policy has the details."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How does it update?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "The Windows installer and the Linux AppImage update themselves. Every other build (the portable Windows build, macOS, the .deb and the Arch package) shows a notification when a new version is out. Release notes are in the changelog."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "macOS says it cannot verify the developer. What do I do?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "The macOS builds are not notarized by Apple yet. For a copy downloaded from this site or the project's GitHub releases, Control-click the app and choose Open. If macOS still blocks it, choose Open Anyway in System Settings → Privacy & Security. Do not do this for a copy from anywhere else."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "The AppImage closes without opening a window on Ubuntu.",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Ubuntu 23.10 and later block the sandbox the AppImage needs. Install the .deb instead, or start the AppImage with --no-sandbox. To remember your sign-in on Linux, the widget needs a running keyring such as GNOME Keyring or KWallet."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Which languages does it support?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "English, German, Spanish, French, Arabic, Hindi and Chinese. It follows your system language by default, and you can change it in Settings."
+        }
+      }
+    ]
+  }
+  </script>
   <script defer src="/_vercel/insights/script.js"></script>
 </head>
 <body>
@@ -148,6 +260,10 @@
       <nav class="footer-links" aria-label="Project links">
         <a href="/download">Download</a>
         <a href="/companion">Companion</a>
+        <a href="/windows">Windows</a>
+        <a href="/mac">macOS</a>
+        <a href="/linux">Linux</a>
+        <a href="/vs/hass-agent">vs HASS.Agent</a>
         <a href="/faq" aria-current="page">FAQ</a>
         <a href="/privacy">Privacy</a>
         <a href="/terms">Terms</a>

@@ -1711,3 +1711,10 @@ kbd {
   .closing { padding-top: 112px; }
   .footer { margin-top: 100px; }
 }
+
+/* Comparison pages: a wider column and a plain table. */
+.legal-page.compare-page { max-width: 860px; }
+.legal-page table { width: 100%; border-collapse: collapse; margin: 20px 0; font-size: 0.95rem; }
+.legal-page th, .legal-page td { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; color: var(--muted); }
+.legal-page thead th { color: var(--text); font-weight: 650; }
+.legal-page tbody th { color: var(--text); font-weight: 600; width: 24%; }
