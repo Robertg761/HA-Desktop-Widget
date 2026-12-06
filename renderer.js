@@ -823,7 +823,7 @@ function getSettingsUiHooks() {
 
 function openSettingsModal() {
   dismissConnectionToasts({ includeStartupWarnings: true });
-  settings.openSettings(getSettingsUiHooks());
+  return settings.openSettings(getSettingsUiHooks());
 }
 
 // Settings on General with the access token field open and the cursor in it.

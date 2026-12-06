@@ -7735,6 +7735,14 @@ ipcRoutes.handle('set-desktop-blur', async (_sender, enabled) => {
   return { ...result, status: await hyprlandBlur.getDesktopBlurStatus() };
 });
 
+// What the first-run welcome step needs to know about the desktop, and nothing else. Unlike
+// get-desktop-integration it never asks safe storage which backend it uses: on KDE, or GNOME with a
+// locked keyring, that question alone opens an unlock prompt over the first screen.
+ipcRoutes.handle('get-desktop-info', () => ({
+  hyprland: isHyprland(),
+  layerMode: isLayerShellChildProcess,
+}));
+
 ipcRoutes.handle('get-desktop-integration', () => {
   return {
     appId: APP_ID,

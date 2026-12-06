@@ -38,7 +38,7 @@ Running timers count down every second in the bar and its open panel, even while
 
 ## Shortcuts
 
-First-run setup explains desktop-layer visibility and offers a popup hotkey check. Use Set up hotkeys to open the Hotkeys settings, configure a popup hotkey, and copy its binding into Hyprland. Return to setup, press the hotkey, then choose Check popup hotkey. Setup can also continue without a hotkey.
+First-run setup mentions on its welcome step that the widget sits underneath normal windows, and offers the popup hotkey on its last step, once Home Assistant is connected. Use Set up hotkeys there to open the Hotkeys settings, set a popup hotkey (`SUPER + SHIFT + H` is a good choice, see below), and copy its binding into Hyprland. Closing Settings returns to that step, which now has Check popup hotkey: press the hotkey, then choose it. Setup can also finish without a hotkey.
 
 The widget retries when the portal is late at login and recreates shortcuts after a portal restart or session closure. Transient failures use increasing retry delays capped at 30 seconds. Cancelling or timing out shortcut approval does not reopen the dialog automatically.
 

@@ -193,6 +193,7 @@ function createElectronApi(ipcRenderer, platform) {
     setAlwaysOnTop: (value) => invokeChecked('set-always-on-top', value),
     beginLayerDrag: () => invoke('begin-layer-drag'),
     endLayerDrag: () => invoke('end-layer-drag'),
+    getDesktopInfo: () => invoke('get-desktop-info'),
     getDesktopIntegration: () => invoke('get-desktop-integration'),
     getDesktopBlurStatus: () => invoke('get-desktop-blur-status'),
     setDesktopBlur: (enabled) => invoke('set-desktop-blur', enabled),

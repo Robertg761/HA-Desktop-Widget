@@ -2,7 +2,7 @@
   "locale": "fr",
   "displayName": "Français",
   "englishName": "French",
-  "version": "1.2.102",
+  "version": "1.2.103",
   "minAppVersion": "3.4.1",
   "notes": "French language pack for HA Desktop Widget.",
   "messages": {
@@ -2366,6 +2366,9 @@
     "HA Desktop Widget could not finish connecting. Return to the app to see why, then try again.": "HA Desktop Widget n'a pas pu terminer la connexion. Revenez à l'application pour en voir la raison, puis réessayez.",
     "This sign-in expired": "Cette connexion a expiré",
     "Return to HA Desktop Widget and choose Connect to start again.": "Revenez à HA Desktop Widget et choisissez Se connecter pour recommencer.",
-    "Could not open the browser. Copy the link into a browser instead.": "Impossible d'ouvrir le navigateur. Copiez plutôt le lien dans un navigateur."
+    "Could not open the browser. Copy the link into a browser instead.": "Impossible d'ouvrir le navigateur. Copiez plutôt le lien dans un navigateur.",
+    "On Hyprland the widget sits underneath normal windows, and the last step of setup helps you set a hotkey to bring it forward.": "Sous Hyprland, le widget se place sous les fenêtres normales, et la dernière étape de la configuration vous aide à définir un raccourci pour le ramener au premier plan.",
+    "On Hyprland the widget sits underneath normal windows. A popup hotkey brings it forward: set one in Settings, such as {{hotkey}}, then copy its binding into your Hyprland configuration.": "Sous Hyprland, le widget se place sous les fenêtres normales. Un raccourci d'affichage le ramène au premier plan : définissez-en un dans les paramètres, par exemple {{hotkey}}, puis copiez sa combinaison de touches dans votre configuration Hyprland.",
+    "Press your popup hotkey, then check that the widget received it.": "Appuyez sur votre raccourci d'affichage, puis vérifiez que le widget l'a bien reçu."
   }
 }

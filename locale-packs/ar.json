@@ -2,7 +2,7 @@
   "locale": "ar",
   "displayName": "العربية",
   "englishName": "Arabic",
-  "version": "1.2.103",
+  "version": "1.2.104",
   "minAppVersion": "3.4.1",
   "notes": "Arabic language pack for HA Desktop Widget.",
   "messages": {
@@ -2366,6 +2366,9 @@
     "HA Desktop Widget could not finish connecting. Return to the app to see why, then try again.": "تعذّر على HA Desktop Widget إنهاء الاتصال. عد إلى التطبيق لمعرفة السبب، ثم حاول مرة أخرى.",
     "This sign-in expired": "انتهت صلاحية تسجيل الدخول هذا",
     "Return to HA Desktop Widget and choose Connect to start again.": "عد إلى HA Desktop Widget واختر اتصال للبدء من جديد.",
-    "Could not open the browser. Copy the link into a browser instead.": "تعذّر فتح المتصفح. انسخ الرابط إلى متصفح بدلاً من ذلك."
+    "Could not open the browser. Copy the link into a browser instead.": "تعذّر فتح المتصفح. انسخ الرابط إلى متصفح بدلاً من ذلك.",
+    "On Hyprland the widget sits underneath normal windows, and the last step of setup helps you set a hotkey to bring it forward.": "على Hyprland توجد الأداة أسفل النوافذ العادية، وتساعدك الخطوة الأخيرة من الإعداد على تعيين اختصار لإحضارها إلى الأمام.",
+    "On Hyprland the widget sits underneath normal windows. A popup hotkey brings it forward: set one in Settings, such as {{hotkey}}, then copy its binding into your Hyprland configuration.": "على Hyprland توجد الأداة أسفل النوافذ العادية. يُحضرها اختصار النافذة المنبثقة إلى الأمام: عيّن واحدًا في الإعدادات، مثل {{hotkey}}، ثم انسخ ارتباطه إلى إعدادات Hyprland لديك.",
+    "Press your popup hotkey, then check that the widget received it.": "اضغط اختصار النافذة المنبثقة، ثم تحقق من أن الأداة استلمته."
   }
 }

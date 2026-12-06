@@ -2,7 +2,7 @@
   "locale": "es",
   "displayName": "Español",
   "englishName": "Spanish",
-  "version": "1.2.102",
+  "version": "1.2.103",
   "minAppVersion": "3.4.1",
   "notes": "Spanish language pack for HA Desktop Widget.",
   "messages": {
@@ -2366,6 +2366,9 @@
     "HA Desktop Widget could not finish connecting. Return to the app to see why, then try again.": "HA Desktop Widget no pudo terminar de conectarse. Vuelve a la aplicación para ver por qué y luego inténtalo de nuevo.",
     "This sign-in expired": "Este inicio de sesión caducó",
     "Return to HA Desktop Widget and choose Connect to start again.": "Vuelve a HA Desktop Widget y elige Conectar para empezar de nuevo.",
-    "Could not open the browser. Copy the link into a browser instead.": "No se pudo abrir el navegador. Copia el enlace en un navegador."
+    "Could not open the browser. Copy the link into a browser instead.": "No se pudo abrir el navegador. Copia el enlace en un navegador.",
+    "On Hyprland the widget sits underneath normal windows, and the last step of setup helps you set a hotkey to bring it forward.": "En Hyprland el widget queda por debajo de las ventanas normales, y el último paso de la configuración te ayuda a definir un atajo para traerlo al frente.",
+    "On Hyprland the widget sits underneath normal windows. A popup hotkey brings it forward: set one in Settings, such as {{hotkey}}, then copy its binding into your Hyprland configuration.": "En Hyprland el widget queda por debajo de las ventanas normales. Un atajo de ventana emergente lo trae al frente: define uno en Configuración, como {{hotkey}}, y copia su asignación en tu configuración de Hyprland.",
+    "Press your popup hotkey, then check that the widget received it.": "Pulsa tu atajo de ventana emergente y comprueba que el widget lo recibió."
   }
 }

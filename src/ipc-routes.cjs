@@ -92,6 +92,7 @@ const IPC_ROUTES = deepFreeze({
   },
   'get-desktop-blur-status': { roles: MAIN },
   'set-desktop-blur': { roles: MAIN },
+  'get-desktop-info': { roles: MAIN },
   'get-desktop-integration': { roles: MAIN },
 
   // Profile sync and settings files
