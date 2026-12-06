@@ -59,6 +59,10 @@ export function createFirstRunWizard({
 }) {
   let wizard = null;
   let settingsObserver = null;
+  // Watches Settings the person opened themselves, while the wizard waits for it to close.
+  let ownSettingsObserver = null;
+  // What the renderer last passed to sync(), for the sync that follows that close.
+  let lastSyncOptions = {};
 
   function setVisible(visible) {
     if (!wizard?.overlay) return;
@@ -757,6 +761,19 @@ export function createFirstRunWizard({
     });
   }
 
+  // Settings > Disconnect leaves the app with no connection while Settings is still on screen.
+  // The wizard would open over it; it waits for Settings to close and looks again then.
+  function syncOnceOwnSettingsCloses(modal) {
+    if (ownSettingsObserver) return;
+    ownSettingsObserver = new MutationObserver(() => {
+      if (!modal.classList.contains('hidden')) return;
+      ownSettingsObserver.disconnect();
+      ownSettingsObserver = null;
+      sync(lastSyncOptions);
+    });
+    ownSettingsObserver.observe(modal, { attributes: true, attributeFilter: ['class'] });
+  }
+
   // Set up hotkeys, from the last step: Settings on its Hotkeys tab, then back to the step.
   async function openHotkeySettings() {
     setVisible(false);
@@ -891,6 +908,7 @@ export function createFirstRunWizard({
    * @returns {boolean} Whether the wizard is showing.
    */
   function sync({ blocked = false } = {}) {
+    lastSyncOptions = { blocked };
     const config = getConfig();
     if (wizard?.visible && wizard.step === 3 && isConfigured(config)) return true;
     const oauthStatus = config?.homeAssistant?.oauthStatus;
@@ -906,6 +924,12 @@ export function createFirstRunWizard({
     // Settings can persist preferences before the connection is configured. Keep that
     // detour open and preserve the wizard draft until Settings actually closes.
     if (settingsObserver) return false;
+    // Settings the person opened themselves, not as a detour from here.
+    const settings = document.getElementById('settings-modal');
+    if (settings && !settings.classList.contains('hidden')) {
+      syncOnceOwnSettingsCloses(settings);
+      return false;
+    }
     ensureDom();
     // Every config broadcast re-checks onboarding; only a fresh showing starts at the first step.
     if (!wizard.visible) wizard.step = 0;
