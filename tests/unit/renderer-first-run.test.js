@@ -356,13 +356,15 @@ describe('Renderer first-run Home Assistant authorization', () => {
     expect(document.activeElement.textContent).toBe('Authorize in Home Assistant');
     expect(accessibleName()).toBe('Authorize in Home Assistant');
 
-    const buttons = Array.from(wizard.querySelectorAll('button:not(:disabled)'));
-    const last = buttons[buttons.length - 1];
+    // The step's own link to the access-token page comes first, then the buttons.
+    const stops = Array.from(wizard.querySelectorAll('a[href], button:not(:disabled)'));
+    expect(stops[0].getAttribute('href')).toBe('http://ha.local:8123/profile/security');
+    const last = stops[stops.length - 1];
     last.focus();
     const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
     last.dispatchEvent(tab);
     expect(tab.defaultPrevented).toBe(true);
-    expect(document.activeElement).toBe(buttons[0]);
+    expect(document.activeElement).toBe(stops[0]);
 
     // Focus that fell to <body> goes back into the wizard, not to the header behind it.
     document.activeElement.blur();

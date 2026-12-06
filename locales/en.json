@@ -31,8 +31,6 @@
   "Connect with Home Assistant": "Connect with Home Assistant",
   "Reconnect with Home Assistant": "Reconnect with Home Assistant",
   "Disconnect": "Disconnect",
-  "Legacy access token (advanced)": "Legacy access token (advanced)",
-  "Browser authorization is recommended. The legacy token option remains available below.": "Browser authorization is recommended. The legacy token option remains available below.",
   "Connected with Home Assistant authorization.": "Connected with Home Assistant authorization.",
   "Restoring Home Assistant authorization...": "Restoring Home Assistant authorization...",
   "Home Assistant is offline. Authorization will retry automatically.": "Home Assistant is offline. Authorization will retry automatically.",
@@ -1863,5 +1861,12 @@
   "Could not open the browser. Copy the link into a browser instead.": "Could not open the browser. Copy the link into a browser instead.",
   "On Hyprland the widget sits underneath normal windows, and the last step of setup helps you set a hotkey to bring it forward.": "On Hyprland the widget sits underneath normal windows, and the last step of setup helps you set a hotkey to bring it forward.",
   "On Hyprland the widget sits underneath normal windows. A popup hotkey brings it forward: set one in Settings, such as {{hotkey}}, then copy its binding into your Hyprland configuration.": "On Hyprland the widget sits underneath normal windows. A popup hotkey brings it forward: set one in Settings, such as {{hotkey}}, then copy its binding into your Hyprland configuration.",
-  "Press your popup hotkey, then check that the widget received it.": "Press your popup hotkey, then check that the widget received it."
+  "Press your popup hotkey, then check that the widget received it.": "Press your popup hotkey, then check that the widget received it.",
+  "Access token": "Access token",
+  "Browser authorization is recommended. The access token option remains available below.": "Browser authorization is recommended. The access token option remains available below.",
+  "No unlocked system keyring was found, so this computer cannot keep you signed in to Home Assistant. Install and start gnome-keyring or KWallet, then restart the widget.": "No unlocked system keyring was found, so this computer cannot keep you signed in to Home Assistant. Install and start gnome-keyring or KWallet, then restart the widget.",
+  "Could not restart the widget. Quit it and open it again.": "Could not restart the widget. Quit it and open it again.",
+  "Can't use the browser? Use an access token instead: create one at {{address}}, then enter it in Settings.": "Can't use the browser? Use an access token instead: create one at {{address}}, then enter it in Settings.",
+  "Enter an access token": "Enter an access token",
+  "Create one in Home Assistant: open your profile, then Security, then Long-lived access tokens.": "Create one in Home Assistant: open your profile, then Security, then Long-lived access tokens."
 }

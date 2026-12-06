@@ -35,9 +35,9 @@ Folder sync keeps the active page local. A companion profile or explicit compani
 
 ## Connection and credential recovery
 
-New connections use Home Assistant browser authorization. Existing long-lived tokens remain supported through **Legacy access token (advanced)** under Settings → General. The app encrypts saved credentials with the operating system's secure storage when available. An existing plaintext token is encrypted on save; if encryption is unavailable, the token can work for the current session but is omitted from the saved configuration.
+New connections use Home Assistant browser authorization. Existing long-lived tokens remain supported through **Access token** under Settings → General. The app encrypts saved credentials with the operating system's secure storage when available. An existing plaintext token is encrypted on save; if encryption is unavailable, the token can work for the current session but is omitted from the saved configuration.
 
-If the app asks you to authorize again or re-enter a token after an upgrade, open Settings → General and reconnect. Use **Legacy access token (advanced)** in the same page for a long-lived token. Check the Home Assistant URL, network reachability, and whether the authorization or token was revoked. On Linux, check that the session's keyring is available if credentials cannot persist across restarts.
+If the app asks you to authorize again or re-enter a token after an upgrade, open Settings → General and reconnect. Use **Access token** in the same page for a long-lived token. Check the Home Assistant URL, network reachability, and whether the authorization or token was revoked. On Linux, check that the session's keyring is available if credentials cannot persist across restarts.
 
 Encrypted credentials are tied to the OS account and its secure storage. Copying `config.json` to another computer does not transfer a working login. A changed keyring or unavailable secure storage can require recovery again; re-entering a token is not a guarantee that the issue cannot recur.
 

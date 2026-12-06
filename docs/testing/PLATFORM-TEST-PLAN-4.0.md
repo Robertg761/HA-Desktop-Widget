@@ -249,7 +249,7 @@ Ref: CSSA2-27, RO3-16, CSSA1-35, CSSA1-34, CSSB1-19
 
 Open each Settings page at the default window size. Note anything that looks wrong or inconsistent.
 
-- General: open Offline language packs and Legacy access token (advanced). The language pack names are not larger than their section heading. Every expandable row uses the same chevron. Open a dropdown such as Language: the highlight uses the accent color and matches the other dropdowns.
+- General: open Offline language packs and Access token. The language pack names are not larger than their section heading. Every expandable row uses the same chevron. Open a dropdown such as Language: the highlight uses the accent color and matches the other dropdowns.
 - Appearance: the Holidays list reads as a titled list, and the Reset buttons look alike. With Holiday colors on, the switches, the focus ring and the Save and close button use one accent color.
 - Advanced > Profile syncing with encryption on: spacing between the Sync passphrase label and its input is even, with no stray gap below. Switches sit level with their row title, or are clearly attached to long help text.
 - Manage Quick Access (the + button): the Add and Remove buttons line up with the same width, in English and in German.
@@ -1355,7 +1355,7 @@ Ref: MP-02
 
 ### SYNC-2 Linux without a keyring
 
-Start the app with `--password-store=basic` to act as if no keyring exists, or use a minimal session. Use a legacy long-lived token for the connection.
+Start the app with `--password-store=basic` to act as if no keyring exists, or use a minimal session. Use a long-lived access token for the connection.
 
 1. Start the app. Read the messages about secure storage.
 2. Turn on Profile sync, wait for a sync, and then tick Encrypt synced profile with passphrase and Save and close.
@@ -1371,7 +1371,7 @@ Ref: MP-11, RO1-34, RO3-31
 
 Needs: A Linux session with a keyring (GNOME Keyring or KWallet).
 
-1. Lock the login keyring (Passwords and Keys: right-click Login > Lock). You will need your login password to unlock it again. Start the widget with a legacy token.
+1. Lock the login keyring (Passwords and Keys: right-click Login > Lock). You will need your login password to unlock it again. Start the widget with an access token.
 2. Within 20 seconds, open Settings. Try Save and close. Then close it and open a light's controls and try Turn off and Close.
 
 Expected: The toasts do not cover Save and close, Turn off or Close, and clicking those buttons does what they say. A toast that shows after the dialog opens does not float in the middle of the window.

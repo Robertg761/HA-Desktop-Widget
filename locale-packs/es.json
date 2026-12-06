@@ -2,7 +2,7 @@
   "locale": "es",
   "displayName": "Español",
   "englishName": "Spanish",
-  "version": "1.2.103",
+  "version": "1.2.104",
   "minAppVersion": "3.4.1",
   "notes": "Spanish language pack for HA Desktop Widget.",
   "messages": {
@@ -1410,7 +1410,6 @@
     "Updated {{time}}": "Actualizado {{time}}",
     "Edit alert": "Editar alerta",
     "Add alert": "Añadir alerta",
-    "Access token": "Token de acceso",
     "Offline language packs": "Paquetes de idioma sin conexión",
     "Time format": "Formato de hora",
     "Date format": "Formato de fecha",
@@ -2369,6 +2368,13 @@
     "Could not open the browser. Copy the link into a browser instead.": "No se pudo abrir el navegador. Copia el enlace en un navegador.",
     "On Hyprland the widget sits underneath normal windows, and the last step of setup helps you set a hotkey to bring it forward.": "En Hyprland el widget queda por debajo de las ventanas normales, y el último paso de la configuración te ayuda a definir un atajo para traerlo al frente.",
     "On Hyprland the widget sits underneath normal windows. A popup hotkey brings it forward: set one in Settings, such as {{hotkey}}, then copy its binding into your Hyprland configuration.": "En Hyprland el widget queda por debajo de las ventanas normales. Un atajo de ventana emergente lo trae al frente: define uno en Configuración, como {{hotkey}}, y copia su asignación en tu configuración de Hyprland.",
-    "Press your popup hotkey, then check that the widget received it.": "Pulsa tu atajo de ventana emergente y comprueba que el widget lo recibió."
+    "Press your popup hotkey, then check that the widget received it.": "Pulsa tu atajo de ventana emergente y comprueba que el widget lo recibió.",
+    "Access token": "Token de acceso",
+    "Browser authorization is recommended. The access token option remains available below.": "Se recomienda la autorización desde el navegador. La opción del token de acceso sigue disponible abajo.",
+    "No unlocked system keyring was found, so this computer cannot keep you signed in to Home Assistant. Install and start gnome-keyring or KWallet, then restart the widget.": "No se encontró ningún llavero del sistema desbloqueado, así que este equipo no puede mantener tu sesión de Home Assistant. Instala e inicia gnome-keyring o KWallet y reinicia el widget.",
+    "Could not restart the widget. Quit it and open it again.": "No se pudo reiniciar el widget. Ciérralo y vuelve a abrirlo.",
+    "Can't use the browser? Use an access token instead: create one at {{address}}, then enter it in Settings.": "¿No puedes usar el navegador? Usa un token de acceso: crea uno en {{address}} e introdúcelo en Configuración.",
+    "Enter an access token": "Introducir un token de acceso",
+    "Create one in Home Assistant: open your profile, then Security, then Long-lived access tokens.": "Crea uno en Home Assistant: abre tu perfil, luego Seguridad y después Tokens de acceso de larga duración."
   }
 }

@@ -47,6 +47,8 @@ function setup({
   oauth,
   waitNoticeDelayMs = 4000,
   desktop = { hyprland: false, layerMode: false },
+  integration = { platform: 'linux', hyprland: false, secureStorageAvailable: true },
+  platform = 'linux',
 } = {}) {
   let current = config;
   const app = {
@@ -57,6 +59,7 @@ function setup({
     hasDashboardEntities: jest.fn(() => entities),
     startConfiguredRuntime: jest.fn(),
     openSettings: jest.fn(),
+    openTokenSettings: jest.fn(async () => {}),
     refreshLocale: jest.fn(async () => {}),
     renderCurrentMode: jest.fn(),
     onVisibilityChange: jest.fn(),
@@ -74,9 +77,12 @@ function setup({
       return () => progressListeners.delete(listener);
     }),
     getDesktopInfo: jest.fn(async () => desktop),
+    platform,
     // Asks safe storage for its backend, which on KDE or a locked GNOME keyring opens an unlock
-    // prompt: nothing before the connection is saved may call it.
-    getDesktopIntegration: jest.fn(async () => ({ hyprland: false })),
+    // prompt: the welcome step may not call it, and only Linux asks it at all before connecting.
+    getDesktopIntegration: jest.fn(async () => integration),
+    restartApp: jest.fn(async () => {}),
+    openExternal: jest.fn(async () => ({ success: true })),
     getLocalePacks: jest.fn(async () => []),
   };
   const wizard = createFirstRunWizard(app);
@@ -595,6 +601,221 @@ describe('First-run wizard', () => {
       window.electronAPI.getDesktopIntegration.mockRejectedValue(new Error('gone'));
       await click('Check popup hotkey');
       expect(helpText()).toContain('Could not check the hotkey. Try again.');
+    });
+  });
+  describe('without a system keyring on Linux', () => {
+    const noKeyring = { platform: 'linux', hyprland: false, secureStorageAvailable: false };
+    const notice = () => document.getElementById('first-run-keyring-notice');
+
+    it('warns on the address step, before Connect, naming the software', async () => {
+      const { wizard } = setup({ integration: noKeyring });
+      wizard.sync();
+      await flushAsync();
+      expect(notice()).toBeNull();
+
+      await click('Next');
+
+      expect(heading()).toBe('Enter your Home Assistant URL');
+      expect(notice().textContent).toContain('Install and start gnome-keyring or KWallet');
+      // The address field keeps the keyboard, and its place: the notice goes under it, so the
+      // smallest window still shows the whole field.
+      expect(document.activeElement).toBe(document.getElementById('first-run-ha-url'));
+      expect(notice().previousElementSibling).toBe(document.getElementById('first-run-ha-url'));
+
+      typeUrl('ha.local:8123');
+      await click('Next');
+
+      expect(heading()).toBe('Authorize in Home Assistant');
+      expect(button('Connect')).toBeTruthy();
+      expect(notice().textContent).toContain('Install and start gnome-keyring or KWallet');
+      expect(notice().previousElementSibling).toBe(document.getElementById('first-run-copy'));
+      expect(window.electronAPI.startHomeAssistantOAuth).not.toHaveBeenCalled();
+      // Asked once: the keyring cannot change until the widget restarts.
+      expect(window.electronAPI.getDesktopIntegration).toHaveBeenCalledTimes(1);
+    });
+
+    it('restarts the widget from the warning', async () => {
+      const { wizard } = setup({ integration: noKeyring });
+      wizard.sync();
+      await click('Next');
+
+      await click('Restart widget');
+
+      expect(window.electronAPI.restartApp).toHaveBeenCalledTimes(1);
+      expect(wizard.status).toEqual({ message: '', type: '' });
+    });
+
+    it('says so when the restart fails', async () => {
+      const { wizard } = setup({ integration: noKeyring });
+      window.electronAPI.restartApp.mockRejectedValue(new Error('no'));
+      wizard.sync();
+      await click('Next');
+
+      await click('Restart widget');
+
+      expect(wizard.status).toEqual({
+        message: 'Could not restart the widget. Quit it and open it again.',
+        type: 'error',
+      });
+    });
+
+    it.each([
+      ['win32', 'Windows'],
+      ['darwin', 'macOS'],
+    ])('does not ask about a keyring at all on %s', async (platform) => {
+      const { wizard } = setup({ integration: noKeyring, platform });
+      wizard.sync();
+      await click('Next');
+      typeUrl('ha.local:8123');
+      await click('Next');
+
+      expect(window.electronAPI.getDesktopIntegration).not.toHaveBeenCalled();
+      expect(notice()).toBeNull();
+    });
+
+    it('ties the Restart button to what the warning says', async () => {
+      const { wizard } = setup({ integration: noKeyring });
+      wizard.sync();
+      await click('Next');
+
+      const described = button('Restart widget').getAttribute('aria-describedby');
+      expect(document.getElementById(described).textContent).toContain('gnome-keyring or KWallet');
+      expect(notice().getAttribute('role')).toBe('status');
+    });
+
+    it.each([
+      ['a keyring is available', { platform: 'linux', secureStorageAvailable: true }],
+      ['the keyring cannot be asked about', null],
+    ])('says nothing when %s', async (_, integration) => {
+      const { wizard } = setup({ integration });
+      if (!integration) {
+        window.electronAPI.getDesktopIntegration.mockRejectedValue(new Error('gone'));
+      }
+      wizard.sync();
+      await click('Next');
+      typeUrl('ha.local:8123');
+      await click('Next');
+
+      expect(notice()).toBeNull();
+      expect(button('Restart widget')).toBeUndefined();
+    });
+
+    it('leaves the warning off the welcome step when going back to it', async () => {
+      const { wizard } = setup({ integration: noKeyring });
+      wizard.sync();
+      await click('Next');
+      expect(notice()).toBeTruthy();
+
+      await click('Back');
+
+      expect(heading()).toBe('Welcome to HA Desktop Widget');
+      expect(notice()).toBeNull();
+    });
+  });
+
+  describe('the access-token route', () => {
+    async function openAuthorizeStep(wizard, typed = 'ha.local:8123') {
+      wizard.sync();
+      await click('Next');
+      typeUrl(typed);
+      await click('Next');
+      expect(heading()).toBe('Authorize in Home Assistant');
+    }
+    const tokenRoute = () => document.getElementById('first-run-token-route');
+
+    it("links to the typed Home Assistant's own page for making a token", async () => {
+      const { wizard } = setup();
+      await openAuthorizeStep(wizard, 'https://ha.example.com/lovelace');
+
+      expect(tokenRoute().textContent).toContain(
+        "Can't use the browser? Use an access token instead"
+      );
+      const link = tokenRoute().querySelector('a');
+      expect(link.getAttribute('href')).toBe('https://ha.example.com/profile/security');
+
+      const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+      link.dispatchEvent(click);
+      await flushAsync();
+
+      expect(click.defaultPrevented).toBe(true);
+      expect(window.electronAPI.openExternal).toHaveBeenCalledWith(
+        'https://ha.example.com/profile/security'
+      );
+    });
+
+    it('opens Settings on the access token, with the typed address, and comes back', async () => {
+      document.body.insertAdjacentHTML(
+        'beforeend',
+        '<div id="settings-modal"><input id="ha-url"></div>'
+      );
+      const { wizard, app } = setup();
+      await openAuthorizeStep(wizard);
+
+      await click('Enter an access token');
+
+      expect(app.openTokenSettings).toHaveBeenCalledTimes(1);
+      expect(app.openSettings).not.toHaveBeenCalled();
+      expect(wizard.visible).toBe(false);
+      expect(document.getElementById('ha-url').value).toBe('http://ha.local:8123');
+      expect(wizard.sync()).toBe(false);
+
+      document.getElementById('settings-modal').classList.add('hidden');
+      await flushAsync();
+
+      expect(wizard.visible).toBe(true);
+      expect(heading()).toBe('Authorize in Home Assistant');
+    });
+
+    it('stops a browser sign-in that is waiting before leaving for the token', async () => {
+      document.body.insertAdjacentHTML('beforeend', '<div id="settings-modal"></div>');
+      let finish;
+      const { wizard } = setup({
+        oauth: () => new Promise((_, reject) => (finish = reject)),
+      });
+      await openAuthorizeStep(wizard);
+      await click('Connect');
+
+      await click('Enter an access token');
+
+      expect(window.electronAPI.cancelHomeAssistantOAuth).toHaveBeenCalledTimes(1);
+      finish(Object.assign(new Error('cancelled'), { code: 'OAUTH_CANCELLED' }));
+      await flushAsync();
+      expect(wizard.status).toEqual({ message: '', type: '' });
+    });
+
+    it('comes back at once when Settings never opened', async () => {
+      document.body.insertAdjacentHTML(
+        'beforeend',
+        '<div id="settings-modal" class="hidden"></div>'
+      );
+      const { wizard } = setup();
+      await openAuthorizeStep(wizard);
+
+      await click('Enter an access token');
+
+      expect(wizard.visible).toBe(true);
+      expect(heading()).toBe('Authorize in Home Assistant');
+    });
+
+    it('stays quiet when the access token page cannot be opened', async () => {
+      const { wizard } = setup();
+      window.electronAPI.openExternal.mockResolvedValue({ success: false, error: 'no browser' });
+      await openAuthorizeStep(wizard);
+
+      tokenRoute().querySelector('a').click();
+      await flushAsync();
+
+      expect(wizard.status).toEqual({ message: '', type: '' });
+      expect(tokenRoute().textContent).toContain('http://ha.local:8123/profile/security');
+    });
+
+    it('is offered on the authorize step only', async () => {
+      const { wizard } = setup();
+      wizard.sync();
+      await flushAsync();
+      expect(tokenRoute()).toBeNull();
+      await click('Next');
+      expect(tokenRoute()).toBeNull();
     });
   });
 });

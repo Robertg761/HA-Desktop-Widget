@@ -55,8 +55,10 @@ The app runs on Windows 10 and 11 (x64), macOS 13 Ventura or later (Intel and Ap
    connect button stops waiting and closes the loopback callback.
 4. **Add entities**: Choose a room to start from, or click the "+" button to add your favorite entities to Quick Access.
 
-The legacy long-lived access-token form remains under **Settings > General > Legacy access token
-(advanced)** for compatibility. New setups should use browser authorization.
+If the browser cannot be used, a long-lived access token works too: the authorize step of setup
+links to the page of your Home Assistant where one is created (`/profile/security`), and it is
+entered under **Settings > General > Access token**. Browser authorization is recommended where it
+works.
 
 ## Features
 
@@ -108,7 +110,7 @@ The legacy long-lived access-token form remains under **Settings > General > Leg
 - **System Tray**: Hide to tray with quick access menu
 - **Tray Entity Icons (Beta only)**: Show any entity's live value (battery %, temperature, ON/OFF, timer countdown, …) as its own icon in the system tray, CPU-Z style (see [Live tray values](#live-tray-values-beta-only))
 - **Start at Login**: Optional OS login startup control
-- **Configuration**: Native Home Assistant browser authorization; legacy access-token setup remains available as an advanced fallback
+- **Configuration**: Native Home Assistant browser authorization; a long-lived access token remains available where the browser cannot be used
 - **Cross-Platform**: Windows x64, universal macOS (Intel and Apple Silicon), and Linux x64 support with transparency effects where available
 - **Line icons**: Entities are drawn with crisp line icons that take the accent color when on; your own emoji and Home Assistant icons still win
 - **Localization**: English, German, Spanish, French, Arabic, Hindi, and Chinese, with an Auto/system language mode and downloadable offline language packs
@@ -368,10 +370,10 @@ See the [4.0 migration guide](docs/MIGRATION.md) for backups, credential recover
   - **macOS**: `~/Library/Application Support/home-assistant-widget/config.json`
   - **Linux**: `~/.config/home-assistant-widget/config.json` (or `$XDG_CONFIG_HOME/home-assistant-widget/config.json`)
   - **Development builds**: use the sibling `home-assistant-widget-dev` folder
-- **Config Contents**: The Home Assistant URL and auth method under `homeAssistant` (encrypted token fields only for legacy-token authentication), a random installation ID under `desktopCompanion`, and everything you set up in the app: Quick Access pages, tiles, names, icons, and comparison graphs, desktop pins, tray values, hotkeys, alerts, the window's position, size, and display, appearance and language choices under `ui`, and the update and profile sync settings. The defaults are in `defaultConfig` in `main.js`.
+- **Config Contents**: The Home Assistant URL and auth method under `homeAssistant` (encrypted token fields only for access-token authentication), a random installation ID under `desktopCompanion`, and everything you set up in the app: Quick Access pages, tiles, names, icons, and comparison graphs, desktop pins, tray values, hotkeys, alerts, the window's position, size, and display, appearance and language choices under `ui`, and the update and profile sync settings. The defaults are in `defaultConfig` in `main.js`.
 - **Security**: OAuth refresh tokens are stored in a separate OS-encrypted credential file and
   short-lived access tokens remain in memory. OAuth pairing fails closed when secure storage is
-  unavailable. Legacy tokens are encrypted at rest when supported by the OS and are never stored in
+  unavailable. Access tokens are encrypted at rest when supported by the OS and are never stored in
   plaintext as a fallback.
 
 ### Anonymous install count
@@ -441,7 +443,7 @@ The widget only moves its own link: the one it made, or one that already led to 
 ### Connection Issues
 
 - **Verify URL**: Ensure your Home Assistant URL is accessible from your computer
-- **Reconnect authorization**: In Settings, click **Reconnect with Home Assistant** if authorization expired. Legacy-token users should verify that token manually.
+- **Reconnect authorization**: In Settings, click **Reconnect with Home Assistant** if authorization expired. If you connect with an access token, verify that token manually.
 - **Firewall**: Ensure your OS firewall allows the app to connect to your network
 - **Network**: Test connectivity by opening your HA URL in a web browser
 

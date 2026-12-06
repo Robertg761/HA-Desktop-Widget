@@ -1337,6 +1337,7 @@ function getFirstRunWizard() {
     hasDashboardEntities,
     startConfiguredRuntime,
     openSettings: openSettingsModal,
+    openTokenSettings,
     refreshLocale: refreshLocaleBootstrap,
     renderCurrentMode,
     onVisibilityChange: renderMainWidgetState,

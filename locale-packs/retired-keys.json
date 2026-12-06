@@ -451,10 +451,6 @@
     "retiredIn": "4.0.0",
     "reason": "Reworded or removed by the Settings forms pass (#150)"
   },
-  "Access token": {
-    "retiredIn": "4.0.0",
-    "reason": "Reworded or removed by the Settings forms pass (#150)"
-  },
   "Profile sync": {
     "retiredIn": "4.0.0",
     "reason": "Reworded or removed by the Settings forms pass (#150)"
@@ -1998,5 +1994,13 @@
   "Set a popup hotkey in Settings, then copy its binding into your Hyprland configuration. Press it and check here before finishing setup. You can also set it up later.": {
     "retiredIn": "4.2.2",
     "reason": "First-run hotkey help moved to the last step (#272)"
+  },
+  "Legacy access token (advanced)": {
+    "retiredIn": "4.2.2",
+    "reason": "The access token is no longer called legacy (#273)"
+  },
+  "Browser authorization is recommended. The legacy token option remains available below.": {
+    "retiredIn": "4.2.2",
+    "reason": "The access token is no longer called legacy (#273)"
   }
 }

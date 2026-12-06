@@ -9810,7 +9810,7 @@ describe('Settings + Config Integration', () => {
         const status = document.getElementById('ha-oauth-status');
         expect(status.dataset.status).toBe('');
         expect(status.textContent).toBe(
-          'Browser authorization is recommended. The legacy token option remains available below.'
+          'Browser authorization is recommended. The access token option remains available below.'
         );
       });
 

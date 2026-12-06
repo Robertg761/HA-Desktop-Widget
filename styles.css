@@ -10408,10 +10408,57 @@ button.recent-alert-item:focus-visible {
   overflow-wrap: anywhere;
 }
 
-/* The reassurance under the instruction: quieter than it, not louder. */
+/* The reassurance under the instruction: quieter than it, not louder. The access-token route
+   follows it, so the gap under it is the smaller one between two notes. */
 .first-run-security-note {
-  margin: 0 0 18px;
+  margin: 0 0 var(--space-3);
   color: var(--text-dim);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+}
+
+/* The other way in, under the reassurance: a long-lived access token. The line names the page of
+   this Home Assistant where one is made, an address that wraps anywhere rather than widening the
+   card, and its button sits beside it or under it in a narrow window. */
+.first-run-token-route {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: 0 0 18px;
+}
+
+.first-run-token-route > p {
+  flex: 1 1 14em;
+  margin: 0;
+  color: var(--text-dim);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.first-run-token-route a {
+  color: var(--accent-text);
+}
+
+/* No keyring on Linux: said before Connect, in the warning colour, with Restart beside it. */
+.first-run-keyring-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: 0 0 18px;
+}
+
+/* Under the address field, where it is the step's last line. */
+.first-run-keyring-notice:last-child {
+  margin: var(--space-5) 0 0;
+}
+
+.first-run-keyring-notice > p {
+  flex: 1 1 14em;
+  margin: 0;
+  color: var(--warning-text);
   font-size: var(--font-size-sm);
   line-height: 1.5;
 }
@@ -10463,9 +10510,14 @@ button.recent-alert-item:focus-visible {
     margin-bottom: var(--space-3);
   }
 
-  /* The last line of step 3. Its margin no longer merges with the status line's below it, as it
+  .first-run-security-note,
+  .first-run-keyring-notice {
+    margin-bottom: var(--space-3);
+  }
+
+  /* The last thing on step 3. Its margin no longer merges with the status line's below it, as it
      does outside the scroller, so the status line's 8px is the gap. */
-  .first-run-security-note {
+  .first-run-token-route {
     margin-bottom: 0;
   }
 
