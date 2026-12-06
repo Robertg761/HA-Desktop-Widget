@@ -10,6 +10,7 @@ const ASSET_PATTERNS = {
   'mac-zip': /universal-mac\.zip$/,
   'linux-appimage': /x86_64\.AppImage$/,
   'linux-deb': /amd64\.deb$/,
+  'linux-rpm': /x86_64\.rpm$/,
 };
 
 /* The one build the download page recommends for each platform. */
@@ -53,6 +54,12 @@ const INSTALL_STEPS = {
   ],
   'linux-deb': [
     'Open the .deb with your software installer, or run <code>sudo apt install ./</code> followed by the file name.',
+    'Launch HA Desktop Widget from your app menu.',
+    KEYRING,
+    CONNECT,
+  ],
+  'linux-rpm': [
+    'Open the .rpm with your software installer, or run <code>sudo dnf install ./</code> followed by the file name. On openSUSE, run <code>sudo zypper install --allow-unsigned-rpm ./</code> followed by the file name.',
     'Launch HA Desktop Widget from your app menu.',
     KEYRING,
     CONNECT,
@@ -324,6 +331,8 @@ if (document.querySelector('[data-version], [data-asset]')) {
       if (!asset) continue;
       document.querySelectorAll(`[data-asset="${key}"]`).forEach((el) => {
         el.href = asset.browser_download_url;
+        // A format newer than the latest release stays out of sight until a release carries it.
+        if (el.hasAttribute('data-asset-when-released')) el.hidden = false;
         const size = el.querySelector('[data-size]');
         if (size && asset.size) {
           size.textContent = formatMB(asset.size);

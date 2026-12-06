@@ -340,6 +340,8 @@ linux:
       arch: [x64]
     - target: deb
       arch: [x64]
+    - target: rpm
+      arch: [x64]
 deb:
   # Setting recommends replaces electron-builder's default (libappindicator3-1), so that default
   # is listed again, under both of its names. Debian and Ubuntu now ship the Ayatana library, which
@@ -349,3 +351,37 @@ deb:
   recommends:
     - libayatana-appindicator3-1 | libappindicator3-1
     - gnome-keyring
+rpm:
+  # Setting depends replaces electron-builder's list for rpm, so that list is here again, with four
+  # more. libsecret: the .deb depends on it too, and without it the widget cannot reach the
+  # keyring. The ALSA and GBM libraries: the app does not start without libasound.so.2 and
+  # libgbm.so.1, which a desktop has but a minimal openSUSE does not (on Fedora gtk3 brings GBM).
+  # findutils: the after-remove script uses find. Where Fedora and openSUSE name a package
+  # differently, both names are given.
+  depends:
+    - gtk3
+    - libnotify
+    - nss
+    - libXScrnSaver
+    - (libXtst or libXtst6)
+    - xdg-utils
+    - at-spi2-core
+    - (libuuid or libuuid1)
+    - (libsecret or libsecret-1-0)
+    - (alsa-lib or libasound2)
+    - (mesa-libgbm or libgbm1)
+    - findutils
+  # The stock script removes the home-assistant-widget command on every upgrade (see the file).
+  afterRemove: packaging/rpm/after-remove.tpl
+  fpm:
+    # rpmbuild otherwise adds a /usr/lib/.build-id link for each of Electron's libraries. Every
+    # Electron app built on the same Electron ships the same links, and dnf refuses to install two
+    # packages that own one file.
+    - --rpm-rpmbuild-define
+    - _build_id_links none
+    # A Secret Service to remember the sign-in with. Only suggested, where the .deb recommends it:
+    # dnf and zypper install what a package recommends, and on KDE Plasma that would put GNOME
+    # Keyring next to KWallet, which already answers as the Secret Service there. Nothing installs
+    # a suggestion by itself; the widget says so when it finds no keyring.
+    - --rpm-tag
+    - 'Suggests: gnome-keyring'

@@ -76,7 +76,7 @@ Keep exceptions narrow, dated, and temporary:
 ### Network Access
 
 - **Home Assistant**: The app connects to the configured Home Assistant URL with HTTP(S), WebSocket, and media/camera requests needed for entity control and display.
-- **Updates**: Windows installer and Linux AppImage builds can download and install GitHub releases through Electron updater. Portable, macOS, and Linux deb builds check GitHub Releases and send the user to the matching download instead of self-installing.
+- **Updates**: Windows installer and Linux AppImage builds can download and install GitHub releases through Electron updater. Portable, macOS, and Linux deb and rpm builds check GitHub Releases and send the user to the matching download instead of self-installing.
 - **Language packs**: Packaged builds can fetch the language-pack manifest from the project GitHub repository and download selected language packs. Installed packs are checked against the manifest again after startup and daily, and replaced only when the manifest lists a newer version with a SHA-256 hash. Downloaded packs are validated, including SHA-256 verification when the manifest provides a hash.
 - **External links**: Actions such as Report Issue, Releases, and Profile Sync help can open GitHub pages in the user's default browser.
 - **Entity-provided media**: Home Assistant entity attributes may reference remote artwork, camera, or stream URLs. Authenticated Home Assistant media remains restricted to the configured server. External artwork requests reject local, private, link-local, and reserved destinations, including redirect targets.

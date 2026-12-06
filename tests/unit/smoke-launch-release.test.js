@@ -3,11 +3,14 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const {
+  LAUNCHERS,
   appImageRuntimeLength,
   assertAppImageNeedsNoLibfuse2,
   planLaunches,
   removeRetainedWindowsProfiles,
+  rpmSmokeCommand,
   smokeLaunchRelease,
+  smokeLaunchRpm,
 } = require('../../scripts/smoke-launch-release.cjs');
 
 // What electron-builder leaves in dist/ before the publish job renames "HA Desktop Widget-".
@@ -28,6 +31,7 @@ const MAC = [
 const LINUX = [
   'HA Desktop Widget-4.3.0-linux-x86_64.AppImage',
   'HA Desktop Widget-4.3.0-linux-amd64.deb',
+  'HA Desktop Widget-4.3.0-linux-x86_64.rpm',
   'ha-desktop-widget-4.3.0-linux-x64.tar.gz',
   'PKGBUILD',
   'latest-linux.yml',
@@ -48,16 +52,18 @@ describe('release smoke launches', () => {
     ]);
   });
 
-  test('launches the AppImage, the .deb and, for a stable release, the Arch tarball on Linux', () => {
+  test('launches the AppImage, the .deb, the .rpm and, for a stable release, the Arch tarball on Linux', () => {
     expect(planLaunches('linux', LINUX, '4.3.0').map((launch) => launch.kind)).toEqual([
       'appimage',
       'deb',
+      'rpm',
       'arch-tarball',
     ]);
-    const beta = LINUX.slice(0, 2).map((name) => name.replace('4.3.0', '4.3.0-beta.1'));
+    const beta = LINUX.slice(0, 3).map((name) => name.replace('4.3.0', '4.3.0-beta.1'));
     expect(planLaunches('linux', beta, '4.3.0-beta.1').map((launch) => launch.kind)).toEqual([
       'appimage',
       'deb',
+      'rpm',
     ]);
   });
 
@@ -68,8 +74,11 @@ describe('release smoke launches', () => {
     expect(() =>
       planLaunches('darwin', [...MAC, 'HA Desktop Widget-4.3.0-arm64-universal.dmg'], '4.3.0')
     ).toThrow('found 2');
-    expect(() => planLaunches('linux', LINUX.slice(0, 2), '4.3.0')).toThrow(
+    expect(() => planLaunches('linux', LINUX.slice(0, 3), '4.3.0')).toThrow(
       'Expected one Arch tarball for 4.3.0'
+    );
+    expect(() => planLaunches('linux', LINUX.slice(0, 2), '4.3.0')).toThrow(
+      'Expected one RPM package for 4.3.0'
     );
     expect(() => planLaunches('win32', WINDOWS, '4.3.1')).toThrow('found 0');
     expect(() => planLaunches('freebsd', [], '4.3.0')).toThrow('No release formats');
@@ -98,6 +107,171 @@ describe('release smoke launches', () => {
     } finally {
       warn.mockRestore();
     }
+  });
+});
+
+describe('the .rpm, which is installed and started on Fedora in a container', () => {
+  const file = '/work/dist/HA Desktop Widget-4.3.0-linux-x86_64.rpm';
+  const [command, args] = rpmSmokeCommand(file, '/tmp/result');
+  const script = args.at(-1);
+
+  test('runs the current Fedora, with the package and a folder for the result handed in', () => {
+    expect(command).toBe('docker');
+    expect(args.slice(0, 3)).toEqual(['run', '--rm', '--init']);
+    expect(args).toContain('quay.io/fedora/fedora:latest');
+    // The name has spaces, so the package is handed in under a plain one, read-only.
+    expect(args).toContain(`${file}:/release/widget.rpm:ro`);
+    expect(args).toContain('/tmp/result:/result');
+    expect(args.slice(-3, -1)).toEqual(['bash', '-ec']);
+  });
+
+  test('lets Chromium build its sandbox from user namespaces, as on a real Fedora', () => {
+    // Docker's default profiles refuse unshare(CLONE_NEWUSER) inside a container.
+    expect(args.join(' ')).toContain('--security-opt seccomp=unconfined');
+    expect(args.join(' ')).toContain('--security-opt apparmor=unconfined');
+    expect(script).not.toContain('--no-sandbox');
+  });
+
+  test('installs with dnf, so a dependency Fedora cannot supply fails the release', () => {
+    expect(script.split('\n')[0]).toBe('dnf install -y /release/widget.rpm');
+  });
+
+  // Xvfb brings Mesa and more, which would stand in for a library the package forgot to ask for.
+  test('checks the app finds every library with the package alone, before anything else goes in', () => {
+    const lines = script.split('\n');
+    const check = lines.findIndex((line) => line.includes('ldd '));
+    expect(lines[check]).toBe(
+      `missing="$(ldd '/opt/HA Desktop Widget/home-assistant-widget' | grep 'not found' || true)"`
+    );
+    expect(lines.slice(check + 1, check + 6).join('\n')).toMatch(
+      /^if \[ -n "\$missing" \]; then\n.*\n.*\n {2}exit 1\nfi$/
+    );
+    const tools = lines.findIndex((line) => line.includes('xorg-x11-server-Xvfb'));
+    expect(check).toBeGreaterThan(0);
+    expect(tools).toBeGreaterThan(check);
+    // runuser is not in the base image.
+    expect(lines[tools]).toBe('dnf install -y xorg-x11-server-Xvfb dbus-daemon util-linux');
+  });
+
+  test('starts the installed command as an ordinary user and takes its result', () => {
+    expect(script).toContain('useradd --create-home smoke');
+    expect(script).toContain(
+      'runuser -u smoke -- env HA_WIDGET_SMOKE_TEST_RESULT=/result/result.txt xvfb-run -a dbus-run-session -- /usr/bin/home-assistant-widget --smoke-test'
+    );
+  });
+
+  test('takes another image and more docker arguments, for a machine behind a proxy', () => {
+    const [, custom] = rpmSmokeCommand(file, '/tmp/result', {
+      image: 'local/fedora',
+      dockerArgs: ['--network', 'host'],
+    });
+    expect(custom).toContain('local/fedora');
+    expect(custom).not.toContain('quay.io/fedora/fedora:latest');
+    expect(custom.indexOf('--network')).toBeLessThan(custom.indexOf('local/fedora'));
+  });
+
+  test('the release workflow gives the Linux launches time for the container', () => {
+    const release = fs.readFileSync(
+      path.resolve(__dirname, '../../.github/workflows/release.yml'),
+      'utf8'
+    );
+    const step = release.slice(release.indexOf('- name: Smoke launch Linux release files'));
+    expect(Number(/timeout-minutes: (\d+)/.exec(step)[1])).toBeGreaterThanOrEqual(15);
+  });
+
+  test('the release workflow installs rpmbuild and uploads the .rpm it builds', () => {
+    const release = fs.readFileSync(
+      path.resolve(__dirname, '../../.github/workflows/release.yml'),
+      'utf8'
+    );
+    const job = release.split('\n  build-linux:\n')[1].split('\n  assemble-release:\n')[0];
+    expect(job).toMatch(/sudo apt-get install -y [^\n]*\brpm\b/);
+    expect(job.slice(job.indexOf('upload-artifact'))).toContain('dist/*.rpm\n');
+  });
+});
+
+// The launch itself, with a stand-in for docker: a program that does what it is told through
+// FAKE_DOCKER and records how it was called. It is a script with a #! line, so not on Windows.
+(process.platform === 'win32' ? describe.skip : describe)('launching the .rpm', () => {
+  let folder;
+  let savedPath;
+  const rpm = () => path.join(folder, 'HA Desktop Widget-4.3.0-linux-x86_64.rpm');
+  const calls = () => JSON.parse(fs.readFileSync(path.join(folder, 'calls.json'), 'utf8'));
+
+  beforeEach(() => {
+    folder = fs.mkdtempSync(path.join(os.tmpdir(), 'rpm-launch-'));
+    fs.writeFileSync(rpm(), 'rpm');
+    const bin = path.join(folder, 'bin');
+    fs.mkdirSync(bin);
+    fs.writeFileSync(
+      path.join(bin, 'docker'),
+      `#!${process.execPath}
+const fs = require('fs');
+const args = process.argv.slice(2);
+const result = args[args.indexOf('--volume', args.indexOf('--volume') + 1) + 1].split(':')[0];
+fs.writeFileSync(${JSON.stringify(path.join(folder, 'calls.json'))}, JSON.stringify({
+  args,
+  resultFolderMode: (fs.statSync(result).mode & 0o777).toString(8),
+}));
+const mode = process.env.FAKE_DOCKER;
+if (mode === 'hang') setTimeout(() => {}, 20000);
+else {
+  if (mode !== 'no-result') fs.writeFileSync(result + '/result.txt', mode === 'bad-result' ? 'starting' : 'HA_WIDGET_SMOKE_TEST_OK\\n');
+  process.exitCode = mode === 'exit-1' ? 1 : 0;
+}
+`,
+      { mode: 0o755 }
+    );
+    savedPath = process.env.PATH;
+    process.env.PATH = `${bin}${path.delimiter}${savedPath}`;
+  });
+  afterEach(() => {
+    process.env.PATH = savedPath;
+    delete process.env.FAKE_DOCKER;
+    fs.rmSync(folder, { recursive: true, force: true });
+  });
+
+  test('passes when the container exits 0 and the app wrote its result', () => {
+    expect(() => smokeLaunchRpm(rpm())).not.toThrow();
+    const call = calls();
+    expect(call.args).toContain(`${rpm()}:/release/widget.rpm:ro`);
+    // The container's own user has to be able to write the result.
+    expect(call.resultFolderMode).toBe('777');
+    // The result folder is thrown away afterwards.
+    const result = call.args[call.args.indexOf(`${rpm()}:/release/widget.rpm:ro`) + 2];
+    expect(fs.existsSync(result.split(':')[0])).toBe(false);
+  });
+
+  test('is what the release launch does with an .rpm', () => {
+    LAUNCHERS.rpm(rpm());
+    expect(calls().args).toContain(`${rpm()}:/release/widget.rpm:ro`);
+    process.env.FAKE_DOCKER = 'exit-1';
+    expect(() => LAUNCHERS.rpm(rpm())).toThrow('on Fedora --smoke-test exited 1');
+  });
+
+  test('fails when the container fails, even with a result written', () => {
+    process.env.FAKE_DOCKER = 'exit-1';
+    expect(() => smokeLaunchRpm(rpm())).toThrow(
+      'HA Desktop Widget-4.3.0-linux-x86_64.rpm on Fedora --smoke-test exited 1 with result "HA_WIDGET_SMOKE_TEST_OK"'
+    );
+  });
+
+  test('fails when the app wrote no result, or not the one that says it started', () => {
+    process.env.FAKE_DOCKER = 'no-result';
+    expect(() => smokeLaunchRpm(rpm())).toThrow('exited 0 with result "(none)"');
+    process.env.FAKE_DOCKER = 'bad-result';
+    expect(() => smokeLaunchRpm(rpm())).toThrow('exited 0 with result "starting"');
+  });
+
+  test('stops a container that does not finish in time, and says so', () => {
+    process.env.FAKE_DOCKER = 'hang';
+    const started = Date.now();
+    expect(() => smokeLaunchRpm(rpm(), { timeout: 1500 })).toThrow(
+      'on Fedora did not finish within 2 seconds'
+    );
+    expect(Date.now() - started).toBeLessThan(15000);
+    // The time limit is not a docker argument.
+    expect(calls().args.join(' ')).not.toContain('timeout');
   });
 });
 
@@ -185,10 +359,11 @@ describe('the AppImage runtime a release ships', () => {
   test('a release is refused before its AppImage is made runnable or started', () => {
     const { file } = appImage('dlopen(): error loading libfuse.so.2');
     fs.chmodSync(file, 0o644);
-    // A beta has no Arch tarball, so the AppImage and the .deb are the whole release.
+    // A beta has no Arch tarball, so the AppImage, the .deb and the .rpm are the whole release.
     const beta = file.replace('4.3.0', '4.3.0-beta.1');
     fs.renameSync(file, beta);
     fs.writeFileSync(path.join(folder, 'HA Desktop Widget-4.3.0-beta.1-linux-amd64.deb'), '');
+    fs.writeFileSync(path.join(folder, 'HA Desktop Widget-4.3.0-beta.1-linux-x86_64.rpm'), '');
     const log = jest.spyOn(console, 'log').mockImplementation(() => {});
     try {
       expect(() => smokeLaunchRelease(folder, '4.3.0-beta.1', 'linux')).toThrow('needs libfuse2');

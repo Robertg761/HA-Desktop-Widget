@@ -9,19 +9,19 @@
  *
  * Windows: the Setup.exe is installed silently and the installed app launched, then the portable
  * .exe is launched. macOS: the app is launched from the mounted .dmg and from the update .zip.
- * Linux: the AppImage is launched, the .deb installed with apt and launched, and on a stable
- * release the Arch tarball unpacked and launched. Each launch is the app's own --smoke-test, which
- * opens it on a throwaway profile and quits once the window and tray are up. It passes only when
- * the app exits 0 and wrote HA_WIDGET_SMOKE_TEST_OK to the result file it is given, so a launcher
- * that hides the app's exit code or output (the portable build's self-extractor) cannot pass by
- * accident.
+ * Linux: the AppImage is launched, the .deb installed with apt and launched, the .rpm installed
+ * with dnf and launched on Fedora in a container, and on a stable release the Arch tarball unpacked
+ * and launched. Each launch is the app's own --smoke-test, which opens it on a throwaway profile
+ * and quits once the window and tray are up. It passes only when the app exits 0 and wrote
+ * HA_WIDGET_SMOKE_TEST_OK to the result file it is given, so a launcher that hides the app's exit
+ * code or output (the portable build's self-extractor) cannot pass by accident.
  *
- * Linux needs xvfb-run and dbus-run-session; the release workflow installs them and lifts Ubuntu's
- * AppArmor block on unprivileged user namespaces, so the AppImage and the tarball start with
- * Chromium's sandbox on, as they do on Fedora or Arch. The AppImage must start without libfuse2,
- * which current Ubuntu no longer installs: the workflow does not install it, and the AppImage is
- * refused before it is launched if its runtime still asks for that library, so a runner that
- * happens to have it cannot hide the difference.
+ * Linux needs xvfb-run, dbus-run-session and Docker; the release workflow installs the first two
+ * (hosted runners have Docker) and lifts Ubuntu's AppArmor block on unprivileged user namespaces,
+ * so the AppImage and the tarball start with Chromium's sandbox on, as they do on Fedora or Arch.
+ * The AppImage must start without libfuse2, which current Ubuntu no longer installs: the workflow
+ * does not install it, and the AppImage is refused before it is launched if its runtime still asks
+ * for that library, so a runner that happens to have it cannot hide the difference.
  */
 
 const { spawnSync } = require('child_process');
@@ -50,6 +50,7 @@ const FORMATS = {
   linux: [
     { kind: 'appimage', label: 'AppImage', pattern: /-linux-x86_64\.AppImage$/ },
     { kind: 'deb', label: 'Debian package', pattern: /-linux-amd64\.deb$/ },
+    { kind: 'rpm', label: 'RPM package', pattern: /-linux-x86_64\.rpm$/ },
     {
       kind: 'arch-tarball',
       label: 'Arch tarball',
@@ -87,6 +88,33 @@ function run(command, args, options = {}) {
   return result;
 }
 
+/**
+ * Runs one --smoke-test launch and fails unless it exited 0 and wrote the result the app writes
+ * when its window and tray are up.
+ * @param {string} what - What is being launched, for the error message.
+ * @param {string} command
+ * @param {string[]} args
+ * @param {object} options
+ * @param {string} options.resultFile - Where the app was told to write its result.
+ * @param {object} [options.env] - The environment of `command`.
+ * @param {number} [options.timeout]
+ */
+function runSmokeTest(what, command, args, { resultFile, env, timeout = LAUNCH_TIMEOUT_MS }) {
+  // Its output goes straight to the log, so a launch that hangs shows how far it got.
+  const result = spawnSync(command, args, { stdio: 'inherit', timeout, env: env || process.env });
+  const written = fs.existsSync(resultFile) ? fs.readFileSync(resultFile, 'utf8').trim() : '';
+  if (result.error?.code === 'ETIMEDOUT') {
+    throw new Error(`${what} did not finish within ${Math.round(timeout / 1000)} seconds`);
+  }
+  if (result.error) throw new Error(`Could not launch ${what}: ${result.error.message}`);
+  if (result.signal) throw new Error(`${what} was stopped by ${result.signal}`);
+  if (result.status !== 0 || written !== SMOKE_OK) {
+    throw new Error(
+      `${what} --smoke-test exited ${result.status} with result ${JSON.stringify(written || '(none)')}`
+    );
+  }
+}
+
 function smokeLaunch(executable, platform) {
   if (!fs.existsSync(executable))
     throw new Error(`The app is not where it should be: ${executable}`);
@@ -97,24 +125,94 @@ function smokeLaunch(executable, platform) {
       ? ['xvfb-run', ['-a', 'dbus-run-session', '--', executable, '--smoke-test']]
       : [executable, ['--smoke-test']];
   try {
-    const result = spawnSync(command, args, {
-      encoding: 'utf8',
-      timeout: LAUNCH_TIMEOUT_MS,
+    runSmokeTest(executable, command, args, {
+      resultFile,
       env: { ...process.env, [SMOKE_TEST_RESULT_ENV]: resultFile },
     });
-    process.stdout.write(result.stdout || '');
-    process.stderr.write(result.stderr || '');
-    const written = fs.existsSync(resultFile) ? fs.readFileSync(resultFile, 'utf8').trim() : '';
-    if (result.error) throw new Error(`Could not launch ${executable}: ${result.error.message}`);
-    if (result.signal) throw new Error(`${executable} was stopped by ${result.signal}`);
-    if (result.status !== 0 || written !== SMOKE_OK) {
-      throw new Error(
-        `${executable} --smoke-test exited ${result.status} with result ${JSON.stringify(written || '(none)')}`
-      );
-    }
   } finally {
     fs.rmSync(resultDir, { recursive: true, force: true });
     if (platform === 'win32') removeRetainedWindowsProfiles();
+  }
+}
+
+// The current Fedora release, from Fedora's own repository on Quay.
+const RPM_SMOKE_IMAGE = 'quay.io/fedora/fedora:latest';
+// Fedora has to install the package's dependencies, some 290 packages, before the launch.
+const RPM_SMOKE_TIMEOUT_MS = 8 * 60 * 1000;
+
+/**
+ * The command that installs the .rpm on Fedora and starts the installed app there, in a container.
+ * dnf resolves the package's dependencies as it would on someone's computer, so one Fedora cannot
+ * supply fails here. The package goes in by itself first, and the app must find every library it
+ * links with what that brought: Xvfb, which the launch needs, would otherwise bring some of them
+ * (Mesa's, for one) and hide a dependency the package forgot. The app runs as an ordinary user,
+ * with Chromium's sandbox on: Docker's default seccomp and AppArmor profiles refuse the user
+ * namespace the sandbox is built from, so they are lifted for this container. --init gives the
+ * container a first process that passes signals on, so stopping the command stops the container;
+ * bash as the first process would ignore them.
+ * @param {string} file - The .rpm.
+ * @param {string} resultDir - A folder anyone can write to, where result.txt is left.
+ * @param {object} [options]
+ * @param {string} [options.image]
+ * @param {string[]} [options.dockerArgs] - More `docker run` arguments, such as a proxy's.
+ * @returns {[string, string[]]}
+ */
+function rpmSmokeCommand(file, resultDir, { image = RPM_SMOKE_IMAGE, dockerArgs = [] } = {}) {
+  const app = `/opt/${APP_NAME}/${LINUX_EXECUTABLE}`;
+  const script = [
+    'dnf install -y /release/widget.rpm',
+    `missing="$(ldd '${app}' | grep 'not found' || true)"`,
+    'if [ -n "$missing" ]; then',
+    `  echo "The package's dependencies leave ${LINUX_EXECUTABLE} without these libraries:" >&2`,
+    '  echo "$missing" >&2',
+    '  exit 1',
+    'fi',
+    // util-linux has runuser.
+    'dnf install -y xorg-x11-server-Xvfb dbus-daemon util-linux',
+    'useradd --create-home smoke',
+    `runuser -u smoke -- env ${SMOKE_TEST_RESULT_ENV}=/result/result.txt xvfb-run -a dbus-run-session -- /usr/bin/${LINUX_EXECUTABLE} --smoke-test`,
+  ].join('\n');
+  return [
+    'docker',
+    [
+      'run',
+      '--rm',
+      '--init',
+      '--security-opt',
+      'seccomp=unconfined',
+      '--security-opt',
+      'apparmor=unconfined',
+      '--volume',
+      `${file}:/release/widget.rpm:ro`,
+      '--volume',
+      `${resultDir}:/result`,
+      ...dockerArgs,
+      image,
+      'bash',
+      '-ec',
+      script,
+    ],
+  ];
+}
+
+/**
+ * Installs the .rpm on Fedora in a container and smoke-launches the installed app there.
+ * @param {string} file - The .rpm.
+ * @param {object} [options] - rpmSmokeCommand's, and:
+ * @param {number} [options.timeout] - How long the container may take, in milliseconds.
+ */
+function smokeLaunchRpm(file, { timeout = RPM_SMOKE_TIMEOUT_MS, ...options } = {}) {
+  const resultDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ha-widget-smoke-result-'));
+  // The container's own user writes the result.
+  fs.chmodSync(resultDir, 0o777);
+  try {
+    const [command, args] = rpmSmokeCommand(file, resultDir, options);
+    runSmokeTest(`${path.basename(file)} on Fedora`, command, args, {
+      resultFile: path.join(resultDir, 'result.txt'),
+      timeout,
+    });
+  } finally {
+    fs.rmSync(resultDir, { recursive: true, force: true });
   }
 }
 
@@ -269,6 +367,9 @@ const LAUNCHERS = {
     run('sudo', ['apt-get', 'install', '-y', '--no-install-recommends', file]);
     smokeLaunch(`/usr/bin/${LINUX_EXECUTABLE}`, 'linux');
   },
+  rpm(file) {
+    smokeLaunchRpm(file);
+  },
   'arch-tarball'(file) {
     const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'ha-widget-arch-'));
     try {
@@ -313,9 +414,12 @@ if (require.main === module) {
 }
 
 module.exports = {
+  LAUNCHERS,
   appImageRuntimeLength,
   assertAppImageNeedsNoLibfuse2,
   planLaunches,
   removeRetainedWindowsProfiles,
+  rpmSmokeCommand,
   smokeLaunchRelease,
+  smokeLaunchRpm,
 };

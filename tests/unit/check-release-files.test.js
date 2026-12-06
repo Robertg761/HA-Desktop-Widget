@@ -45,7 +45,7 @@ function writeRelease(directory, version) {
     manifest(
       version,
       file('linux-x86_64.AppImage'),
-      pick(file('linux-x86_64.AppImage'), file('linux-amd64.deb'))
+      pick(file('linux-x86_64.AppImage'), file('linux-amd64.deb'), file('linux-x86_64.rpm'))
     )
   );
   const archive = `ha-desktop-widget-${version}-linux-x64.tar.gz`;
@@ -70,13 +70,15 @@ describe('release file set check', () => {
     fs.rmSync(directory, { recursive: true, force: true });
   });
 
-  test('names every file a stable release has published since 4.2.1', () => {
-    // The files of the v4.2.1 release on GitHub, less SHA256SUMS(.sig), which signing adds.
+  test('names every file a stable release publishes', () => {
+    // The files of the v4.2.1 release on GitHub, less SHA256SUMS(.sig), which signing adds, plus
+    // the .rpm, which releases carry from 4.2.2.
     expect(expectedReleaseFiles('4.2.1')).toEqual(
       [
         'HA-Desktop-Widget-4.2.1-linux-amd64.deb',
         'ha-desktop-widget-4.2.1-linux-x64.tar.gz',
         'HA-Desktop-Widget-4.2.1-linux-x86_64.AppImage',
+        'HA-Desktop-Widget-4.2.1-linux-x86_64.rpm',
         'HA-Desktop-Widget-4.2.1-universal-mac.zip',
         'HA-Desktop-Widget-4.2.1-universal-mac.zip.blockmap',
         'HA-Desktop-Widget-4.2.1-universal.dmg',
@@ -94,7 +96,8 @@ describe('release file set check', () => {
 
   test('leaves the Arch files out of a beta', () => {
     const beta = expectedReleaseFiles('4.2.2-beta.5');
-    expect(beta).toHaveLength(12);
+    expect(beta).toHaveLength(13);
+    expect(beta).toContain('HA-Desktop-Widget-4.2.2-beta.5-linux-x86_64.rpm');
     expect(beta).not.toContain('PKGBUILD');
     expect(beta.some((name) => name.endsWith('.tar.gz'))).toBe(false);
     expect(beta).toContain('latest.yml');
@@ -126,6 +129,30 @@ describe('release file set check', () => {
       expect(checkReleaseFiles(directory, '4.3.0')).toEqual([`Missing ${name}.`]);
     }
   );
+
+  test('fails a release without its .rpm, or whose Linux manifest leaves it out', () => {
+    const contents = writeRelease(directory, '4.3.0');
+    const rpm = 'HA-Desktop-Widget-4.3.0-linux-x86_64.rpm';
+    fs.rmSync(path.join(directory, rpm));
+    expect(checkReleaseFiles(directory, '4.3.0')).toEqual([
+      `Missing ${rpm}.`,
+      `latest-linux.yml names ${rpm}, which is not in the release.`,
+    ]);
+
+    fs.writeFileSync(path.join(directory, rpm), contents[rpm]);
+    const appImage = 'HA-Desktop-Widget-4.3.0-linux-x86_64.AppImage';
+    const deb = 'HA-Desktop-Widget-4.3.0-linux-amd64.deb';
+    fs.writeFileSync(
+      path.join(directory, 'latest-linux.yml'),
+      manifest('4.3.0', appImage, [
+        [appImage, contents[appImage]],
+        [deb, contents[deb]],
+      ])
+    );
+    expect(checkReleaseFiles(directory, '4.3.0')).toEqual([
+      `latest-linux.yml does not list ${rpm}.`,
+    ]);
+  });
 
   test('fails a release with a file the set does not name', () => {
     writeRelease(directory, '4.3.0');
