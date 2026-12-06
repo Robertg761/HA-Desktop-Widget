@@ -1,0 +1,23 @@
+# HA Desktop Widget
+
+> Free, open-source (MIT) Home Assistant desktop app and widget for Windows 10 and 11, macOS 13 or later (Intel and Apple Silicon) and 64-bit Linux. Control lights, climate, covers, media and cameras, view sensors, and pin entities to the desktop, over a live WebSocket connection to your own Home Assistant. Independent project; not affiliated with Home Assistant or the Open Home Foundation.
+
+- Price: free, no account needed. Optional Cloud Sync is USD 24 a year after a 14-day free trial. Folder sync is free.
+- Sign-in: Home Assistant's own login page in your browser. The app never sees your password. A long-lived access token is an advanced option.
+- Privacy: no telemetry, analytics or crash reports by default. An anonymous install count stays off unless you turn it on.
+- Not included: sending PC sensors to Home Assistant or running commands on the PC. See HASS.Agent for Windows, the official Home Assistant app for macOS, or go-hass-agent for Linux.
+
+## Pages
+
+- [Download](https://hadesktopwidget.com/download): Windows installer or portable .exe, macOS .dmg or .zip, Linux AppImage or .deb
+- [Home Assistant app for Windows](https://hadesktopwidget.com/windows): what it does on Windows 10 and 11
+- [Home Assistant app for macOS](https://hadesktopwidget.com/mac): what it does on macOS 13 or later
+- [Home Assistant app for Linux](https://hadesktopwidget.com/linux): AppImage, .deb, Arch and Omarchy notes
+- [HA Desktop Widget vs HASS.Agent](https://hadesktopwidget.com/vs/hass-agent): the two do opposite jobs and can run together
+- [FAQ](https://hadesktopwidget.com/faq): platforms, sign-in, remote access, what it controls, data, updates, macOS Gatekeeper, Ubuntu AppImage
+- [Companion integration](https://hadesktopwidget.com/companion): HACS integration so automations can control the widget
+
+## Source
+
+- [Source code and README](https://github.com/Robertg761/HA-Desktop-Widget)
+- [Releases and changelog](https://github.com/Robertg761/HA-Desktop-Widget/releases)
