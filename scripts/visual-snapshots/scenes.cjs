@@ -245,7 +245,20 @@ async function showFirstRunWelcome(ctx) {
 // Start-ups no change to a running app can show. Each starts an app of its own on the config.json
 // that startup.config makes from the fixture's settings (see run.cjs), after the shared scenes.
 const WIZARD_SHOWN = `document.querySelector('.first-run-onboarding:not(.hidden)')`;
-const HEADER_DISCONNECTED = `!document.getElementById('connection-status').classList.contains('connected')`;
+// Before setup the header carries the widget's own name beside a grey ring that says "not set up
+// yet": nothing is disconnected, and there is no Home Assistant to name. The search button waits
+// with the Settings button until there is something to search.
+const HEADER_NOT_SET_UP = `(() => {
+  const dot = document.getElementById('connection-status');
+  return document.querySelector('.widget-title').textContent === 'HA Desktop Widget' &&
+    dot.className === 'connection-indicator not-set-up' &&
+    dot.getAttribute('aria-label').startsWith('Not set up yet') &&
+    getComputedStyle(document.getElementById('command-palette-btn')).visibility === 'hidden';
+})()`;
+// The header's search button, which names the shortcut it stands in for in its tooltip.
+const HEADER_SEARCH_NAMES_SHORTCUT = `/^Search and commands \\((Ctrl|Cmd)\\+K\\)$/.test(
+  document.getElementById('command-palette-btn').title
+)`;
 // A first install: only the window's place and seasonal themes off are saved, so the picture is
 // the same whatever the date.
 const firstInstall = (base) => ({
@@ -280,13 +293,13 @@ async function showTokenPanel(ctx, title) {
   await ctx.expect(`!${WIZARD_SHOWN}`, 'an existing setup is not sent through Welcome');
 }
 const startupScenes = [
-  // The header's dot is the hollow ring of no connection.
+  // The header's dot is the grey ring of a widget that is not set up yet, beside its own name.
   {
     name: 'startup-first-run',
     startup: { config: firstInstall },
     setup: async (ctx) => {
       await ctx.waitForSelector('.first-run-onboarding:not(.hidden)');
-      await ctx.expect(HEADER_DISCONNECTED, 'the header does not say connected');
+      await ctx.expect(HEADER_NOT_SET_UP, 'the header names the widget and says it is not set up');
     },
   },
   // A system language the app has as a pack that is not downloaded: the welcome step offers it.
@@ -2808,6 +2821,18 @@ const scenes = [
       );
       await ctx.insertText('lamp');
       await ctx.waitForExpression(`document.querySelector('.command-palette-result.highlighted')`);
+    },
+  },
+  // The palette opened with the header's search button instead of the shortcut.
+  {
+    name: 'palette-from-header-button',
+    setup: async (ctx) => {
+      await ctx.expect(HEADER_SEARCH_NAMES_SHORTCUT, 'the search button names its shortcut');
+      await ctx.click('#command-palette-btn');
+      await ctx.waitForExpression(
+        `document.activeElement?.classList.contains('command-palette-input')`
+      );
+      await ctx.waitForSelector('.command-palette-result');
     },
   },
   // The command palette with nothing typed, with an entity that has nothing to run, and with a

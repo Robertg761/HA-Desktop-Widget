@@ -336,23 +336,35 @@ function connectWebSocket({ automatic = false } = {}) {
 // failed, so the panel does not say it under "Connecting" while this one is under way.
 function setConnectingStatus() {
   lastDisconnectReason = '';
+  notSetUpStatusShowing = false;
   uiUtils.setStatus(false, t('Waiting for live Home Assistant data...'));
 }
 
-function setDisconnectedStatus(detailMessage = '') {
+// Whether the indicator is saying "not set up yet", so a language change says it again.
+let notSetUpStatusShowing = false;
+
+function setDisconnectedStatus(detailMessage = '', { notSetUp = false } = {}) {
+  notSetUpStatusShowing = notSetUp;
   const normalizedDetail = typeof detailMessage === 'string' ? detailMessage.trim() : '';
   if (normalizedDetail) {
     lastDisconnectReason = normalizedDetail;
     settings.refreshHomeAssistantAuthStatus?.();
   }
-  uiUtils.setStatus(
-    false,
-    lastDisconnectReason || t('Disconnected from Home Assistant. Retrying automatically.')
-  );
+  const detail =
+    lastDisconnectReason || t('Disconnected from Home Assistant. Retrying automatically.');
+  if (notSetUp) uiUtils.setStatus(false, detail, { notSetUp: true });
+  else uiUtils.setStatus(false, detail);
+}
+
+// A widget with no server yet: nothing has gone wrong, so the header says whose window this is
+// and shows a neutral dot, not Home Assistant's name beside the red of a lost connection.
+function setNotSetUpStatus() {
+  setDisconnectedStatus(getNotSetUpStatus(), { notSetUp: true });
 }
 
 function setConnectedStatus(detailMessage = t('Real-time updates active.')) {
   lastDisconnectReason = '';
+  notSetUpStatusShowing = false;
   uiUtils.setStatus(true, detailMessage);
 }
 
@@ -1661,6 +1673,10 @@ function applyPlatformKeyNames() {
   const setVars = (id, vars) =>
     document.getElementById(id)?.setAttribute('data-i18n-vars', JSON.stringify(vars));
   setVars('command-palette-hint', { shortcut: keys('CommandOrControl+K') });
+  setVars('command-palette-btn', { shortcut: keys('CommandOrControl+K') });
+  if (platform === 'darwin') {
+    document.getElementById('command-palette-btn')?.setAttribute('aria-keyshortcuts', 'Meta+K');
+  }
   setVars('entity-hotkeys-help', {
     ctrl: keys('Ctrl'),
     alt: keys('Alt'),
@@ -1703,6 +1719,8 @@ function refreshConnectionStatusLanguage() {
     setOAuthRestoreStatus();
   } else if (mainConnectionState === 'connecting') {
     setConnectingStatus();
+  } else if (notSetUpStatusShowing) {
+    setNotSetUpStatus();
   } else {
     setDisconnectedStatus();
   }
@@ -2307,8 +2325,12 @@ websocket.on('error', (error) => {
     if (errorMessage.includes('default token') || errorMessage.includes('Invalid configuration')) {
       // An attempt with nothing to connect with (the network came back during setup, say). The
       // wizard or the token panel already says what to do; the header says the same.
-      desktopPinIssueMessage = getTokenRecoveryPanel()?.message || getNotSetUpStatus();
-      setDisconnectedStatus(desktopPinIssueMessage);
+      const recoveryMessage = getTokenRecoveryPanel()?.message;
+      desktopPinIssueMessage = recoveryMessage || getNotSetUpStatus();
+      // The attempt wrote "connecting" over the header; a widget that is not set up goes back to
+      // its own name and the grey dot, not to Home Assistant's name beside a lost connection.
+      if (recoveryMessage) setDisconnectedStatus(recoveryMessage);
+      else setNotSetUpStatus();
     } else if (!errorMessage.includes('auth_invalid')) {
       // Don't show toast for auth_invalid as it's already handled elsewhere
       const toastInfo = showClassifiedConnectionToast(error);
@@ -2479,6 +2501,8 @@ window.electronAPI.onConfigUpdated(async (nextConfig) => {
       }
     } else if (!nowConfigured) {
       if (configuredRuntimeStarted && wasConfigured) closeWebSocket();
+      // A retry left waiting by a server that was out of reach has nothing to connect with now.
+      clearReconnectTimer();
       // A close made on purpose leaves the socket's own close handler silent, so without this the
       // header went on saying "Connected" over the wizard, as did the tray and the bar. (OAuth
       // says its own state below.)
@@ -2491,7 +2515,7 @@ window.electronAPI.onConfigUpdated(async (nextConfig) => {
         if (!['idle', 'disconnected'].includes(mainConnectionState)) {
           updateMainConnectionState('disconnected');
         }
-        setDisconnectedStatus(getNotSetUpStatus());
+        setNotSetUpStatus();
         renderMainWidgetState();
       }
     }
@@ -2782,7 +2806,7 @@ async function init() {
     });
     if (!config || !config.homeAssistant) {
       log.error('Configuration is missing or invalid');
-      setDisconnectedStatus(getNotSetUpStatus());
+      setNotSetUpStatus();
       state.setConfig({
         homeAssistant: {
           url: '',
@@ -2854,7 +2878,7 @@ async function init() {
       }
 
       log.warn('[Init] Home Assistant is not configured. Showing first-run onboarding.');
-      setDisconnectedStatus(getNotSetUpStatus());
+      setNotSetUpStatus();
       uiUtils.showLoading(false);
       renderCurrentMode();
       maybeShowFirstRunWizard();
@@ -2893,6 +2917,9 @@ function wireUI() {
     if (settingsBtn) {
       settingsBtn.onclick = openSettingsModal;
     }
+
+    const paletteBtn = document.getElementById('command-palette-btn');
+    if (paletteBtn) paletteBtn.onclick = commandPalette.openCommandPaletteFromButton;
 
     const closeSettingsBtn = document.getElementById('close-settings');
     if (closeSettingsBtn) closeSettingsBtn.onclick = settings.closeSettings;

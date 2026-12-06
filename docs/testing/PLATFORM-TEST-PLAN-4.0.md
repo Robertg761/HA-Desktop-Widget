@@ -130,7 +130,7 @@ Run these on every machine. Where a step is specific to one system, it says so.
 4. Look at the welcome heading, and at any buttons under it.
 5. Press Next, type your Home Assistant address, press Next again, then Connect. Leave the approval page in the browser alone for ten seconds and look at the buttons and the line of text in the widget. If no browser opened (a minimal Linux install, say), note that. Press Cancel, then Connect again.
 
-Expected: The window appears once and is already in its final theme. There is no empty glass slab and no dark panel that turns light. The welcome heading has no box or ring around it, every button has space around it, and the reassurance text about security is not the loudest text on the screen. The welcome step has no Back button. While the widget waits for the browser, the Back button reads Cancel, and after a few seconds the text says it is waiting for you to approve in the browser and what to do if it did not open. Cancel stops the wait and stays on the same step, and Connect opens the browser again.
+Expected: The window appears once and is already in its final theme. It opens in the middle of the main screen (on native Wayland the compositor chooses the place). The header reads "HA Desktop Widget" beside a grey ring, not a red one, and has no search or Settings button yet. There is no empty glass slab and no dark panel that turns light. The welcome heading has no box or ring around it, every button has space around it, and the reassurance text about security is not the loudest text on the screen. The welcome step has no Back button. While the widget waits for the browser, the browser window can cover the widget even though "Always on top" is on by default, the Back button reads Cancel, and after a few seconds the text says it is waiting for you to approve in the browser and what to do if it did not open. Cancel stops the wait and stays on the same step, and Connect opens the browser again. Once the wait is over, the widget comes back in front and stays above other windows again. After setup the header reads "Home Assistant" and has a search button whose tooltip names Ctrl+K (Cmd+K on macOS) and which opens the command palette.
 
 Capture: A recording or a sequence of screenshots covering the first seconds, the OS theme, and the display scale.
 
@@ -563,9 +563,11 @@ Ref: MP-16
 1. Hide the widget: press Cmd+W, or use Minimize, or turn on Hide to menu bar when focus is lost and click another app.
 2. Open the app from Spotlight (Cmd+Space). Hide it again and open it from Launchpad, then from Finder.
 
-Expected: Every way of opening the app brings the hidden widget back. It does not matter whether you can see the menu-bar icon.
+3. Quit the app, then open it from Finder with a new empty profile folder (see "Use a throwaway profile"). Without clicking anything, press Tab and Return. If you use VoiceOver, turn it on first and listen to where it lands.
 
-Capture: Which of the three ways did nothing.
+Expected: Every way of opening the app brings the hidden widget back. It does not matter whether you can see the menu-bar icon. A start from Finder or Spotlight puts the widget in front with the keyboard in it: Tab and Return move through the welcome step, and VoiceOver lands on it, without a click on the window first. A start at login does not take the keyboard from the app you are typing in.
+
+Capture: Which of the three ways did nothing, and whether the keyboard was in the widget after a start from Finder.
 
 Ref: MP-21
 

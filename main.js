@@ -424,6 +424,7 @@ const { createRendererRecovery } = require('./src/renderer-crash-recovery.cjs');
 const { supportsNativeGlass } = require('./src/window-glass.cjs');
 const {
   boundsVisibleOnAnyWorkArea,
+  centerPositionInWorkArea,
   clampPositionToWorkAreas,
 } = require('./src/window-placement.cjs');
 const {
@@ -1146,7 +1147,11 @@ const popupWindowPresenter = createPopupWindowPresenter({
       !usesCompositorOwnedPlacement &&
       config.windowDisplay &&
       resolveWindowDisplayPosition(config, electronScreen);
-    return position ? { ...config, windowPosition: position } : config;
+    // The presenter restores the resting window level when a raise ends, so it has to be told
+    // when that level is suspended (see suspendAlwaysOnTop).
+    const alwaysOnTop = wantsAlwaysOnTop();
+    if (!position && alwaysOnTop === !!config.alwaysOnTop) return config;
+    return { ...config, alwaysOnTop, ...(position ? { windowPosition: position } : {}) };
   },
   getWorkAreas: () => electronScreen.getAllDisplays().map((display) => display.workArea),
   supportsWindowPositioning: !usesCompositorOwnedPlacement,
@@ -1172,8 +1177,21 @@ const mainWindowReveal = createMainWindowReveal({
     if (reason === 'fallback') log.warn('The page did not signal it was ready; showing the window');
     // Signed in at login, macOS starts the app behind whatever the user is already doing. Showing
     // the widget without taking focus keeps their typing where it was.
-    if (openedAtLogin()) mainWindow.showInactive();
-    else mainWindow.show();
+    if (openedAtLogin()) {
+      mainWindow.showInactive();
+      return;
+    }
+    // The widget has no Dock icon, and macOS does not bring an app like that to the front when it
+    // is opened from Finder or Spotlight: its window would show behind them, without the keyboard.
+    // Not for a page that never reported in: seconds have passed, and the person has moved on.
+    if (process.platform === 'darwin' && reason !== 'fallback') {
+      try {
+        app.focus({ steal: true });
+      } catch (error) {
+        log.warn('Failed to bring the app to the front before showing it:', error.message);
+      }
+    }
+    mainWindow.show();
   },
   log,
 });
@@ -2651,6 +2669,40 @@ function hideMainWindowToTray() {
   return popupWindowPresenter.hidePopup(mainWindow);
 }
 
+// How many callers have asked the widget to let other windows cover it for now.
+let alwaysOnTopSuspensions = 0;
+
+/** Whether the main window should sit above other windows right now. */
+function wantsAlwaysOnTop() {
+  return !!config?.alwaysOnTop && alwaysOnTopSuspensions === 0;
+}
+
+/**
+ * Lets other windows cover the widget until the returned function is called, without touching the
+ * "Always on top" setting. A browser sign-in asks for this: the page the person has to answer
+ * opens in the browser, and a widget held above every window sits on top of it.
+ */
+function suspendAlwaysOnTop() {
+  // A window that refuses the change is logged and left: the sign-in this stands aside for, and
+  // the count of who is waiting, matter more than the level.
+  const settle = () => {
+    try {
+      applyAlwaysOnTopPreference();
+    } catch (error) {
+      log.warn('Failed to change always-on-top around a browser sign-in:', error.message);
+    }
+  };
+  alwaysOnTopSuspensions += 1;
+  settle();
+  let resumed = false;
+  return () => {
+    if (resumed) return;
+    resumed = true;
+    alwaysOnTopSuspensions -= 1;
+    settle();
+  };
+}
+
 /**
  * Push the user's always-on-top preference onto the main window.
  *
@@ -2661,7 +2713,7 @@ function hideMainWindowToTray() {
 function applyAlwaysOnTopPreference() {
   if (!mainWindow || mainWindow.isDestroyed()) return false;
   if (popupWindowPresenter.isElevated()) return false;
-  mainWindow.setAlwaysOnTop(!!config.alwaysOnTop);
+  mainWindow.setAlwaysOnTop(wantsAlwaysOnTop());
   popupWindowPresenter.syncWorkspaceVisibility(mainWindow);
   return true;
 }
@@ -4058,6 +4110,8 @@ function loadConfig(options = {}) {
         }
       } else {
         adoptConfig(defaultConfig);
+        // Nobody has placed this window yet; createWindow() opens it in the middle of the screen.
+        firstRunPlacementPending = true;
       }
       ensureDateTimeFormatConfigDefaults(config);
       profileSyncEngine.normalizeSettings(config);
@@ -5024,6 +5078,8 @@ function watchMainWindowBounds(targetWindow) {
 
 const DISPLAY_CHANGE_RECOVERY_DELAY_MS = 500;
 let displayChangeTimer = null;
+// Set by loadConfig() when there was no config yet, and used up by the first createWindow().
+let firstRunPlacementPending = false;
 
 /**
  * The work area of the monitor the user would expect the widget on: the primary one, since the
@@ -5200,10 +5256,15 @@ function createWindow() {
     // A saved position can point at a monitor that has since been unplugged, or at the empty
     // space between monitors in a multi-display layout, and a window opened there never
     // appears. Recover onto the nearest display instead of starting off-screen.
-    const savedPosition =
-      (config.windowDisplay && resolveWindowDisplayPosition(config, electronScreen)) ||
-      config.windowPosition ||
-      {};
+    const firstRunPlacement = firstRunPlacementPending;
+    firstRunPlacementPending = false;
+    // The very first window opens in the middle of the main screen, where the welcome steps are
+    // read, rather than tucked into a corner nobody chose.
+    const savedPosition = firstRunPlacement
+      ? centerPositionInWorkArea(config.windowSize, getPrimaryWorkArea())
+      : (config.windowDisplay && resolveWindowDisplayPosition(config, electronScreen)) ||
+        config.windowPosition ||
+        {};
     const placement = clampPositionToWorkAreas(
       {
         x: savedPosition.x,
@@ -5223,6 +5284,8 @@ function createWindow() {
     config.windowPosition = { x: placement.x, y: placement.y };
     positionOptions.x = config.windowPosition.x;
     positionOptions.y = config.windowPosition.y;
+    // Kept, so a first run that is closed before setup is finished opens in the same place again.
+    if (firstRunPlacement) configStore.save({ origin: 'startup' });
   }
 
   const minimumSize = getMainWindowMinimumSizeForConfig(config);
@@ -5238,7 +5301,7 @@ function createWindow() {
     // lets a user write a window rule that matches only this widget (see
     // docs/linux-wayland-notes.md for the KWin rule that keeps its position on Wayland).
     title: MAIN_WINDOW_TITLE,
-    alwaysOnTop: config.alwaysOnTop,
+    alwaysOnTop: wantsAlwaysOnTop(),
     skipTaskbar: true,
     resizable: true,
     // The header acts as a title bar, so a double-click there or a drag to a screen edge would
@@ -7019,6 +7082,8 @@ ipcRoutes.handle('start-home-assistant-oauth', async (_sender, rawUrl) => {
   // The authorization happens in the browser, which takes focus from the widget. With "hide when focus
   // is lost" on, the widget would be gone by the time the person comes back to it.
   const resumeAutoHide = windowAutoHide.suspend();
+  // The page to answer opens in the browser, and "Always on top" would hold the widget over it.
+  const resumeAlwaysOnTop = suspendAlwaysOnTop();
   try {
     return await getHomeAssistantOAuthClient().pair(rawUrl, {
       commit: (commitSession) =>
@@ -7041,6 +7106,8 @@ ipcRoutes.handle('start-home-assistant-oauth', async (_sender, rawUrl) => {
     // because the browser still has focus, and resuming auto-hide rechecks that blur and would
     // hide the widget about 200 ms later with the message in it.
     try {
+      // Before the raise: when the raise ends it settles the window at its resting level.
+      resumeAlwaysOnTop();
       showMainWindowFromTray();
     } catch (error) {
       log.warn('Failed to raise the widget after Home Assistant authorization:', error.message);
@@ -7847,7 +7914,8 @@ ipcRoutes.handle('set-always-on-top', async (_sender, value) => {
       applied = !!mainWindow && !mainWindow.isDestroyed();
     } else {
       applyAlwaysOnTopPreference();
-      applied = mainWindow?.isAlwaysOnTop?.() === flag;
+      // Standing aside for a browser sign-in, the window is rightly not on top whatever was chosen.
+      applied = mainWindow?.isAlwaysOnTop?.() === wantsAlwaysOnTop();
     }
   } catch (error) {
     log.warn('Failed to set always on top:', error.message);
@@ -8012,9 +8080,9 @@ ipcRoutes.handle('get-desktop-integration', () => {
 
 ipcRoutes.handle('get-window-state', () => {
   if (isLayerShellChildProcess) return { alwaysOnTop: false, supported: false, layerMode: true };
-  // The temporary popup raise is not the user's preference, so report the stored value
-  // while it is in effect.
-  if (popupWindowPresenter.isElevated()) {
+  // Neither the temporary popup raise nor standing aside for a browser sign-in is the user's
+  // preference, so report the stored value while either is in effect.
+  if (popupWindowPresenter.isElevated() || alwaysOnTopSuspensions > 0) {
     return { alwaysOnTop: !!config.alwaysOnTop };
   }
   return { alwaysOnTop: !!(mainWindow && mainWindow.isAlwaysOnTop && mainWindow.isAlwaysOnTop()) };

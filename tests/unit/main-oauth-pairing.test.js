@@ -82,6 +82,7 @@ describe('OAuth pairing commit', () => {
         },
       },
       windowAutoHide: { suspend: () => () => {} },
+      suspendAlwaysOnTop: () => () => {},
       getHomeAssistantOAuthClient: () => client,
       runSerializedConfigMutation: mutate,
       ensureDesktopCompanionIdentity: () => {},

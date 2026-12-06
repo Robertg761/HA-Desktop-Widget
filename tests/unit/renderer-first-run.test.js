@@ -144,6 +144,56 @@ describe('Renderer first-run Home Assistant authorization', () => {
     );
   });
 
+  it('says "not set up" in the header, not "disconnected", and says it again after a language change', async () => {
+    await loadRenderer();
+
+    const notSetUp = [
+      false,
+      'Not set up yet. Finish setup to connect to Home Assistant.',
+      { notSetUp: true },
+    ];
+    expect(mockUiUtils.setStatus).toHaveBeenLastCalledWith(...notSetUp);
+
+    // A settings change echoes back (the wizard's language choice does): the words are written
+    // again in the new language, and they are still these ones.
+    mockUiUtils.setStatus.mockClear();
+    const bootstrap = await mockElectronAPI.getLocaleBootstrap();
+    mockElectronAPI.getLocaleBootstrap.mockResolvedValue({ ...bootstrap, activeLocale: 'de' });
+    triggerMockEvent('configUpdated', {
+      ...unconfiguredConfig(),
+      ui: { ...unconfiguredConfig().ui, language: 'de' },
+    });
+    await flushAsync();
+
+    expect(mockUiUtils.setStatus).toHaveBeenCalled();
+    expect(mockUiUtils.setStatus).toHaveBeenLastCalledWith(...notSetUp);
+  });
+
+  // The network coming back, or waking from sleep, tries to connect whatever the setup. With
+  // nothing to connect with the attempt fails at once, and used to leave "Home Assistant" beside
+  // the ring of a lost connection over the welcome steps.
+  it('still says "not set up" after a connection attempt that had nothing to connect with', async () => {
+    await loadRenderer();
+    mockWebsocket.connect.mockImplementation(() =>
+      mockWebsocket.emit(
+        'error',
+        new Error('Configuration contains default token. Please update settings.')
+      )
+    );
+    mockUiUtils.setStatus.mockClear();
+
+    window.dispatchEvent(new Event('offline'));
+    window.dispatchEvent(new Event('online'));
+    await flushAsync();
+
+    expect(mockWebsocket.connect).toHaveBeenCalled();
+    expect(mockUiUtils.setStatus).toHaveBeenLastCalledWith(
+      false,
+      'Not set up yet. Finish setup to connect to Home Assistant.',
+      { notSetUp: true }
+    );
+  });
+
   it('uses a four-step browser authorization flow without asking for a token', async () => {
     await loadRenderer();
 
@@ -656,6 +706,30 @@ describe('Renderer first-run Home Assistant authorization', () => {
         JSON.parse(document.getElementById('command-palette-hint').getAttribute('data-i18n-vars'))
       ).toEqual({ shortcut });
     });
+
+    it.each([
+      ['darwin', 'Cmd+K', 'Meta+K'],
+      ['win32', 'Ctrl+K', 'Control+K'],
+      ['linux', 'Ctrl+K', 'Control+K'],
+    ])(
+      "names %s's shortcut (%s) on the header's search button, which opens the palette",
+      async (platform, shortcut, ariaShortcut) => {
+        await loadRenderer({
+          configureApi(api) {
+            api.platform = platform;
+          },
+          bodyHtml:
+            '<main class="widget-content"></main><button id="command-palette-btn" aria-keyshortcuts="Control+K" data-i18n-vars=\'{"shortcut":"Ctrl+K"}\'></button>',
+        });
+        const searchButton = document.getElementById('command-palette-btn');
+
+        expect(JSON.parse(searchButton.getAttribute('data-i18n-vars'))).toEqual({ shortcut });
+        expect(searchButton.getAttribute('aria-keyshortcuts')).toBe(ariaShortcut);
+        expect(searchButton.onclick).toBe(
+          require('../../src/command-palette.js').openCommandPaletteFromButton
+        );
+      }
+    );
 
     it.each([
       ['darwin', { ctrl: 'Control', alt: 'Option', meta: 'Cmd', example: 'Shift+Cmd+A' }],
@@ -1681,11 +1755,35 @@ describe('Renderer first-run Home Assistant authorization', () => {
 
     expect(mockWebsocket.close).toHaveBeenCalled();
     expect(document.body.classList.contains('first-run-active')).toBe(true);
+    // Not set up, which is not a lost connection: this app's name and a neutral dot.
     expect(mockUiUtils.setStatus).toHaveBeenLastCalledWith(
       false,
-      'Not set up yet. Finish setup to connect to Home Assistant.'
+      'Not set up yet. Finish setup to connect to Home Assistant.',
+      { notSetUp: true }
     );
     expect(mockElectronAPI.publishHaConnectionState).toHaveBeenLastCalledWith('disconnected');
+  });
+
+  it('drops the retry left waiting by a server out of reach when the setup is cleared', async () => {
+    await loadRenderer({ config: tokenConfig() });
+    const setTimer = jest.spyOn(global, 'setTimeout');
+    const clearTimer = jest.spyOn(global, 'clearTimeout');
+    try {
+      // The server went away: a retry is set for a second or more from now.
+      mockWebsocket.emit('close');
+      const retryCall = setTimer.mock.calls.findIndex(([, delay]) => delay >= 1000);
+      expect(retryCall).toBeGreaterThan(-1);
+      const retry = setTimer.mock.results[retryCall].value;
+
+      triggerMockEvent('configUpdated', unconfiguredConfig());
+      await flushAsync();
+
+      // Left to fire, it would write "connecting" and then a lost connection over the wizard.
+      expect(clearTimer).toHaveBeenCalledWith(retry);
+    } finally {
+      setTimer.mockRestore();
+      clearTimer.mockRestore();
+    }
   });
 
   it('names the first page only after the interface language has loaded', async () => {

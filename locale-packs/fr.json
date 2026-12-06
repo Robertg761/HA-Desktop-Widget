@@ -2,7 +2,7 @@
   "locale": "fr",
   "displayName": "Français",
   "englishName": "French",
-  "version": "1.2.105",
+  "version": "1.2.106",
   "minAppVersion": "3.4.1",
   "notes": "French language pack for HA Desktop Widget.",
   "messages": {
@@ -2384,6 +2384,9 @@
     "Could not delete the saved sign-in file: {{error}}": "Impossible de supprimer le fichier de connexion enregistré : {{error}}",
     "Your Home Assistant sign-in will be saved without encryption, in a file in the widget settings folder. Other users of this computer cannot open the file, but any program you run can read it and control your Home Assistant. A system keyring is safer.": "Votre connexion à Home Assistant sera enregistrée sans chiffrement, dans un fichier du dossier de paramètres du widget. Les autres utilisateurs de cet ordinateur ne peuvent pas ouvrir ce fichier, mais tout programme que vous lancez peut le lire et contrôler votre Home Assistant. Un trousseau de clés du système est plus sûr.",
     "No unlocked system keyring was found. Your Home Assistant sign-in is saved on this computer without one. You can turn this off in Settings.": "Aucun trousseau de clés du système déverrouillé n'a été trouvé. Votre connexion à Home Assistant est enregistrée sur cet ordinateur sans trousseau. Vous pouvez désactiver cela dans les Paramètres.",
-    "No unlocked system keyring (Secret Service) was found, so this computer cannot remember your sync passphrase. Start gnome-keyring or KWallet, then restart the widget.": "Aucun trousseau de clés du système déverrouillé (Secret Service) n'a été trouvé, cet ordinateur ne peut donc pas mémoriser votre phrase secrète de synchronisation. Démarrez gnome-keyring ou KWallet, puis redémarrez le widget."
+    "No unlocked system keyring (Secret Service) was found, so this computer cannot remember your sync passphrase. Start gnome-keyring or KWallet, then restart the widget.": "Aucun trousseau de clés du système déverrouillé (Secret Service) n'a été trouvé, cet ordinateur ne peut donc pas mémoriser votre phrase secrète de synchronisation. Démarrez gnome-keyring ou KWallet, puis redémarrez le widget.",
+    "Not set up yet": "Pas encore configuré",
+    "Search and commands": "Recherche et commandes",
+    "Search and commands ({{shortcut}})": "Recherche et commandes ({{shortcut}})"
   }
 }

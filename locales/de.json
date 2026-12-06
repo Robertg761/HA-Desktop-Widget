@@ -1877,5 +1877,8 @@
   "Could not delete the saved sign-in file: {{error}}": "Die gespeicherte Anmeldedatei konnte nicht gelöscht werden: {{error}}",
   "Your Home Assistant sign-in will be saved without encryption, in a file in the widget settings folder. Other users of this computer cannot open the file, but any program you run can read it and control your Home Assistant. A system keyring is safer.": "Deine Home-Assistant-Anmeldung wird unverschlüsselt in einer Datei im Einstellungsordner des Widgets gespeichert. Andere Benutzer dieses Computers können die Datei nicht öffnen, aber jedes Programm, das du ausführst, kann sie lesen und dein Home Assistant steuern. Ein Systemschlüsselbund ist sicherer.",
   "No unlocked system keyring was found. Your Home Assistant sign-in is saved on this computer without one. You can turn this off in Settings.": "Es wurde kein entsperrter Systemschlüsselbund gefunden. Deine Home-Assistant-Anmeldung ist auf diesem Computer ohne ihn gespeichert. Das kannst du in den Einstellungen ausschalten.",
-  "No unlocked system keyring (Secret Service) was found, so this computer cannot remember your sync passphrase. Start gnome-keyring or KWallet, then restart the widget.": "Es wurde kein entsperrter Systemschlüsselbund (Secret Service) gefunden, daher kann dieser Computer deine Sync-Passphrase nicht speichern. Starte gnome-keyring oder KWallet und starte das Widget dann neu."
+  "No unlocked system keyring (Secret Service) was found, so this computer cannot remember your sync passphrase. Start gnome-keyring or KWallet, then restart the widget.": "Es wurde kein entsperrter Systemschlüsselbund (Secret Service) gefunden, daher kann dieser Computer deine Sync-Passphrase nicht speichern. Starte gnome-keyring oder KWallet und starte das Widget dann neu.",
+  "Not set up yet": "Noch nicht eingerichtet",
+  "Search and commands": "Suche und Befehle",
+  "Search and commands ({{shortcut}})": "Suche und Befehle ({{shortcut}})"
 }

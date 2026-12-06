@@ -452,6 +452,7 @@ describe('main-process Home Assistant authorization recovery', () => {
       const context = {
         ipcRoutes: { handle: (channel, handler) => (handlers[channel] = handler) },
         windowAutoHide: { suspend: () => () => {} },
+        suspendAlwaysOnTop: () => () => {},
         showMainWindowFromTray: () => {},
         getHomeAssistantOAuthClient: () => ({
           pair: () =>

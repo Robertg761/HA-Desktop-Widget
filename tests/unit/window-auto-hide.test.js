@@ -566,6 +566,7 @@ describe('optional hide on focus loss', () => {
         runSerializedConfigMutation: (task) => Promise.resolve().then(task),
         applyHomeAssistantOAuthSession: jest.fn(async () => ({ homeAssistant: {} })),
         describeLinuxKeyringPairingError: (code) => code,
+        suspendAlwaysOnTop: () => () => {},
         log: { warn: jest.fn() },
       };
       vm.runInNewContext(handlerSource, context);
