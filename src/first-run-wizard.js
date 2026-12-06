@@ -34,7 +34,8 @@ export const WIZARD_WAIT_NOTICE_DELAY_MS = 4000;
  * @param {(config: object) => void} app.applyConfig Adopts the configuration a pairing saved.
  * @param {() => boolean} app.hasDashboardEntities Whether any page already has tiles.
  * @param {() => void} app.startConfiguredRuntime Starts the connected dashboard.
- * @param {() => void} app.openSettings Opens Settings (the "Full settings" detour).
+ * @param {() => (void | Promise<void>)} app.openSettings Opens Settings (the "Full settings"
+ *   detour), settling once it has opened.
  * @param {() => Promise<void>} app.refreshLocale Reloads the interface language.
  * @param {() => void} app.renderCurrentMode Redraws the window in the new language.
  * @param {() => void} [app.onVisibilityChange] Called after the wizard shows or hides.
@@ -138,10 +139,38 @@ export function createFirstRunWizard({
     return wizard?.urlInput?.value || getConfig()?.homeAssistant?.url || '';
   }
 
-  async function renderDesktopHelp(content) {
+  // What the welcome step says about the desktop. It asks main only whether this is Hyprland's
+  // desktop layer (get-desktop-info), never the fuller desktop integration, which asks safe storage
+  // for its backend and so can open a keyring unlock prompt over the very first screen.
+  async function renderDesktopNote(content) {
     try {
-      const info = await window.electronAPI.getDesktopIntegration?.();
+      const info = await window.electronAPI.getDesktopInfo?.();
       if (!info?.hyprland || !info.layerMode || wizard?.step !== 0 || !content.isConnected) return;
+      const note = createTextElement(
+        'p',
+        'first-run-copy',
+        t(
+          'On Hyprland the widget sits underneath normal windows, and the last step of setup helps you set a hotkey to bring it forward.'
+        )
+      );
+      note.id = 'first-run-desktop-note';
+      // A repeated render may finish its asynchronous lookup after a newer render.
+      content.querySelector('#first-run-desktop-note')?.remove();
+      content.appendChild(note);
+    } catch (error) {
+      log.warn('Could not load first-run desktop guidance:', error);
+    }
+  }
+
+  // The popup hotkey, offered on the last step on Hyprland's desktop layer, once the connection is
+  // saved: setting one up means a detour through Settings and the Hyprland configuration, which
+  // the first steps should not send anyone on. The check appears only once a popup hotkey is set,
+  // and counts only a press made after it appeared.
+  async function renderHotkeyHelp(content) {
+    try {
+      const info = await window.electronAPI.getDesktopInfo?.();
+      if (!info?.hyprland || !info.layerMode || wizard?.step !== 3 || !content.isConnected) return;
+      const shownAt = Date.now();
       const help = document.createElement('div');
       help.id = 'first-run-desktop-help';
       help.appendChild(
@@ -149,49 +178,48 @@ export function createFirstRunWizard({
           'p',
           'first-run-copy',
           t(
-            'On Hyprland, the widget sits underneath normal windows. Use the popup hotkey to bring it forward, or open it from the tray.'
+            'On Hyprland the widget sits underneath normal windows. A popup hotkey brings it forward: set one in Settings, such as {{hotkey}}, then copy its binding into your Hyprland configuration.',
+            { hotkey: 'SUPER + SHIFT + H' }
           )
         )
       );
-      help.appendChild(
-        createTextElement(
-          'p',
-          'first-run-copy',
-          t(
-            'Set a popup hotkey in Settings, then copy its binding into your Hyprland configuration. Press it and check here before finishing setup. You can also set it up later.'
+      if (getConfig()?.popupHotkey) {
+        help.appendChild(
+          createTextElement(
+            'p',
+            'first-run-copy',
+            t('Press your popup hotkey, then check that the widget received it.')
           )
-        )
-      );
-      const status = createTextElement('p', 'first-run-copy', '');
-      status.setAttribute('role', 'status');
-      const baseline = info.lastActivation?.at;
+        );
+        const status = createTextElement('p', 'first-run-copy', '');
+        status.setAttribute('role', 'status');
+        help.appendChild(
+          createActionButton(t('Check popup hotkey'), 'btn btn-secondary', async () => {
+            try {
+              // By now the connection is saved, so asking safe storage no longer comes first.
+              const current = await window.electronAPI.getDesktopIntegration();
+              const activation = current?.lastActivation;
+              const received =
+                activation?.id === 'popup-toggle' && Date.parse(activation.at) >= shownAt;
+              status.textContent = received
+                ? t('Popup hotkey received. You can use it to bring the widget forward.')
+                : t(
+                    'No popup hotkey received yet. Press your configured hotkey, then check again.'
+                  );
+            } catch {
+              status.textContent = t('Could not check the hotkey. Try again.');
+            }
+          })
+        );
+        help.appendChild(status);
+      }
       help.appendChild(
-        createActionButton(t('Check popup hotkey'), 'btn btn-secondary', async () => {
-          try {
-            const current = await window.electronAPI.getDesktopIntegration();
-            const received =
-              current?.lastActivation?.id === 'popup-toggle' &&
-              current.lastActivation.at !== baseline;
-            status.textContent = received
-              ? t('Popup hotkey received. You can use it to bring the widget forward.')
-              : t('No popup hotkey received yet. Press your configured hotkey, then check again.');
-          } catch {
-            status.textContent = t('Could not check the hotkey. Try again.');
-          }
-        })
+        createActionButton(t('Set up hotkeys'), 'btn btn-secondary', openHotkeySettings)
       );
-      help.appendChild(
-        createActionButton(t('Set up hotkeys'), 'btn btn-secondary', async () => {
-          await skipToSettings();
-          document.querySelector('[data-tab="hotkeys"]')?.click();
-        })
-      );
-      help.appendChild(status);
-      // A repeated render may finish its asynchronous lookup after a newer render.
       content.querySelector('#first-run-desktop-help')?.remove();
       content.appendChild(help);
     } catch (error) {
-      log.warn('Could not load first-run desktop guidance:', error);
+      log.warn('Could not load first-run hotkey guidance:', error);
     }
   }
 
@@ -314,7 +342,7 @@ export function createFirstRunWizard({
       languageOffer.hidden = true;
       content.appendChild(languageOffer);
       void renderLanguageOffer(languageOffer);
-      void renderDesktopHelp(content);
+      void renderDesktopNote(content);
     } else if (stepIndex === 1) {
       content.appendChild(
         createStepText(
@@ -369,6 +397,7 @@ export function createFirstRunWizard({
           )
         )
       );
+      void renderHotkeyHelp(content);
     } else {
       content.appendChild(
         createStepText('h2', 'first-run-title', 'first-run-title', t('Authorize in Home Assistant'))
@@ -564,9 +593,37 @@ export function createFirstRunWizard({
     if (!modal || !modal.classList.contains('hidden')) return;
     settingsObserver.disconnect();
     settingsObserver = null;
+    // Back from setting a hotkey on the last step: the step again, now with the hotkey check.
+    // Not when the connection went away in Settings, or pages were built there meanwhile.
+    if (wizard?.step === 3) {
+      if (!isConfigured(getConfig()) || hasDashboardEntities()) return;
+      renderStep();
+      setVisible(true);
+      return;
+    }
     if (!isConfigured(getConfig())) {
       setVisible(true);
     }
+  }
+
+  // Brings the wizard back once Settings closes (see showAgainAfterSettingsClose).
+  function watchSettingsClose() {
+    const modal = document.getElementById('settings-modal');
+    if (!modal || settingsObserver) return;
+    settingsObserver = new MutationObserver(showAgainAfterSettingsClose);
+    settingsObserver.observe(modal, {
+      attributes: true,
+      attributeFilter: ['class', 'style'],
+    });
+  }
+
+  // Set up hotkeys, from the last step: Settings on its Hotkeys tab, then back to the step.
+  async function openHotkeySettings() {
+    setVisible(false);
+    // Settings fills its form before it opens; the tab is chosen once it has.
+    await openSettings();
+    document.querySelector('[data-tab="hotkeys"]')?.click();
+    watchSettingsClose();
   }
 
   function skipToSettings() {
@@ -579,13 +636,7 @@ export function createFirstRunWizard({
     openSettings();
     const settingsUrl = document.getElementById('ha-url');
     if (settingsUrl && !settingsUrl.value && wizardUrl) settingsUrl.value = wizardUrl;
-    const modal = document.getElementById('settings-modal');
-    if (!modal || settingsObserver) return;
-    settingsObserver = new MutationObserver(showAgainAfterSettingsClose);
-    settingsObserver.observe(modal, {
-      attributes: true,
-      attributeFilter: ['class', 'style'],
-    });
+    watchSettingsClose();
   }
 
   function ensureDom() {

@@ -1952,28 +1952,22 @@ describe('Renderer first-run Home Assistant authorization', () => {
     expect(mockWebsocket.close).toHaveBeenCalledTimes(1);
     expect(rawSocketClose).not.toHaveBeenCalled();
   });
-  it('explains the desktop layer and verifies a new popup activation during setup', async () => {
-    const info = { hyprland: true, layerMode: true, lastActivation: null };
+  it('mentions the desktop layer on the welcome step without asking safe storage', async () => {
+    const getDesktopIntegration = jest.fn(async () => ({ hyprland: true, layerMode: true }));
     await loadRenderer({
       configureApi(api) {
-        api.getDesktopIntegration = jest.fn(async () => info);
+        api.getDesktopInfo = jest.fn(async () => ({ hyprland: true, layerMode: true }));
+        api.getDesktopIntegration = getDesktopIntegration;
       },
     });
-    // The card calls the popup hotkey what Settings calls it, in each state. It said "popup
-    // shortcut" under a first line that already said "popup hotkey".
-    const helpText = () => document.getElementById('first-run-desktop-help').textContent;
-    expect(helpText()).toContain('underneath normal windows');
-    expect(helpText()).toContain('Set up hotkeys');
-    expect(helpText()).not.toMatch(/shortcut/i);
-    await clickButton('Check popup hotkey');
-    expect(helpText()).toContain('No popup hotkey received yet');
-    expect(helpText()).not.toMatch(/shortcut/i);
-    info.lastActivation = { id: 'popup-toggle', at: '2026-09-16T12:00:00Z' };
-    await clickButton('Check popup hotkey');
-    expect(helpText()).toContain('Popup hotkey received.');
-    expect(helpText()).not.toMatch(/shortcut/i);
+    await flushAsync();
+    // The card calls the popup hotkey what Settings calls it.
+    const note = document.getElementById('first-run-desktop-note').textContent;
+    expect(note).toContain('underneath normal windows');
+    expect(note).not.toMatch(/shortcut/i);
+    expect(getDesktopIntegration).not.toHaveBeenCalled();
     await clickButton('Next');
-    expect(document.getElementById('first-run-desktop-help')).toBeNull();
+    expect(document.getElementById('first-run-desktop-note')).toBeNull();
   });
 
   // Every test boots its own renderer into the same window. This file's own loader used to leave

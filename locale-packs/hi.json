@@ -2,7 +2,7 @@
   "locale": "hi",
   "displayName": "हिन्दी",
   "englishName": "Hindi",
-  "version": "1.2.103",
+  "version": "1.2.104",
   "minAppVersion": "3.4.1",
   "notes": "Hindi language pack for HA Desktop Widget.",
   "messages": {
@@ -2366,6 +2366,9 @@
     "HA Desktop Widget could not finish connecting. Return to the app to see why, then try again.": "HA Desktop Widget कनेक्ट करना पूरा नहीं कर सका। कारण देखने के लिए ऐप पर लौटें, फिर दोबारा कोशिश करें।",
     "This sign-in expired": "इस साइन इन की समय-सीमा समाप्त हो गई",
     "Return to HA Desktop Widget and choose Connect to start again.": "HA Desktop Widget पर लौटें और फिर से शुरू करने के लिए कनेक्ट करें चुनें।",
-    "Could not open the browser. Copy the link into a browser instead.": "ब्राउज़र नहीं खोला जा सका। इसके बजाय लिंक को किसी ब्राउज़र में कॉपी करें।"
+    "Could not open the browser. Copy the link into a browser instead.": "ब्राउज़र नहीं खोला जा सका। इसके बजाय लिंक को किसी ब्राउज़र में कॉपी करें।",
+    "On Hyprland the widget sits underneath normal windows, and the last step of setup helps you set a hotkey to bring it forward.": "Hyprland पर विजेट सामान्य विंडो के नीचे रहता है, और सेटअप का आखिरी चरण इसे सामने लाने के लिए हॉटकी सेट करने में आपकी मदद करता है।",
+    "On Hyprland the widget sits underneath normal windows. A popup hotkey brings it forward: set one in Settings, such as {{hotkey}}, then copy its binding into your Hyprland configuration.": "Hyprland पर विजेट सामान्य विंडो के नीचे रहता है। पॉपअप हॉटकी इसे सामने लाती है: सेटिंग्स में एक सेट करें, जैसे {{hotkey}}, फिर उसकी बाइंडिंग अपनी Hyprland कॉन्फ़िगरेशन में कॉपी करें।",
+    "Press your popup hotkey, then check that the widget received it.": "अपनी पॉपअप हॉटकी दबाएँ, फिर जाँचें कि विजेट को वह मिली।"
   }
 }

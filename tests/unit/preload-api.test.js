@@ -22,6 +22,7 @@ describe('preload Electron API', () => {
     const cases = [
       ['beginLayerDrag', [], 'begin-layer-drag', []],
       ['endLayerDrag', [], 'end-layer-drag', []],
+      ['getDesktopInfo', [], 'get-desktop-info', []],
       ['getDesktopIntegration', [], 'get-desktop-integration', []],
       ['getDesktopBlurStatus', [], 'get-desktop-blur-status', []],
       ['setDesktopBlur', [true], 'set-desktop-blur', [true]],

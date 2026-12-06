@@ -2,7 +2,7 @@
   "locale": "de",
   "displayName": "Deutsch",
   "englishName": "German",
-  "version": "1.2.102",
+  "version": "1.2.103",
   "minAppVersion": "3.4.1",
   "notes": "German language pack for HA Desktop Widget.",
   "messages": {
@@ -2366,6 +2366,9 @@
     "HA Desktop Widget could not finish connecting. Return to the app to see why, then try again.": "HA Desktop Widget konnte die Verbindung nicht abschließen. Kehre zur App zurück, um den Grund zu sehen, und versuche es dann erneut.",
     "This sign-in expired": "Diese Anmeldung ist abgelaufen",
     "Return to HA Desktop Widget and choose Connect to start again.": "Kehre zu HA Desktop Widget zurück und wähle Verbinden, um neu zu beginnen.",
-    "Could not open the browser. Copy the link into a browser instead.": "Der Browser konnte nicht geöffnet werden. Kopiere den Link stattdessen in einen Browser."
+    "Could not open the browser. Copy the link into a browser instead.": "Der Browser konnte nicht geöffnet werden. Kopiere den Link stattdessen in einen Browser.",
+    "On Hyprland the widget sits underneath normal windows, and the last step of setup helps you set a hotkey to bring it forward.": "Unter Hyprland liegt das Widget unter normalen Fenstern, und der letzte Schritt der Einrichtung hilft dir, ein Tastenkürzel festzulegen, das es nach vorn holt.",
+    "On Hyprland the widget sits underneath normal windows. A popup hotkey brings it forward: set one in Settings, such as {{hotkey}}, then copy its binding into your Hyprland configuration.": "Unter Hyprland liegt das Widget unter normalen Fenstern. Ein Popup-Tastenkürzel holt es nach vorn: Lege in den Einstellungen eines fest, etwa {{hotkey}}, und kopiere dessen Belegung in deine Hyprland-Konfiguration.",
+    "Press your popup hotkey, then check that the widget received it.": "Drücke dein Popup-Tastenkürzel und prüfe dann, ob das Widget es empfangen hat."
   }
 }

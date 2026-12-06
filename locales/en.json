@@ -1589,7 +1589,6 @@
   "Set card {{index}}": "Set card {{index}}",
   "Remove alert": "Remove alert",
   "Full settings": "Full settings",
-  "Set a popup hotkey in Settings, then copy its binding into your Hyprland configuration. Press it and check here before finishing setup. You can also set it up later.": "Set a popup hotkey in Settings, then copy its binding into your Hyprland configuration. Press it and check here before finishing setup. You can also set it up later.",
   "Check popup hotkey": "Check popup hotkey",
   "Popup hotkey received. You can use it to bring the widget forward.": "Popup hotkey received. You can use it to bring the widget forward.",
   "No popup hotkey received yet. Press your configured hotkey, then check again.": "No popup hotkey received yet. Press your configured hotkey, then check again.",
@@ -1861,5 +1860,8 @@
   "HA Desktop Widget could not finish connecting. Return to the app to see why, then try again.": "HA Desktop Widget could not finish connecting. Return to the app to see why, then try again.",
   "This sign-in expired": "This sign-in expired",
   "Return to HA Desktop Widget and choose Connect to start again.": "Return to HA Desktop Widget and choose Connect to start again.",
-  "Could not open the browser. Copy the link into a browser instead.": "Could not open the browser. Copy the link into a browser instead."
+  "Could not open the browser. Copy the link into a browser instead.": "Could not open the browser. Copy the link into a browser instead.",
+  "On Hyprland the widget sits underneath normal windows, and the last step of setup helps you set a hotkey to bring it forward.": "On Hyprland the widget sits underneath normal windows, and the last step of setup helps you set a hotkey to bring it forward.",
+  "On Hyprland the widget sits underneath normal windows. A popup hotkey brings it forward: set one in Settings, such as {{hotkey}}, then copy its binding into your Hyprland configuration.": "On Hyprland the widget sits underneath normal windows. A popup hotkey brings it forward: set one in Settings, such as {{hotkey}}, then copy its binding into your Hyprland configuration.",
+  "Press your popup hotkey, then check that the widget received it.": "Press your popup hotkey, then check that the widget received it."
 }

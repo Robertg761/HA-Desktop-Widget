@@ -1994,5 +1994,9 @@
   "Waiting for you to approve HA Desktop Widget in your browser. If it did not open, choose Cancel, then Connect again.": {
     "retiredIn": "4.2.2",
     "reason": "Replaced by wording that matches the Connect button and the new sign-in steps (#271)"
+  },
+  "Set a popup hotkey in Settings, then copy its binding into your Hyprland configuration. Press it and check here before finishing setup. You can also set it up later.": {
+    "retiredIn": "4.2.2",
+    "reason": "First-run hotkey help moved to the last step (#272)"
   }
 }
