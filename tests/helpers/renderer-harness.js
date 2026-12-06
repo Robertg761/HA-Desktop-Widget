@@ -339,6 +339,8 @@ function createRendererHarness() {
         applyBackgroundTheme: jest.fn(),
         applyUiPreferences: jest.fn(),
         applyWindowEffects: jest.fn(),
+        // The seasonal theme asks to swap colours in or out whenever the config changes.
+        setSeasonalColors: jest.fn(() => false),
         copyTextToClipboard: jest.fn(async () => true),
         ...uiUtils,
       };

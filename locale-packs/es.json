@@ -2,7 +2,7 @@
   "locale": "es",
   "displayName": "Español",
   "englishName": "Spanish",
-  "version": "1.2.107",
+  "version": "1.2.108",
   "minAppVersion": "3.4.1",
   "notes": "Spanish language pack for HA Desktop Widget.",
   "messages": {
@@ -2389,6 +2389,7 @@
     "Search and commands": "Búsqueda y comandos",
     "Search and commands ({{shortcut}})": "Búsqueda y comandos ({{shortcut}})",
     "It is in the notification area, by the clock or under the ^ arrow there. Open the app again to bring it back.": "Está en el área de notificación, junto al reloj o bajo la flecha ^. Abre la aplicación de nuevo para recuperarlo.",
-    "It is in the menu bar. Open the app again to bring it back.": "Está en la barra de menús. Abre la aplicación de nuevo para recuperarlo."
+    "It is in the menu bar. Open the app again to bring it back.": "Está en la barra de menús. Abre la aplicación de nuevo para recuperarlo.",
+    "{{holiday}} will show once setup is finished and a page has its first tile.": "{{holiday}} se mostrará cuando termine la configuración y una página tenga su primera tarjeta."
   }
 }

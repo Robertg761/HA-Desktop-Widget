@@ -771,6 +771,44 @@ describe('UI Utilities', () => {
       preventDefaultSpy.mockRestore();
     });
 
+    // Over the first-run wizard, Escape puts the window away, and with a dialog open it closes
+    // the dialog. Both leave a key alone that something else has used.
+    it('uses Escape up when it closes a tooltip that was opened on purpose', () => {
+      uiUtils.initializeConnectionStatusTooltip();
+      const tooltip = document.getElementById('connection-status-tooltip');
+      const escape = () =>
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+
+      statusIndicator.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      expect(tooltip.classList.contains('visible')).toBe(true);
+      const used = escape();
+      document.body.dispatchEvent(used);
+      expect(tooltip.classList.contains('visible')).toBe(false);
+      expect(used.defaultPrevented).toBe(true);
+
+      // Nothing to close: the key is whoever else's it is.
+      const spare = escape();
+      document.body.dispatchEvent(spare);
+      expect(spare.defaultPrevented).toBe(false);
+    });
+
+    it('closes a tooltip the pointer rests on without taking Escape from what it was for', () => {
+      uiUtils.initializeConnectionStatusTooltip();
+      const tooltip = document.getElementById('connection-status-tooltip');
+      statusIndicator.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
+      expect(tooltip.classList.contains('visible')).toBe(true);
+
+      const event = new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+      });
+      document.body.dispatchEvent(event);
+
+      expect(tooltip.classList.contains('visible')).toBe(false);
+      expect(event.defaultPrevented).toBe(false);
+    });
+
     it('builds the tooltip text in the language that is active when it opens', () => {
       const i18n = require('../../src/i18n.js');
       uiUtils.setStatus(true);

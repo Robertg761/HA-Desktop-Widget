@@ -2,7 +2,7 @@
   "locale": "fr",
   "displayName": "Français",
   "englishName": "French",
-  "version": "1.2.107",
+  "version": "1.2.108",
   "minAppVersion": "3.4.1",
   "notes": "French language pack for HA Desktop Widget.",
   "messages": {
@@ -2389,6 +2389,7 @@
     "Search and commands": "Recherche et commandes",
     "Search and commands ({{shortcut}})": "Recherche et commandes ({{shortcut}})",
     "It is in the notification area, by the clock or under the ^ arrow there. Open the app again to bring it back.": "Il est dans la zone de notification, près de l'horloge ou sous la flèche ^. Rouvrez l'application pour le faire réapparaître.",
-    "It is in the menu bar. Open the app again to bring it back.": "Il est dans la barre des menus. Rouvrez l'application pour le faire réapparaître."
+    "It is in the menu bar. Open the app again to bring it back.": "Il est dans la barre des menus. Rouvrez l'application pour le faire réapparaître.",
+    "{{holiday}} will show once setup is finished and a page has its first tile.": "{{holiday}} s'affichera une fois la configuration terminée et une première vignette ajoutée à une page."
   }
 }

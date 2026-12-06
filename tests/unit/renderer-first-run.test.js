@@ -343,13 +343,107 @@ describe('Renderer first-run Home Assistant authorization', () => {
 
     const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
     document.activeElement.dispatchEvent(escape);
+    expect(mockElectronAPI.minimizeWindow).toHaveBeenCalledTimes(1);
     wizard.click();
 
-    // It asks for an answer: nothing but its own buttons closes it.
+    // It asks for an answer: nothing but its own buttons closes it. Escape put the window away,
+    // which is not an answer, and a click beside the card does not even do that.
     expect(wizard.classList.contains('hidden')).toBe(false);
+    expect(mockElectronAPI.minimizeWindow).toHaveBeenCalledTimes(1);
+    expect(mockElectronAPI.closeWindow).not.toHaveBeenCalled();
     // The overlay starts under the header, whose height it was told, so the window's own buttons and
     // drag area keep working. Layout is not computed here, so the measured height is zero.
     expect(document.documentElement.style.getPropertyValue('--header-height')).toBe('0px');
+  });
+
+  describe('Escape with the wizard open', () => {
+    const pressEscape = (target = document.activeElement, init = {}) => {
+      const event = new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+        ...init,
+      });
+      target.dispatchEvent(event);
+      return event;
+    };
+
+    // The title bar's minimize, not its X: where the desktop has no tray (Sway, i3, stock GNOME)
+    // that leaves the window in the taskbar or switcher instead of nowhere at all.
+    it('puts the window away the way the minimize button does, and leaves the wizard where it was', async () => {
+      await loadRenderer({ bodyHtml: settingsNavigationHtml() });
+      const wizard = document.getElementById('first-run-onboarding');
+      await clickButton('Next');
+      enterInput('#first-run-ha-url', 'http://draft.local:8123');
+      const stepLabel = document.querySelector('.first-run-step-label').textContent;
+
+      const event = pressEscape();
+
+      expect(mockElectronAPI.minimizeWindow).toHaveBeenCalledTimes(1);
+      expect(mockElectronAPI.closeWindow).not.toHaveBeenCalled();
+      expect(mockElectronAPI.quitApp).not.toHaveBeenCalled();
+      expect(event.defaultPrevented).toBe(true);
+      // Nothing about the wizard changed: the window comes back on the same step.
+      expect(wizard.classList.contains('hidden')).toBe(false);
+      expect(document.body.classList.contains('first-run-active')).toBe(true);
+      expect(document.querySelector('.first-run-step-label').textContent).toBe(stepLabel);
+      expect(document.getElementById('first-run-ha-url').value).toBe('http://draft.local:8123');
+      expect(document.activeElement).toBe(document.getElementById('first-run-ha-url'));
+    });
+
+    it('works with focus on the page behind, where a click beside the card leaves it', async () => {
+      await loadRenderer({ bodyHtml: settingsNavigationHtml() });
+      document.activeElement.blur();
+
+      pressEscape(document.body);
+
+      expect(mockElectronAPI.minimizeWindow).toHaveBeenCalledTimes(1);
+    });
+
+    it('is not taken from an input method that is cancelling a composition', async () => {
+      await loadRenderer({ bodyHtml: settingsNavigationHtml() });
+      await clickButton('Next');
+
+      pressEscape(document.getElementById('first-run-ha-url'), { isComposing: true });
+
+      expect(mockElectronAPI.minimizeWindow).not.toHaveBeenCalled();
+    });
+
+    it('closes a dialog that is over the wizard, and a key still held does not go on to the window', async () => {
+      await loadRenderer({
+        bodyHtml: `${settingsNavigationHtml()}<div id="over-wizard" class="modal hidden"><button>OK</button></div>`,
+      });
+      const over = document.getElementById('over-wizard');
+      mockDialogs.openDialog(over, { display: null });
+      expect(over.classList.contains('hidden')).toBe(false);
+
+      pressEscape(document.body);
+      await flushAsync();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(over.classList.contains('hidden')).toBe(true);
+      expect(mockElectronAPI.minimizeWindow).not.toHaveBeenCalled();
+
+      // Auto-repeat from the same press, now that the wizard is the top layer again.
+      pressEscape(document.body, { repeat: true });
+      pressEscape(document.body, { repeat: true });
+      expect(mockElectronAPI.minimizeWindow).not.toHaveBeenCalled();
+
+      // A press of its own does.
+      pressEscape(document.body);
+      expect(mockElectronAPI.minimizeWindow).toHaveBeenCalledTimes(1);
+    });
+
+    it("is not the wizard's while it is out of the way behind its Full settings detour", async () => {
+      await loadRenderer({ bodyHtml: settingsNavigationHtml() });
+      await clickButton('Full settings');
+      const wizard = document.getElementById('first-run-onboarding');
+      expect(wizard.classList.contains('hidden')).toBe(true);
+
+      pressEscape(document.body);
+
+      // Settings (a stand-in here) is what is on screen; its Escape is its own.
+      expect(mockElectronAPI.minimizeWindow).not.toHaveBeenCalled();
+    });
   });
 
   it.each(['Enter', ' ', 'ContextMenu'])(
@@ -1424,6 +1518,69 @@ describe('Renderer first-run Home Assistant authorization', () => {
       const download = offer().querySelector('button');
       expect(download.textContent).toBe('Download');
       expect(download.getAttribute('aria-label')).toBe('Download العربية');
+    });
+
+    // Someone whose system is in Arabic may not read "is available in"; the manifest carries the
+    // sentence and the button in Arabic, and the pack is not needed to show them.
+    it('is offered in that language when the manifest carries the words', async () => {
+      await loadRenderer({
+        configureApi(api) {
+          arabicSystem(api);
+          api.getLocalePacks.mockResolvedValue([
+            {
+              locale: 'ar',
+              displayName: 'العربية',
+              englishName: 'Arabic',
+              installed: false,
+              offer: { text: 'HA Desktop Widget متوفر باللغة العربية.', action: 'تنزيل' },
+            },
+          ]);
+        },
+      });
+
+      const line = offer().querySelector('p');
+      expect(line.textContent).toBe('HA Desktop Widget متوفر باللغة العربية.');
+      // Read out in Arabic, and laid out right to left, inside a wizard that is still English.
+      expect(offer().lang).toBe('ar');
+      expect(offer().dir).toBe('rtl');
+      const download = offer().querySelector('button');
+      expect(download.textContent).toBe('تنزيل');
+      expect(download.hasAttribute('aria-label')).toBe(false);
+
+      download.click();
+      await flushAsync();
+      expect(mockElectronAPI.downloadLocalePack).toHaveBeenCalledWith('ar');
+    });
+
+    it('is offered left to right in a language that reads that way', async () => {
+      await loadRenderer({
+        configureApi(api) {
+          arabicSystem(api);
+          api.getLocaleBootstrap.mockResolvedValue({
+            languageSetting: 'auto',
+            detectedLocale: 'fr-FR',
+            requestedLocale: 'fr-FR',
+            activeLocale: 'en',
+            usingEnglishFallback: true,
+            messages: {},
+          });
+          api.getLocalePacks.mockResolvedValue([
+            {
+              locale: 'fr',
+              displayName: 'Français',
+              installed: false,
+              offer: {
+                text: 'HA Desktop Widget est disponible en Français.',
+                action: 'Télécharger',
+              },
+            },
+          ]);
+        },
+      });
+
+      expect(offer().lang).toBe('fr');
+      expect(offer().dir).toBe('ltr');
+      expect(offer().querySelector('button').textContent).toBe('Télécharger');
     });
 
     it('is downloaded from there, and the wizard is drawn again in it', async () => {

@@ -414,7 +414,7 @@ describe('Dialogs and toasts', () => {
       document.body.dispatchEvent(
         new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
       );
-      expect(onEscape).toHaveBeenCalledWith('escape');
+      expect(onEscape).toHaveBeenCalledWith('escape', expect.any(KeyboardEvent));
       // The dialog used the key, so the page behind does not handle it as well.
       expect(pageEscape).not.toHaveBeenCalled();
       document.removeEventListener('keydown', pageEscape);

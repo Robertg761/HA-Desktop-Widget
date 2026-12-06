@@ -14,6 +14,7 @@ import * as dialogs from './dialogs.js';
 import { keepsSignInWithoutKeyring, offerToKeepSignInWithoutKeyring } from './keep-sign-in.js';
 import * as ui from './ui.js';
 import { formatNumber, getLocaleState, t } from './i18n.js';
+import rtlLocales from '../packages/widget-renderer/src/rtl-locales.cjs';
 import {
   isConfigured,
   isExpectedPairingFailure,
@@ -25,6 +26,8 @@ import {
   renderConnectionStatus,
   setConnectionStatusBusy,
 } from './connection-status.js';
+
+const { isRtlLocale } = rtlLocales;
 
 // How long the browser gets to open before the status line adds what to do if none appeared.
 export const WIZARD_WAIT_NOTICE_DELAY_MS = 4000;
@@ -41,6 +44,8 @@ export const WIZARD_WAIT_NOTICE_DELAY_MS = 4000;
  *   field, settling once it has opened.
  * @param {() => Promise<void>} app.refreshLocale Reloads the interface language.
  * @param {() => void} app.renderCurrentMode Redraws the window in the new language.
+ * @param {() => void} app.putWindowAway Puts the window away the way its title bar's minimize
+ *   button does: into the tray where there is one, and the taskbar where there is not.
  * @param {() => void} [app.onVisibilityChange] Called after the wizard shows or hides.
  * @param {number} [app.waitNoticeDelayMs] How long the browser gets to open before the status
  *   line adds what to do if none appeared.
@@ -54,6 +59,7 @@ export function createFirstRunWizard({
   openTokenSettings,
   refreshLocale,
   renderCurrentMode,
+  putWindowAway,
   onVisibilityChange = () => {},
   waitNoticeDelayMs = WIZARD_WAIT_NOTICE_DELAY_MS,
 }) {
@@ -63,6 +69,8 @@ export function createFirstRunWizard({
   let ownSettingsObserver = null;
   // What the renderer last passed to sync(), for the sync that follows that close.
   let lastSyncOptions = {};
+  // The "Full settings" detour, from the press of the button until Settings has closed.
+  let settingsDetour = false;
 
   function setVisible(visible) {
     if (!wizard?.overlay) return;
@@ -71,7 +79,10 @@ export function createFirstRunWizard({
     document.body.classList.toggle('first-run-active', !!visible);
     // The wizard is modal: keep Tab inside it instead of on the header buttons behind it. It starts
     // below the header, which keeps the window's own buttons and drag area working, so the overlay
-    // is told where that ends. It asks for an answer, so Escape and the backdrop do nothing.
+    // is told where that ends. It asks for an answer, so nothing but its own buttons closes it:
+    // a click beside the card does nothing, and Escape puts the window away with the wizard left
+    // as it is. The title bar's buttons are outside the Tab loop, so without that the keyboard's
+    // only way to put the window away would be Alt+F4 or Cmd+W.
     if (visible && !wasVisible) {
       const header = document.querySelector('.widget-header');
       if (header) {
@@ -85,7 +96,12 @@ export function createFirstRunWizard({
         labelledBy: 'first-run-title',
         describedBy: 'first-run-copy',
         initialFocus: false,
-        dismiss: null,
+        dismiss: (reason, event) => {
+          // Not a key still held from closing a dialog that was over the wizard: that Escape
+          // was for the dialog, and the window going with it would look like a crash.
+          if (reason === 'escape' && !event?.repeat) putWindowAway();
+        },
+        dismissOnBackdrop: false,
       });
     } else if (!visible && wasVisible) {
       void dialogs.closeDialog(wizard.overlay, { animate: false });
@@ -379,19 +395,31 @@ export function createFirstRunWizard({
         (entry) => !entry.installed && String(entry.locale || '').toLowerCase() === language
       );
       if (!pack) return;
-      // The language's name in its own words: that is how someone who reads it will recognise it.
-      // It is set apart in its own language and direction, so a right-to-left name does not pull the
-      // sentence's full stop to its side and a screen reader says it in that language's voice.
       const name = pack.displayName || pack.englishName || pack.locale;
-      const line = createTextElement('p', 'first-run-copy', '');
-      const [before, after = ''] = t('HA Desktop Widget is available in {{language}}.', {
-        language: '\u0000',
-      }).split('\u0000');
-      const languageName = createTextElement('bdi', '', name);
-      languageName.lang = pack.locale;
-      line.append(before, languageName, after);
+      // The manifest carries the offer in the language it offers, for the person it is for: someone
+      // whose system is in Arabic may not read "is available in". The whole offer is then in that
+      // language and its direction, inside a wizard that is still in English.
+      const ownWords = pack.offer?.text && pack.offer?.action ? pack.offer : null;
+      const line = createTextElement('p', 'first-run-copy', ownWords?.text || '');
+      line.id = 'first-run-language-offer-text';
+      if (ownWords) {
+        offer.lang = pack.locale;
+        offer.dir = isRtlLocale(pack.locale) ? 'rtl' : 'ltr';
+      } else {
+        // An older manifest: the app's own sentence, with the language's name in its own words,
+        // which is how someone who reads it will recognise it. The name is set apart in its own
+        // language and direction, so a right-to-left name does not pull the sentence's full stop
+        // to its side and a screen reader says it in that language's voice.
+        const [before, after = ''] = t('HA Desktop Widget is available in {{language}}.', {
+          language: '\u0000',
+        }).split('\u0000');
+        const languageName = createTextElement('bdi', '', name);
+        languageName.lang = pack.locale;
+        line.append(before, languageName, after);
+      }
       offer.appendChild(line);
-      const download = createActionButton(t('Download'), 'btn btn-secondary btn-sm', async () => {
+      const label = ownWords?.action || t('Download');
+      const download = createActionButton(label, 'btn btn-secondary btn-sm', async () => {
         download.disabled = true;
         download.setAttribute('aria-busy', 'true');
         try {
@@ -407,7 +435,13 @@ export function createFirstRunWizard({
           setStatus(t('Failed to download language pack'), 'error');
         }
       });
-      download.setAttribute('aria-label', t('Download {{language}}', { language: name }));
+      // In its own words the button is one word of that language, and the sentence beside it is
+      // what says which language and of what.
+      if (ownWords) {
+        download.setAttribute('aria-describedby', line.id);
+      } else {
+        download.setAttribute('aria-label', t('Download {{language}}', { language: name }));
+      }
       offer.appendChild(download);
       offer.hidden = false;
     } catch (error) {
@@ -737,6 +771,7 @@ export function createFirstRunWizard({
     if (!modal || !modal.classList.contains('hidden')) return;
     settingsObserver.disconnect();
     settingsObserver = null;
+    settingsDetour = false;
     // Back from setting a hotkey on the last step: the step again, now with the hotkey check.
     // Not when the connection went away in Settings, or pages were built there meanwhile.
     if (wizard?.step === 3) {
@@ -803,12 +838,15 @@ export function createFirstRunWizard({
     // A pairing left waiting in the browser would otherwise capture the next Connect in Settings.
     void cancelAuthorization();
     const wizardUrl = normalizeBaseUrl(getTypedUrl());
+    settingsDetour = !finishedConnection;
     setVisible(false);
     if (finishedConnection) return;
     openSettings();
     const settingsUrl = document.getElementById('ha-url');
     if (settingsUrl && !settingsUrl.value && wizardUrl) settingsUrl.value = wizardUrl;
     watchSettingsClose();
+    // No Settings dialog to wait for: there is no detour to come back from.
+    if (!settingsObserver) settingsDetour = false;
   }
 
   function ensureDom() {
@@ -943,6 +981,10 @@ export function createFirstRunWizard({
     /** Whether the wizard is showing. */
     get visible() {
       return !!wizard?.visible;
+    },
+    /** Whether the wizard is waiting behind its "Full settings" detour, to come back after. */
+    get inSettingsDetour() {
+      return settingsDetour;
     },
     /** The step showing, from 0 (welcome) to 3 (first page); 0 before it has ever shown. */
     get step() {

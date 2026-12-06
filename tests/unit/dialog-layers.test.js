@@ -221,7 +221,7 @@ describe('Escape, Enter and the backdrop', () => {
 
     const event = key(document.activeElement, 'Escape');
 
-    expect(dismiss).toHaveBeenCalledWith('escape');
+    expect(dismiss).toHaveBeenCalledWith('escape', expect.any(KeyboardEvent));
     expect(event.defaultPrevented).toBe(true);
     expect(pageEscape).not.toHaveBeenCalled();
     document.removeEventListener('keydown', pageEscape);
@@ -365,7 +365,7 @@ describe('Escape, Enter and the backdrop', () => {
     key(document.body, 'Enter');
     expect(onEnter).toHaveBeenCalledTimes(1);
     key(document.body, 'Escape');
-    expect(dismiss).toHaveBeenCalledWith('escape');
+    expect(dismiss).toHaveBeenCalledWith('escape', expect.any(KeyboardEvent));
   });
 
   it('dismisses on a click on the backdrop, not on a click inside', async () => {
@@ -405,7 +405,7 @@ describe('Escape, Enter and the backdrop', () => {
     key(document.activeElement, 'Escape');
 
     expect(dismiss).toHaveBeenCalledTimes(1);
-    expect(dismiss).toHaveBeenCalledWith('escape');
+    expect(dismiss).toHaveBeenCalledWith('escape', expect.any(KeyboardEvent));
   });
 
   it('knows whether a dialog is open, so the dashboard behind can keep its own Escape', async () => {

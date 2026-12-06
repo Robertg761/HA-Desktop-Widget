@@ -411,6 +411,61 @@ describe('main localization service', () => {
     expect(bootstrap.messages.Hello).toBe('Hola');
   });
 
+  describe('the first-run offer a manifest carries for a language', () => {
+    const listWith = async (offer) => {
+      const manifestPath = path.join(rootDir, 'manifest.json');
+      fs.writeFileSync(
+        manifestPath,
+        JSON.stringify({
+          packs: [
+            {
+              locale: 'ar',
+              displayName: 'العربية',
+              englishName: 'Arabic',
+              version: '1.0.0',
+              minAppVersion: '1.0.0',
+              downloadUrl: 'https://example.test/ar.json',
+              sha256: 'a'.repeat(64),
+              ...(offer === undefined ? {} : { offer }),
+            },
+          ],
+        }),
+        'utf8'
+      );
+      const service = createLocalizationService({
+        bundledDir,
+        getUserDataDir: () => userDataDir,
+        appVersion: '1.0.0',
+        getDetectedLocale: () => 'ar-EG',
+        manifestUrl: pathToFileURL(manifestPath).toString(),
+      });
+      return (await service.listLocalePacks(true))[0];
+    };
+
+    it('is passed on to the window as its two lines of text', async () => {
+      const pack = await listWith({
+        text: 'HA Desktop Widget متوفر باللغة العربية.',
+        action: ' تنزيل ',
+        somethingElse: 'ignored',
+      });
+
+      expect(pack.offer).toEqual({
+        text: 'HA Desktop Widget متوفر باللغة العربية.',
+        action: 'تنزيل',
+      });
+    });
+
+    it.each([
+      ['none', undefined],
+      ['one with no button text', { text: 'متوفر' }],
+      ['one that is not text', { text: ['متوفر'], action: { label: 'تنزيل' } }],
+      ['a sentence far too long for the welcome step', { text: 'ا'.repeat(400), action: 'تنزيل' }],
+      ['a button text far too long for a button', { text: 'متوفر', action: 'ت'.repeat(100) }],
+    ])('is left out for %s, so the window falls back to its own words', async (_case, offer) => {
+      expect((await listWith(offer)).offer).toBeNull();
+    });
+  });
+
   it('propagates manifest fetch failures while preserving installed packs for the UI', async () => {
     const installedDir = path.join(userDataDir, 'locales');
     fs.mkdirSync(installedDir, { recursive: true });

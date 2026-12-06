@@ -1882,5 +1882,6 @@
   "Search and commands": "Search and commands",
   "Search and commands ({{shortcut}})": "Search and commands ({{shortcut}})",
   "It is in the notification area, by the clock or under the ^ arrow there. Open the app again to bring it back.": "It is in the notification area, by the clock or under the ^ arrow there. Open the app again to bring it back.",
-  "It is in the menu bar. Open the app again to bring it back.": "It is in the menu bar. Open the app again to bring it back."
+  "It is in the menu bar. Open the app again to bring it back.": "It is in the menu bar. Open the app again to bring it back.",
+  "{{holiday}} will show once setup is finished and a page has its first tile.": "{{holiday}} will show once setup is finished and a page has its first tile."
 }

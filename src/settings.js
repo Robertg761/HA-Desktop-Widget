@@ -5916,7 +5916,12 @@ function syncSeasonalControls(ui) {
     const enabledIds = getEnabledHolidayIds(settings);
     const active = findActiveHoliday(now, enabledIds);
     const next = active ? null : findNextHoliday(now, enabledIds);
-    if (active) {
+    if (active && window.seasonalEffects?.isHeld?.()) {
+      // Held for a newcomer (see holdsSeasonalTheme in renderer.js): say why nothing shows.
+      message = t('{{holiday}} will show once setup is finished and a page has its first tile.', {
+        holiday: t(active.holiday.name),
+      });
+    } else if (active) {
       message = t('{{holiday}} is on until {{date}}.', {
         holiday: t(active.holiday.name),
         date: formatSeasonalDate(active.end),
