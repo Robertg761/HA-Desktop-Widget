@@ -681,30 +681,55 @@ async function dragPinNextToAnother(ctx) {
     { to: { x: 640 + 168 - 4, y: 46 }, settles: [808, 40] },
     { to: { x: 700, y: 450 }, settles: [null, null] },
   ];
+  // Where a drop to `to` should settle, and what is wrong with where the pin is now (or '').
+  const expectedFor = (to, settles) => [settles[0] ?? to.x, settles[1] ?? to.y];
+  const problemWith = (landed, start, to, settles) => {
+    if (landed[0] === start[0] && landed[1] === start[1]) {
+      return `The mouse drag did not move the pin from ${start}`;
+    }
+    const expected = expectedFor(to, settles);
+    const wrong = [0, 1].some((axis) =>
+      settles[axis] === null
+        ? Math.abs(landed[axis] - expected[axis]) > 2
+        : landed[axis] !== expected[axis]
+    );
+    return wrong
+      ? `A pin dropped at ${to.x},${to.y} settled at ${landed}, not at ${expected} (scale ${scale})`
+      : '';
+  };
+  // The windows-11-arm runner keeps opening a WSL console over the desktop, even seconds after it
+  // was cleared, and a drag that lands on it never reaches the pin, or loses the button release
+  // the snap waits for. So a drag that missed is cleared for and made again, from wherever the pin
+  // is, a few times; a pin that moved and settled in the wrong place every time is a real failure.
+  const DRAG_ATTEMPTS = 3;
   try {
     for (const { to, settles } of drops) {
-      const [x, y] = await at();
-      // Grab the pin by its middle, away from the resize corners.
-      const grab = { x: x + 84, y: y + 74 };
-      // A runner window that opened over the pin since the last capture would take the drag.
-      await ctx.clearDesktop?.(`the drag to ${to.x},${to.y}`);
-      dragWithMouseOnWindows(grab, { x: grab.x + to.x - x, y: grab.y + to.y - y }, scale);
-      await wait(1000);
-      const landed = await at();
-      if (landed[0] === x && landed[1] === y) {
-        throw new Error(`The mouse drag did not move the pin from ${x},${y}`);
+      let problem = '';
+      for (let attempt = 1; attempt <= DRAG_ATTEMPTS; attempt += 1) {
+        const start = await at();
+        const [x, y] = start;
+        // Grab the pin by its middle, away from the resize corners.
+        const grab = { x: x + 84, y: y + 74 };
+        // A runner window that opened over the pin since the last capture would take the drag.
+        await ctx.clearDesktop?.(`the drag to ${to.x},${to.y}`);
+        dragWithMouseOnWindows(grab, { x: grab.x + to.x - x, y: grab.y + to.y - y }, scale);
+        // The snap lands after the button is released; a runner busy starting a console can take
+        // a while to get there, so wait for it rather than a fixed second.
+        let landed = await at();
+        for (let waited = 0; waited < 4000; waited += 250) {
+          await wait(250);
+          landed = await at();
+          if (!problemWith(landed, start, to, settles)) break;
+        }
+        problem = problemWith(landed, start, to, settles);
+        if (!problem) break;
+        if (attempt < DRAG_ATTEMPTS) {
+          console.log(
+            `pin-snap-drag: ${problem}; dragging again (${attempt + 1}/${DRAG_ATTEMPTS})`
+          );
+        }
       }
-      const expected = [settles[0] ?? to.x, settles[1] ?? to.y];
-      const wrong = [0, 1].some((axis) =>
-        settles[axis] === null
-          ? Math.abs(landed[axis] - expected[axis]) > 2
-          : landed[axis] !== expected[axis]
-      );
-      if (wrong) {
-        throw new Error(
-          `A pin dropped at ${to.x},${to.y} settled at ${landed}, not at ${expected} (scale ${scale})`
-        );
-      }
+      if (problem) throw new Error(problem);
     }
   } finally {
     await ctx.ev('window.electronAPI.setDesktopPinEditMode(false)');
