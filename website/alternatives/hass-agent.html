@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Alternatives to HASS.Agent for Home Assistant | HA Desktop Widget</title>
+  <meta name="description" content="HASS.Agent is Windows only. Alternatives for PC sensors and commands (System Bridge, Go Hass Agent) and for controlling Home Assistant from your desktop (HA Desktop Widget, Prism Desktop).">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0a0c10">
+  <link rel="canonical" href="https://hadesktopwidget.com/alternatives/hass-agent">
+  <link rel="icon" type="image/png" href="/assets/icon.png">
+  <link rel="apple-touch-icon" href="/assets/icon-180.png">
+  <meta property="og:title" content="Alternatives to HASS.Agent for Home Assistant | HA Desktop Widget">
+  <meta property="og:description" content="HASS.Agent is Windows only. Alternatives for PC sensors and commands (System Bridge, Go Hass Agent) and for controlling Home Assistant from your desktop (HA Desktop Widget, Prism Desktop).">
+  <meta property="og:image" content="https://hadesktopwidget.com/assets/og.png?v=20261004">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="HA Desktop Widget: Home Assistant, without the browser tab.">
+  <meta property="og:url" content="https://hadesktopwidget.com/alternatives/hass-agent">
+  <meta property="og:site_name" content="HA Desktop Widget">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Alternatives to HASS.Agent for Home Assistant | HA Desktop Widget">
+  <meta name="twitter:description" content="HASS.Agent is Windows only. Alternatives for PC sensors and commands (System Bridge, Go Hass Agent) and for controlling Home Assistant from your desktop (HA Desktop Widget, Prism Desktop).">
+  <meta name="twitter:image" content="https://hadesktopwidget.com/assets/og.png?v=20261004">
+  <meta name="twitter:image:alt" content="HA Desktop Widget: Home Assistant, without the browser tab.">
+  <link rel="preload" href="/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/plus-jakarta-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/styles.css">
+  <script defer src="/_vercel/insights/script.js"></script>
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "What is an alternative to HASS.Agent?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "For PC sensors and commands, System Bridge and Go Hass Agent. For controlling Home Assistant from your desktop, HA Desktop Widget and Prism Desktop."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Is there a HASS.Agent alternative for Mac or Linux?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. Go Hass Agent and System Bridge cover Linux, the official Home Assistant app covers macOS, and HA Desktop Widget and Prism Desktop run on Windows, macOS and Linux."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Is HASS.Agent still maintained?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "The original was last updated in October 2023. A community fork continues the work, with release 2.2.1 in June 2026."
+      }
+    }
+  ]
+}
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="nav">
+    <div class="nav-inner">
+      <a class="brand" href="/" aria-label="HA Desktop Widget home">
+        <img src="/assets/icon.png" alt="" width="26" height="26">
+        <span>HA Desktop Widget</span>
+      </a>
+      <nav class="nav-links" aria-label="Site">
+        <a href="/#features">Features</a>
+        <a href="/#screenshots">Screenshots</a>
+        <a href="/companion">Companion</a>
+        <a href="/faq">FAQ</a>
+        <a class="nav-sponsor" href="https://github.com/sponsors/robertg761" target="_blank" rel="noopener"><svg class="ico ico-heart" aria-hidden="true"><use href="/assets/icons.svg#i-heart"/></svg>Sponsor</a>
+      </nav>
+      <div class="nav-actions">
+        <details class="nav-menu">
+          <summary class="nav-icon" aria-label="Menu"><svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-menu"/></svg></summary>
+          <nav class="nav-menu-panel" aria-label="Menu">
+            <a href="/#features">Features</a>
+            <a href="/#screenshots">Screenshots</a>
+            <a href="/companion">Companion</a>
+            <a href="/faq">FAQ</a>
+            <a class="nav-sponsor" href="https://github.com/sponsors/robertg761" target="_blank" rel="noopener"><svg class="ico ico-heart" aria-hidden="true"><use href="/assets/icons.svg#i-heart"/></svg>Sponsor</a>
+          </nav>
+        </details>
+        <a class="nav-icon" href="https://github.com/Robertg761/HA-Desktop-Widget" target="_blank" rel="noopener" aria-label="GitHub repository">
+          <svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-github"/></svg>
+        </a>
+        <a class="btn btn-primary btn-sm" href="/download">
+          <svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-download"/></svg>
+          Download
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="legal-page" id="main">
+    <h1>Alternatives to HASS.Agent</h1>
+    <p>The right alternative depends on what you used HASS.Agent for. If you want your <b>PC to report to Home Assistant</b> (sensors, commands, notifications), look at System Bridge or Go Hass Agent. If you want to <b>control Home Assistant from your desktop</b> (lights, climate, cameras), look at HA Desktop Widget or Prism Desktop. HASS.Agent itself is Windows only. This page is written by the HA Desktop Widget project, so that one is listed in its own group and judged by the same rules.</p>
+
+    <h2>If you want your PC to talk to Home Assistant</h2>
+    <ul>
+      <li><b><a href="https://github.com/timmo001/system-bridge" target="_blank" rel="noopener">System Bridge</a>.</b> Shares system information through an API and WebSocket server and can control the system. Its README says it supports Linux and Windows, and that macOS is untested. It has an official <a href="https://www.home-assistant.io/integrations/system_bridge/" target="_blank" rel="noopener">Home Assistant integration</a> with sensors, power buttons, command buttons, a media player and notifications, and an Android app. Free, Apache-2.0.</li>
+      <li><b><a href="https://github.com/joshuar/go-hass-agent" target="_blank" rel="noopener">Go Hass Agent</a>.</b> A Home Assistant native app integration for desktops and laptops. It exposes sensors, controls and events, supports custom sensors from scripts, and adds controls through MQTT. Its README lists packages for Fedora, Ubuntu and Debian and Arch, and a Homebrew formula. Free, MIT.</li>
+      <li><b>The official Home Assistant companion app for macOS.</b> It reports your Mac to Home Assistant. Home Assistant has no official Windows or Linux app.</li>
+    </ul>
+
+    <h2>If you want to control Home Assistant from your desktop</h2>
+    <ul>
+      <li><b><a href="/">HA Desktop Widget</a>.</b> A free, open-source panel with tiles, desktop pins, alerts, camera previews and sensor graphs for Windows, macOS and Linux. Sign-in happens on Home Assistant's own page. It does not send PC sensors to Home Assistant. See <a href="/vs/hass-agent">the comparison with HASS.Agent</a>.</li>
+      <li><b><a href="https://github.com/lasselian/prism-desktop" target="_blank" rel="noopener">Prism Desktop</a>.</b> A free, open-source tray dashboard for Windows, macOS and Linux with a floating camera window and optional Assist. Its README asks for a long-lived access token. See <a href="/vs/prism-desktop">the comparison</a>.</li>
+      <li><b>Your browser, installed as an app.</b> Edge and Chrome can install your Home Assistant dashboard as an app with its own window.</li>
+    </ul>
+
+    <h2>About HASS.Agent today</h2>
+    <p>The original HASS.Agent from LAB02 Research was last updated on GitHub in October 2023. A community fork at <a href="https://github.com/hass-agent/HASS.Agent" target="_blank" rel="noopener">hass-agent/HASS.Agent</a> continues the work, and its latest release at the time of writing is 2.2.1 from June 2026. Its README describes it as a Windows-based companion app built on .NET 8. If you are on Windows and need PC sensors and commands, it is still a strong choice.</p>
+
+    <h2>Which should you pick?</h2>
+    <ul>
+      <li>Windows, PC sensors and commands: HASS.Agent or System Bridge</li>
+      <li>Linux, PC sensors: Go Hass Agent or System Bridge</li>
+      <li>Mac: the official companion app for sensors, plus a desktop app for control</li>
+      <li>Control from the desktop on any of the three: HA Desktop Widget or Prism Desktop</li>
+      <li>Both directions: run one of each group. They do not conflict.</li>
+    </ul>
+    <p class="fine-print">Facts are from each project's own README or documentation, read on December 5, 2026. Check them for the latest.</p>
+
+    <p><a class="btn btn-primary" href="/download">Download HA Desktop Widget</a></p>
+    <p>See also <a href="/vs/hass-agent">HA Desktop Widget vs HASS.Agent</a>, <a href="/vs/prism-desktop">vs Prism Desktop</a> and the <a href="/guides">guides</a>.</p>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <img src="/assets/icon.png" alt="" width="20" height="20">
+        <span>HA Desktop Widget</span>
+      </div>
+      <nav class="footer-links" aria-label="Project links">
+        <a href="/download">Download</a>
+        <a href="/companion">Companion</a>
+        <a href="/windows">Windows</a>
+        <a href="/mac">macOS</a>
+        <a href="/linux">Linux</a>
+        <a href="/vs/hass-agent">vs HASS.Agent</a>
+        <a href="/vs/prism-desktop">vs Prism Desktop</a>
+        <a href="/alternatives/hass-agent">HASS.Agent alternatives</a>
+        <a href="/guides">Guides</a>
+        <a href="/faq">FAQ</a>
+        <a href="/privacy">Privacy</a>
+        <a href="/terms">Terms</a>
+        <a href="https://github.com/Robertg761/HA-Desktop-Widget" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/Robertg761/HA-Desktop-Widget/issues" target="_blank" rel="noopener">Issues</a>
+        <a href="https://github.com/Robertg761/HA-Desktop-Widget/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Changelog</a>
+        <a href="https://github.com/sponsors/robertg761" target="_blank" rel="noopener">Sponsor</a>
+      </nav>
+    </div>
+    <p class="fine-print">MIT licensed, with <a href="/licenses.txt">third-party font and icon licenses</a>. HA Desktop Widget is an independent project and is not affiliated with or endorsed by Home Assistant or the Open Home Foundation.</p>
+  </footer>
+
+  <script type="module" src="/site.js"></script>
+</body>
+</html>

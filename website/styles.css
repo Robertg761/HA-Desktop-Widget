@@ -1250,6 +1250,8 @@ kbd {
 .legal-page p, .legal-page li { color: var(--muted); }
 .legal-page a { color: var(--text); text-underline-offset: 3px; }
 .legal-page ul { padding-left: 22px; }
+.legal-page ol { padding-left: 22px; }
+.legal-page ol li { margin-bottom: 8px; }
 .legal-meta { color: var(--faint); font-size: 14px; }
 .faq-index {
   margin: 32px 0 0;

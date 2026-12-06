@@ -14,6 +14,13 @@
 - [Home Assistant app for macOS](https://hadesktopwidget.com/mac): what it does on macOS 13 or later
 - [Home Assistant app for Linux](https://hadesktopwidget.com/linux): AppImage, .deb, Arch and Omarchy notes
 - [HA Desktop Widget vs HASS.Agent](https://hadesktopwidget.com/vs/hass-agent): the two do opposite jobs and can run together
+- [HA Desktop Widget vs Prism Desktop](https://hadesktopwidget.com/vs/prism-desktop): fair comparison of two free, open-source Home Assistant desktop apps, including where Prism is ahead
+- [Alternatives to HASS.Agent](https://hadesktopwidget.com/alternatives/hass-agent): System Bridge and Go Hass Agent for PC sensors, HA Desktop Widget and Prism Desktop for control
+- [Guides](https://hadesktopwidget.com/guides): how-to guides for desktop Home Assistant
+- [Door-open alert on your desktop](https://hadesktopwidget.com/guides/door-open-alert-desktop): alert rules, duration and pop-up card
+- [Home Assistant hotkeys on your desktop](https://hadesktopwidget.com/guides/home-assistant-hotkeys-desktop): entity hotkeys and popup hotkey
+- [Show a camera on your desktop](https://hadesktopwidget.com/guides/home-assistant-camera-on-desktop): live or snapshot preview, desktop pin, alert pop-up
+- [Keep sensors always on screen](https://hadesktopwidget.com/guides/home-assistant-sensors-always-on-screen): desktop pins, always on top, comparison graphs
 - [FAQ](https://hadesktopwidget.com/faq): platforms, sign-in, remote access, what it controls, data, updates, macOS Gatekeeper, Ubuntu AppImage
 - [Companion integration](https://hadesktopwidget.com/companion): HACS integration so automations can control the widget
 

@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HA Desktop Widget vs Prism Desktop: which Home Assistant desktop app? | HA Desktop Widget</title>
+  <meta name="description" content="Both are free, open-source Home Assistant desktop apps for Windows, macOS and Linux. A fair comparison of sign-in, cameras, desktop pins, graphs, alerts and hotkeys.">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0a0c10">
+  <link rel="canonical" href="https://hadesktopwidget.com/vs/prism-desktop">
+  <link rel="icon" type="image/png" href="/assets/icon.png">
+  <link rel="apple-touch-icon" href="/assets/icon-180.png">
+  <meta property="og:title" content="HA Desktop Widget vs Prism Desktop: which Home Assistant desktop app? | HA Desktop Widget">
+  <meta property="og:description" content="Both are free, open-source Home Assistant desktop apps for Windows, macOS and Linux. A fair comparison of sign-in, cameras, desktop pins, graphs, alerts and hotkeys.">
+  <meta property="og:image" content="https://hadesktopwidget.com/assets/og.png?v=20261004">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="HA Desktop Widget: Home Assistant, without the browser tab.">
+  <meta property="og:url" content="https://hadesktopwidget.com/vs/prism-desktop">
+  <meta property="og:site_name" content="HA Desktop Widget">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="HA Desktop Widget vs Prism Desktop: which Home Assistant desktop app? | HA Desktop Widget">
+  <meta name="twitter:description" content="Both are free, open-source Home Assistant desktop apps for Windows, macOS and Linux. A fair comparison of sign-in, cameras, desktop pins, graphs, alerts and hotkeys.">
+  <meta name="twitter:image" content="https://hadesktopwidget.com/assets/og.png?v=20261004">
+  <meta name="twitter:image:alt" content="HA Desktop Widget: Home Assistant, without the browser tab.">
+  <link rel="preload" href="/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/plus-jakarta-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/styles.css">
+  <script defer src="/_vercel/insights/script.js"></script>
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Are both free and open source?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. Both are MIT licensed. HA Desktop Widget also has an optional paid Cloud Sync, and folder sync is free."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I run both?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. They are separate apps and both connect to Home Assistant, so you can try each."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Which one needs a long-lived access token?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Prism's README asks for one at first launch. HA Desktop Widget signs in through Home Assistant's own page, and a token is an advanced option."
+      }
+    }
+  ]
+}
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="nav">
+    <div class="nav-inner">
+      <a class="brand" href="/" aria-label="HA Desktop Widget home">
+        <img src="/assets/icon.png" alt="" width="26" height="26">
+        <span>HA Desktop Widget</span>
+      </a>
+      <nav class="nav-links" aria-label="Site">
+        <a href="/#features">Features</a>
+        <a href="/#screenshots">Screenshots</a>
+        <a href="/companion">Companion</a>
+        <a href="/faq">FAQ</a>
+        <a class="nav-sponsor" href="https://github.com/sponsors/robertg761" target="_blank" rel="noopener"><svg class="ico ico-heart" aria-hidden="true"><use href="/assets/icons.svg#i-heart"/></svg>Sponsor</a>
+      </nav>
+      <div class="nav-actions">
+        <details class="nav-menu">
+          <summary class="nav-icon" aria-label="Menu"><svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-menu"/></svg></summary>
+          <nav class="nav-menu-panel" aria-label="Menu">
+            <a href="/#features">Features</a>
+            <a href="/#screenshots">Screenshots</a>
+            <a href="/companion">Companion</a>
+            <a href="/faq">FAQ</a>
+            <a class="nav-sponsor" href="https://github.com/sponsors/robertg761" target="_blank" rel="noopener"><svg class="ico ico-heart" aria-hidden="true"><use href="/assets/icons.svg#i-heart"/></svg>Sponsor</a>
+          </nav>
+        </details>
+        <a class="nav-icon" href="https://github.com/Robertg761/HA-Desktop-Widget" target="_blank" rel="noopener" aria-label="GitHub repository">
+          <svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-github"/></svg>
+        </a>
+        <a class="btn btn-primary btn-sm" href="/download">
+          <svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-download"/></svg>
+          Download
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="legal-page compare-page" id="main">
+    <h1>HA Desktop Widget vs Prism Desktop</h1>
+    <p>Both are free, MIT licensed Home Assistant desktop apps for Windows, macOS and Linux, and both keep a live WebSocket connection to Home Assistant. <b>Prism Desktop</b> is a tray dashboard with a floating camera window. <b>HA Desktop Widget</b> is a frosted-glass panel with desktop pins, alerts and sensor graphs. This page is written by the HA Desktop Widget project, so it checks each Prism claim against Prism's own README and says where Prism is ahead.</p>
+
+    <h2>At a glance</h2>
+    <table>
+      <thead><tr><th></th><th>HA Desktop Widget</th><th>Prism Desktop</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Platforms</th><td>Windows 10 and 11 (x64), macOS 13 or later, 64-bit Linux</td><td>Windows, macOS (Intel and Apple Silicon), Linux</td></tr>
+        <tr><th scope="row">Price and licence</th><td>Free, MIT. Optional Cloud Sync is USD 24 a year; folder sync is free.</td><td>Free, MIT</td></tr>
+        <tr><th scope="row">Built with</th><td>Electron</td><td>Python and Qt</td></tr>
+        <tr><th scope="row">Home Assistant sign-in</th><td>Browser sign-in on Home Assistant's own page. A long-lived token is an advanced option.</td><td>Home Assistant URL and a long-lived access token</td></tr>
+        <tr><th scope="row">Live connection</th><td>WebSocket</td><td>WebSocket, with REST for service calls and camera images</td></tr>
+        <tr><th scope="row">Camera</th><td>Live or snapshot preview on a tile, a larger viewer, and a pop-up card with a live camera on an alert</td><td>Camera tile, plus a Picture-in-Picture window that stays on top and can be opened from a Home Assistant automation</td></tr>
+        <tr><th scope="row">Desktop pins</th><td>Yes. Pin tiles as movable, resizable desktop windows.</td><td>Not listed in its README</td></tr>
+        <tr><th scope="row">Sensor graphs</th><td>Yes. Up to seven sensors on one 24-hour graph, plus per-sensor history.</td><td>Not listed in its README</td></tr>
+        <tr><th scope="row">Alerts</th><td>Rules in the app: state change, exact state or threshold, with duration, cooldown and quiet hours. Optional pop-up card with buttons.</td><td>Home Assistant alerts arrive as desktop notifications. It can register as a mobile app device, which gives Home Assistant a notify service.</td></tr>
+        <tr><th scope="row">Global hotkeys</th><td>Entity hotkeys and a popup hotkey</td><td>App toggle and per-entity shortcuts. Its README says per-entity shortcuts are not supported on GNOME Wayland or KDE.</td></tr>
+        <tr><th scope="row">Voice</th><td>Not yet</td><td>Assist (beta), off by default</td></tr>
+        <tr><th scope="row">Extra tiles</th><td>Lights, climate, covers, media, sensors, scenes, scripts and more</td><td>Includes a 3D printer tile, lawn mower and vacuum</td></tr>
+        <tr><th scope="row">Install</th><td>Windows installer or portable .exe, macOS .dmg or .zip, Linux AppImage, .deb or Arch package</td><td>Windows installer or portable .exe, macOS .dmg or .zip, Linux AppImage, Nix flake</td></tr>
+      </tbody>
+    </table>
+    <p class="fine-print">Prism Desktop facts are from its <a href="https://github.com/lasselian/prism-desktop" target="_blank" rel="noopener">GitHub README</a>, read on December 5, 2026. A feature marked not listed may still exist. Check its README for the latest.</p>
+
+    <h2>Pick HA Desktop Widget if</h2>
+    <ul>
+      <li>you would rather sign in on Home Assistant's page than create and paste a long-lived token</li>
+      <li>you want tiles pinned to the desktop and sensors on a graph</li>
+      <li>you want alerts that you set up inside the app, such as a door left open for five minutes, with a pop-up card and a live camera</li>
+      <li>you use hotkeys on Linux, where Prism says per-entity shortcuts are not supported on GNOME Wayland or KDE</li>
+    </ul>
+
+    <h2>Pick Prism Desktop if</h2>
+    <ul>
+      <li>you want a small camera window that stays on top, or want a Home Assistant automation to pop up a camera on your PC</li>
+      <li>you want Assist voice and text in the dashboard</li>
+      <li>you want Home Assistant to see your PC as a mobile app device with its own notify service</li>
+      <li>you have a 3D printer and want its dedicated tile, or you use Nix</li>
+    </ul>
+
+    <h2>Questions</h2>
+    <h3>Are both free and open source?</h3>
+    <p>Yes. Both are MIT licensed. HA Desktop Widget also has an optional paid Cloud Sync, and folder sync is free.</p>
+    <h3>Can I run both?</h3>
+    <p>Yes. They are separate apps and both connect to Home Assistant, so you can try each.</p>
+    <h3>Which one needs a long-lived access token?</h3>
+    <p>Prism's README asks for one at first launch. HA Desktop Widget signs in through Home Assistant's own page, and a token is an advanced option.</p>
+
+    <p><a class="btn btn-primary" href="/download">Download HA Desktop Widget</a></p>
+    <p>See also <a href="/vs/hass-agent">HA Desktop Widget vs HASS.Agent</a>, <a href="/alternatives/hass-agent">Alternatives to HASS.Agent</a> and the <a href="/guides">guides</a>.</p>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <img src="/assets/icon.png" alt="" width="20" height="20">
+        <span>HA Desktop Widget</span>
+      </div>
+      <nav class="footer-links" aria-label="Project links">
+        <a href="/download">Download</a>
+        <a href="/companion">Companion</a>
+        <a href="/windows">Windows</a>
+        <a href="/mac">macOS</a>
+        <a href="/linux">Linux</a>
+        <a href="/vs/hass-agent">vs HASS.Agent</a>
+        <a href="/vs/prism-desktop">vs Prism Desktop</a>
+        <a href="/alternatives/hass-agent">HASS.Agent alternatives</a>
+        <a href="/guides">Guides</a>
+        <a href="/faq">FAQ</a>
+        <a href="/privacy">Privacy</a>
+        <a href="/terms">Terms</a>
+        <a href="https://github.com/Robertg761/HA-Desktop-Widget" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/Robertg761/HA-Desktop-Widget/issues" target="_blank" rel="noopener">Issues</a>
+        <a href="https://github.com/Robertg761/HA-Desktop-Widget/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Changelog</a>
+        <a href="https://github.com/sponsors/robertg761" target="_blank" rel="noopener">Sponsor</a>
+      </nav>
+    </div>
+    <p class="fine-print">MIT licensed, with <a href="/licenses.txt">third-party font and icon licenses</a>. HA Desktop Widget is an independent project and is not affiliated with or endorsed by Home Assistant or the Open Home Foundation.</p>
+  </footer>
+
+  <script type="module" src="/site.js"></script>
+</body>
+</html>
