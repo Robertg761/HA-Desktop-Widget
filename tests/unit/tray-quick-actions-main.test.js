@@ -105,8 +105,10 @@ describe('hidden desktop pins', () => {
       'async function pinEntityToDesktopInternal(',
       'async function unpinEntityFromDesktopInternal('
     );
+    // Before the pin is saved, and before its place is chosen: a free spot is one the other
+    // pins' windows are not in.
     expect(pinSource).toMatch(
-      /trayQuickActions\.setPinsHidden\(false, 'entity pinned'\);\s*const persistence = await configStore\.apply\(/
+      /trayQuickActions\.setPinsHidden\(false, 'entity pinned'\);[\s\S]*?getDesktopPinOpenPlacement\(normalizedEntityId\);[\s\S]*?const persistence = await configStore\.apply\(/
     );
   });
 });

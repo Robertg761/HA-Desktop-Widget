@@ -1892,5 +1892,7 @@
   "Page preview: {{count}} pages": "Seitenvorschau: {{count}} Seiten",
   "Add {{count}} pages": "{{count}} Seiten hinzufügen",
   "{{count}} pages added": "{{count}} Seiten hinzugefügt",
-  "Each room you select becomes a page.": "Jeder angekreuzte Raum wird zu einer Seite."
+  "Each room you select becomes a page.": "Jeder angekreuzte Raum wird zu einer Seite.",
+  "Pinned to the top-right of your screen": "Oben rechts auf dem Bildschirm angeheftet",
+  "Pinned. Your desktop environment chose the place: look for the highlighted tile.": "Angeheftet. Deine Desktop-Umgebung hat die Position bestimmt: Achte auf die hervorgehobene Kachel."
 }

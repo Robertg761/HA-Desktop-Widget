@@ -703,6 +703,61 @@ describe('Renderer desktop pin waiting escape hatch', () => {
       /\.desktop-pin-edit-mode \.desktop-pin-content::after \{[^}]*content: attr\(data-edit-hint\);/
     );
   });
+  describe('a pin that was just made', () => {
+    const update = (extra = {}) =>
+      triggerMockEvent('desktopPinUpdate', {
+        entityId: 'light.bedroom',
+        entity: { entity_id: 'light.bedroom', state: 'on', attributes: {} },
+        ...extra,
+      });
+
+    it('wears a ring for a moment when main says it is new, then loses it', async () => {
+      await loadRenderer();
+      expect(document.body.classList.contains('desktop-pin-new')).toBe(false);
+      jest.useFakeTimers();
+      try {
+        update({ type: 'bootstrap', highlight: true });
+        await Promise.resolve();
+        expect(document.body.classList.contains('desktop-pin-new')).toBe(true);
+
+        // Later updates (its state, its place) do not end it early or start it again, and it
+        // is still there when the longest toast about it (4.2 s) has gone.
+        jest.advanceTimersByTime(4300);
+        update({ type: 'entity' });
+        await Promise.resolve();
+        expect(document.body.classList.contains('desktop-pin-new')).toBe(true);
+
+        jest.advanceTimersByTime(800);
+        expect(document.body.classList.contains('desktop-pin-new')).toBe(false);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('wears none when it is an old pin starting with the app', async () => {
+      await loadRenderer();
+      update({ type: 'bootstrap' });
+      await flushAsync();
+      expect(document.body.classList.contains('desktop-pin-new')).toBe(false);
+    });
+
+    it('draws the ring over the pin without taking its clicks, and holds it still for reduced motion', () => {
+      const styles = require('fs').readFileSync(
+        require('path').join(__dirname, '../../styles.css'),
+        'utf8'
+      );
+      const rule = styles.match(
+        /body\.desktop-pin-mode\.desktop-pin-new \.desktop-pin-shell::after \{([^}]*)\}/
+      )?.[1];
+      expect(rule).toMatch(/border: 3px solid var\(--accent\);/);
+      expect(rule).toMatch(/pointer-events: none;/);
+      // The pulse ends on a full ring, which is what a zero-length animation leaves showing.
+      expect(styles).toMatch(
+        /@keyframes desktop-pin-new-ring \{\s*0%,\s*100% \{\s*opacity: 1;\s*\}/
+      );
+    });
+  });
+
   it('reloads its translations when the language setting changes', async () => {
     await loadRenderer();
     const content = document.getElementById('desktop-pin-content');

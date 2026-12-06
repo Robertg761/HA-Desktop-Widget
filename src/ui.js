@@ -10424,6 +10424,23 @@ function focusQuickAccessPinToggle(entityId) {
   (button && !button.disabled ? button : tile)?.focus();
 }
 
+// "Pinned", and where the pin went when that is not beside the widget, where the person is
+// looking: the top-right of a wide screen, or wherever the desktop put it. The new pin wears a
+// ring meanwhile (renderer.js), which outlasts the longest of these.
+function showDesktopPinnedToast(placement) {
+  if (placement === 'top-right') {
+    dialogs.showToast(t('Pinned to the top-right of your screen'), 'success', 3200);
+  } else if (placement === 'desktop') {
+    dialogs.showToast(
+      t('Pinned. Your desktop environment chose the place: look for the highlighted tile.'),
+      'success',
+      4200
+    );
+  } else {
+    dialogs.showToast(t('Pinned to desktop'), 'success', 1800);
+  }
+}
+
 async function toggleDesktopPinFromQuickAccess(entityId) {
   if (!entityId) return { success: false, error: 'Missing entity ID' };
 
@@ -10481,7 +10498,7 @@ async function toggleDesktopPinFromQuickAccess(entityId) {
     }
     if (hadFocus) focusQuickAccessPinToggle(entityId);
 
-    dialogs.showToast(t('Pinned to desktop'), 'success', 1800);
+    showDesktopPinnedToast(result.placement);
     return { success: true, pinned: true, result };
   } catch (error) {
     console.error('Error toggling desktop pin from quick access:', error);
@@ -17394,6 +17411,7 @@ export {
   isConnectionServiceError,
   getWeatherEffectForState,
   handleDesktopPinActionRequest,
+  showDesktopPinnedToast,
   renderDesktopPinnedTile,
   fitDesktopPinTexts,
   getDesktopPinTickTargets,

@@ -74,7 +74,10 @@ const SHOTS = {
       if (!r?.success) throw new Error('pin failed ' + id + ' ' + r?.error);
       await s.sleep(2500);
       const t = await waitFor(async () => (await s.listTargets()).find((e) => e.type === 'page' && e.url.includes('mode=desktop-pin') && decodeURIComponent(e.url).includes('entityId=' + id)), { label: 'pin ' + id, timeoutMs: 15000 });
-      const pin = await connectCdp(t.webSocketDebuggerUrl); await s.sleep(800);
+      const pin = await connectCdp(t.webSocketDebuggerUrl);
+      // A new pin wears a ring for a few seconds; the still is of the pin as it sits on the desktop.
+      await pin.evaluate(`void document.head.appendChild(Object.assign(document.createElement('style'), { textContent: '.desktop-pin-shell::after { content: none !important; }' }))`);
+      await s.sleep(800);
       const { data } = await pin.send('Page.captureScreenshot', { format: 'png' });
       fs.writeFileSync(path.join(OUT, 'pin-' + id.replace('.', '_') + '.png'), Buffer.from(data, 'base64')); console.log('saved pin', id); pin.close();
     }

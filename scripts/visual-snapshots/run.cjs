@@ -621,8 +621,13 @@ async function captureSharedScenes(selected, { server, baseConfig, failures }) {
         console.log(`Alert card for ${entityId}: ${where}`);
         return card;
       },
-      /** Pin an entity to the desktop and return the CDP client of its window. */
-      async openPin(entityId) {
+      /**
+       * Pin an entity to the desktop and return the CDP client of its window. A pin made a moment
+       * ago wears a ring for a moment; the pictures are of pins as they sit on the desktop, so it
+       * comes off here, unless the scene is the one that shows it (`newPinRing`), which gets it
+       * held still.
+       */
+      async openPin(entityId, { newPinRing = false } = {}) {
         const result = await cdp.evaluate(
           `window.electronAPI.pinEntityToDesktop(${JSON.stringify(entityId)})`
         );
@@ -638,8 +643,9 @@ async function captureSharedScenes(selected, { server, baseConfig, failures }) {
             ),
           { label: `the ${entityId} pin window` }
         );
-        // A new pin opens over the main window; move it to the free space on the right so the
-        // screen capture shows the pin on its own. Bounds can only change in edit mode.
+        // A new pin opens beside the main window or in the corner of the screen, depending on
+        // what is pinned already; move it to one place in the free space on the right so every
+        // screen capture shows its pin in the same spot. Bounds can only change in edit mode.
         const [x, y] = [WINDOW_POSITION.x + WINDOW_SIZE.width + 24, WINDOW_POSITION.y];
         await cdp.evaluate(`(async () => {
           await window.electronAPI.setDesktopPinEditMode(true);
@@ -654,6 +660,33 @@ async function captureSharedScenes(selected, { server, baseConfig, failures }) {
         await waitFor(() => pin.evaluate(`!!document.querySelector('.desktop-pin-shell')`), {
           label: `the ${entityId} pin content`,
         });
+        // The pin is told it is new once it has loaded, which can be after this point, so both
+        // are done with a rule and not by touching the class once: no ring, or (the observer puts
+        // the class back when its few seconds are up) a ring that stays and holds still.
+        await pin.evaluate(
+          `(() => {
+            const rule = document.createElement('style');
+            rule.textContent = ${JSON.stringify(
+              newPinRing
+                ? '.desktop-pin-shell::after { animation: none !important; }'
+                : '.desktop-pin-shell::after { content: none !important; }'
+            )};
+            document.head.appendChild(rule);
+            if (${newPinRing}) {
+              // Adding a class that is there still counts as a change to the observer.
+              const keep = () => {
+                if (!document.body.classList.contains('desktop-pin-new')) {
+                  document.body.classList.add('desktop-pin-new');
+                }
+              };
+              new MutationObserver(keep).observe(document.body, {
+                attributes: true,
+                attributeFilter: ['class'],
+              });
+              keep();
+            }
+          })()`
+        );
         await sleep(900);
         return pin;
       },

@@ -1784,6 +1784,21 @@ function renderCurrentMode() {
   renderMainWidgetState();
 }
 
+// A pin that was just made wears a ring for a moment, so the eye finds it wherever it opened:
+// beside the widget, in a corner of a wide screen, or where the desktop chose to put it. The
+// class comes off here and not at an animation's end: with reduced motion the ring holds still
+// for the same time instead of flashing by. It outlasts the toast that says to look for it (the
+// longest is 4.2 s, see showDesktopPinnedToast).
+const NEW_DESKTOP_PIN_HIGHLIGHT_MS = 5000;
+let newDesktopPinHighlightTimer = null;
+function highlightNewDesktopPin() {
+  document.body.classList.add('desktop-pin-new');
+  clearTimeout(newDesktopPinHighlightTimer);
+  newDesktopPinHighlightTimer = setTimeout(() => {
+    document.body.classList.remove('desktop-pin-new');
+  }, NEW_DESKTOP_PIN_HIGHLIGHT_MS);
+}
+
 async function handleDesktopPinUpdate(message = {}) {
   try {
     if (!IS_DESKTOP_PIN_MODE) return;
@@ -1806,6 +1821,8 @@ async function handleDesktopPinUpdate(message = {}) {
     if (Object.prototype.hasOwnProperty.call(message, 'editMode')) {
       desktopPinEditMode = !!message.editMode;
     }
+
+    if (message.highlight) highlightNewDesktopPin();
 
     if (Object.prototype.hasOwnProperty.call(message, 'pinBounds')) {
       desktopPinBounds = message.pinBounds || null;
@@ -2576,6 +2593,13 @@ window.electronAPI.onDesktopPinActionRequested((payload) => {
 window.electronAPI.onDesktopPinEditModeEnded?.(() => {
   if (IS_DESKTOP_PIN_MODE) return;
   ui.exitReorganizeMode();
+});
+
+// A tile pinned from its right-click menu: main did the pinning, and the widget says where the
+// new pin opened, as it does for its own pin button.
+window.electronAPI.onDesktopPinOpened?.(({ placement } = {}) => {
+  if (IS_DESKTOP_PIN_MODE) return;
+  ui.showDesktopPinnedToast(placement);
 });
 
 window.electronAPI.onEntityTileHotkeyRequested(({ entityId, remove } = {}) => {

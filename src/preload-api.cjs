@@ -277,6 +277,7 @@ function createElectronApi(ipcRenderer, platform) {
     onTrayEntitiesRefreshNeeded: (callback) => subscribe('tray-entities-refresh-needed', callback),
     onDesktopPinActionRequested: (callback) => subscribe('desktop-pin-action-requested', callback),
     onDesktopPinEditModeEnded: (callback) => subscribe('desktop-pin-edit-mode-ended', callback),
+    onDesktopPinOpened: (callback) => subscribe('desktop-pin-opened', callback),
     onEntityTileHotkeyRequested: (callback) => subscribe('entity-tile-hotkey-requested', callback),
     onEntityTileActionRequested: (callback) => subscribe('entity-tile-action-requested', callback),
     onDesktopCompanionStateChanged: (callback) =>

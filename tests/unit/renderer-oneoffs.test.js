@@ -123,6 +123,7 @@ describe('Renderer one-off behaviours', () => {
       updateMediaTile: jest.fn(),
       renderPrimaryCards: jest.fn(),
       toggleReorganizeMode: jest.fn(),
+      showDesktopPinnedToast: jest.fn(),
       populateQuickControlsList: jest.fn(),
       isEntityVisible: jest.fn(() => false),
       updateEntityInUI: jest.fn(),
@@ -387,6 +388,16 @@ describe('Renderer one-off behaviours', () => {
       await flushAsync();
 
       expect(mockState.CONFIG.opacity).toBe(0.5);
+    });
+  });
+
+  describe('a tile pinned from its right-click menu', () => {
+    it('says where the new pin opened, as the pin button does', async () => {
+      await loadRenderer();
+
+      triggerMockEvent('desktopPinOpened', { entityId: 'light.desk', placement: 'desktop' });
+
+      expect(mockUi.showDesktopPinnedToast).toHaveBeenCalledWith('desktop');
     });
   });
 });

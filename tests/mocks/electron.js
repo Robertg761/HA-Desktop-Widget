@@ -89,6 +89,7 @@ const eventListeners = {
   trayEntitiesRefreshNeeded: [],
   desktopPinActionRequested: [],
   desktopPinEditModeEnded: [],
+  desktopPinOpened: [],
   entityTileHotkeyRequested: [],
   entityTileActionRequested: [],
   desktopCompanionStateChanged: [],
@@ -502,6 +503,13 @@ function createMockElectronAPI() {
         if (index > -1) eventListeners.desktopPinEditModeEnded.splice(index, 1);
       };
     }),
+    onDesktopPinOpened: jest.fn((callback) => {
+      eventListeners.desktopPinOpened.push(callback);
+      return () => {
+        const index = eventListeners.desktopPinOpened.indexOf(callback);
+        if (index > -1) eventListeners.desktopPinOpened.splice(index, 1);
+      };
+    }),
     onEntityTileHotkeyRequested: jest.fn((callback) => {
       eventListeners.entityTileHotkeyRequested.push(callback);
       return () => {
@@ -630,6 +638,7 @@ function resetMockElectronAPI() {
   eventListeners.desktopPinUpdate = [];
   eventListeners.desktopPinActionRequested = [];
   eventListeners.desktopPinEditModeEnded = [];
+  eventListeners.desktopPinOpened = [];
   eventListeners.entityTileHotkeyRequested = [];
   eventListeners.entityTileActionRequested = [];
   eventListeners.desktopCompanionStateChanged = [];

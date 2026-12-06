@@ -6644,6 +6644,69 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
       );
     });
 
+    describe('saying where a new pin opened', () => {
+      const pinBedroomLight = async (placement) => {
+        state.setConfig({
+          ...state.CONFIG,
+          favoriteEntities: ['light.bedroom'],
+          customTabs: [{ id: 'default', name: 'All', entityIds: ['light.bedroom'] }],
+          activeTabId: 'default',
+          desktopPins: {},
+        });
+        state.setStates({
+          'light.bedroom': {
+            entity_id: 'light.bedroom',
+            state: 'off',
+            attributes: { friendly_name: 'Bedroom Light' },
+          },
+        });
+        ui.renderActiveTab();
+        ui.toggleReorganizeMode();
+        mockElectronAPI.pinEntityToDesktop.mockResolvedValueOnce({
+          success: true,
+          pinned: true,
+          pinBounds: { x: 1, y: 2, width: 168, height: 148 },
+          ...(placement ? { placement } : {}),
+        });
+        dialogs.showToast.mockClear();
+        document
+          .querySelector('.control-item[data-entity-id="light.bedroom"] .desktop-pin-quick-toggle')
+          .click();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      };
+
+      it('only says it is pinned when the pin opened beside the widget', async () => {
+        await pinBedroomLight('beside-widget');
+        expect(dialogs.showToast).toHaveBeenCalledWith('Pinned to desktop', 'success', 1800);
+      });
+
+      it('says the pin is in the top-right of the screen when it opened in that corner', async () => {
+        await pinBedroomLight('top-right');
+        expect(dialogs.showToast).toHaveBeenCalledWith(
+          'Pinned to the top-right of your screen',
+          'success',
+          3200
+        );
+      });
+
+      it('says the desktop chose the place, and to look for the highlighted tile, where it did', async () => {
+        await pinBedroomLight('desktop');
+        expect(dialogs.showToast).toHaveBeenCalledWith(
+          'Pinned. Your desktop environment chose the place: look for the highlighted tile.',
+          'success',
+          4200
+        );
+      });
+
+      it.each(['elsewhere', undefined])(
+        'keeps the short message for a pin that opened elsewhere (%s)',
+        async (placement) => {
+          await pinBedroomLight(placement);
+          expect(dialogs.showToast).toHaveBeenCalledWith('Pinned to desktop', 'success', 1800);
+        }
+      );
+    });
+
     it('shows pinned state in reorganize mode and allows unpinning directly', async () => {
       const config = {
         ...state.CONFIG,

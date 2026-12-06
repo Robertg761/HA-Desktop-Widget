@@ -2,7 +2,7 @@
   "locale": "es",
   "displayName": "Español",
   "englishName": "Spanish",
-  "version": "1.2.109",
+  "version": "1.2.110",
   "minAppVersion": "3.4.1",
   "notes": "Spanish language pack for HA Desktop Widget.",
   "messages": {
@@ -2399,6 +2399,8 @@
     "Page preview: {{count}} pages": "Vista previa: {{count}} páginas",
     "Add {{count}} pages": "Añadir {{count}} páginas",
     "{{count}} pages added": "{{count}} páginas añadidas",
-    "Each room you select becomes a page.": "Cada habitación que marques será una página."
+    "Each room you select becomes a page.": "Cada habitación que marques será una página.",
+    "Pinned to the top-right of your screen": "Anclada en la parte superior derecha de la pantalla",
+    "Pinned. Your desktop environment chose the place: look for the highlighted tile.": "Anclada. Tu entorno de escritorio eligió el lugar: busca el panel resaltado."
   }
 }

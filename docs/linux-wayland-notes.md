@@ -312,8 +312,9 @@ Operational notes:
   outranks the saved choice as a debugging knob.
 - Desktop pin windows pass through the same helper and become bottom-layer surfaces.
   The helper identifies each surface by its stable title, so every pin keeps its own
-  position, and new pins open in the first free spot and avoid existing pins when there is
-  room. On Hyprland the position is kept per output and a pin can be dragged in edit mode.
+  position. On Hyprland the first pin opens beside the widget, and later ones in the first
+  free spot from the top-right corner, clear of where the other pins are now, when there is
+  room; a new pin does not go back to where a pin of the same entity was once dragged. On Hyprland the position is kept per output and a pin can be dragged in edit mode.
   On Sway, niri and river there is no cursor or monitor query to drag or track outputs with:
   pins are placed from the position they were pinned at, on the display Electron reports as
   primary, and resizing works but moving does not. Resizing from a top or left handle keeps

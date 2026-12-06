@@ -1892,5 +1892,7 @@
   "Page preview: {{count}} pages": "Page preview: {{count}} pages",
   "Add {{count}} pages": "Add {{count}} pages",
   "{{count}} pages added": "{{count}} pages added",
-  "Each room you select becomes a page.": "Each room you select becomes a page."
+  "Each room you select becomes a page.": "Each room you select becomes a page.",
+  "Pinned to the top-right of your screen": "Pinned to the top-right of your screen",
+  "Pinned. Your desktop environment chose the place: look for the highlighted tile.": "Pinned. Your desktop environment chose the place: look for the highlighted tile."
 }
