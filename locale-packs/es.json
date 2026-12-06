@@ -2,7 +2,7 @@
   "locale": "es",
   "displayName": "Español",
   "englishName": "Spanish",
-  "version": "1.2.110",
+  "version": "1.2.111",
   "minAppVersion": "3.4.1",
   "notes": "Spanish language pack for HA Desktop Widget.",
   "messages": {
@@ -2401,6 +2401,15 @@
     "{{count}} pages added": "{{count}} páginas añadidas",
     "Each room you select becomes a page.": "Cada habitación que marques será una página.",
     "Pinned to the top-right of your screen": "Anclada en la parte superior derecha de la pantalla",
-    "Pinned. Your desktop environment chose the place: look for the highlighted tile.": "Anclada. Tu entorno de escritorio eligió el lugar: busca el panel resaltado."
+    "Pinned. Your desktop environment chose the place: look for the highlighted tile.": "Anclada. Tu entorno de escritorio eligió el lugar: busca el panel resaltado.",
+    "Move HA Desktop Widget to your Applications folder?": "¿Mover HA Desktop Widget a la carpeta Aplicaciones?",
+    "Move to Applications": "Mover a Aplicaciones",
+    "Applications already has a copy of HA Desktop Widget": "Ya hay una copia de HA Desktop Widget en Aplicaciones",
+    "Replace": "Sustituir",
+    "HA Desktop Widget could not be moved": "No se ha podido mover HA Desktop Widget",
+    "Drag it into the Applications folder in Finder instead. ({{error}})": "Arrástrala a la carpeta Aplicaciones en el Finder. ({{error}})",
+    "It is not in your Applications folder. There it keeps working after the disk image is ejected or the download is deleted, and Start at login can find it.": "No está en la carpeta Aplicaciones. Allí sigue funcionando después de expulsar la imagen de disco o de borrar la descarga, y «Iniciar al iniciar sesión» puede encontrarla.",
+    "Don't Move": "No mover",
+    "Replace it with this one? The copy in Applications is removed.": "¿Sustituirla por esta? La copia de Aplicaciones se elimina."
   }
 }

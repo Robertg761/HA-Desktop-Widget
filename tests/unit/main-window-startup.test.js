@@ -519,10 +519,12 @@ describe('hiding the main window before it was ever shown', () => {
 });
 
 describe('opening the app again on macOS', () => {
-  function loadActivate({ mainWindow, pending = false }) {
+  function loadActivate({ mainWindow, pending = false, configLoaded = true }) {
     const handlers = {};
     const context = {
-      app: { on: (name, handler) => (handlers[name] = handler) },
+      app: { on: (name, handler) => (handlers[name] = handler), focus: jest.fn() },
+      config: configLoaded ? {} : undefined,
+      log: { warn: jest.fn() },
       mainWindow,
       mainWindowReveal: { isPending: () => pending },
       createWindow: jest.fn(),
@@ -568,6 +570,29 @@ describe('opening the app again on macOS', () => {
     handler();
     expect(context.createWindow).toHaveBeenCalledTimes(1);
     expect(context.showMainWindowFromTray).not.toHaveBeenCalled();
+    expect(context.app.focus).not.toHaveBeenCalled();
+  });
+
+  // The question about moving to Applications is asked before the config is loaded, and has no
+  // Dock icon or menu-bar item of its own to be found by.
+  it('brings the Applications question forward when there is no config to build a window from', () => {
+    const { handler, context } = loadActivate({ mainWindow: null, configLoaded: false });
+    handler();
+
+    expect(context.app.focus).toHaveBeenCalledWith({ steal: true });
+    expect(context.createWindow).not.toHaveBeenCalled();
+    expect(context.syncDesktopPinWindowsWithConfig).not.toHaveBeenCalled();
+    expect(context.syncTrayEntitiesWithConfig).not.toHaveBeenCalled();
+  });
+
+  it('carries on when the app cannot be brought forward', () => {
+    const { handler, context } = loadActivate({ mainWindow: null, configLoaded: false });
+    context.app.focus.mockImplementation(() => {
+      throw new Error('not allowed');
+    });
+
+    expect(() => handler()).not.toThrow();
+    expect(context.createWindow).not.toHaveBeenCalled();
   });
 });
 

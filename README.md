@@ -36,6 +36,8 @@ The app runs on Windows 10 and 11 (x64), macOS 13 Ventura or later (Intel and Ap
 > signature is not a substitute for Developer-ID signing. Do not bypass Gatekeeper for copies
 > obtained elsewhere.
 
+On a Mac the app belongs in **Applications**. Opened from anywhere else (the disk image, Downloads, the Desktop), it offers to move itself there before it starts, and reopens from Applications when you agree. If Applications already has a copy, it asks before replacing it. Choose **Don't Move**, or cancel along the way, and it starts where it is and does not ask again; you can still drag it into Applications yourself. Left on the disk image, it is gone after a restart or once the image is ejected, and **Start at login** cannot find it.
+
 > **Linux keyring:** The widget remembers your Home Assistant sign-in and sync passphrase in the
 > system keyring (a Secret Service such as GNOME Keyring or KWallet). Minimal desktops (i3, Sway,
 > XFCE) may not run one, and then nothing is remembered after you quit. Install and start

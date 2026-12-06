@@ -2,7 +2,7 @@
   "locale": "ar",
   "displayName": "العربية",
   "englishName": "Arabic",
-  "version": "1.2.111",
+  "version": "1.2.112",
   "minAppVersion": "3.4.1",
   "notes": "Arabic language pack for HA Desktop Widget.",
   "messages": {
@@ -2401,6 +2401,15 @@
     "{{count}} pages added": "تمت إضافة {{count}} من الصفحات",
     "Each room you select becomes a page.": "كل غرفة تحددها تصبح صفحة.",
     "Pinned to the top-right of your screen": "تم التثبيت في أعلى يمين الشاشة",
-    "Pinned. Your desktop environment chose the place: look for the highlighted tile.": "تم التثبيت. بيئة سطح المكتب لديك اختارت الموضع: ابحث عن اللوحة المميّزة."
+    "Pinned. Your desktop environment chose the place: look for the highlighted tile.": "تم التثبيت. بيئة سطح المكتب لديك اختارت الموضع: ابحث عن اللوحة المميّزة.",
+    "Move HA Desktop Widget to your Applications folder?": "هل تريد نقل HA Desktop Widget إلى مجلد التطبيقات؟",
+    "Move to Applications": "نقل إلى التطبيقات",
+    "Applications already has a copy of HA Desktop Widget": "توجد نسخة من HA Desktop Widget في مجلد التطبيقات بالفعل",
+    "Replace": "استبدال",
+    "HA Desktop Widget could not be moved": "تعذّر نقل HA Desktop Widget",
+    "Drag it into the Applications folder in Finder instead. ({{error}})": "اسحبه إلى مجلد التطبيقات في فايندر بدلاً من ذلك. ({{error}})",
+    "It is not in your Applications folder. There it keeps working after the disk image is ejected or the download is deleted, and Start at login can find it.": "ليس في مجلد التطبيقات. هناك يستمر في العمل بعد إخراج صورة القرص أو حذف الملف الذي تم تنزيله، ويستطيع خيار «التشغيل عند تسجيل الدخول» العثور عليه.",
+    "Don't Move": "عدم النقل",
+    "Replace it with this one? The copy in Applications is removed.": "هل تريد استبدالها بهذه النسخة؟ ستُزال النسخة الموجودة في مجلد التطبيقات."
   }
 }

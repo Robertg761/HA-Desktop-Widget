@@ -423,6 +423,7 @@ const {
 } = require('./src/platform.cjs');
 const { createRendererRecovery } = require('./src/renderer-crash-recovery.cjs');
 const { createStillRunningNotice } = require('./src/still-running-notice.cjs');
+const { createApplicationsFolderOffer } = require('./src/applications-folder-offer.cjs');
 const { supportsNativeGlass } = require('./src/window-glass.cjs');
 const {
   boundsVisibleOnAnyWorkArea,
@@ -8365,6 +8366,71 @@ ipcRoutes.handle('restart-app', async () => {
   }
 });
 
+// A Mac app opened straight from its disk image or from Downloads stops working when the image is
+// ejected or the download is tidied away. src/applications-folder-offer.cjs offers to move it.
+const applicationsFolderOfferFile = () => path.join(userDataPath, 'applications-folder-offer.json');
+// The offer is made before the config is loaded, so the language is read straight from the file.
+// No file is a first run, which is asked in the system's language.
+let applicationsFolderOfferLanguage = null;
+function getApplicationsFolderOfferLanguage() {
+  if (applicationsFolderOfferLanguage) return applicationsFolderOfferLanguage;
+  let language = '';
+  try {
+    const saved = JSON.parse(fs.readFileSync(path.join(userDataPath, CONFIG_FILE_NAME), 'utf8'));
+    language = saved?.ui?.language;
+  } catch {
+    // No config yet, or one that loadConfig will repair after the answer.
+  }
+  applicationsFolderOfferLanguage = typeof language === 'string' && language ? language : 'auto';
+  return applicationsFolderOfferLanguage;
+}
+const applicationsFolderOffer = createApplicationsFolderOffer({
+  platform: process.platform,
+  app,
+  dialog,
+  translate: (key, vars) =>
+    localizationService.translate(getApplicationsFolderOfferLanguage(), key, vars),
+  // Kept on this computer only, beside the config: the note is about this Mac's copy of the app.
+  store: {
+    // No file yet is the normal case, not something to warn about.
+    read: () =>
+      fs.existsSync(applicationsFolderOfferFile())
+        ? JSON.parse(fs.readFileSync(applicationsFolderOfferFile(), 'utf8'))
+        : null,
+    write: (note) => {
+      // A first run has not made its folder yet.
+      fs.mkdirSync(userDataPath, { recursive: true });
+      fs.writeFileSync(applicationsFolderOfferFile(), JSON.stringify(note), { mode: 0o600 });
+    },
+    clear: () => fs.rmSync(applicationsFolderOfferFile(), { force: true }),
+  },
+  exists: (file) => fs.existsSync(file),
+  restoreStartAtLogin: () => loginItem.setOpenAtLogin(true),
+  log,
+});
+
+// Not a development run, a packaging check with nobody there to answer, or a test profile.
+const skipsApplicationsFolderOffer = () => IS_DEV_MODE || IS_SMOKE_TEST_MODE || IS_ISOLATED_PROFILE;
+
+/**
+ * Call once at startup, before the config is loaded and before anything listens for displays or
+ * windows. A yes must leave nothing behind: loading writes a first config, and the copy in
+ * Applications would then no longer start as a first run.
+ * @returns {boolean} Whether the app is on its way to Applications and this run is quitting.
+ */
+function offerApplicationsFolder() {
+  if (skipsApplicationsFolderOffer()) return false;
+  // Started by macOS at login, behind whatever the person is doing: asked at the next start by hand.
+  if (openedAtLogin()) return false;
+  return applicationsFolderOffer.offer() === 'moved';
+}
+
+/** Call at every start that goes on to open the app. */
+function settleApplicationsFolderMove() {
+  if (skipsApplicationsFolderOffer()) return;
+  applicationsFolderOffer.settleAfterMove();
+}
+
 // The X, Ctrl+W, Alt+F4 and the minimize button hide the widget instead of quitting it, which
 // looks the same as quitting to someone who has not found its icon yet (and stock GNOME shows
 // none). The notice says where it went; src/still-running-notice.cjs decides who is told and how
@@ -10804,6 +10870,11 @@ app
     // An instance that lost the single-instance lock is already on its way out. It must not load the
     // config, put up a tray icon, or claim the hotkeys that belong to the instance still running.
     if (!gotSingleInstanceLock) return;
+    // Asked before there is a config, a window or a sign-in to lose, and before anything below
+    // starts listening: a yes quits this run and reopens the app from Applications, where it
+    // starts as it would have started here.
+    if (offerApplicationsFolder()) return;
+    settleApplicationsFolderMove();
     watchDisplayChanges();
     watchAlertPopupDisplays();
     void refreshDisplayIdentities();
@@ -11042,6 +11113,16 @@ app.on('window-all-closed', () => {
 });
 
 app.on('activate', () => {
+  // Opened again while the Applications question is still up, perhaps behind another window:
+  // there is no config to build a window from yet, and the question is what to bring forward.
+  if (!config) {
+    try {
+      app.focus({ steal: true });
+    } catch (error) {
+      log.warn('Failed to bring the app to the front:', error?.message || error);
+    }
+    return;
+  }
   if (!mainWindow || mainWindow.isDestroyed()) {
     createWindow();
   } else if (!mainWindow.isVisible() && !mainWindowReveal.isPending()) {
