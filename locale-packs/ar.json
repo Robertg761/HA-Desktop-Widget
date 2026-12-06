@@ -2,7 +2,7 @@
   "locale": "ar",
   "displayName": "العربية",
   "englishName": "Arabic",
-  "version": "1.2.102",
+  "version": "1.2.103",
   "minAppVersion": "3.4.1",
   "notes": "Arabic language pack for HA Desktop Widget.",
   "messages": {
@@ -2352,6 +2352,20 @@
     "Home Assistant at that address uses https. Change http:// to https:// and try again.": "يستخدم Home Assistant على هذا العنوان https. غيّر http:// إلى https:// ثم حاول مرة أخرى.",
     "Home Assistant at that address uses http. Change https:// to http:// and try again.": "يستخدم Home Assistant على هذا العنوان http. غيّر https:// إلى http:// ثم حاول مرة أخرى.",
     "Something in front of Home Assistant, such as a proxy, access gateway or redirect, answered instead of it. Use an address that reaches Home Assistant directly.": "استجاب شيء أمام Home Assistant بدلاً منه، مثل وكيل أو بوابة وصول أو إعادة توجيه. استخدم عنوانًا يصل إلى Home Assistant مباشرة.",
-    "Nothing answered at that address, with or without port 8123 (Home Assistant uses one or the other). Check the address and that Home Assistant is on.": "لم يستجب شيء على هذا العنوان، لا مع المنفذ 8123 ولا بدونه (يستخدم Home Assistant أحدهما). تحقق من العنوان ومن أن Home Assistant قيد التشغيل."
+    "Nothing answered at that address, with or without port 8123 (Home Assistant uses one or the other). Check the address and that Home Assistant is on.": "لم يستجب شيء على هذا العنوان، لا مع المنفذ 8123 ولا بدونه (يستخدم Home Assistant أحدهما). تحقق من العنوان ومن أن Home Assistant قيد التشغيل.",
+    "Choose Connect to open Home Assistant in your browser. Sign in and approve HA Desktop Widget, which Home Assistant lists as http://127.0.0.1, then come back here.": "اختر اتصال لفتح Home Assistant في متصفحك. سجّل الدخول ووافق على HA Desktop Widget، الذي يعرضه Home Assistant باسم http://127.0.0.1، ثم عد إلى هنا.",
+    "Checking the address...": "جارٍ التحقق من العنوان...",
+    "Finishing sign-in...": "جارٍ إنهاء تسجيل الدخول...",
+    "Waiting for you to approve HA Desktop Widget in your browser. If it did not open, open it again or copy the link into a browser.": "في انتظار موافقتك على HA Desktop Widget في متصفحك. إذا لم يُفتح، افتحه مرة أخرى أو انسخ الرابط إلى متصفح.",
+    "Open again": "فتح مرة أخرى",
+    "Copy link": "نسخ الرابط",
+    "Link copied. Paste it into your browser.": "تم نسخ الرابط. الصقه في متصفحك.",
+    "Could not copy the link.": "تعذّر نسخ الرابط.",
+    "The browser approval expired. Choose Connect to start again.": "انتهت صلاحية الموافقة في المتصفح. اختر اتصال للبدء من جديد.",
+    "Sign-in did not finish": "لم يكتمل تسجيل الدخول",
+    "HA Desktop Widget could not finish connecting. Return to the app to see why, then try again.": "تعذّر على HA Desktop Widget إنهاء الاتصال. عد إلى التطبيق لمعرفة السبب، ثم حاول مرة أخرى.",
+    "This sign-in expired": "انتهت صلاحية تسجيل الدخول هذا",
+    "Return to HA Desktop Widget and choose Connect to start again.": "عد إلى HA Desktop Widget واختر اتصال للبدء من جديد.",
+    "Could not open the browser. Copy the link into a browser instead.": "تعذّر فتح المتصفح. انسخ الرابط إلى متصفح بدلاً من ذلك."
   }
 }

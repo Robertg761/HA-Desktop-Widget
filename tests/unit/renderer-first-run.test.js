@@ -952,6 +952,7 @@ describe('Renderer first-run Home Assistant authorization', () => {
     });
     await reachAuthorizationStep('http://ha.local:8123');
     await clickButton('Connect');
+    triggerMockEvent('homeAssistantOAuthProgress', { stage: 'waiting-for-approval' });
 
     // Authorization runs for minutes in the browser. Leaving the step used to wipe the only
     // sign it was running, stranding a disabled button with nothing to explain it.
@@ -1078,13 +1079,26 @@ describe('Renderer first-run Home Assistant authorization', () => {
       wizardButton('Connect').click();
       await jest.advanceTimersByTimeAsync(1000);
       const status = document.querySelector('.first-run-status');
+      // Nothing is waited for until the browser has been asked to open.
+      expect(status.textContent).toBe('Checking the address...');
+
+      triggerMockEvent('homeAssistantOAuthProgress', {
+        stage: 'waiting-for-approval',
+        authorizationUrl: 'http://ha.local:8123/auth/authorize?client_id=x',
+      });
+      await jest.advanceTimersByTimeAsync(1000);
       expect(status.textContent).toBe('Waiting for you to approve in your browser...');
 
       await jest.advanceTimersByTimeAsync(4000);
       expect(status.textContent).toBe(
-        'Waiting for you to approve HA Desktop Widget in your browser. If it did not open, choose Cancel, then Connect again.'
+        'Waiting for you to approve HA Desktop Widget in your browser. If it did not open, open it again or copy the link into a browser.'
       );
       expect(status.dataset.status).toBe('pending');
+      const helpLabels = Array.from(
+        document.querySelectorAll('#first-run-onboarding .first-run-browser-help button'),
+        (helpButton) => helpButton.textContent
+      );
+      expect(helpLabels).toEqual(['Open again', 'Copy link']);
 
       // A cancelled wait does not announce itself again.
       wizardButton('Cancel').click();

@@ -113,7 +113,7 @@ function describeHomeAssistantOAuthError(code) {
     case 'OAUTH_AUTHORIZATION_DECLINED':
       return t('Authorization was declined in Home Assistant.');
     case 'OAUTH_AUTHORIZATION_TIMEOUT':
-      return t('Home Assistant authorization timed out. Try again.');
+      return t('The browser approval expired. Choose Connect to start again.');
     case 'OAUTH_STATE_MISMATCH':
       return t(
         'Home Assistant sent back an authorization that does not match this request. Try again.'

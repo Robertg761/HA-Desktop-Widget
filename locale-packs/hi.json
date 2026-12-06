@@ -2,7 +2,7 @@
   "locale": "hi",
   "displayName": "हिन्दी",
   "englishName": "Hindi",
-  "version": "1.2.102",
+  "version": "1.2.103",
   "minAppVersion": "3.4.1",
   "notes": "Hindi language pack for HA Desktop Widget.",
   "messages": {
@@ -2352,6 +2352,20 @@
     "Home Assistant at that address uses https. Change http:// to https:// and try again.": "उस पते पर Home Assistant https का उपयोग करता है। http:// को https:// में बदलें और फिर से प्रयास करें।",
     "Home Assistant at that address uses http. Change https:// to http:// and try again.": "उस पते पर Home Assistant http का उपयोग करता है। https:// को http:// में बदलें और फिर से प्रयास करें।",
     "Something in front of Home Assistant, such as a proxy, access gateway or redirect, answered instead of it. Use an address that reaches Home Assistant directly.": "Home Assistant के आगे मौजूद किसी चीज़, जैसे प्रॉक्सी, एक्सेस गेटवे या रीडायरेक्ट, ने उसकी जगह जवाब दिया। ऐसा पता उपयोग करें जो सीधे Home Assistant तक पहुंचे।",
-    "Nothing answered at that address, with or without port 8123 (Home Assistant uses one or the other). Check the address and that Home Assistant is on.": "उस पते पर कोई जवाब नहीं मिला, न पोर्ट 8123 के साथ और न उसके बिना (Home Assistant इनमें से किसी एक का उपयोग करता है)। पता जाँचें और देखें कि Home Assistant चालू है।"
+    "Nothing answered at that address, with or without port 8123 (Home Assistant uses one or the other). Check the address and that Home Assistant is on.": "उस पते पर कोई जवाब नहीं मिला, न पोर्ट 8123 के साथ और न उसके बिना (Home Assistant इनमें से किसी एक का उपयोग करता है)। पता जाँचें और देखें कि Home Assistant चालू है।",
+    "Choose Connect to open Home Assistant in your browser. Sign in and approve HA Desktop Widget, which Home Assistant lists as http://127.0.0.1, then come back here.": "अपने ब्राउज़र में Home Assistant खोलने के लिए कनेक्ट करें चुनें। साइन इन करें और HA Desktop Widget को स्वीकृति दें, जिसे Home Assistant http://127.0.0.1 के रूप में दिखाता है, फिर यहाँ वापस आएँ।",
+    "Checking the address...": "पता जाँचा जा रहा है...",
+    "Finishing sign-in...": "साइन इन पूरा किया जा रहा है...",
+    "Waiting for you to approve HA Desktop Widget in your browser. If it did not open, open it again or copy the link into a browser.": "आपके ब्राउज़र में HA Desktop Widget को स्वीकृति देने की प्रतीक्षा है। अगर यह नहीं खुला, तो इसे फिर से खोलें या लिंक को किसी ब्राउज़र में कॉपी करें।",
+    "Open again": "फिर से खोलें",
+    "Copy link": "लिंक कॉपी करें",
+    "Link copied. Paste it into your browser.": "लिंक कॉपी हो गया। इसे अपने ब्राउज़र में पेस्ट करें।",
+    "Could not copy the link.": "लिंक कॉपी नहीं किया जा सका।",
+    "The browser approval expired. Choose Connect to start again.": "ब्राउज़र में स्वीकृति की समय-सीमा समाप्त हो गई। फिर से शुरू करने के लिए कनेक्ट करें चुनें।",
+    "Sign-in did not finish": "साइन इन पूरा नहीं हुआ",
+    "HA Desktop Widget could not finish connecting. Return to the app to see why, then try again.": "HA Desktop Widget कनेक्ट करना पूरा नहीं कर सका। कारण देखने के लिए ऐप पर लौटें, फिर दोबारा कोशिश करें।",
+    "This sign-in expired": "इस साइन इन की समय-सीमा समाप्त हो गई",
+    "Return to HA Desktop Widget and choose Connect to start again.": "HA Desktop Widget पर लौटें और फिर से शुरू करने के लिए कनेक्ट करें चुनें।",
+    "Could not open the browser. Copy the link into a browser instead.": "ब्राउज़र नहीं खोला जा सका। इसके बजाय लिंक को किसी ब्राउज़र में कॉपी करें।"
   }
 }

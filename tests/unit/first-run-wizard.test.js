@@ -35,6 +35,12 @@ const connected = (url = 'http://ha.local:8123') => ({
   homeAssistant: { url, token: 'access', authMethod: 'oauth', oauthStatus: 'connected' },
 });
 
+// What main says about the pairing, as it does over IPC.
+const progressListeners = new Set();
+const reportProgress = (progress) => {
+  for (const listener of [...progressListeners]) listener(progress);
+};
+
 function setup({
   config = unconfigured(),
   entities = false,
@@ -60,6 +66,12 @@ function setup({
       oauth || (async (url) => ({ success: true, config: connected(url) }))
     ),
     cancelHomeAssistantOAuth: jest.fn(async () => ({ success: true })),
+    reopenHomeAssistantOAuth: jest.fn(async () => ({ success: true })),
+    writeClipboardText: jest.fn(async () => ({ success: true })),
+    onHomeAssistantOAuthProgress: jest.fn((listener) => {
+      progressListeners.add(listener);
+      return () => progressListeners.delete(listener);
+    }),
     getDesktopIntegration: jest.fn(async () => ({ hyprland: false })),
     getLocalePacks: jest.fn(async () => []),
   };
@@ -301,17 +313,104 @@ describe('First-run wizard', () => {
     });
   });
 
-  it('adds what to do if no browser opened once the wait notice delay has passed', async () => {
-    const { wizard } = setup({ oauth: () => new Promise(() => {}), waitNoticeDelayMs: 0 });
-    wizard.sync();
-    await click('Next');
-    typeUrl('http://ha.local:8123');
-    await click('Next');
-    button('Connect').click();
-    await flushAsync();
+  describe('while the browser sign-in runs', () => {
+    const AUTHORIZE_URL = 'http://ha.local:8123/auth/authorize?client_id=x&state=y';
 
-    expect(wizard.status.type).toBe('pending');
-    expect(wizard.status.message).toContain('If it did not open');
+    async function startWaiting(options = {}) {
+      const context = setup({ oauth: () => new Promise(() => {}), ...options });
+      context.wizard.sync();
+      await click('Next');
+      typeUrl('http://ha.local:8123');
+      await click('Next');
+      button('Connect').click();
+      await flushAsync();
+      return context;
+    }
+
+    afterEach(() => {
+      progressListeners.clear();
+    });
+
+    it('checks the address before saying it waits for an approval', async () => {
+      const { wizard } = await startWaiting();
+      expect(wizard.status).toEqual({ message: 'Checking the address...', type: 'pending' });
+
+      reportProgress({ stage: 'waiting-for-approval', authorizationUrl: AUTHORIZE_URL });
+      expect(wizard.status.message).toBe('Waiting for you to approve in your browser...');
+
+      reportProgress({ stage: 'finishing' });
+      expect(wizard.status.message).toBe('Finishing sign-in...');
+    });
+
+    it('offers Open again and Copy link with the real sign-in address once the browser should have opened', async () => {
+      const { wizard } = await startWaiting({ waitNoticeDelayMs: 0 });
+      expect(button('Open again')).toBeUndefined();
+
+      reportProgress({ stage: 'waiting-for-approval', authorizationUrl: AUTHORIZE_URL });
+      await flushAsync();
+
+      expect(wizard.status.message).toContain('If it did not open');
+      await click('Open again');
+      expect(window.electronAPI.reopenHomeAssistantOAuth).toHaveBeenCalledTimes(1);
+      await click('Copy link');
+      expect(window.electronAPI.writeClipboardText).toHaveBeenCalledWith(AUTHORIZE_URL);
+      expect(wizard.status.message).toBe('Link copied. Paste it into your browser.');
+
+      // Home Assistant sent the browser back: nothing left to open.
+      reportProgress({ stage: 'finishing' });
+      expect(button('Open again')).toBeUndefined();
+      expect(button('Copy link')).toBeUndefined();
+    });
+
+    it('offers the link straight away when no browser could be opened', async () => {
+      const { wizard } = await startWaiting({ waitNoticeDelayMs: 60000 });
+      reportProgress({
+        stage: 'waiting-for-approval',
+        authorizationUrl: AUTHORIZE_URL,
+        browserFailed: true,
+      });
+      await flushAsync();
+
+      expect(wizard.status.message).toContain('If it did not open');
+      expect(button('Copy link')).toBeTruthy();
+
+      window.electronAPI.reopenHomeAssistantOAuth.mockResolvedValueOnce({ success: false });
+      await click('Open again');
+      expect(wizard.status.message).toBe(
+        'Could not open the browser. Copy the link into a browser instead.'
+      );
+    });
+
+    it('stops listening and drops the help once the sign-in ends', async () => {
+      let finish;
+      const { wizard } = await startWaiting({
+        waitNoticeDelayMs: 0,
+        oauth: () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          }),
+      });
+      reportProgress({ stage: 'waiting-for-approval', authorizationUrl: AUTHORIZE_URL });
+      await flushAsync();
+      expect(button('Copy link')).toBeTruthy();
+
+      finish({ success: false, code: 'OAUTH_AUTHORIZATION_TIMEOUT', error: 'timed out' });
+      await flushAsync();
+
+      expect(progressListeners.size).toBe(0);
+      expect(button('Copy link')).toBeUndefined();
+      expect(wizard.status).toEqual({
+        message: 'The browser approval expired. Choose Connect to start again.',
+        type: 'error',
+      });
+    });
+
+    it('says what the browser will list it as on the authorize step', async () => {
+      await startWaiting();
+      expect(document.querySelector('#first-run-onboarding .first-run-copy').textContent).toContain(
+        'which Home Assistant lists as http://127.0.0.1'
+      );
+    });
   });
 
   it('detours to Settings and comes back once Settings closes without a connection', async () => {

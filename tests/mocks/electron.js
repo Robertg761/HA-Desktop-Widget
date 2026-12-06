@@ -81,6 +81,7 @@ const eventListeners = {
   autoUpdate: [],
   openSettings: [],
   profileSyncStatus: [],
+  homeAssistantOAuthProgress: [],
   configUpdated: [],
   configPersistenceWarning: [],
   desktopPinUpdate: [],
@@ -374,6 +375,14 @@ function createMockElectronAPI() {
       return Promise.resolve({ success: true, config: { ...mockConfig } });
     }),
     cancelHomeAssistantOAuth: jest.fn(() => Promise.resolve({ success: true, canceled: false })),
+    reopenHomeAssistantOAuth: jest.fn(() => Promise.resolve({ success: true })),
+    onHomeAssistantOAuthProgress: jest.fn((callback) => {
+      eventListeners.homeAssistantOAuthProgress.push(callback);
+      return () => {
+        const index = eventListeners.homeAssistantOAuthProgress.indexOf(callback);
+        if (index > -1) eventListeners.homeAssistantOAuthProgress.splice(index, 1);
+      };
+    }),
     refreshHomeAssistantOAuth: jest.fn(() =>
       Promise.resolve({ success: true, oauthStatus: 'connected' })
     ),
@@ -614,6 +623,7 @@ function resetMockElectronAPI() {
   eventListeners.autoUpdate = [];
   eventListeners.openSettings = [];
   eventListeners.profileSyncStatus = [];
+  eventListeners.homeAssistantOAuthProgress = [];
   eventListeners.configUpdated = [];
   eventListeners.configPersistenceWarning = [];
   eventListeners.desktopPinUpdate = [];

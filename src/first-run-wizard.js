@@ -379,7 +379,7 @@ export function createFirstRunWizard({
           'first-run-copy',
           'first-run-copy',
           t(
-            'Continue to open Home Assistant in your browser. Sign in and approve HA Desktop Widget, then return here.'
+            'Choose Connect to open Home Assistant in your browser. Sign in and approve HA Desktop Widget, which Home Assistant lists as http://127.0.0.1, then come back here.'
           )
         )
       );
@@ -419,6 +419,45 @@ export function createFirstRunWizard({
     focusStep();
   }
 
+  // Open again and Copy link, offered under the authorize step once the browser should have
+  // opened: for a browser that never appeared, or a sign-in to finish in another one.
+  function showBrowserHelp(authorizationUrl) {
+    if (!wizard?.content || !authorizationUrl) return;
+    hideBrowserHelp();
+    const help = document.createElement('div');
+    help.className = 'first-run-browser-help';
+    help.append(
+      createActionButton(t('Open again'), 'btn btn-secondary', async () => {
+        let reopened = false;
+        try {
+          reopened = (await window.electronAPI.reopenHomeAssistantOAuth())?.success === true;
+        } catch (error) {
+          log.warn('Could not open the Home Assistant sign-in again:', error);
+        }
+        if (!reopened) {
+          setStatus(
+            t('Could not open the browser. Copy the link into a browser instead.'),
+            'pending'
+          );
+        }
+      }),
+      createActionButton(t('Copy link'), 'btn btn-secondary', async () => {
+        try {
+          await window.electronAPI.writeClipboardText(authorizationUrl);
+          setStatus(t('Link copied. Paste it into your browser.'), 'pending');
+        } catch (error) {
+          log.warn('Could not copy the Home Assistant sign-in link:', error);
+          setStatus(t('Could not copy the link.'), 'pending');
+        }
+      })
+    );
+    wizard.content.appendChild(help);
+  }
+
+  function hideBrowserHelp() {
+    wizard?.content?.querySelector('.first-run-browser-help')?.remove();
+  }
+
   async function finishConnecting() {
     if (!wizard || wizard.finishInProgress) return;
     wizard.finishInProgress = true;
@@ -428,6 +467,7 @@ export function createFirstRunWizard({
       wizard.nextButton.setAttribute('aria-busy', 'true');
     }
     let waitNoticeTimer = null;
+    let stopProgress = null;
 
     try {
       // Inside the try: a throw here used to skip the finally, stranding the button disabled and
@@ -438,18 +478,36 @@ export function createFirstRunWizard({
         setStatus(describeUrlProblem(getTypedUrl()), 'error');
         return;
       }
-      setStatus(t('Waiting for you to approve in your browser...'), 'pending');
-      // Approval can take the five minutes the pairing is allowed. Once the browser has had time to
-      // open, add what to do if no browser appeared.
-      waitNoticeTimer = window.setTimeout(() => {
+      // Each stage says only what has happened: the address is checked before any browser opens,
+      // and approval is waited for only once the browser was asked to open.
+      setStatus(t('Checking the address...'), 'pending');
+      stopProgress = window.electronAPI?.onHomeAssistantOAuthProgress?.((progress) => {
         if (!wizard?.finishInProgress || wizard.cancelRequested) return;
-        setStatus(
-          t(
-            'Waiting for you to approve HA Desktop Widget in your browser. If it did not open, choose Cancel, then Connect again.'
-          ),
-          'pending'
-        );
-      }, waitNoticeDelayMs);
+        if (progress?.stage === 'waiting-for-approval') {
+          setStatus(t('Waiting for you to approve in your browser...'), 'pending');
+          // Approval can take as long as the pairing is allowed. Once the browser has had time to
+          // open, offer it again, or its address to paste into one.
+          window.clearTimeout(waitNoticeTimer);
+          waitNoticeTimer = window.setTimeout(
+            () => {
+              if (!wizard?.finishInProgress || wizard.cancelRequested) return;
+              setStatus(
+                t(
+                  'Waiting for you to approve HA Desktop Widget in your browser. If it did not open, open it again or copy the link into a browser.'
+                ),
+                'pending'
+              );
+              showBrowserHelp(String(progress.authorizationUrl || ''));
+              // No browser could be opened at all: offer the link straight away.
+            },
+            progress.browserFailed ? 0 : waitNoticeDelayMs
+          );
+        } else if (progress?.stage === 'finishing') {
+          window.clearTimeout(waitNoticeTimer);
+          hideBrowserHelp();
+          setStatus(t('Finishing sign-in...'), 'pending');
+        }
+      });
       const result = await startHomeAssistantPairing(window.electronAPI, normalizedUrl);
       if (!result?.config) throw new Error(t('Home Assistant did not return a saved connection.'));
       applyConfig(result.config);
@@ -482,6 +540,8 @@ export function createFirstRunWizard({
       }
     } finally {
       window.clearTimeout(waitNoticeTimer);
+      if (typeof stopProgress === 'function') stopProgress();
+      hideBrowserHelp();
       if (wizard) {
         wizard.finishInProgress = false;
         wizard.cancelRequested = false;

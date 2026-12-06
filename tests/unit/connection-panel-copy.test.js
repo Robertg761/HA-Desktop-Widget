@@ -255,7 +255,7 @@ describe('the connection panel on the dashboard', () => {
   });
 
   describe('reconnecting a revoked authorization', () => {
-    it('waits for the answer in the browser, with the waiting bar', async () => {
+    it('says where the sign-in has got to, with the waiting bar', async () => {
       await harness.load({
         config: revokedConfig(),
         configureApi(api) {
@@ -267,6 +267,9 @@ describe('the connection panel on the dashboard', () => {
       harness.findButton('Reconnect with Home Assistant').click();
       await harness.flushAsync();
 
+      // Nothing is waited for until the browser has been asked to open.
+      expect(copy()).toBe('Checking the address...');
+      harness.triggerMockEvent('homeAssistantOAuthProgress', { stage: 'waiting-for-approval' });
       expect(copy()).toBe('Waiting for you to approve in your browser...');
       const panel = document.getElementById('widget-state-panel');
       expect(panel.querySelector('.connection-progress')).not.toBeNull();

@@ -1982,5 +1982,17 @@
   "The certificate is not trusted.": {
     "retiredIn": "4.2.2",
     "reason": "Reworded to say what to do about an untrusted certificate"
+  },
+  "Continue to open Home Assistant in your browser. Sign in and approve HA Desktop Widget, then return here.": {
+    "retiredIn": "4.2.2",
+    "reason": "Replaced by wording that matches the Connect button and the new sign-in steps (#271)"
+  },
+  "Home Assistant authorization timed out. Try again.": {
+    "retiredIn": "4.2.2",
+    "reason": "Replaced by wording that matches the Connect button and the new sign-in steps (#271)"
+  },
+  "Waiting for you to approve HA Desktop Widget in your browser. If it did not open, choose Cancel, then Connect again.": {
+    "retiredIn": "4.2.2",
+    "reason": "Replaced by wording that matches the Connect button and the new sign-in steps (#271)"
   }
 }
