@@ -40,7 +40,10 @@ The app runs on Windows 10 and 11 (x64), macOS 13 Ventura or later (Intel and Ap
 > system keyring (a Secret Service such as GNOME Keyring or KWallet). Minimal desktops (i3, Sway,
 > XFCE) may not run one, and then nothing is remembered after you quit. Install and start
 > `gnome-keyring`, or another Secret Service, and restart the widget. The `.deb` recommends
-> `gnome-keyring`, and the Arch package lists it as optional.
+> `gnome-keyring`, and the Arch package lists it as optional. If you would rather not run one,
+> first-run setup and **Settings → General** offer **Stay signed in without a keyring**. It is off
+> until you accept its warning: the sign-in is then saved without encryption, in a file that only
+> your user account can open but any program you run can read (see [SECURITY.md](SECURITY.md)).
 
 > **AppImage on Ubuntu 23.10 and later:** These releases block the sandbox the AppImage needs, so
 > a double-clicked AppImage closes without opening a window. Install the `.deb` instead, or start
@@ -377,7 +380,10 @@ See the [4.0 migration guide](docs/MIGRATION.md) for backups, credential recover
 - **Security**: OAuth refresh tokens are stored in a separate OS-encrypted credential file and
   short-lived access tokens remain in memory. OAuth pairing fails closed when secure storage is
   unavailable. Access tokens are encrypted at rest when supported by the OS and are never stored in
-  plaintext as a fallback.
+  plaintext as a fallback. The one exception is a choice you make yourself on Linux with no
+  keyring, **Stay signed in without a keyring**, which keeps the sign-in unencrypted in
+  `home-assistant-sign-in.unprotected.json` (readable only by your user account) until you turn it
+  off or a keyring is found.
 
 ### Anonymous install count
 

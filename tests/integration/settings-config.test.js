@@ -243,6 +243,11 @@ function createSettingsModalDOM() {
 
       <div id="ha-oauth-status" class="hidden"></div>
       <p id="secure-storage-notice" class="hidden">No keyring</p>
+      <p id="secure-storage-passphrase-notice" class="hidden">No keyring for the passphrase</p>
+      <div id="keep-sign-in-row" class="hidden">
+        <label for="keep-sign-in-without-keyring">Stay signed in without a keyring</label>
+        <input type="checkbox" id="keep-sign-in-without-keyring" />
+      </div>
       <button type="button" id="connect-ha-oauth-btn">Connect with Home Assistant</button>
       <button type="button" id="disconnect-ha-oauth-btn" class="hidden">Disconnect</button>
       <button type="button" id="cancel-ha-oauth-btn" class="hidden">Cancel</button>
@@ -5656,6 +5661,145 @@ describe('Settings + Config Integration', () => {
       settings.closeSettings();
       await openWithIntegration({ platform: 'linux', secureStorageAvailable: true });
       expect(notice().classList.contains('hidden')).toBe(true);
+    });
+
+    describe('the choice to stay signed in without one', () => {
+      const noKeyring = { platform: 'linux', secureStorageAvailable: false };
+      const row = () => document.getElementById('keep-sign-in-row');
+      const box = () => document.getElementById('keep-sign-in-without-keyring');
+      const passphraseNotice = () => document.getElementById('secure-storage-passphrase-notice');
+      const settle = async () => {
+        for (let i = 0; i < 8; i += 1) await Promise.resolve();
+      };
+      const tick = async (checked) => {
+        box().checked = checked;
+        box().dispatchEvent(new Event('change', { bubbles: true }));
+        await settle();
+      };
+      // The config main answers with: the choice is there when on, and absent when off.
+      const withChoice = (enabled) => {
+        const { keepSignInWithoutKeyring: _was, ...homeAssistant } = state.CONFIG.homeAssistant;
+        if (enabled) homeAssistant.keepSignInWithoutKeyring = true;
+        return { ...state.CONFIG, homeAssistant };
+      };
+
+      beforeEach(() => {
+        mockElectronAPI.setKeepSignInWithoutKeyring = jest.fn(async (enabled) => ({
+          success: true,
+          config: withChoice(enabled),
+        }));
+      });
+      test('is offered, unticked, only while there is no keyring', async () => {
+        await openWithIntegration(noKeyring);
+        expect(row().classList.contains('hidden')).toBe(false);
+        expect(box().checked).toBe(false);
+        expect(passphraseNotice().classList.contains('hidden')).toBe(true);
+
+        settings.closeSettings();
+        await openWithIntegration({ platform: 'linux', secureStorageAvailable: true });
+        expect(row().classList.contains('hidden')).toBe(true);
+      });
+
+      test('turns on only once the warning is accepted, and the notice gives way to it', async () => {
+        await openWithIntegration(noKeyring);
+        mockDialogs.showConfirm.mockClear();
+
+        await tick(true);
+
+        expect(mockDialogs.showConfirm).toHaveBeenCalledTimes(1);
+        expect(mockDialogs.showConfirm).toHaveBeenCalledWith(
+          'Stay signed in without a keyring?',
+          expect.stringContaining('any program you run can read it'),
+          expect.objectContaining({ confirmText: 'Stay signed in' })
+        );
+        expect(mockElectronAPI.setKeepSignInWithoutKeyring).toHaveBeenCalledWith(true);
+        expect(state.CONFIG.homeAssistant.keepSignInWithoutKeyring).toBe(true);
+        expect(box().checked).toBe(true);
+        // Never disabled: the keyboard keeps its place on it, and the warning returns there.
+        expect(box().disabled).toBe(false);
+        expect(mockDialogs.showConfirm.mock.calls[0][2].focusFallback).toBe(box());
+        // The sign-in is remembered now; the sync passphrase still is not, and that is still said.
+        expect(notice().classList.contains('hidden')).toBe(true);
+        expect(passphraseNotice().classList.contains('hidden')).toBe(false);
+      });
+
+      test('ignores a second change while the first is waiting on its warning', async () => {
+        await openWithIntegration(noKeyring);
+        let answer;
+        mockDialogs.showConfirm.mockClear();
+        mockDialogs.showConfirm.mockImplementationOnce(
+          () => new Promise((resolve) => (answer = resolve))
+        );
+
+        await tick(true);
+        expect(box().checked).toBe(false);
+        await tick(true);
+
+        expect(mockDialogs.showConfirm).toHaveBeenCalledTimes(1);
+        answer(true);
+        await settle();
+        expect(mockElectronAPI.setKeepSignInWithoutKeyring).toHaveBeenCalledTimes(1);
+        expect(box().checked).toBe(true);
+      });
+
+      test('stays off when the warning is declined', async () => {
+        await openWithIntegration(noKeyring);
+        mockDialogs.showConfirm.mockResolvedValueOnce(false);
+
+        await tick(true);
+
+        expect(mockElectronAPI.setKeepSignInWithoutKeyring).not.toHaveBeenCalled();
+        expect(box().checked).toBe(false);
+        expect(notice().classList.contains('hidden')).toBe(false);
+      });
+
+      test('turns off without a warning, and stays in view to be turned on again', async () => {
+        state.setConfig(withChoice(true));
+        await openWithIntegration(noKeyring);
+        expect(box().checked).toBe(true);
+        mockDialogs.showConfirm.mockClear();
+
+        await tick(false);
+
+        expect(mockDialogs.showConfirm).not.toHaveBeenCalled();
+        expect(mockElectronAPI.setKeepSignInWithoutKeyring).toHaveBeenCalledWith(false);
+        expect(state.CONFIG.homeAssistant.keepSignInWithoutKeyring).toBeUndefined();
+        expect(box().checked).toBe(false);
+        expect(row().classList.contains('hidden')).toBe(false);
+        expect(notice().classList.contains('hidden')).toBe(false);
+        expect(passphraseNotice().classList.contains('hidden')).toBe(true);
+      });
+
+      test('shows what is saved, and why, when main cannot make the change', async () => {
+        state.setConfig(withChoice(true));
+        await openWithIntegration(noKeyring);
+        mockElectronAPI.setKeepSignInWithoutKeyring = jest.fn(async () => ({
+          success: false,
+          error: 'Could not delete the saved sign-in file: busy',
+          config: withChoice(true),
+        }));
+
+        await tick(false);
+
+        expect(box().checked).toBe(true);
+        expect(mockDialogs.showToast).toHaveBeenCalledWith(
+          'Could not delete the saved sign-in file: busy',
+          'error',
+          6000
+        );
+      });
+
+      test('is carried back unchanged by Save, which cannot set it', async () => {
+        await openWithIntegration(noKeyring);
+        await tick(true);
+        mockElectronAPI.updateConfig.mockClear();
+
+        await settings.saveSettings();
+
+        // Main keeps its own copy of the choice; the form only carries back what it was given.
+        const saved = mockElectronAPI.updateConfig.mock.calls.at(-1)?.[0];
+        expect(saved?.homeAssistant?.keepSignInWithoutKeyring).toBe(true);
+      });
     });
 
     describe('beside a token that has to be entered again', () => {

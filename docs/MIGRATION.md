@@ -35,7 +35,7 @@ Folder sync keeps the active page local. A companion profile or explicit compani
 
 ## Connection and credential recovery
 
-New connections use Home Assistant browser authorization. Existing long-lived tokens remain supported through **Access token** under Settings → General. The app encrypts saved credentials with the operating system's secure storage when available. An existing plaintext token is encrypted on save; if encryption is unavailable, the token can work for the current session but is omitted from the saved configuration.
+New connections use Home Assistant browser authorization. Existing long-lived tokens remain supported through **Access token** under Settings → General. The app encrypts saved credentials with the operating system's secure storage when available. An existing plaintext token is encrypted on save; if encryption is unavailable, the token can work for the current session but is omitted from the saved configuration (on Linux with no keyring you can choose **Stay signed in without a keyring**, which keeps the sign-in in an unencrypted file instead; see [SECURITY.md](../SECURITY.md)).
 
 If the app asks you to authorize again or re-enter a token after an upgrade, open Settings → General and reconnect. Use **Access token** in the same page for a long-lived token. Check the Home Assistant URL, network reachability, and whether the authorization or token was revoked. On Linux, check that the session's keyring is available if credentials cannot persist across restarts.
 

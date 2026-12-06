@@ -249,6 +249,7 @@ function createElectronApi(ipcRenderer, platform) {
     startHomeAssistantOAuth: (url) => invoke('start-home-assistant-oauth', url),
     cancelHomeAssistantOAuth: () => invokeChecked('cancel-home-assistant-oauth'),
     reopenHomeAssistantOAuth: () => invoke('reopen-home-assistant-oauth'),
+    setKeepSignInWithoutKeyring: (enabled) => invoke('set-keep-sign-in-without-keyring', enabled),
     onHomeAssistantOAuthProgress: (callback) =>
       subscribe('home-assistant-oauth-progress', callback),
     refreshHomeAssistantOAuth: () => invoke('refresh-home-assistant-oauth'),

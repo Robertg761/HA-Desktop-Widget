@@ -1868,5 +1868,14 @@
   "Could not restart the widget. Quit it and open it again.": "Could not restart the widget. Quit it and open it again.",
   "Can't use the browser? Use an access token instead: create one at {{address}}, then enter it in Settings.": "Can't use the browser? Use an access token instead: create one at {{address}}, then enter it in Settings.",
   "Enter an access token": "Enter an access token",
-  "Create one in Home Assistant: open your profile, then Security, then Long-lived access tokens.": "Create one in Home Assistant: open your profile, then Security, then Long-lived access tokens."
+  "Create one in Home Assistant: open your profile, then Security, then Long-lived access tokens.": "Create one in Home Assistant: open your profile, then Security, then Long-lived access tokens.",
+  "Stay signed in without a keyring?": "Stay signed in without a keyring?",
+  "Stay signed in": "Stay signed in",
+  "Stay signed in without a keyring": "Stay signed in without a keyring",
+  "Saves your Home Assistant sign-in in a file without encryption, which any program you run can read. Turning this off deletes the file.": "Saves your Home Assistant sign-in in a file without encryption, which any program you run can read. Turning this off deletes the file.",
+  "A system keyring is available, so your sign-in is already kept there.": "A system keyring is available, so your sign-in is already kept there.",
+  "Could not delete the saved sign-in file: {{error}}": "Could not delete the saved sign-in file: {{error}}",
+  "Your Home Assistant sign-in will be saved without encryption, in a file in the widget settings folder. Other users of this computer cannot open the file, but any program you run can read it and control your Home Assistant. A system keyring is safer.": "Your Home Assistant sign-in will be saved without encryption, in a file in the widget settings folder. Other users of this computer cannot open the file, but any program you run can read it and control your Home Assistant. A system keyring is safer.",
+  "No unlocked system keyring was found. Your Home Assistant sign-in is saved on this computer without one. You can turn this off in Settings.": "No unlocked system keyring was found. Your Home Assistant sign-in is saved on this computer without one. You can turn this off in Settings.",
+  "No unlocked system keyring (Secret Service) was found, so this computer cannot remember your sync passphrase. Start gnome-keyring or KWallet, then restart the widget.": "No unlocked system keyring (Secret Service) was found, so this computer cannot remember your sync passphrase. Start gnome-keyring or KWallet, then restart the widget."
 }

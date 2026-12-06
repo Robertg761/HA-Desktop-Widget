@@ -376,6 +376,7 @@ function createMockElectronAPI() {
     }),
     cancelHomeAssistantOAuth: jest.fn(() => Promise.resolve({ success: true, canceled: false })),
     reopenHomeAssistantOAuth: jest.fn(() => Promise.resolve({ success: true })),
+    setKeepSignInWithoutKeyring: jest.fn(() => Promise.resolve({ success: true, config: {} })),
     onHomeAssistantOAuthProgress: jest.fn((callback) => {
       eventListeners.homeAssistantOAuthProgress.push(callback);
       return () => {

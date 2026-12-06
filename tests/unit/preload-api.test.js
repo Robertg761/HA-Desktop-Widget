@@ -205,6 +205,7 @@ describe('preload Electron API', () => {
       ],
       ['cancelHomeAssistantOAuth', [], 'cancel-home-assistant-oauth', []],
       ['reopenHomeAssistantOAuth', [], 'reopen-home-assistant-oauth', []],
+      ['setKeepSignInWithoutKeyring', [true], 'set-keep-sign-in-without-keyring', [true]],
       ['refreshHomeAssistantOAuth', [], 'refresh-home-assistant-oauth', []],
       ['disconnectHomeAssistantOAuth', [], 'disconnect-home-assistant-oauth', []],
       ['getDesktopCompanionRegistration', [], 'get-desktop-companion-registration', []],

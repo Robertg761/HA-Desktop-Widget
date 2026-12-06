@@ -17,6 +17,10 @@ const {
   parseTokenResponse,
   checkHomeAssistantAddress,
 } = require('../../src/ha-oauth.cjs');
+const {
+  UNPROTECTED_SIGN_IN_FILE,
+  createUnprotectedSignIn,
+} = require('../../src/unprotected-sign-in.cjs');
 
 const flushPromises = async () => {
   for (let index = 0; index < 10; index += 1) await Promise.resolve();
@@ -1324,5 +1328,276 @@ describe('Home Assistant OAuth', () => {
       revokedRemotely: false,
     });
     expect(fs.existsSync(path.join(userDataPath, OAUTH_CREDENTIALS_FILE))).toBe(false);
+  });
+  // A Linux desktop with no keyring, whose user chose to keep the sign-in anyway: the authorization
+  // goes to the Unprotected sign-in instead of the sealed credentials file.
+  describe('without a keyring', () => {
+    const credentials = (refreshToken = 'refresh-one') => ({
+      baseUrl: 'https://ha.example.test',
+      clientId: 'http://127.0.0.1:40123/',
+      redirectUri: 'http://127.0.0.1:40123/oauth/callback',
+      refreshToken,
+    });
+    const tokens = { accessToken: 'access-one', expiresIn: 1800 };
+    const refreshed = async () => ({
+      status: 200,
+      body: JSON.stringify({ access_token: 'access-two', expires_in: 1800 }),
+    });
+
+    // One profile folder across "starts": each call is the client a new start would create.
+    function createProfile() {
+      const userDataPath = createTemporaryDirectory();
+      temporaryDirectories.push(userDataPath);
+      const state = { keyring: false, keeps: true };
+      const start = (overrides = {}) =>
+        new HomeAssistantOAuthClient({
+          safeStorage: createSafeStorage(),
+          platform: 'linux',
+          userDataPath,
+          openExternal: jest.fn(),
+          postForm: jest.fn(refreshed),
+          isSecureStorageAvailable: () => state.keyring,
+          unprotectedSignIn: createUnprotectedSignIn({ userDataPath }),
+          keepsSignInWithoutKeyring: () => state.keeps,
+          log: { warn: jest.fn() },
+          ...overrides,
+        });
+      return {
+        state,
+        start,
+        unprotectedPath: path.join(userDataPath, UNPROTECTED_SIGN_IN_FILE),
+        sealedPath: path.join(userDataPath, OAUTH_CREDENTIALS_FILE),
+      };
+    }
+
+    test('keeps the authorization for the next start once the choice is made', async () => {
+      const profile = createProfile();
+      await profile.start().commitPairingSession(credentials(), tokens);
+
+      expect(fs.existsSync(profile.sealedPath)).toBe(false);
+      if (process.platform !== 'win32') {
+        expect(fs.statSync(profile.unprotectedPath).mode & 0o777).toBe(0o600);
+      }
+
+      const nextStart = profile.start();
+      await expect(nextStart.restore()).resolves.toMatchObject({ accessToken: 'access-two' });
+      expect(nextStart.postForm).toHaveBeenCalledWith(
+        'https://ha.example.test/auth/token',
+        expect.objectContaining({ refresh_token: 'refresh-one' })
+      );
+    });
+
+    test('keeps nothing, and refuses to pair, while the choice is not made', async () => {
+      const profile = createProfile();
+      profile.state.keeps = false;
+      const client = profile.start();
+
+      await expect(client.pair('https://ha.example.test')).rejects.toMatchObject({
+        code: 'OAUTH_SECURE_STORAGE_UNAVAILABLE',
+      });
+      expect(client.openExternal).not.toHaveBeenCalled();
+      expect(() => client.writeCredentials(credentials())).toThrow(
+        expect.objectContaining({ code: 'OAUTH_SECURE_STORAGE_UNAVAILABLE' })
+      );
+      expect(fs.existsSync(profile.unprotectedPath)).toBe(false);
+    });
+
+    test('does not read an authorization left in the file once the choice is off', async () => {
+      const profile = createProfile();
+      await profile.start().commitPairingSession(credentials(), tokens);
+      profile.state.keeps = false;
+
+      expect(() => profile.start().readCredentials()).toThrow(
+        expect.objectContaining({ code: 'OAUTH_SECURE_STORAGE_UNAVAILABLE' })
+      );
+    });
+
+    test('moves the authorization into the keyring, and deletes the file, once one is available', async () => {
+      const profile = createProfile();
+      await profile.start().commitPairingSession(credentials(), tokens);
+      profile.state.keyring = true;
+      // Moved whether or not the choice still stands.
+      profile.state.keeps = false;
+
+      const nextStart = profile.start();
+      await expect(nextStart.restore()).resolves.toMatchObject({ accessToken: 'access-two' });
+
+      expect(fs.existsSync(profile.unprotectedPath)).toBe(false);
+      expect(fs.readFileSync(profile.sealedPath, 'utf8')).not.toContain('refresh-one');
+      expect(nextStart.readCredentials()).toMatchObject({ refreshToken: 'refresh-one' });
+    });
+
+    test('replaces an older sealed authorization with the one last used', async () => {
+      const profile = createProfile();
+      profile.state.keyring = true;
+      profile.start().writeCredentials(credentials('sealed-earlier'));
+      profile.state.keyring = false;
+      await profile.start().commitPairingSession(credentials('kept-later'), tokens);
+      profile.state.keyring = true;
+
+      expect(profile.start().readCredentials()).toMatchObject({ refreshToken: 'kept-later' });
+      expect(fs.existsSync(profile.unprotectedPath)).toBe(false);
+    });
+
+    test('leaves the file for the next start when the keyring will not take it', () => {
+      const profile = createProfile();
+      profile.start().writeCredentials(credentials());
+      profile.state.keyring = true;
+      const safeStorage = createSafeStorage();
+      safeStorage.encryptString.mockImplementation(() => {
+        throw new Error('keyring refused');
+      });
+
+      expect(profile.start({ safeStorage }).readCredentials()).toBeNull();
+      expect(fs.existsSync(profile.unprotectedPath)).toBe(true);
+    });
+
+    test('leaves an access token in the file alone', () => {
+      const profile = createProfile();
+      const unprotectedSignIn = createUnprotectedSignIn({
+        userDataPath: path.dirname(profile.unprotectedPath),
+      });
+      unprotectedSignIn.write({ kind: 'token', token: 'long-lived' });
+
+      const client = profile.start({ unprotectedSignIn });
+      expect(client.readCredentials()).toBeNull();
+      client.clearCredentials();
+      profile.state.keyring = true;
+      expect(profile.start({ unprotectedSignIn }).readCredentials()).toBeNull();
+
+      expect(unprotectedSignIn.read()).toEqual({ kind: 'token', token: 'long-lived' });
+    });
+
+    test('refuses an authorization in the file that this app could not have written', () => {
+      const profile = createProfile();
+      createUnprotectedSignIn({ userDataPath: path.dirname(profile.unprotectedPath) }).write({
+        kind: 'oauth',
+        ...credentials(),
+        clientId: 'https://elsewhere.example/',
+      });
+
+      expect(() => profile.start().readCredentials()).toThrow(
+        expect.objectContaining({ code: 'OAUTH_STORE_INVALID' })
+      );
+      // With a keyring it is not moved there either: it is deleted.
+      profile.state.keyring = true;
+      expect(profile.start().readCredentials()).toBeNull();
+      expect(fs.existsSync(profile.unprotectedPath)).toBe(false);
+    });
+
+    test('deletes the file when the authorization is disconnected', async () => {
+      const profile = createProfile();
+      const client = profile.start({ postForm: jest.fn(async () => ({ status: 200, body: '' })) });
+      await client.commitPairingSession(credentials(), tokens);
+
+      await expect(client.revoke()).resolves.toMatchObject({ success: true });
+
+      expect(client.postForm).toHaveBeenCalledWith('https://ha.example.test/auth/revoke', {
+        token: 'refresh-one',
+      });
+      expect(fs.existsSync(profile.unprotectedPath)).toBe(false);
+    });
+
+    test('puts back what the file held when the new authorization cannot be saved to the config', async () => {
+      const profile = createProfile();
+      const unprotectedSignIn = createUnprotectedSignIn({
+        userDataPath: path.dirname(profile.unprotectedPath),
+      });
+      unprotectedSignIn.write({ kind: 'token', token: 'long-lived' });
+      const client = profile.start({ unprotectedSignIn });
+
+      await expect(
+        client.commitPairingSession(credentials(), tokens, async () => {
+          throw new Error('config not saved');
+        })
+      ).rejects.toThrow('config not saved');
+
+      expect(unprotectedSignIn.read()).toEqual({ kind: 'token', token: 'long-lived' });
+      expect(client.publicSession()).toBeNull();
+    });
+
+    test('saves the running session again when the choice is turned back on', async () => {
+      const profile = createProfile();
+      const client = profile.start();
+      await client.commitPairingSession(credentials(), tokens);
+      // Turning the choice off deletes the file, through the store main shares with the client.
+      profile.state.keeps = false;
+      client.unprotectedSignIn.clear();
+      expect(fs.existsSync(profile.unprotectedPath)).toBe(false);
+      // Nothing to save while the choice is off.
+      expect(() => client.keepSessionCredentials()).toThrow(
+        expect.objectContaining({ code: 'OAUTH_SECURE_STORAGE_UNAVAILABLE' })
+      );
+
+      profile.state.keeps = true;
+      expect(client.keepSessionCredentials()).toBe(true);
+
+      expect(fs.statSync(profile.unprotectedPath).mode & 0o777).toBe(0o600);
+      await expect(profile.start().restore()).resolves.toMatchObject({ accessToken: 'access-two' });
+      // Already saved: a second call leaves it alone.
+      expect(client.keepSessionCredentials()).toBe(false);
+    });
+
+    test('revokes the running authorization on disconnect after the choice was turned off', async () => {
+      const profile = createProfile();
+      const postForm = jest.fn(async () => ({ status: 200, body: '' }));
+      const client = profile.start({ postForm });
+      await client.commitPairingSession(credentials(), tokens);
+      profile.state.keeps = false;
+      client.unprotectedSignIn.clear();
+
+      await expect(client.revoke()).resolves.toMatchObject({ revokedRemotely: true });
+
+      // The authorization that sat in a plain file is the one Home Assistant is told to end.
+      expect(postForm).toHaveBeenCalledWith('https://ha.example.test/auth/revoke', {
+        token: 'refresh-one',
+      });
+      expect(client.publicSession()).toBeNull();
+    });
+
+    test('has no session to save before a sign-in, or with a keyring', async () => {
+      const profile = createProfile();
+      expect(profile.start().keepSessionCredentials()).toBe(false);
+      expect(fs.existsSync(profile.unprotectedPath)).toBe(false);
+
+      profile.state.keyring = true;
+      const client = profile.start();
+      await client.commitPairingSession(credentials(), tokens);
+      expect(client.keepSessionCredentials()).toBe(false);
+      expect(fs.existsSync(profile.unprotectedPath)).toBe(false);
+    });
+
+    test('keeps this session signed in after the choice is turned off, until the widget closes', async () => {
+      const profile = createProfile();
+      const client = profile.start();
+      await client.commitPairingSession(credentials(), tokens);
+      // Turning the choice off deletes the file.
+      profile.state.keeps = false;
+      fs.unlinkSync(profile.unprotectedPath);
+
+      await expect(client.refresh()).resolves.toMatchObject({ accessToken: 'access-two' });
+
+      // The next start has nothing to restore.
+      await expect(profile.start().restore()).rejects.toMatchObject({
+        code: 'OAUTH_SECURE_STORAGE_UNAVAILABLE',
+      });
+    });
+
+    test('says the file could not be written', () => {
+      const profile = createProfile();
+      const client = profile.start({
+        unprotectedSignIn: {
+          read: () => null,
+          write: () => {
+            throw new Error('disk full');
+          },
+          clear: () => {},
+        },
+      });
+
+      expect(() => client.writeCredentials(credentials())).toThrow(
+        expect.objectContaining({ code: 'OAUTH_STORE_WRITE', message: 'disk full' })
+      );
+    });
   });
 });

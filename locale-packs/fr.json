@@ -2,7 +2,7 @@
   "locale": "fr",
   "displayName": "Français",
   "englishName": "French",
-  "version": "1.2.104",
+  "version": "1.2.105",
   "minAppVersion": "3.4.1",
   "notes": "French language pack for HA Desktop Widget.",
   "messages": {
@@ -2375,6 +2375,15 @@
     "Could not restart the widget. Quit it and open it again.": "Impossible de redémarrer le widget. Quittez-le, puis rouvrez-le.",
     "Can't use the browser? Use an access token instead: create one at {{address}}, then enter it in Settings.": "Impossible d'utiliser le navigateur ? Utilisez plutôt un jeton d'accès : créez-en un sur {{address}}, puis saisissez-le dans les paramètres.",
     "Enter an access token": "Saisir un jeton d'accès",
-    "Create one in Home Assistant: open your profile, then Security, then Long-lived access tokens.": "Créez-en un dans Home Assistant : ouvrez votre profil, puis Sécurité, puis Jetons d'accès longue durée."
+    "Create one in Home Assistant: open your profile, then Security, then Long-lived access tokens.": "Créez-en un dans Home Assistant : ouvrez votre profil, puis Sécurité, puis Jetons d'accès longue durée.",
+    "Stay signed in without a keyring?": "Rester connecté sans trousseau de clés ?",
+    "Stay signed in": "Rester connecté",
+    "Stay signed in without a keyring": "Rester connecté sans trousseau de clés",
+    "Saves your Home Assistant sign-in in a file without encryption, which any program you run can read. Turning this off deletes the file.": "Enregistre votre connexion à Home Assistant sans chiffrement dans un fichier que tout programme que vous lancez peut lire. Désactiver cette option supprime le fichier.",
+    "A system keyring is available, so your sign-in is already kept there.": "Un trousseau de clés du système est disponible, votre connexion y est donc déjà conservée.",
+    "Could not delete the saved sign-in file: {{error}}": "Impossible de supprimer le fichier de connexion enregistré : {{error}}",
+    "Your Home Assistant sign-in will be saved without encryption, in a file in the widget settings folder. Other users of this computer cannot open the file, but any program you run can read it and control your Home Assistant. A system keyring is safer.": "Votre connexion à Home Assistant sera enregistrée sans chiffrement, dans un fichier du dossier de paramètres du widget. Les autres utilisateurs de cet ordinateur ne peuvent pas ouvrir ce fichier, mais tout programme que vous lancez peut le lire et contrôler votre Home Assistant. Un trousseau de clés du système est plus sûr.",
+    "No unlocked system keyring was found. Your Home Assistant sign-in is saved on this computer without one. You can turn this off in Settings.": "Aucun trousseau de clés du système déverrouillé n'a été trouvé. Votre connexion à Home Assistant est enregistrée sur cet ordinateur sans trousseau. Vous pouvez désactiver cela dans les Paramètres.",
+    "No unlocked system keyring (Secret Service) was found, so this computer cannot remember your sync passphrase. Start gnome-keyring or KWallet, then restart the widget.": "Aucun trousseau de clés du système déverrouillé (Secret Service) n'a été trouvé, cet ordinateur ne peut donc pas mémoriser votre phrase secrète de synchronisation. Démarrez gnome-keyring ou KWallet, puis redémarrez le widget."
   }
 }

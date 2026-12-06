@@ -2,7 +2,7 @@
   "locale": "es",
   "displayName": "Español",
   "englishName": "Spanish",
-  "version": "1.2.104",
+  "version": "1.2.105",
   "minAppVersion": "3.4.1",
   "notes": "Spanish language pack for HA Desktop Widget.",
   "messages": {
@@ -2375,6 +2375,15 @@
     "Could not restart the widget. Quit it and open it again.": "No se pudo reiniciar el widget. Ciérralo y vuelve a abrirlo.",
     "Can't use the browser? Use an access token instead: create one at {{address}}, then enter it in Settings.": "¿No puedes usar el navegador? Usa un token de acceso: crea uno en {{address}} e introdúcelo en Configuración.",
     "Enter an access token": "Introducir un token de acceso",
-    "Create one in Home Assistant: open your profile, then Security, then Long-lived access tokens.": "Crea uno en Home Assistant: abre tu perfil, luego Seguridad y después Tokens de acceso de larga duración."
+    "Create one in Home Assistant: open your profile, then Security, then Long-lived access tokens.": "Crea uno en Home Assistant: abre tu perfil, luego Seguridad y después Tokens de acceso de larga duración.",
+    "Stay signed in without a keyring?": "¿Mantener la sesión iniciada sin un llavero?",
+    "Stay signed in": "Mantener la sesión",
+    "Stay signed in without a keyring": "Mantener la sesión iniciada sin un llavero",
+    "Saves your Home Assistant sign-in in a file without encryption, which any program you run can read. Turning this off deletes the file.": "Guarda tu inicio de sesión de Home Assistant sin cifrar en un archivo que cualquier programa que ejecutes puede leer. Al desactivarlo se elimina el archivo.",
+    "A system keyring is available, so your sign-in is already kept there.": "Hay un llavero del sistema disponible, así que tu inicio de sesión ya se guarda ahí.",
+    "Could not delete the saved sign-in file: {{error}}": "No se pudo eliminar el archivo de inicio de sesión guardado: {{error}}",
+    "Your Home Assistant sign-in will be saved without encryption, in a file in the widget settings folder. Other users of this computer cannot open the file, but any program you run can read it and control your Home Assistant. A system keyring is safer.": "Tu inicio de sesión de Home Assistant se guardará sin cifrar en un archivo de la carpeta de configuración del widget. Los demás usuarios de este equipo no pueden abrir el archivo, pero cualquier programa que ejecutes puede leerlo y controlar tu Home Assistant. Un llavero del sistema es más seguro.",
+    "No unlocked system keyring was found. Your Home Assistant sign-in is saved on this computer without one. You can turn this off in Settings.": "No se encontró ningún llavero del sistema desbloqueado. Tu inicio de sesión de Home Assistant está guardado en este equipo sin él. Puedes desactivarlo en Configuración.",
+    "No unlocked system keyring (Secret Service) was found, so this computer cannot remember your sync passphrase. Start gnome-keyring or KWallet, then restart the widget.": "No se encontró ningún llavero del sistema desbloqueado (Secret Service), así que este equipo no puede recordar tu frase de contraseña de sincronización. Inicia gnome-keyring o KWallet y reinicia el widget."
   }
 }
