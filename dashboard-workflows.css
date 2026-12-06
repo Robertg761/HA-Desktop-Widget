@@ -39,13 +39,32 @@
 }
 
 .room-dashboard > label,
+.room-dashboard > .form-label,
 .room-dashboard > p,
-.room-entity-list {
+.room-entity-list,
+.starter-room-list {
   grid-column: 1 / -1;
 }
 
-.room-dashboard > label {
+/* The Starter swaps the one-room picker for a list of rooms, and the page name and the entity
+   list for a list of pages once two rooms are ticked. Several of these set a display of their
+   own, which would outrank the hidden attribute. */
+.add-page-modal .form-group[hidden],
+.room-dashboard > [hidden] {
+  display: none;
+}
+
+.room-dashboard > label,
+.room-dashboard > .form-label {
   margin: 0;
+}
+
+/* With the page name and the quick picks gone (a page for each room), the rooms start the dialog:
+   no rule and no gap above them for the fields that are not there. */
+.add-page-modal .form-group[hidden] + .room-dashboard {
+  padding-block-start: 0;
+  border-top: 0;
+  margin-block-start: 0;
 }
 
 .room-dashboard > p {
@@ -73,13 +92,15 @@
 /* The list grows with the dialog, whose body is the one thing that scrolls: a list with a scroll
    bar of its own inside a scrolling dialog left two to work in a small window. It draws at most
    a hundred rows (see showAddPageModal), so growing is bounded. */
-.room-entity-list {
+.room-entity-list,
+.starter-room-list {
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
   background: var(--glass-surface);
 }
 
-.room-entity-list label {
+.room-entity-list label,
+.starter-room-list label {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -90,18 +111,36 @@
   cursor: pointer;
 }
 
-.room-entity-list label + label {
+.room-entity-list label + label,
+.starter-room-list label + label {
   border-top: 1px solid var(--border-color);
 }
 
 .room-entity-list label:hover,
-.room-entity-list label:has(input:checked) {
+.room-entity-list label:has(input:checked),
+.starter-room-list label:hover,
+.starter-room-list label:has(input:checked) {
   background: var(--accent-bg);
+}
+
+/* Five rooms and half of the sixth, which says there are more: thirty rooms would otherwise put
+   the entities and the preview a long scroll away. */
+.starter-room-list {
+  max-height: 242px;
+  overflow-y: auto;
+}
+
+/* How much the room has to control, at the end of its row. */
+.starter-room-count {
+  margin-inline-start: auto;
+  color: var(--text-secondary);
+  white-space: nowrap;
 }
 
 /* styles.css turns every checkbox inside a .form-group into a toggle switch. A pick list of
    entities reads better as plain checkboxes, so these selectors outrank that rule. */
 .room-dashboard .room-entity-list label:has(input[type='checkbox']),
+.room-dashboard .starter-room-list label:has(input[type='checkbox']),
 .room-dashboard .room-show-all {
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-normal);
@@ -120,6 +159,7 @@
 }
 
 .room-dashboard .room-entity-list input[type='checkbox'],
+.room-dashboard .starter-room-list input[type='checkbox'],
 .room-dashboard .room-show-all input[type='checkbox'] {
   appearance: auto;
   -webkit-appearance: auto;
@@ -136,6 +176,7 @@
 }
 
 .room-dashboard .room-entity-list input[type='checkbox']::after,
+.room-dashboard .starter-room-list input[type='checkbox']::after,
 .room-dashboard .room-show-all input[type='checkbox']::after {
   content: none;
 }

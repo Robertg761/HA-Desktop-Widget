@@ -4,12 +4,14 @@ import { mountSensorHistoryDetail, summarizeHistory } from './sensor-history-det
 import { dashboardSnapshot } from './dashboard-history.js';
 import configStore from './config-store.js';
 import {
-  PAGE_DEVICE_DOMAINS,
-  defaultPageEntityIds,
+  PAGE_CONTROL_DOMAINS,
+  STARTER_PAGE_SIZE,
   entitiesForArea,
   loadRoomRegistry,
-  pickStarterArea,
+  orderForPage,
+  planStarter,
   selectableEntityIds,
+  starterPageEntityIds,
   waitForRoomConnection,
 } from './room-dashboard.js';
 import * as utils from './utils.js';
@@ -1594,18 +1596,33 @@ function focusActiveQuickAccessPage() {
   }, 0);
 }
 
-function createQuickAccessPage(name, entityIds = [], { fillEmptyPage = false } = {}) {
+// One page, or several at once (the Starter makes one for each room ticked), in one save: one
+// step for Undo, and no half-made set of pages if a save in the middle fails. The first of them
+// is the page left showing.
+function createQuickAccessPages(pages, { fillEmptyPage = false } = {}) {
   // First-run setup starts from the empty default page; fill that page rather than leaving it
   // empty beside the new one, still inviting the user to set up a page.
   const activePage = fillEmptyPage ? getActiveQuickAccessTab(state.CONFIG) : null;
   const fillsActivePage = !!activePage && !activePage.entityIds.length;
-  const nextConfig = fillsActivePage
-    ? renameQuickAccessView(state.CONFIG, activePage.id, name)
-    : addQuickAccessView(state.CONFIG, name, { idFactory: generateQuickAccessViewId });
-  nextConfig.customTabs.find((tab) => tab.id === nextConfig.activeTabId).entityIds = entityIds;
+  let nextConfig = state.CONFIG;
+  let firstPageId = null;
+  pages.forEach(({ name, entityIds }, index) => {
+    const fills = index === 0 && fillsActivePage;
+    nextConfig = fills
+      ? renameQuickAccessView(nextConfig, activePage.id, name)
+      : addQuickAccessView(nextConfig, name, { idFactory: generateQuickAccessViewId });
+    const pageId = fills ? activePage.id : nextConfig.activeTabId;
+    nextConfig.customTabs.find((tab) => tab.id === pageId).entityIds = entityIds;
+    firstPageId ??= pageId;
+  });
+  nextConfig.activeTabId = firstPageId;
   return setQuickAccessConfig(nextConfig).then((result) => {
     if (result.success) {
-      dialogs.showToast(fillsActivePage ? t('Page updated') : t('Page added'), 'success', 1600);
+      let message = fillsActivePage ? t('Page updated') : t('Page added');
+      if (pages.length > 1) {
+        message = t('{{count}} pages added', { count: formatNumber(pages.length) });
+      }
+      dialogs.showToast(message, 'success', 1600);
       // Adding a page switches to it; filling the empty active page keeps the same page.
       if (!fillsActivePage) {
         window.dispatchEvent(new CustomEvent('desktop-companion-page-changed'));
@@ -1703,7 +1720,33 @@ function showAddPageModal({ starter = false } = {}) {
   loadRooms.type = 'button';
   loadRooms.className = 'btn btn-secondary';
   loadRooms.textContent = t('Load rooms');
-  roomGroup.append(roomLabel, roomSelect, loadRooms, roomStatus, roomEntities);
+  // The Starter in a home too big for one page: the rooms as a list to tick, each becoming a page
+  // and each saying how much there is to control in it, in place of the one-room picker above.
+  const roomsLabel = document.createElement('span');
+  roomsLabel.id = 'add-page-rooms-label';
+  roomsLabel.className = 'form-label';
+  roomsLabel.textContent = t('Rooms');
+  roomsLabel.hidden = true;
+  const roomsHelp = document.createElement('p');
+  roomsHelp.id = 'add-page-rooms-help';
+  roomsHelp.textContent = t('Each room you select becomes a page.');
+  roomsHelp.hidden = true;
+  const roomChecks = document.createElement('div');
+  roomChecks.className = 'starter-room-list';
+  roomChecks.setAttribute('role', 'group');
+  roomChecks.setAttribute('aria-labelledby', roomsLabel.id);
+  roomChecks.setAttribute('aria-describedby', roomsHelp.id);
+  roomChecks.hidden = true;
+  roomGroup.append(
+    roomLabel,
+    roomSelect,
+    roomsLabel,
+    roomsHelp,
+    roomChecks,
+    loadRooms,
+    roomStatus,
+    roomEntities
+  );
   const deviceSearch = document.createElement('input');
   deviceSearch.type = 'search';
   deviceSearch.className = 'form-control room-device-search';
@@ -1780,6 +1823,10 @@ function showAddPageModal({ starter = false } = {}) {
   modal.querySelector('.modal-body').appendChild(roomGroup);
   let registry = null;
   let availableStates = state.STATES;
+  // What the Starter opens on in this home (planStarter), once its rooms have loaded.
+  let starterPlan = null;
+  // The Starter's own choice for the list on screen, in the order it made it.
+  let suggestedIds = [];
   const preview = document.createElement('div');
   preview.className = 'room-dashboard-preview';
   // Only the count is announced. The rows under it are rebuilt on every toggle, and a live region
@@ -1793,9 +1840,61 @@ function showAddPageModal({ starter = false } = {}) {
     while (preview.lastChild !== title) preview.lastChild.remove();
   };
   roomGroup.appendChild(preview);
-  // What the page gets: the ticked entities of this list, searched away or not.
-  const selectedIds = () => listRows.filter((row) => ticked.has(row.id)).map((row) => row.id);
+  // What the page gets: the ticked entities of this list, searched away or not. Lights and
+  // switches first and media players last, and within a kind what was suggested (what is on, what
+  // was used lately) before what the person added from the list.
+  const selectedIds = () => {
+    const suggested = suggestedIds.filter((id) => ticked.has(id));
+    const added = listRows
+      .filter((row) => ticked.has(row.id) && !suggested.includes(row.id))
+      .map((row) => row.id);
+    return orderForPage([...suggested, ...added]);
+  };
+  // With two or more rooms ticked there is a page for each, filled with the Starter's choice for
+  // that room. One room, or none, is the single page whose list is on screen.
+  // The room that was on screen when a second one was ticked keeps what the person chose for it
+  // there (its entities, and a name they typed): {areaId, name, ids, ticked}.
+  let keptPage = null;
+  const tickedRooms = () =>
+    roomChecks.hidden
+      ? []
+      : [...roomChecks.querySelectorAll('input:checked')].map((box) =>
+          starterPlan.rooms.find((room) => room.areaId === box.value)
+        );
+  const roomPages = () => {
+    const rooms = tickedRooms();
+    if (rooms.length < 2) return [];
+    return rooms.map((room) => {
+      if (keptPage?.areaId === room.areaId && keptPage.ids.length) {
+        return { name: keptPage.name || room.name, entityIds: keptPage.ids };
+      }
+      const ids = entitiesForArea(room.areaId, registry.entities, registry.devices, availableStates)
+        .map((id) => ({ id, name: utils.getEntityDisplayName(availableStates[id]) }))
+        .sort((a, b) => compareNames(a.name, b.name))
+        .map((row) => row.id);
+      return {
+        name: room.name,
+        entityIds: starterPageEntityIds(ids, registry.entities, availableStates),
+      };
+    });
+  };
+  const entityCount = (count) =>
+    count === 1 ? t('1 entity') : t('{{count}} entities', { count: formatNumber(count) });
   const updatePreview = () => {
+    const pages = roomPages();
+    if (pages.length) {
+      title.textContent = t('Page preview: {{count}} pages', {
+        count: formatNumber(pages.length),
+      });
+      clearPreviewRows();
+      pages.forEach((page) => {
+        const tile = document.createElement('div');
+        tile.className = 'room-preview-tile';
+        tile.textContent = `${page.name} — ${entityCount(page.entityIds.length)}`;
+        preview.appendChild(tile);
+      });
+      return;
+    }
     const selected = selectedIds();
     title.textContent =
       selected.length === 1
@@ -1883,12 +1982,22 @@ function showAddPageModal({ starter = false } = {}) {
       roomStatus.textContent = registry.areas.length ? '' : t('No rooms found in Home Assistant.');
       loadRooms.hidden = true;
       if (starter) {
-        roomSelect.value = pickStarterArea(
+        starterPlan = planStarter(
           registry.areas,
           registry.entities,
           registry.devices,
-          availableStates
+          availableStates,
+          compareNames
         );
+        if (fillsNamedPage) {
+          // Not the home's first page: the other pages already hold what they hold, so this one
+          // starts from one room, the way Add page does, and not from the whole home.
+          starterPlan = { ...starterPlan, mode: 'room', startAreaId: starterPlan.busiestAreaId };
+        }
+        showRoomChecks(starterPlan.mode === 'rooms');
+        // A small home opens on all of it and a home with no rooms on a choice from all of it;
+        // both are the list with no room chosen.
+        roomSelect.value = starterPlan.startAreaId;
         roomSelect.onchange();
         if (registryUnavailable) {
           roomStatus.textContent = t('Rooms are unavailable. Choose from your entities instead.');
@@ -1918,7 +2027,9 @@ function showAddPageModal({ starter = false } = {}) {
         // A hidden button cannot keep focus; the person has not moved on if focus has gone nowhere.
         const active = document.activeElement;
         const lost = !active || active === document.body || active === loadRooms;
-        if (pressedWithFocus && loadRooms.hidden && modal.isConnected && lost) roomSelect.focus();
+        if (pressedWithFocus && loadRooms.hidden && modal.isConnected && lost) {
+          (roomChecks.hidden ? roomSelect : roomChecks.querySelector('input'))?.focus();
+        }
       }
     }
   };
@@ -1934,6 +2045,7 @@ function showAddPageModal({ starter = false } = {}) {
     // A different room is a different list; ticks from the last one do not follow it.
     listRows = [];
     ticked = new Set();
+    suggestedIds = [];
     if ((!roomSelect.value && !starter) || !registry) {
       roomStatus.textContent = '';
       deviceSearch.hidden = true;
@@ -1950,7 +2062,7 @@ function showAddPageModal({ starter = false } = {}) {
       : entitiesForArea(roomSelect.value, registry.entities, registry.devices, availableStates);
     // Only the controllable kinds, unless asked for more or there is nothing else to show.
     // The kinds of entity a first page is made of (room-dashboard.js) are listed first.
-    const controllableIds = ids.filter((id) => PAGE_DEVICE_DOMAINS.includes(getEntityDomain(id)));
+    const controllableIds = ids.filter((id) => PAGE_CONTROL_DOMAINS.includes(getEntityDomain(id)));
     showAllLabel.hidden = !unscoped || controllableIds.length === ids.length;
     if (unscoped && !showAll.checked && controllableIds.length) ids = controllableIds;
     roomStatus.textContent = ids.length
@@ -1963,10 +2075,26 @@ function showAddPageModal({ starter = false } = {}) {
         return { id, name };
       })
       .sort((a, b) => compareNames(a.name, b.name));
-    // Suggest up to eight available devices you can control; sensors, buttons and a device's own
-    // settings stay optional.
+    // Suggest available devices you can control; sensors, buttons and a device's own settings
+    // stay optional. A small home's Starter suggests all of them, and everything else a page of
+    // eight (starterPageEntityIds says which eight).
     const sortedIds = listRows.map((row) => row.id);
-    ticked = new Set(defaultPageEntityIds(sortedIds, registry.entities, availableStates, 8));
+    const everything = unscoped && starterPlan?.mode === 'everything';
+    suggestedIds = starterPageEntityIds(
+      sortedIds,
+      registry.entities,
+      availableStates,
+      everything ? Infinity : STARTER_PAGE_SIZE
+    );
+    ticked = new Set(suggestedIds);
+    // What is suggested heads the list, in the order the page will have it, and the rest follows
+    // by name: in a long list the ticks would otherwise be scattered through rows that are not
+    // even drawn.
+    const rowsById = new Map(listRows.map((row) => [row.id, row]));
+    listRows = [
+      ...suggestedIds.map((id) => rowsById.get(id)),
+      ...listRows.filter((row) => !ticked.has(row.id)),
+    ];
     deviceSearch.hidden = !ids.length;
     renderRoomRows();
     updatePreview();
@@ -1987,6 +2115,83 @@ function showAddPageModal({ starter = false } = {}) {
   const saveBtn = modal.querySelector('#add-page-save-btn');
   const cancelBtn = modal.querySelector('#add-page-cancel-btn');
   const closeBtn = modal.querySelector('.close-btn');
+
+  // The Starter's room list. Ticking one room, or none, leaves the dialog as it is for one page:
+  // its name, and its entities to choose from. Two or more are a page each, named after the room
+  // and filled for it, so the name field and the one list give way to the list of pages.
+  const nameGroup = input.closest('.form-group');
+  const chipsGroup = modal.querySelector('.qa-add-chips').closest('.form-group');
+  function showRoomChecks(show) {
+    roomChecks.hidden = !show;
+    roomsLabel.hidden = !show;
+    roomsHelp.hidden = !show;
+    roomLabel.hidden = show;
+    roomSelect.hidden = show;
+    roomChecks.replaceChildren(
+      ...(show ? starterPlan.rooms : []).map((room) => {
+        const label = document.createElement('label');
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.value = room.areaId;
+        checkbox.checked = room.areaId === starterPlan.startAreaId;
+        const name = document.createElement('span');
+        name.className = 'starter-room-name';
+        name.textContent = room.name;
+        const count = document.createElement('span');
+        count.className = 'starter-room-count';
+        count.textContent =
+          room.count === 1
+            ? t('1 control')
+            : t('{{count}} controls', { count: formatNumber(room.count) });
+        // The space is for the row read as one name ("Attic 11 controls"); it takes no room.
+        label.append(checkbox, name, ' ', count);
+        return label;
+      })
+    );
+    // A long list of rooms scrolls in its own box, so the entities and the preview under it stay
+    // within reach; the room it starts on (not always the first) is brought into view in it.
+    const startRow = roomChecks.querySelector('input:checked')?.closest('label');
+    if (startRow) {
+      const offset = startRow.getBoundingClientRect().top - roomChecks.getBoundingClientRect().top;
+      roomChecks.scrollTop += offset - (roomChecks.clientHeight - startRow.offsetHeight) / 2;
+    }
+  }
+  const syncRoomTicks = () => {
+    const rooms = tickedRooms();
+    const several = rooms.length > 1;
+    const wasSeveral = roomEntities.hidden;
+    if (several && !wasSeveral) {
+      const typedName = input.value.trim() !== autoFilledName.trim() ? input.value.trim() : '';
+      keptPage = roomSelect.value
+        ? { areaId: roomSelect.value, name: typedName, ids: selectedIds(), ticked }
+        : null;
+    }
+    if (keptPage && !rooms.some((room) => room.areaId === keptPage.areaId)) keptPage = null;
+    [nameGroup, chipsGroup, roomEntities, roomListNote, roomStatus].forEach((element) => {
+      element.hidden = several;
+    });
+    saveBtn.textContent = several
+      ? t('Add {{count}} pages', { count: formatNumber(rooms.length) })
+      : dialogTitle;
+    if (several) {
+      clearNameError();
+      deviceSearch.hidden = true;
+      showAllLabel.hidden = true;
+      updatePreview();
+      return;
+    }
+    // Back to one page: the room that is left, or every entity with none.
+    roomSelect.value = rooms[0]?.areaId || '';
+    roomSelect.onchange();
+    if (keptPage) {
+      // The room that is left is the one the person had edited: its ticks are as they left them.
+      ({ ticked } = keptPage);
+      keptPage = null;
+      renderRoomRows();
+      updatePreview();
+    }
+  };
+  roomChecks.addEventListener('change', syncRoomTicks);
 
   let submissionInFlight = false;
   const setSubmissionInFlight = (inFlight) => {
@@ -2019,7 +2224,8 @@ function showAddPageModal({ starter = false } = {}) {
   const submit = async () => {
     if (submissionInFlight || saveBtn.disabled) return;
     const name = (input?.value || '').trim();
-    if (!name) {
+    // Pages for several rooms are named after their rooms.
+    if (!name && roomPages().length < 2) {
       // Say what is missing, in words and in the field's own state, and put the caret there.
       nameError.hidden = false;
       input?.setAttribute('aria-invalid', 'true');
@@ -2028,14 +2234,19 @@ function showAddPageModal({ starter = false } = {}) {
       return;
     }
     setSubmissionInFlight(true);
-    const result = await createQuickAccessPage(name, selectedIds(), { fillEmptyPage: starter });
+    const pages = roomPages();
+    const result = await createQuickAccessPages(
+      pages.length ? pages : [{ name, entityIds: selectedIds() }],
+      { fillEmptyPage: starter }
+    );
     if (result.success) {
       void dialogs.closeDialog(modal, closeOptions);
       return;
     }
     if (modal.isConnected) {
       setSubmissionInFlight(false);
-      input?.focus();
+      // With several rooms ticked the name field is hidden, and a hidden field takes no focus.
+      (pages.length ? saveBtn : input)?.focus();
     }
   };
 
@@ -2046,12 +2257,21 @@ function showAddPageModal({ starter = false } = {}) {
       // A "Kitchen" page should hold the Kitchen room's devices when Home Assistant has that room,
       // whether the room is named in English or in the interface language ("Küche", "kuche").
       const names = [input.value, chip.dataset.preset].filter(Boolean).map((name) => name.trim());
-      const area = registry?.areas.find((entry) =>
+      const named = registry?.areas.find((entry) =>
         names.some((name) => compareNames(entry.name.trim(), name) === 0)
       );
+      // The Starter's room list leaves out a room with nothing to control, and a quick pick must
+      // not land on a room no box stands for: there it is the page's name and no more.
+      const listed =
+        roomChecks.hidden || starterPlan?.rooms.some((room) => room.areaId === named?.area_id);
+      const area = listed ? named : null;
       if (area && roomSelect.value !== area.area_id) {
         const chipName = input.value;
         autoFilledName = chipName;
+        // In the Starter's room list a quick pick is that room ticked, and only that one.
+        roomChecks.querySelectorAll('input').forEach((box) => {
+          box.checked = box.value === area.area_id;
+        });
         roomSelect.value = area.area_id;
         roomSelect.onchange();
         // The page keeps the chip's name ("Küche") when the room is named "Kitchen".

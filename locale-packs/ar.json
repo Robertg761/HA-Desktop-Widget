@@ -2,7 +2,7 @@
   "locale": "ar",
   "displayName": "العربية",
   "englishName": "Arabic",
-  "version": "1.2.109",
+  "version": "1.2.110",
   "minAppVersion": "3.4.1",
   "notes": "Arabic language pack for HA Desktop Widget.",
   "messages": {
@@ -2390,6 +2390,15 @@
     "Search and commands ({{shortcut}})": "البحث والأوامر ({{shortcut}})",
     "It is in the notification area, by the clock or under the ^ arrow there. Open the app again to bring it back.": "يوجد في منطقة الإشعارات، بجوار الساعة أو تحت السهم ^ هناك. افتح التطبيق مرة أخرى لإعادته.",
     "It is in the menu bar. Open the app again to bring it back.": "يوجد في شريط القوائم. افتح التطبيق مرة أخرى لإعادته.",
-    "{{holiday}} will show once setup is finished and a page has its first tile.": "سيظهر {{holiday}} بعد اكتمال الإعداد وإضافة أول بطاقة إلى صفحة."
+    "{{holiday}} will show once setup is finished and a page has its first tile.": "سيظهر {{holiday}} بعد اكتمال الإعداد وإضافة أول بطاقة إلى صفحة.",
+    "Rooms": "الغرف",
+    "1 control": "عنصر تحكم واحد",
+    "{{count}} controls": "{{count}} من عناصر التحكم",
+    "1 entity": "كيان واحد",
+    "{{count}} entities": "{{count}} من الكيانات",
+    "Page preview: {{count}} pages": "المعاينة: {{count}} من الصفحات",
+    "Add {{count}} pages": "إضافة {{count}} من الصفحات",
+    "{{count}} pages added": "تمت إضافة {{count}} من الصفحات",
+    "Each room you select becomes a page.": "كل غرفة تحددها تصبح صفحة."
   }
 }
