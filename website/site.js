@@ -3,7 +3,9 @@
 
 export const REPO = 'Robertg761/HA-Desktop-Widget';
 
-const ASSET_PATTERNS = {
+/* Which file of a release each download link leads to (its data-asset). The links of the download
+   page are written from the same files by scripts/write-download-links.cjs. */
+export const ASSET_PATTERNS = {
   'win-setup': /win-x64-Setup\.exe$/,
   'win-portable': /win-x64-Portable\.exe$/,
   /* Windows on Arm has an installer of its own; the portable build is x64 only. */
@@ -180,10 +182,47 @@ function getJson(path, trim = slimAll) {
     .catch(() => null);
 }
 
-/* Null when the lookup fails (offline, blocked, rate-limited): the pages then show no version at
-   all rather than one that was true when the site was last edited. */
+/* The stable release whose files are written into the download page's own links
+   (scripts/write-download-links.cjs puts them there when a release is recorded): its tag and the
+   address of each file, or null on a page with no such links. */
+function writtenRelease() {
+  const prefix = `https://github.com/${REPO}/releases/download/`;
+  let tag = null;
+  const assets = [];
+  document.querySelectorAll('main a[data-asset]').forEach((link) => {
+    const href = link.getAttribute('href') || '';
+    if (!href.startsWith(prefix)) return;
+    const [linkTag, name, ...more] = href.slice(prefix.length).split('/');
+    if (!linkTag || !name || more.length) return;
+    let decoded;
+    try { decoded = decodeURIComponent(name); } catch { return; /* not an address the script wrote */ }
+    tag ||= linkTag;
+    // One release only: a link of another would put two versions on one page.
+    if (linkTag === tag) assets.push({ name: decoded, browser_download_url: href });
+  });
+  // `fromPage` tells the page's own word from GitHub's: the page may be a release behind, from
+  // the day a release is published until the website is next deployed.
+  return tag && { tag_name: tag, html_url: `https://github.com/${REPO}/releases/tag/${tag}`, assets, fromPage: true };
+}
+/* Read now, before anything below changes a link. */
+const PAGE_RELEASE = writtenRelease();
+
+/* How long the download page waits for GitHub before it goes by the links written into it. A
+   refused request (rate-limited, blocked) fails at once; this is for one that gets no answer. */
+const WRITTEN_AFTER_MS = 4000;
+
+/* The latest stable release. GitHub's answer when it gives one; when it does not (offline, blocked,
+   rate-limited), the release written into the page, so the download page still leads straight to
+   each file. On a page with no written links that is null, and the page shows no version at all
+   rather than one that was true when the site was last edited. */
 let releaseRequest;
-export const getRelease = () => (releaseRequest ||= getJson('releases/latest'));
+export const getRelease = () => (releaseRequest ||= askForRelease());
+function askForRelease() {
+  const asked = getJson('releases/latest');
+  if (!PAGE_RELEASE) return asked;
+  const waited = new Promise((resolve) => { setTimeout(resolve, WRITTEN_AFTER_MS, null); });
+  return Promise.race([asked, waited]).then((rel) => rel || PAGE_RELEASE);
+}
 
 /* A published beta worth pointing at: one that starts a newer minor or major than the latest
    stable release. A patch beta (the nightly after 4.0.0 is 4.0.1-beta.1) is just the next fix. */
@@ -199,7 +238,12 @@ export function pickBeta(stable, releases) {
 }
 let betaRequest;
 export const getBeta = () => (betaRequest ||= Promise.all([getRelease(), getJson('releases?per_page=10')])
-  .then(([stable, list]) => pickBeta(stable, list)));
+  .then(([stable, list]) => {
+    // The page's own links may be a release behind. The list, when GitHub gave it, has the newest
+    // stable release near its top, and a beta is only news measured against that one.
+    const listed = stable?.fromPage && (list || []).find((r) => !r.prerelease && !r.draft);
+    return pickBeta(listed || stable, list);
+  }));
 
 /* Downloads of the app's own packages across every release, counted when a stable release is
    recorded (scripts/count-downloads.cjs) rather than by fetching every release here: that was
@@ -389,9 +433,22 @@ if (document.querySelector('[data-version], [data-asset]')) {
       el.textContent = rel.tag_name;
       el.hidden = false;
     });
+    const written = `https://github.com/${REPO}/releases/download/`;
     for (const [key, pattern] of Object.entries(ASSET_PATTERNS)) {
       const asset = (rel.assets || []).find((a) => pattern.test(a.name));
-      if (!asset) continue;
+      if (!asset) {
+        // GitHub's release has no such file. A link written for an earlier release would put two
+        // versions in one list, so it goes back to the release page, without a size.
+        if (!rel.fromPage) {
+          document.querySelectorAll(`[data-asset="${key}"]`).forEach((el) => {
+            if (!(el.getAttribute('href') || '').startsWith(written)) return;
+            el.href = `https://github.com/${REPO}/releases/latest`;
+            const size = el.querySelector('[data-size]');
+            if (size) size.hidden = true;
+          });
+        }
+        continue;
+      }
       document.querySelectorAll(`[data-asset="${key}"]`).forEach((el) => {
         el.href = asset.browser_download_url;
         // A format newer than the latest release stays out of sight until a release carries it:
@@ -471,11 +528,15 @@ if (rec) {
   let picked = false;
   // The platform's file for a 64-bit ARM computer, once the visitor's turns out to be one.
   let armFile = null;
+  // Set where the page cannot say which file is this computer's: the buttons then lead to the
+  // release page, never to a file for another processor.
+  let fileUnknown = false;
+  const armAsked = info ? detectArm() : null;
   // Resolves true when there's no build for this CPU, so nothing is offered. Linux and Windows have
   // files for ARM from the first release that carries them, so there the answer waits for the
   // release.
   const noBuild = info
-    ? Promise.all([detectArm(), ARM_PRIMARY[platform.os] ? getRelease() : null]).then(([arm, rel]) => {
+    ? Promise.all([armAsked, ARM_PRIMARY[platform.os] ? getRelease() : null]).then(([arm, rel]) => {
       if (!arm) return false;
       const say = (text) => {
         const el = document.getElementById('rec-arch');
@@ -512,6 +573,14 @@ if (rec) {
         // GitHub did not answer, so the page cannot tell which files the release has.
         say('This computer has an ARM processor. On the release page, pick a file with arm64 or aarch64 in its name.');
         if (req) req.textContent = '64-bit Linux.';
+        return false;
+      }
+      if (!released && rel.fromPage) {
+        // The page's own links have no ARM file, and GitHub did not say whether a newer release
+        // has: the page is a release behind from a release's day until the site's next deploy.
+        say(`This computer has an ARM processor, and ${rel.tag_name} has no build for it. A newer release may: on the release page, look for a file with arm64 or aarch64 in its name.`);
+        if (req) req.textContent = '64-bit Linux.';
+        fileUnknown = true;
         return false;
       }
       if (!released) {
@@ -558,24 +627,38 @@ if (rec) {
       if (second) second.hidden = true;
       help.hidden = true;
     });
-    Promise.all([getRelease(), noBuild]).then(([rel, none]) => {
-      if (none) return;
-      // By now an ARM computer has its own files, if the release has them.
+    // Puts the files of `rel` behind the buttons.
+    const pointButtons = (rel) => {
       const point = (el, key) => {
         el.dataset.asset = key;
-        const asset = rel?.assets?.find((a) => ASSET_PATTERNS[key].test(a.name));
+        const asset = fileUnknown ? null : rel?.assets?.find((a) => ASSET_PATTERNS[key].test(a.name));
         el.href = asset ? asset.browser_download_url : latest;
         return asset;
       };
       point(button, primary);
       if (second) point(second, secondary);
-      if (!picked) showSteps(firstSteps());
       // Fedora and openSUSE have a package of their own, from the first release that carries it.
       const rpm = document.getElementById('rec-rpm');
       const rpmLink = document.getElementById('rec-rpm-link');
       if (second && rpm && rpmLink) {
         rpm.hidden = !point(rpmLink, primary === 'linux-arm64-deb' ? 'linux-arm64-rpm' : 'linux-rpm');
       }
+    };
+    // The files written into the page go behind the buttons as soon as the processor is known not
+    // to need others, so a visitor whose request to GitHub gets no answer is not left waiting for
+    // it to be given up. GitHub's answer, when it comes, replaces them.
+    let answered = false;
+    if (PAGE_RELEASE) {
+      armAsked.then((arm) => {
+        if (!answered && (!arm || !ARM_PRIMARY[platform.os])) pointButtons(PAGE_RELEASE);
+      });
+    }
+    Promise.all([getRelease(), noBuild]).then(([rel, none]) => {
+      answered = true;
+      if (none) return;
+      // By now an ARM computer has its own files, if the release has them.
+      pointButtons(rel);
+      if (!picked) showSteps(firstSteps());
     });
   } else {
     rec.hidden = true;

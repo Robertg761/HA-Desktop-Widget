@@ -5,11 +5,14 @@ const os = require('os');
 const path = require('path');
 
 const {
+  checkDownloadLinks,
   compareDeployment,
   expectedHeaders,
   listFiles,
+  main,
   servedPath,
 } = require('../../scripts/check-website-deploy.cjs');
+const { writeDownloadLinks } = require('../../scripts/write-download-links.cjs');
 
 const HEADERS = [{ key: 'X-Content-Type-Options', value: 'nosniff' }];
 const ASSET_CACHE = 'public, max-age=86400';
@@ -195,6 +198,223 @@ describe('check-website-deploy', () => {
   });
 });
 
+describe('the download links of the page', () => {
+  const REPO = 'Robertg761/HA-Desktop-Widget';
+  const page = fs.readFileSync(path.resolve(__dirname, '../../website/download.html'), 'utf8');
+  const NAMES = ['win-x64-Setup.exe', 'universal.dmg', 'linux-amd64.deb', 'linux-x86_64.AppImage'];
+  /** A stable release as GitHub's API gives one. */
+  const github = (version, names = NAMES, size = 110 * 1048576) => ({
+    tag_name: `v${version}`,
+    draft: false,
+    prerelease: false,
+    assets: names.map((suffix) => ({
+      name: `HA-Desktop-Widget-${version}-${suffix}`,
+      size,
+      browser_download_url: `https://github.com/${REPO}/releases/download/v${version}/HA-Desktop-Widget-${version}-${suffix}`,
+    })),
+  });
+  /** The same release as the script that writes the links takes one. */
+  const written = (release) => ({
+    tag: release.tag_name,
+    assets: release.assets.map((a) => ({
+      name: a.name,
+      size: a.size,
+      url: a.browser_download_url,
+    })),
+  });
+  const answering = (release, status = 200) => {
+    const requests = [];
+    const fetchImpl = async (address, options) => {
+      requests.push({ address, options });
+      return { ok: status === 200, status, json: async () => release };
+    };
+    return { fetchImpl, requests };
+  };
+  const FIX = 'Run `node scripts/write-download-links.cjs`, merge the change and deploy.';
+  let dir;
+  const check = (html, release, status, token = 'abc') => {
+    dir = makeSite({ 'download.html': html });
+    const { fetchImpl, requests } = answering(release, status);
+    // No waiting between two tries in a test.
+    const wait = async () => {};
+    return checkDownloadLinks({ siteDir: dir, fetchImpl, token, wait }).then((problems) => ({
+      problems,
+      requests,
+    }));
+  };
+  afterEach(() => {
+    if (dir) fs.rmSync(dir, { recursive: true, force: true });
+    dir = null;
+  });
+
+  it('are fine when they are the files of the latest stable release', async () => {
+    const latest = github('4.3.0');
+    const { problems, requests } = await check(writeDownloadLinks(page, written(latest)), latest);
+    expect(problems).toEqual([]);
+    expect(requests).toHaveLength(1);
+    expect(requests[0].address).toBe(`https://api.github.com/repos/${REPO}/releases/latest`);
+    expect(requests[0].options.headers.Authorization).toBe('Bearer abc');
+  });
+
+  it('are behind when a newer release is out, and the check says how to catch up', async () => {
+    const { problems } = await check(
+      writeDownloadLinks(page, written(github('4.2.1'))),
+      github('4.3.0')
+    );
+    expect(problems).toEqual([
+      `website/download.html has the download links of v4.2.1, and the latest stable release is v4.3.0. ${FIX}`,
+    ]);
+  });
+
+  it('are missing from a page that still sends everyone to the release page', async () => {
+    const bare = page.replace(
+      /href="https:\/\/github\.com\/[^"]*\/releases\/download\/[^"]*"/g,
+      `href="https://github.com/${REPO}/releases/latest"`
+    );
+    const { problems } = await check(bare, github('4.3.0'));
+    expect(problems).toEqual([
+      `website/download.html has no download links, and the latest stable release is v4.3.0. ${FIX}`,
+    ]);
+  });
+
+  it('are wrong when the release has a file, or a size, the page does not', async () => {
+    const before = writeDownloadLinks(page, written(github('4.3.0')));
+    const gained = github('4.3.0', [...NAMES, 'linux-x86_64.rpm']);
+    expect((await check(before, gained)).problems).toEqual([
+      `website/download.html: its download links are not what v4.3.0 has (a file, a size, or a link kept out of sight differs). ${FIX}`,
+    ]);
+    fs.rmSync(dir, { recursive: true, force: true });
+    const resized = github('4.3.0', NAMES, 99 * 1048576);
+    expect((await check(before, resized)).problems).toHaveLength(1);
+  });
+
+  it('cannot be checked while GitHub does not answer, which is a problem to retry', async () => {
+    const current = writeDownloadLinks(page, written(github('4.3.0')));
+    const { problems, requests } = await check(current, {}, 403);
+    expect(problems).toEqual([
+      `website/download.html: could not check its download links: GitHub answered 403 for https://api.github.com/repos/${REPO}/releases/latest`,
+    ]);
+    // One failed answer is not the page being behind: GitHub was asked three times first.
+    expect(requests).toHaveLength(3);
+    expect(requests[0].options.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it('say that a token lifts the limit when GitHub refuses a request made without one', async () => {
+    const current = writeDownloadLinks(page, written(github('4.3.0')));
+    const { problems } = await check(current, {}, 403, '');
+    expect(problems[0]).toMatch(/GitHub answered 403 for .* \(set GH_TOKEN for a higher limit\)$/);
+  });
+
+  it('are checked after one answer that failed, when the next one comes', async () => {
+    const latest = github('4.3.0');
+    dir = makeSite({ 'download.html': writeDownloadLinks(page, written(latest)) });
+    let asked = 0;
+    const fetchImpl = async () => {
+      asked += 1;
+      if (asked === 1) throw new Error('socket hang up');
+      return { ok: true, status: 200, json: async () => latest };
+    };
+    const waits = [];
+    const wait = async (ms) => waits.push(ms);
+    expect(await checkDownloadLinks({ siteDir: dir, fetchImpl, wait })).toEqual([]);
+    expect([asked, waits]).toEqual([2, [5000]]);
+  });
+
+  it('are reported, not thrown, when the page is not one the links can be read from', async () => {
+    const { problems } = await check(
+      '<main><a data-asset="mac-pkg" href="#">x</a></main>',
+      github('4.3.0')
+    );
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatch(/^website\/download\.html: /);
+  });
+
+  describe('in a run of the whole check', () => {
+    let server;
+    afterEach(() => new Promise((resolve) => (server ? server.close(resolve) : resolve())));
+    // The check as the workflow runs it: the site from a local server, GitHub from `release`.
+    const run = async ({ deployed, release, argv = [], onWait = () => {} }) => {
+      const started = await serve(deployed);
+      server = started.server;
+      const asked = [];
+      const fetchImpl = (address, options) => {
+        if (!String(address).startsWith('https://api.github.com/')) return fetch(address, options);
+        asked.push(address);
+        return Promise.resolve({ ok: true, status: 200, json: async () => release });
+      };
+      const out = [];
+      const waits = [];
+      const code = await main(
+        ['--url', started.baseUrl, ...argv],
+        { GH_TOKEN: 'abc' },
+        {
+          fetchImpl,
+          siteDir: dir,
+          wait: async (ms) => {
+            waits.push(ms);
+            onWait();
+          },
+          log: (line) => out.push(line),
+          fail: (line) => out.push(line),
+        }
+      );
+      return { code, out, asked, waits, baseUrl: started.baseUrl };
+    };
+
+    it('pass when the site matches and its links are the latest release’s', async () => {
+      const latest = github('4.3.0');
+      dir = makeSite({ 'download.html': writeDownloadLinks(page, written(latest)) });
+      const { code, out, baseUrl } = await run({ deployed: dir, release: latest });
+      expect(code).toBe(0);
+      expect(out).toEqual([
+        `${baseUrl} matches website/, and its download links are the latest release's.`,
+      ]);
+    });
+
+    // Waiting is for a deploy. No deploy changes what the checkout's page says.
+    it('fail at once when they are behind, under a heading of their own', async () => {
+      dir = makeSite({ 'download.html': writeDownloadLinks(page, written(github('4.2.1'))) });
+      const { code, out, asked, waits, baseUrl } = await run({
+        deployed: dir,
+        release: github('4.3.0'),
+        argv: ['--wait', '1800'],
+      });
+      expect(code).toBe(1);
+      expect(waits).toEqual([]);
+      expect(asked).toHaveLength(1);
+      expect(out).toEqual([
+        `${baseUrl} matches website/.`,
+        'The download links of website/download.html are not current:',
+        `- website/download.html has the download links of v4.2.1, and the latest stable release is v4.3.0. ${FIX}`,
+      ]);
+    });
+
+    it('ask GitHub once, however long the wait for a deploy', async () => {
+      const latest = github('4.3.0');
+      const current = writeDownloadLinks(page, written(latest));
+      dir = makeSite({ 'download.html': current, 'index.html': '<h1>new home</h1>' });
+      // The site still serves the home page from before, until the deploy lands during the wait.
+      const live = makeSite({ 'download.html': current });
+      const land = () =>
+        fs.copyFileSync(path.join(dir, 'index.html'), path.join(live, 'index.html'));
+      try {
+        const { code, out, asked, waits } = await run({
+          deployed: live,
+          release: latest,
+          argv: ['--wait', '1800'],
+          onWait: land,
+        });
+        expect(code).toBe(0);
+        expect(waits).toEqual([15000]);
+        expect(asked).toHaveLength(1);
+        expect(out[0]).toBe('1 difference(s); checking again in 15 s.');
+      } finally {
+        fs.rmSync(live, { recursive: true, force: true });
+      }
+    });
+  });
+});
+
 describe('the Website deploy check workflow', () => {
   const workflow = fs.readFileSync(
     path.resolve(__dirname, '../../.github/workflows/website-deploy-check.yml'),
@@ -206,6 +426,8 @@ describe('the Website deploy check workflow', () => {
   // the deploy someone forgot.
   test('runs by itself after a website change on main and once a day', () => {
     expect(triggers).toMatch(/push:\n\s+branches: \[main\]\n\s+paths:\n\s+- 'website\/\*\*'/);
+    // And after a change to what checks the download page's links.
+    expect(triggers).toContain("- 'scripts/write-download-links.cjs'");
     expect(triggers).toMatch(/schedule:\n\s+- cron: '\d+ \d+ \* \* \*'/);
     expect(triggers).toContain('workflow_dispatch:');
   });
@@ -226,6 +448,9 @@ describe('the Website deploy check workflow', () => {
     // The longest wait, plus five minutes for the comparison itself.
     const timeout = Number(workflow.match(/timeout-minutes: (\d+)/)[1]);
     expect(timeout * 60).toBeGreaterThanOrEqual(waitSeconds('push') + 5 * 60);
+    // The latest release is read with the run's own token, which GitHub does not ration as it
+    // does a runner's shared address.
+    expect(workflow).toContain('GH_TOKEN: ${{ github.token }}');
     // A daily run must not cancel a push run that is still waiting for its deploy.
     expect(workflow).toContain('group: website-deploy-check-${{ github.event_name }}');
   });

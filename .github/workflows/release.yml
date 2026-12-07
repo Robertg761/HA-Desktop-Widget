@@ -924,7 +924,8 @@ jobs:
           RELEASE_TAG: ${{ needs.validate.outputs.release_tag }}
           RELEASE_VERSION: ${{ needs.validate.outputs.release_version }}
           PROMOTED_FROM: ${{ needs.validate.outputs.promoted_from }}
-          # Read-only use: listing releases for scripts/count-downloads.cjs.
+          # Read-only use: listing releases for scripts/count-downloads.cjs, and reading the latest
+          # for scripts/write-download-links.cjs.
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
@@ -955,9 +956,10 @@ jobs:
               subject="chore: release $RELEASE_VERSION"
             fi
 
+            # Tag Release needs the bump on main before it tags, so on that path there is nothing
+            # of the version left to record: only the website's two files below.
             if git diff --quiet; then
-              echo "main already records $RELEASE_TAG; nothing to commit."
-              exit 0
+              subject="chore: website files for $RELEASE_VERSION"
             fi
 
             # The home page's download count, which goes live with the next website deploy. When
@@ -966,8 +968,24 @@ jobs:
               echo "::warning::Could not refresh website/downloads.json; keeping the last count."
             fi
 
+            # The download page's links to this release's files, which go live with the same
+            # deploy. Until then a visitor GitHub does not answer gets the files of the release
+            # before, and the Website deploy check says the page is behind. The tag is named so
+            # that the files of another release are never written as this one's.
+            if ! node scripts/write-download-links.cjs website/download.html "$RELEASE_TAG"; then
+              echo "::warning::Could not write the download links of $RELEASE_TAG into website/download.html. Run this job again, or run scripts/write-download-links.cjs by hand and merge the change."
+              # Nothing half-written goes into the commit.
+              git checkout -- website/download.html
+            fi
+
+            if git diff --quiet; then
+              echo "main already records $RELEASE_TAG, and the website's files are current; nothing to commit."
+              exit 0
+            fi
+
             git add package.json package-lock.json CHANGELOG.md \
-              tests/fixtures/locale-pack-released-keys.json website/downloads.json
+              tests/fixtures/locale-pack-released-keys.json website/downloads.json \
+              website/download.html
             git commit -m "$subject"
             if git push origin HEAD:main; then
               echo "Recorded $RELEASE_TAG on main (attempt $attempt)."

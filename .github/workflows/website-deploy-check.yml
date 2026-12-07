@@ -3,8 +3,9 @@ name: Website deploy check
 # The website is not deployed by GitHub: it is published by hand with the Vercel CLI, from an export
 # of main's website/ (the commands are under "Publishing the website" in docs/RELEASING.md). A
 # change merged to main is not live until someone does that. This compares every page, asset and
-# response header on the live site with the files on main. A failure means the deploy did not
-# happen, failed, or was made from something other than main's website/.
+# response header on the live site with the files on main, and the download page's links with the
+# latest stable release. A failure means the deploy did not happen, failed, or was made from
+# something other than main's website/, or that a release's files never reached the download page.
 #
 # It runs on its own, so a forgotten deploy fails a run (and GitHub emails about it) without anyone
 # having to remember to check:
@@ -18,6 +19,8 @@ on:
     paths:
       - 'website/**'
       - 'scripts/check-website-deploy.cjs'
+      - 'scripts/write-download-links.cjs'
+      - 'scripts/release-file-table.cjs'
       - '.github/workflows/website-deploy-check.yml'
   schedule:
     - cron: '41 9 * * *'
@@ -50,5 +53,7 @@ jobs:
 
       - name: Compare the deployed site with website/
         env:
+          # Read-only use: the latest release, to check the download page's links against.
+          GH_TOKEN: ${{ github.token }}
           WAIT_SECONDS: ${{ github.event_name == 'push' && '1800' || github.event_name == 'schedule' && '0' || '300' }}
         run: node scripts/check-website-deploy.cjs --wait "$WAIT_SECONDS"
