@@ -2010,5 +2010,13 @@
   "Choose rooms and entities": {
     "retiredIn": "4.2.2",
     "reason": "The wizard and the empty dashboard say Add page, as the dialog they open does (#279)"
+  },
+  "On Hyprland the widget sits underneath normal windows, and the last step of setup helps you set a hotkey to bring it forward.": {
+    "retiredIn": "4.2.2",
+    "reason": "The wizard's first-page step went: the Starter opens straight after sign-in (#280)"
+  },
+  "Your connection is saved. Preview a room or choose entities to create your first page. You can also do this later from the empty dashboard.": {
+    "retiredIn": "4.2.2",
+    "reason": "The wizard's first-page step went: the Starter opens straight after sign-in (#280)"
   }
 }

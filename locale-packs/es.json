@@ -2,7 +2,7 @@
   "locale": "es",
   "displayName": "Español",
   "englishName": "Spanish",
-  "version": "1.2.112",
+  "version": "1.2.113",
   "minAppVersion": "3.4.1",
   "notes": "Spanish language pack for HA Desktop Widget.",
   "messages": {
@@ -2411,6 +2411,27 @@
     "It is not in your Applications folder. There it keeps working after the disk image is ejected or the download is deleted, and Start at login can find it.": "No está en la carpeta Aplicaciones. Allí sigue funcionando después de expulsar la imagen de disco o de borrar la descarga, y «Iniciar al iniciar sesión» puede encontrarla.",
     "Don't Move": "No mover",
     "Replace it with this one? The copy in Applications is removed.": "¿Sustituirla por esta? La copia de Aplicaciones se elimina.",
-    "Page: Home": "Inicio"
+    "Page: Home": "Inicio",
+    "Your connection is saved. Choose what goes on your first page. You can change it later.": "Tu conexión está guardada. Elige qué va en tu primera página. Puedes cambiarlo más tarde.",
+    "On Hyprland the widget sits underneath normal windows. Once you are connected, it shows how to set a hotkey that brings it forward.": "En Hyprland el widget queda por debajo de las ventanas normales. Una vez conectado, te muestra cómo definir un atajo que lo trae al frente.",
+    "What to try next": "Qué probar a continuación",
+    "Right-click a tile to pin it to your desktop.": "Haz clic derecho en una tarjeta para anclarla al escritorio.",
+    "Your popup hotkey is {{hotkey}}: it brings the widget in front of other windows.": "Tu atajo emergente es {{hotkey}}: trae el widget por delante de las demás ventanas.",
+    "A popup hotkey brings the widget in front of other windows from anywhere.": "Un atajo emergente trae el widget por delante de las demás ventanas desde cualquier lugar.",
+    "macOS will ask you to allow HA Desktop Widget under Accessibility so the hotkey works.": "macOS te pedirá que permitas HA Desktop Widget en Accesibilidad para que el atajo funcione.",
+    "Use {{hotkey}}": "Usar {{hotkey}}",
+    "Press {{shortcut}} to search entities, run commands and switch pages.": "Pulsa {{shortcut}} para buscar entidades, ejecutar comandos y cambiar de página.",
+    "The Right now page gathers what is on and what needs you, from every page.": "La página Ahora mismo reúne lo que está encendido y lo que te necesita, de todas las páginas.",
+    "Closing the window leaves the widget running in the menu bar.": "Al cerrar la ventana, el widget sigue funcionando en la barra de menús.",
+    "Closing the window leaves the widget running in the tray.": "Al cerrar la ventana, el widget sigue funcionando en la bandeja del sistema.",
+    "Closing the window leaves the widget running. Open it from your app launcher to bring it back.": "Al cerrar la ventana, el widget sigue funcionando. Ábrelo desde el lanzador de aplicaciones para recuperarlo.",
+    "Start with my computer": "Iniciar con mi ordenador",
+    "Count this install (anonymous, once a day)": "Contar esta instalación (anónimo, una vez al día)",
+    "Got it": "Entendido",
+    "A popup hotkey brings the widget in front of other windows: set one in Settings, such as {{hotkey}}, then copy its binding into your Hyprland configuration.": "Un atajo emergente trae el widget por delante de las demás ventanas: define uno en Configuración, como {{hotkey}}, y copia su asignación en tu configuración de Hyprland.",
+    "Your popup hotkey is {{hotkey}}: hold it down to bring the widget in front of other windows.": "Tu atajo emergente es {{hotkey}}: mantenlo pulsado para traer el widget por delante de las demás ventanas.",
+    "A popup hotkey brings the widget in front of other windows from anywhere, for as long as you hold it down.": "Un atajo emergente trae el widget por delante de las demás ventanas desde cualquier lugar, mientras lo mantienes pulsado.",
+    "Closing the window leaves the widget running in the notification area, by the clock or under the ^ arrow there.": "Al cerrar la ventana, el widget sigue funcionando en el área de notificación, junto al reloj o bajo la flecha ^.",
+    "On Hyprland the widget sits underneath normal windows. A popup hotkey, set in Settings > Hotkeys, brings it forward.": "En Hyprland el widget queda por debajo de las ventanas normales. Un atajo emergente, que defines en Configuración > Atajos, lo trae al frente."
   }
 }

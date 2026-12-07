@@ -70,6 +70,7 @@ function setup({
     refreshLocale: jest.fn(async () => {}),
     renderCurrentMode: jest.fn(),
     putWindowAway: jest.fn(),
+    offerNextSteps: jest.fn(),
     onVisibilityChange: jest.fn(),
     waitNoticeDelayMs,
   };
@@ -196,7 +197,7 @@ describe('First-run wizard', () => {
     expect(heading()).toBe('Enter your Home Assistant URL');
   });
 
-  it('authorizes the address with its scheme added, then offers the first page', async () => {
+  it('authorizes the address with its scheme added, then opens the Starter with no step between', async () => {
     const { wizard, app } = setup();
     wizard.sync();
     await click('Next');
@@ -205,19 +206,84 @@ describe('First-run wizard', () => {
 
     expect(heading()).toBe('Authorize in Home Assistant');
     expect(document.querySelector('.first-run-url').textContent).toBe('http://ha.local:8123');
+    expect(ui.showAddPageModal).not.toHaveBeenCalled();
 
     await click('Connect');
 
     expect(window.electronAPI.startHomeAssistantOAuth).toHaveBeenCalledWith('http://ha.local:8123');
     expect(app.applyConfig).toHaveBeenCalledWith(connected('http://ha.local:8123'));
     expect(app.startConfiguredRuntime).toHaveBeenCalledTimes(1);
-    expect(heading()).toBe('Add page');
-    expect(wizard.sync()).toBe(true);
-
-    await click('Add page');
-
+    // Nothing more to press: the wizard is gone and the Starter is up, saying it is the first page.
     expect(wizard.visible).toBe(false);
-    expect(ui.showAddPageModal).toHaveBeenCalledWith({ starter: true });
+    expect(ui.showAddPageModal).toHaveBeenCalledTimes(1);
+    expect(ui.showAddPageModal).toHaveBeenCalledWith({ starter: true, firstRun: true });
+    expect(wizard.sync()).toBe(false);
+  });
+
+  it('starts the dashboard before the Starter opens, which waits for its connection', async () => {
+    const { wizard, app } = setup();
+    const order = [];
+    app.startConfiguredRuntime.mockImplementation(() => order.push('runtime'));
+    ui.showAddPageModal.mockImplementation(() => order.push('starter'));
+    wizard.sync();
+    await click('Next');
+    typeUrl('ha.local:8123');
+    await click('Next');
+
+    await click('Connect');
+
+    expect(order).toEqual(['runtime', 'starter']);
+    ui.showAddPageModal.mockReset();
+  });
+
+  it('counts three steps', async () => {
+    const { wizard } = setup();
+    wizard.sync();
+    const label = () => document.querySelector('.first-run-step-label').textContent;
+
+    expect(label()).toBe('Step 1 of 3');
+    await click('Next');
+    expect(label()).toBe('Step 2 of 3');
+    typeUrl('ha.local:8123');
+    await click('Next');
+    expect(label()).toBe('Step 3 of 3');
+    expect(button('Connect')).toBeTruthy();
+  });
+
+  describe('the Next card', () => {
+    it('is offered to an install with no pages when the wizard shows', () => {
+      const { wizard, app } = setup();
+
+      wizard.sync();
+
+      expect(app.offerNextSteps).toHaveBeenCalledTimes(1);
+    });
+
+    it('is offered once for one showing, however often the configuration is looked at', () => {
+      const { wizard, app } = setup();
+
+      wizard.sync();
+      wizard.sync();
+      wizard.sync();
+
+      expect(app.offerNextSteps).toHaveBeenCalledTimes(1);
+    });
+
+    it('is not offered to a setup that has pages and lost its connection', () => {
+      const { wizard, app } = setup({ entities: true });
+
+      expect(wizard.sync()).toBe(true);
+
+      expect(app.offerNextSteps).not.toHaveBeenCalled();
+    });
+
+    it('is not offered to a setup the wizard never shows for', () => {
+      const { wizard, app } = setup({ config: connected() });
+
+      expect(wizard.sync()).toBe(false);
+
+      expect(app.offerNextSteps).not.toHaveBeenCalled();
+    });
   });
 
   it.each([
@@ -540,17 +606,6 @@ describe('First-run wizard', () => {
   });
   describe("on Hyprland's desktop layer", () => {
     const hyprland = { hyprland: true, layerMode: true };
-    const helpText = () => document.getElementById('first-run-desktop-help')?.textContent || '';
-
-    async function connectThroughTheWizard(wizard) {
-      wizard.sync();
-      await flushAsync();
-      await click('Next');
-      typeUrl('ha.local:8123');
-      await click('Next');
-      await click('Connect');
-      expect(heading()).toBe('Add page');
-    }
 
     it.each([
       ['Hyprland', hyprland],
@@ -564,16 +619,16 @@ describe('First-run wizard', () => {
       expect(window.electronAPI.getDesktopIntegration).not.toHaveBeenCalled();
     });
 
-    it('says in one sentence on the welcome step that a hotkey comes at the end', async () => {
+    it('says in one sentence on the welcome step that the hotkey comes once connected', async () => {
       const { wizard } = setup({ desktop: hyprland });
       wizard.sync();
       await flushAsync();
 
       const note = document.getElementById('first-run-desktop-note');
       expect(note.textContent).toBe(
-        'On Hyprland the widget sits underneath normal windows, and the last step of setup helps you set a hotkey to bring it forward.'
+        'On Hyprland the widget sits underneath normal windows. Once you are connected, it shows how to set a hotkey that brings it forward.'
       );
-      expect(document.getElementById('first-run-desktop-help')).toBeNull();
+      // Setting one up means Settings and the Hyprland configuration: not a detour for the wizard.
       expect(button('Set up hotkeys')).toBeUndefined();
       expect(button('Check popup hotkey')).toBeUndefined();
 
@@ -581,129 +636,42 @@ describe('First-run wizard', () => {
       expect(document.getElementById('first-run-desktop-note')).toBeNull();
     });
 
+    it.each([
+      ['a setup that has pages', { entities: true }, undefined],
+      ['an install that put the Next card away', {}, false],
+    ])('points %s at Settings, where no card will show the hotkey', async (_, options, offer) => {
+      const { wizard, app } = setup({ desktop: hyprland, ...options });
+      app.offerNextSteps.mockReturnValue(offer);
+      wizard.sync();
+      await flushAsync();
+
+      expect(document.getElementById('first-run-desktop-note').textContent).toBe(
+        'On Hyprland the widget sits underneath normal windows. A popup hotkey, set in Settings > Hotkeys, brings it forward.'
+      );
+    });
+
     it('says nothing about hotkeys on another desktop', async () => {
       const { wizard } = setup();
-      await connectThroughTheWizard(wizard);
+      wizard.sync();
+      await flushAsync();
 
       expect(document.getElementById('first-run-desktop-note')).toBeNull();
-      expect(document.getElementById('first-run-desktop-help')).toBeNull();
       expect(button('Set up hotkeys')).toBeUndefined();
     });
 
-    it('offers hotkey setup on the last step, with the check only once a hotkey is set', async () => {
+    it('goes on to the Starter like any other desktop, with no hotkey step of its own', async () => {
       const { wizard } = setup({ desktop: hyprland });
-      await connectThroughTheWizard(wizard);
-
-      expect(helpText()).toContain('SUPER + SHIFT + H');
-      expect(helpText()).toContain('Hyprland configuration');
-      expect(button('Set up hotkeys')).toBeTruthy();
-      expect(button('Check popup hotkey')).toBeUndefined();
-    });
-
-    it('goes to the Hotkeys settings and back to the last step, now with the check', async () => {
-      document.body.insertAdjacentHTML(
-        'beforeend',
-        '<div id="settings-modal" class="hidden"></div><button data-tab="hotkeys"></button>'
-      );
-      const tabClicked = jest.fn();
-      document.querySelector('[data-tab="hotkeys"]').addEventListener('click', tabClicked);
-      const { wizard, app, setConfig } = setup({ desktop: hyprland });
-      await connectThroughTheWizard(wizard);
-
-      await click('Set up hotkeys');
-
-      expect(app.openSettings).toHaveBeenCalled();
-      expect(tabClicked).toHaveBeenCalled();
-      expect(wizard.visible).toBe(false);
-
-      setConfig({ ...connected(), popupHotkey: 'Super+Shift+H' });
-      document.getElementById('settings-modal').classList.add('hidden');
+      wizard.sync();
       await flushAsync();
+      await click('Next');
+      typeUrl('ha.local:8123');
+      await click('Next');
 
-      expect(wizard.visible).toBe(true);
-      expect(wizard.step).toBe(3);
-      expect(heading()).toBe('Add page');
-      expect(button('Check popup hotkey')).toBeTruthy();
-    });
-
-    it('stays closed after the hotkey detour when Settings disconnected Home Assistant', async () => {
-      document.body.insertAdjacentHTML(
-        'beforeend',
-        '<div id="settings-modal" class="hidden"></div>'
-      );
-      const { wizard, setConfig } = setup({ desktop: hyprland });
-      await connectThroughTheWizard(wizard);
-      await click('Set up hotkeys');
-
-      setConfig(unconfigured());
-      document.getElementById('settings-modal').classList.add('hidden');
-      await flushAsync();
+      await click('Connect');
 
       expect(wizard.visible).toBe(false);
-      // The next sync starts onboarding over, from the welcome step.
-      expect(wizard.sync()).toBe(true);
-      expect(wizard.step).toBe(0);
-    });
-
-    it('chooses the Hotkeys tab only once Settings has opened', async () => {
-      document.body.insertAdjacentHTML('beforeend', '<button data-tab="hotkeys"></button>');
-      const tabClicked = jest.fn();
-      document.querySelector('[data-tab="hotkeys"]').addEventListener('click', tabClicked);
-      const { wizard, app } = setup({ desktop: hyprland });
-      let opened;
-      app.openSettings.mockImplementation(() => new Promise((resolve) => (opened = resolve)));
-      await connectThroughTheWizard(wizard);
-
-      await click('Set up hotkeys');
-      expect(tabClicked).not.toHaveBeenCalled();
-
-      opened();
-      await flushAsync();
-      expect(tabClicked).toHaveBeenCalled();
-    });
-
-    it('stays closed after the hotkey detour once the dashboard has pages', async () => {
-      document.body.insertAdjacentHTML(
-        'beforeend',
-        '<div id="settings-modal" class="hidden"></div>'
-      );
-      const { wizard, app } = setup({ desktop: hyprland });
-      await connectThroughTheWizard(wizard);
-      await click('Set up hotkeys');
-
-      app.hasDashboardEntities.mockReturnValue(true);
-      document.getElementById('settings-modal').classList.add('hidden');
-      await flushAsync();
-
-      expect(wizard.visible).toBe(false);
-    });
-
-    it('counts only a popup hotkey press made after the check appeared', async () => {
-      const { wizard, setConfig } = setup({ desktop: hyprland });
-      setConfig({ ...unconfigured(), popupHotkey: 'Super+Shift+H' });
-      window.electronAPI.startHomeAssistantOAuth.mockImplementation(async (url) => ({
-        success: true,
-        config: { ...connected(url), popupHotkey: 'Super+Shift+H' },
-      }));
-      const earlier = new Date(Date.now() - 60_000).toISOString();
-      window.electronAPI.getDesktopIntegration.mockResolvedValue({
-        lastActivation: { id: 'popup-toggle', at: earlier },
-      });
-      await connectThroughTheWizard(wizard);
-
-      await click('Check popup hotkey');
-      expect(helpText()).toContain('No popup hotkey received yet');
-
-      window.electronAPI.getDesktopIntegration.mockResolvedValue({
-        lastActivation: { id: 'popup-toggle', at: new Date(Date.now() + 1000).toISOString() },
-      });
-      await click('Check popup hotkey');
-      expect(helpText()).toContain('Popup hotkey received.');
-      expect(helpText()).not.toMatch(/shortcut/i);
-
-      window.electronAPI.getDesktopIntegration.mockRejectedValue(new Error('gone'));
-      await click('Check popup hotkey');
-      expect(helpText()).toContain('Could not check the hotkey. Try again.');
+      expect(ui.showAddPageModal).toHaveBeenCalledWith({ starter: true, firstRun: true });
+      expect(button('Set up hotkeys')).toBeUndefined();
     });
   });
   describe('without a system keyring on Linux', () => {
@@ -964,6 +932,46 @@ describe('First-run wizard', () => {
 
       expect(wizard.visible).toBe(true);
       expect(heading()).toBe('Authorize in Home Assistant');
+    });
+
+    it.each([
+      ['Enter an access token', 'the access token'],
+      ['Full settings', 'Settings'],
+    ])('goes on to the Starter when %s ends with a connection', async (label) => {
+      document.body.insertAdjacentHTML(
+        'beforeend',
+        '<div id="settings-modal" class="hidden"><input id="ha-url"></div>'
+      );
+      const { wizard, setConfig } = setup();
+      await openAuthorizeStep(wizard);
+      await click(label);
+      expect(ui.showAddPageModal).not.toHaveBeenCalled();
+
+      // Saved in Settings, which then closes.
+      setConfig(connected('http://ha.local:8123'));
+      document.getElementById('settings-modal').classList.add('hidden');
+      await flushAsync();
+
+      expect(wizard.visible).toBe(false);
+      expect(ui.showAddPageModal).toHaveBeenCalledTimes(1);
+      expect(ui.showAddPageModal).toHaveBeenCalledWith({ starter: true, firstRun: true });
+    });
+
+    it('opens no Starter for a setup that has pages and signed in again with a token', async () => {
+      document.body.insertAdjacentHTML(
+        'beforeend',
+        '<div id="settings-modal" class="hidden"><input id="ha-url"></div>'
+      );
+      const { wizard, setConfig } = setup({ entities: true });
+      await openAuthorizeStep(wizard);
+      await click('Enter an access token');
+
+      setConfig(connected('http://ha.local:8123'));
+      document.getElementById('settings-modal').classList.add('hidden');
+      await flushAsync();
+
+      expect(wizard.visible).toBe(false);
+      expect(ui.showAddPageModal).not.toHaveBeenCalled();
     });
 
     it('stops a browser sign-in that is waiting before leaving for the token', async () => {

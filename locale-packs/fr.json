@@ -2,7 +2,7 @@
   "locale": "fr",
   "displayName": "Français",
   "englishName": "French",
-  "version": "1.2.112",
+  "version": "1.2.113",
   "minAppVersion": "3.4.1",
   "notes": "French language pack for HA Desktop Widget.",
   "messages": {
@@ -2411,6 +2411,27 @@
     "It is not in your Applications folder. There it keeps working after the disk image is ejected or the download is deleted, and Start at login can find it.": "L'app n'est pas dans le dossier Applications. Là, elle continue de fonctionner après l'éjection de l'image disque ou la suppression du téléchargement, et « Démarrer à l'ouverture de session » peut la trouver.",
     "Don't Move": "Ne pas déplacer",
     "Replace it with this one? The copy in Applications is removed.": "La remplacer par celle-ci ? La copie du dossier Applications est supprimée.",
-    "Page: Home": "Accueil"
+    "Page: Home": "Accueil",
+    "Your connection is saved. Choose what goes on your first page. You can change it later.": "Votre connexion est enregistrée. Choisissez ce qui va sur votre première page. Vous pourrez le modifier plus tard.",
+    "On Hyprland the widget sits underneath normal windows. Once you are connected, it shows how to set a hotkey that brings it forward.": "Sous Hyprland, le widget se place sous les fenêtres normales. Une fois connecté, il vous montre comment définir un raccourci qui le ramène au premier plan.",
+    "What to try next": "À essayer ensuite",
+    "Right-click a tile to pin it to your desktop.": "Faites un clic droit sur une vignette pour l'épingler au bureau.",
+    "Your popup hotkey is {{hotkey}}: it brings the widget in front of other windows.": "Votre raccourci de la fenêtre contextuelle est {{hotkey}} : il amène le widget devant les autres fenêtres.",
+    "A popup hotkey brings the widget in front of other windows from anywhere.": "Un raccourci de la fenêtre contextuelle amène le widget devant les autres fenêtres, où que vous soyez.",
+    "macOS will ask you to allow HA Desktop Widget under Accessibility so the hotkey works.": "macOS vous demandera d'autoriser HA Desktop Widget dans Accessibilité pour que le raccourci fonctionne.",
+    "Use {{hotkey}}": "Utiliser {{hotkey}}",
+    "Press {{shortcut}} to search entities, run commands and switch pages.": "Appuyez sur {{shortcut}} pour rechercher des entités, exécuter des commandes et changer de page.",
+    "The Right now page gathers what is on and what needs you, from every page.": "La page En ce moment rassemble ce qui est allumé et ce qui demande votre attention, depuis toutes les pages.",
+    "Closing the window leaves the widget running in the menu bar.": "Quand vous fermez la fenêtre, le widget continue de fonctionner dans la barre des menus.",
+    "Closing the window leaves the widget running in the tray.": "Quand vous fermez la fenêtre, le widget continue de fonctionner dans la zone de notification.",
+    "Closing the window leaves the widget running. Open it from your app launcher to bring it back.": "Quand vous fermez la fenêtre, le widget continue de fonctionner. Ouvrez-le depuis votre lanceur d'applications pour le faire réapparaître.",
+    "Start with my computer": "Démarrer avec mon ordinateur",
+    "Count this install (anonymous, once a day)": "Compter cette installation (anonyme, une fois par jour)",
+    "Got it": "Compris",
+    "A popup hotkey brings the widget in front of other windows: set one in Settings, such as {{hotkey}}, then copy its binding into your Hyprland configuration.": "Un raccourci de la fenêtre contextuelle amène le widget devant les autres fenêtres : définissez-en un dans les paramètres, par exemple {{hotkey}}, puis copiez sa combinaison de touches dans votre configuration Hyprland.",
+    "Your popup hotkey is {{hotkey}}: hold it down to bring the widget in front of other windows.": "Votre raccourci de la fenêtre contextuelle est {{hotkey}} : maintenez-le pour amener le widget devant les autres fenêtres.",
+    "A popup hotkey brings the widget in front of other windows from anywhere, for as long as you hold it down.": "Un raccourci de la fenêtre contextuelle amène le widget devant les autres fenêtres, où que vous soyez, tant que vous le maintenez.",
+    "Closing the window leaves the widget running in the notification area, by the clock or under the ^ arrow there.": "Quand vous fermez la fenêtre, le widget continue de fonctionner dans la zone de notification, près de l'horloge ou sous la flèche ^.",
+    "On Hyprland the widget sits underneath normal windows. A popup hotkey, set in Settings > Hotkeys, brings it forward.": "Sous Hyprland, le widget se place sous les fenêtres normales. Un raccourci de la fenêtre contextuelle, défini dans Paramètres > Raccourcis, le ramène au premier plan."
   }
 }

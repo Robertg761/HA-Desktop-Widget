@@ -1676,7 +1676,9 @@ function closeAddPageModal() {
   if (modal) void dialogs.closeDialog(modal, { remove: true, animate: false });
 }
 
-function showAddPageModal({ starter = false } = {}) {
+// `firstRun` is the Starter opened by the First-run wizard straight after sign-in: nobody asked for
+// this dialog, so it says where the newcomer is and that the page can wait.
+function showAddPageModal({ starter = false, firstRun = false } = {}) {
   closeAddPageModal();
 
   // The starter dialog fills the empty page on screen rather than adding one. Beside other pages
@@ -1698,6 +1700,15 @@ function showAddPageModal({ starter = false } = {}) {
         <button class="close-btn" aria-label="${escapeHtmlAttribute(t('Close'))}">×</button>
       </div>
       <div class="modal-body">
+        ${
+          firstRun
+            ? `<p id="add-page-intro" class="workflow-description">${utils.escapeHtml(
+                t(
+                  'Your connection is saved. Choose what goes on your first page. You can change it later.'
+                )
+              )}</p>`
+            : ''
+        }
         <div class="form-group">
           <label for="add-page-name">${utils.escapeHtml(t('Page name'))}</label>
           <input type="text" id="add-page-name" class="form-control" maxlength="40" value="${escapeHtmlAttribute(fillsNamedPage ? activePage.name : '')}" placeholder="${escapeHtmlAttribute(t('Enter page name'))}">
@@ -1709,7 +1720,7 @@ function showAddPageModal({ starter = false } = {}) {
         </div>
       </div>
       <div class="modal-footer">
-        <button id="add-page-cancel-btn" class="btn btn-secondary btn-neutral">${utils.escapeHtml(t('Cancel'))}</button>
+        <button id="add-page-cancel-btn" class="btn btn-secondary btn-neutral">${utils.escapeHtml(firstRun ? t('Skip for now') : t('Cancel'))}</button>
         <button id="add-page-save-btn" class="btn btn-primary">${utils.escapeHtml(dialogTitle)}</button>
       </div>
     </div>
@@ -2379,6 +2390,7 @@ function showAddPageModal({ starter = false } = {}) {
   dialogs.openDialog(modal, {
     display: null,
     initialFocus: input,
+    ...(firstRun ? { describedBy: 'add-page-intro' } : {}),
     dismiss: close,
     onEnter: (event) => {
       if (event.target === input) void submit();
