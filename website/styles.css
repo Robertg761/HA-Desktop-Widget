@@ -87,6 +87,8 @@ img { max-width: 100%; display: block; }
 [hidden] { display: none !important; }
 a { color: inherit; }
 button { font: inherit; color: inherit; }
+/* A piece of text that stays on one line, such as an option of a command. */
+.nowrap { white-space: nowrap; }
 /* Text for screen readers only. */
 .visually-hidden {
   position: absolute;
@@ -1316,10 +1318,22 @@ kbd {
 .page-hero h1 { font-size: clamp(2.3rem, 5.2vw, 4rem); }
 .page-hero .lede { max-width: 640px; }
 
-/* Download: one button for this device, everything else in a quiet list. */
+/* Download: the button for this device (two on Linux), everything else in a quiet list. */
 .dl-hero { padding-bottom: 8px; }
 .rec { display: flex; flex-direction: column; align-items: center; margin-top: 40px; }
 .btn.btn-lg { height: 56px; padding: 0 32px; font-size: 16px; }
+/* One download button, or on Linux two equals: the same width side by side, and one above the
+   other on a narrow screen. Their labels name distributions and are long, so they wrap there
+   instead of pushing the page wide. */
+.rec-buttons { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 12px; max-width: 100%; }
+.rec-buttons .btn { height: auto; min-height: 56px; padding-block: 10px; line-height: 1.25; white-space: normal; }
+.rec-buttons .btn .ico { flex: none; }
+@media (max-width: 860px) {
+  .rec-buttons { grid-auto-flow: row; grid-auto-rows: 1fr; }
+}
+.rec-rpm { margin: 14px 0 0; font-size: 13.5px; color: var(--faint); }
+.rec-rpm a { color: var(--accent); text-underline-offset: 3px; }
+.rec-req a { color: var(--muted); text-underline-offset: 3px; }
 .rec-sub, .rec-arch { margin: 16px 0 0; font-size: 13.5px; color: var(--faint); }
 .rec-arch { margin-top: 4px; }
 .rec-req { margin: 4px 0 0; font-size: 13.5px; color: var(--faint); }
@@ -1656,6 +1670,11 @@ kbd {
      header instead and spans it. */
   .nav-menu { position: static; }
   .nav-menu-panel { top: calc(100% + 6px); left: 12px; right: 12px; min-width: 0; }
+  /* The longest install command (zypper's) is wider than a 320px screen: there it may break. As a
+     block of its own, a command that fits on a line moves to the next one whole instead. */
+  .install-steps code { display: inline-block; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+  /* "Download for Windows" with its icon is a pixel wider than a 320px screen's column. */
+  .rec-buttons .btn { padding-inline: 20px; }
 }
 
 @media (max-width: 760px) {

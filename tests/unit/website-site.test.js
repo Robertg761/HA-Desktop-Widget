@@ -11,7 +11,12 @@ const CHROME_ON_LINUX =
 const CHROMEBOOK =
   'Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 Chrome/150.0.0.0 Safari/537.36';
 
-const asset = (name) => ({ name, browser_download_url: `https://example.test/${name}` });
+// A file's address is one of the repository's own, as GitHub gives it: the page tells a download
+// from a visit to the release page by it.
+const asset = (name) => ({
+  name,
+  browser_download_url: `https://github.com/Robertg761/HA-Desktop-Widget/releases/download/v1.0.0/${name}`,
+});
 const release = (tag, extra = {}) => ({
   tag_name: tag,
   html_url: `https://example.test/releases/${tag}`,
@@ -53,6 +58,8 @@ async function loadPage(html, { userAgent = CHROME_ON_LINUX, answers } = {}) {
 const FOOTER = '<span class="footer-version" data-version hidden></span>';
 const DOWNLOAD = `
   <div id="recommend"><a id="rec-primary" href="#all"><span data-download-label>Choose</span></a>
+    <a id="rec-secondary" href="#all" hidden><span data-download-label></span></a>
+    <p id="rec-rpm" hidden><a id="rec-rpm-link" href="https://github.com/latest">Get the .rpm</a></p>
     <p data-version hidden></p>
     <p id="beta-line" hidden><a id="beta-link" href="#"></a></p>
     <p id="rec-arch" hidden></p>
@@ -228,14 +235,18 @@ describe('the download page', () => {
     expect(document.getElementById('install-steps').textContent).toMatch(/keyring/i);
   });
 
-  // A double-clicked AppImage exits without a window on Ubuntu 23.10 and later, and these steps
-  // replace the page's own for every Linux visitor, so they are where the way around it has to be.
-  // It belongs to the step that tells them to double-click, not to a step of its own after it.
+  // A double-clicked AppImage exits without a window on Ubuntu 23.10 and later. The steps a Linux
+  // visitor sees first send Ubuntu to the .deb; the way around it is in the AppImage's own steps,
+  // in the step that says to double-click and not in one of its own after it.
   it('tells Ubuntu users what to do when the AppImage will not start', async () => {
     await loadPage(DOWNLOAD, { answers: answersFor({ stable }) });
-    const start = [...document.querySelectorAll('#install-steps li')].find((step) =>
-      /Double-click it to start/.test(step.textContent)
-    );
+    const steps = () => [...document.querySelectorAll('#install-steps li')];
+    expect(steps()[0].textContent).toMatch(/^The \.deb, for Ubuntu, Debian, Mint and Pop!_OS: /);
+    expect(steps()[1].textContent).toMatch(/^The AppImage, for other distros: /);
+    const appImage = document.getElementById('rec-secondary');
+    appImage.addEventListener('click', (event) => event.preventDefault());
+    appImage.click();
+    const start = steps().find((step) => /Double-click it to start/.test(step.textContent));
     expect(start.textContent).toMatch(/Ubuntu 23\.10 and later.*\.deb.*--no-sandbox/);
     expect(start.querySelector('a').href).toBe(
       'https://github.com/Robertg761/HA-Desktop-Widget/blob/main/docs/linux-appimage.md'
@@ -244,10 +255,347 @@ describe('the download page', () => {
 
   it('points the download button at the release page while GitHub cannot be reached', async () => {
     await loadPage(DOWNLOAD);
-    expect(document.getElementById('rec-primary').href).toBe(
-      'https://github.com/Robertg761/HA-Desktop-Widget/releases/latest'
-    );
+    for (const id of ['rec-primary', 'rec-secondary']) {
+      expect(document.getElementById(id).href).toBe(
+        'https://github.com/Robertg761/HA-Desktop-Widget/releases/latest'
+      );
+    }
     expect(document.getElementById('beta-line').hidden).toBe(true);
+    expect(document.getElementById('rec-rpm').hidden).toBe(true);
+  });
+});
+
+describe('the two Linux downloads', () => {
+  const file = (suffix) => asset(`HA-Desktop-Widget-4.3.0-linux-${suffix}`);
+  const FILES = [file('x86_64.AppImage'), file('amd64.deb')];
+  const RPM = file('x86_64.rpm');
+  const stable = release('v4.3.0', { assets: FILES });
+  const deb = () => document.getElementById('rec-primary');
+  const appImage = () => document.getElementById('rec-secondary');
+  // What the button shows. A screen reader hears "Download for" first, from a part out of sight.
+  const label = (button) => {
+    const shown = button.querySelector('[data-download-label]').cloneNode(true);
+    shown.querySelectorAll('.visually-hidden').forEach((el) => el.remove());
+    return shown.textContent;
+  };
+  const steps = () =>
+    [...document.querySelectorAll('#install-steps li')].map((li) => li.textContent);
+  const press = (link) => {
+    link.addEventListener('click', (event) => event.preventDefault());
+    link.click();
+  };
+
+  it('are two buttons, each naming the distributions it is for', async () => {
+    await loadPage(DOWNLOAD, { answers: answersFor({ stable }) });
+    expect(label(deb())).toBe('Ubuntu, Debian, Mint, Pop!_OS: .deb');
+    expect(label(appImage())).toBe('Other distros: AppImage');
+    // The download icon says nothing to a screen reader, so the name of each button does.
+    expect(deb().textContent.trim()).toBe('Download for Ubuntu, Debian, Mint, Pop!_OS: .deb');
+    expect(appImage().textContent.trim()).toBe('Download for Other distros: AppImage');
+    expect(appImage().hidden).toBe(false);
+    expect([deb().href, deb().dataset.asset]).toEqual([FILES[1].browser_download_url, 'linux-deb']);
+    expect([appImage().href, appImage().dataset.asset]).toEqual([
+      FILES[0].browser_download_url,
+      'linux-appimage',
+    ]);
+  });
+
+  it('show the steps for both until one is picked, then the steps for that one', async () => {
+    await loadPage(DOWNLOAD, { answers: answersFor({ stable }) });
+    expect(steps()).toHaveLength(5);
+    expect(steps()[0]).toMatch(
+      /^The \.deb, for Ubuntu, Debian, Mint and Pop!_OS: .*sudo apt install/
+    );
+    expect(steps()[1]).toMatch(/^The AppImage, for other distros: .*allow it to run as a program/);
+    expect(document.getElementById('install-started').hidden).toBe(true);
+
+    press(deb());
+    expect(document.getElementById('install-started').hidden).toBe(false);
+    expect(document.getElementById('install-retry').href).toBe(FILES[1].browser_download_url);
+    expect(steps()[0]).toMatch(/^Open the \.deb with your software installer/);
+    expect(steps().join(' ')).not.toMatch(/AppImage/);
+
+    press(appImage());
+    expect(document.getElementById('install-retry').href).toBe(FILES[0].browser_download_url);
+    expect(steps()[0]).toMatch(/^Right-click the AppImage/);
+  });
+
+  it('keep the beta on the AppImage, which runs on every distribution', async () => {
+    const beta = release('v4.4.0-beta.1', {
+      prerelease: true,
+      assets: [
+        asset('HA-Desktop-Widget-4.4.0-beta.1-linux-amd64.deb'),
+        asset('HA-Desktop-Widget-4.4.0-beta.1-linux-x86_64.AppImage'),
+      ],
+    });
+    await loadPage(DOWNLOAD, { answers: answersFor({ stable, list: [beta] }) });
+    const link = document.getElementById('beta-link');
+    expect(link.href).toBe(beta.assets[1].browser_download_url);
+    expect(link.dataset.betaAsset).toBe('linux-appimage');
+  });
+
+  it('offer Fedora and openSUSE the .rpm under them, from the release that first has one', async () => {
+    const line = () => document.getElementById('rec-rpm');
+    const link = () => document.getElementById('rec-rpm-link');
+    await loadPage(DOWNLOAD, { answers: answersFor({ stable }) });
+    expect(line().hidden).toBe(true);
+
+    sessionStorage.clear();
+    const withRpm = release('v4.3.0', { assets: [...FILES, RPM] });
+    await loadPage(DOWNLOAD, { answers: answersFor({ stable: withRpm }) });
+    expect(line().hidden).toBe(false);
+    expect(link().href).toBe(RPM.browser_download_url);
+    // jsdom has no layout, so nothing to scroll.
+    document.getElementById('install-help').scrollIntoView = () => {};
+    press(link());
+    expect(steps()[0]).toMatch(
+      /sudo dnf install \.\/.*sudo zypper install --allow-unsigned-rpm \.\//
+    );
+    expect(document.querySelector('#install-steps code .nowrap').textContent).toBe(
+      '--allow-unsigned-rpm'
+    );
+    expect(document.getElementById('install-retry').href).toBe(RPM.browser_download_url);
+  });
+
+  it('are one button on Windows and on a Mac, with no word of the .rpm', async () => {
+    // The release has an .rpm, which is nothing to offer a Windows or Mac visitor.
+    const withRpm = release('v4.3.0', { assets: [...FILES, RPM] });
+    for (const [userAgent, name] of [
+      ['Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/150', 'Download for Windows'],
+      [MAC, 'Download for macOS'],
+    ]) {
+      sessionStorage.clear();
+      await loadPage(DOWNLOAD, { userAgent, answers: answersFor({ stable: withRpm }) });
+      expect(label(deb())).toBe(name);
+      expect(appImage().hidden).toBe(true);
+      expect(document.getElementById('rec-rpm').hidden).toBe(true);
+    }
+  });
+
+  describe('when GitHub answers late', () => {
+    // Loads the page with GitHub's answer held back until `answer()` is called.
+    const loadSlowly = async (html, answers) => {
+      document.body.innerHTML = html;
+      setUserAgent(CHROME_ON_LINUX);
+      let answer;
+      const held = new Promise((resolve) => {
+        answer = resolve;
+      });
+      global.fetch = jest.fn((url) =>
+        held.then(() => ({ ok: true, json: () => Promise.resolve(answers(url)) }))
+      );
+      jest.isolateModules(() => {
+        require('../../website/site.js');
+      });
+      await flush();
+      return async () => {
+        answer();
+        await flush();
+      };
+    };
+    const started = () => !document.getElementById('install-started').hidden;
+
+    it('keeps the steps of a file the visitor already picked', async () => {
+      const html = DOWNLOAD.replace(
+        '</main>',
+        '<a data-asset="linux-deb" href="https://github.com/Robertg761/HA-Desktop-Widget/releases/latest">.deb</a></main>'
+      );
+      const answer = await loadSlowly(html, answersFor({ stable }));
+      document.getElementById('install-help').scrollIntoView = () => {};
+      press(document.querySelector('main [data-asset="linux-deb"]'));
+      expect(steps()[0]).toMatch(/^Open the \.deb with your software installer/);
+      await answer();
+      expect(steps()[0]).toMatch(/^Open the \.deb with your software installer/);
+      expect(steps().join(' ')).not.toMatch(/AppImage/);
+    });
+
+    it('does not say a download has started when a button still leads to the release page', async () => {
+      const answer = await loadSlowly(DOWNLOAD, answersFor({ stable }));
+      press(deb());
+      // The button names no file yet: the steps stay the ones for both, open for reading.
+      expect(document.getElementById('install-help').open).toBe(true);
+      expect(started()).toBe(false);
+      expect(document.getElementById('install-foot').hidden).toBe(true);
+      expect(steps()[0]).toMatch(/^The \.deb, for Ubuntu, Debian, Mint and Pop!_OS: /);
+      // Nothing was picked, so the answer still sets the page up as on any other visit.
+      await answer();
+      expect(deb().href).toBe(FILES[1].browser_download_url);
+      expect(steps()[0]).toMatch(/^The \.deb, for Ubuntu, Debian, Mint and Pop!_OS: /);
+      press(deb());
+      expect(started()).toBe(true);
+      expect(steps()[0]).toMatch(/^Open the \.deb with your software installer/);
+    });
+  });
+});
+
+describe('the steps after a download', () => {
+  const WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/150';
+  const html = DOWNLOAD.replace(
+    '<p id="beta-line"',
+    '<p id="rec-warn" hidden><span data-warn-text></span></p><p id="beta-line"'
+  ).replace(
+    '</main>',
+    ['win-setup', 'win-portable', 'mac-dmg', 'mac-zip', 'linux-deb', 'linux-rpm']
+      .map((key) => `<a data-asset="${key}" href="https://github.com/latest">${key}</a>`)
+      .join('') + '</main>'
+  );
+  const steps = () =>
+    [...document.querySelectorAll('#install-steps li')].map((li) => li.textContent);
+  const pick = (key) => {
+    const link = document.querySelector(`main [data-asset="${key}"]`);
+    link.addEventListener('click', (event) => event.preventDefault());
+    link.click();
+    return steps();
+  };
+  const CONNECT = 'Enter your Home Assistant address and approve it in your browser.';
+  const BRING_BACK =
+    ' Closing its window only hides it: click the icon, or open the app again, to bring it back.';
+
+  beforeEach(async () => {
+    await loadPage(html);
+    document.getElementById('install-help').scrollIntoView = () => {};
+  });
+
+  // The window has no taskbar button or Dock icon, so a first-time user who closes it has to be
+  // told where it went.
+  it.each([
+    [
+      'win-setup',
+      'The widget lives in the notification area, by the clock or under the ^ arrow there.',
+    ],
+    [
+      'win-portable',
+      'The widget lives in the notification area, by the clock or under the ^ arrow there.',
+    ],
+    ['mac-dmg', 'The widget lives in the menu bar and has no Dock icon.'],
+    ['mac-zip', 'The widget lives in the menu bar and has no Dock icon.'],
+    ['linux-appimage', 'The widget lives in the system tray, on desktops that have one.'],
+    ['linux-deb', 'The widget lives in the system tray, on desktops that have one.'],
+    ['linux-rpm', 'The widget lives in the system tray, on desktops that have one.'],
+  ])('for %s say where the app lives, just before connecting', (key, where) => {
+    expect(pick(key).slice(-2)).toEqual([where + BRING_BACK, CONNECT]);
+  });
+
+  it('say the same before a Linux visitor has picked a file', () => {
+    expect(steps().slice(-2)).toEqual([
+      `The widget lives in the system tray, on desktops that have one.${BRING_BACK}`,
+      CONNECT,
+    ]);
+  });
+
+  it('get a Windows download past Edge, then past SmartScreen', () => {
+    for (const key of ['win-setup', 'win-portable']) {
+      expect(pick(key)[1]).toBe(
+        'If Edge says the file “isn’t commonly downloaded”, open the … (More actions) menu beside it and choose Keep, then Show more and Keep anyway. If Windows shows a SmartScreen warning, click More info, then Run anyway. The app isn’t code-signed yet.'
+      );
+    }
+  });
+
+  it('say that the portable build takes a few seconds to start', () => {
+    expect(pick('win-portable')[0]).toBe(
+      'Put the .exe wherever you like and double-click it. Nothing gets installed, and it takes a few seconds to start each time.'
+    );
+    expect(pick('win-setup')[0]).toBe('Run the installer from your Downloads folder.');
+  });
+
+  // macOS 15 took away Control-click, then Open, for an app that is not notarized.
+  it('open the Mac app the way each macOS allows', () => {
+    for (const key of ['mac-dmg', 'mac-zip']) {
+      expect(pick(key)[1]).toBe(
+        'macOS 15 or later: open the app once and choose Done on the warning. Then open System Settings → Privacy & Security, scroll down, choose Open Anyway and confirm with your password or Touch ID. macOS 13 or 14: Control-click the app and choose Open. The build isn’t notarized yet.'
+      );
+    }
+  });
+
+  it('warn a Mac visitor of the same, before the download', async () => {
+    sessionStorage.clear();
+    await loadPage(html, { userAgent: MAC });
+    expect(document.getElementById('rec-warn').hidden).toBe(false);
+    expect(document.querySelector('[data-warn-text]').textContent).toBe(
+      'The app isn’t notarized yet, so macOS blocks the first launch. On macOS 15 or later, allow it with Open Anyway under System Settings → Privacy & Security; on macOS 13 or 14, Control-click it and choose Open.'
+    );
+    sessionStorage.clear();
+    await loadPage(html, { userAgent: WINDOWS });
+    // Edge holds the download back before Windows questions the file, so the warning names both.
+    expect(document.querySelector('[data-warn-text]').textContent).toBe(
+      'The app isn’t code-signed yet, so Edge may hold the download back (choose Keep, then Keep anyway) and Windows may show a SmartScreen warning (click More info, then Run anyway).'
+    );
+  });
+});
+
+describe('the download page without scripts', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const page = fs.readFileSync(path.resolve(__dirname, '../../website/download.html'), 'utf8');
+  const text = (html) =>
+    html
+      .replace(/<[^>]+>/g, '')
+      .replace(/&amp;/g, '&')
+      .replace(/\s+/g, ' ')
+      .trim();
+  const list = page.slice(page.indexOf('<ol class="install-steps"'), page.indexOf('</ol>'));
+  const steps = [...list.matchAll(/<li>(.*?)<\/li>/gs)].map((match) => text(match[1]));
+
+  it('has the steps of every system, with the same warnings as the scripted ones', () => {
+    expect(steps).toEqual([
+      'Windows: run the installer, or double-click the portable .exe, which takes a few seconds to start each time. If Edge says the file “isn’t commonly downloaded”, open the … (More actions) menu beside it and choose Keep, then Show more and Keep anyway. If Windows shows a SmartScreen warning, click More info, then Run anyway. The app isn’t code-signed yet. On an Arm computer it needs Windows 11.',
+      'macOS: open the .dmg and drag the app into Applications. macOS 15 or later: open the app once and choose Done on the warning. Then open System Settings → Privacy & Security, scroll down, choose Open Anyway and confirm with your password or Touch ID. macOS 13 or 14: Control-click the app and choose Open. The build isn’t notarized yet.',
+      'Linux: on Ubuntu, Debian, Mint and Pop!_OS, install the .deb. On other distros, allow the AppImage to run as a program and double-click it. On Ubuntu 23.10 and later, use the .deb or start the AppImage with --no-sandbox. Remembering your sign-in needs a running keyring, such as GNOME Keyring or KWallet.',
+      'The widget lives in the notification area on Windows (by the clock or under the ^ arrow there), in the menu bar on macOS, and in the system tray on Linux. Closing its window only hides it: click the icon, or open the app again, to bring it back.',
+      'Enter your Home Assistant address and approve it in your browser.',
+    ]);
+  });
+
+  it('says which Home Assistant it works with', () => {
+    const line = page.match(/<p class="rec-req" id="rec-ha">(.*?)<\/p>/s)[1];
+    expect(text(line)).toBe(
+      'Works with any Home Assistant this computer can reach; the optional companion needs 2026.7+.'
+    );
+    expect(line).toContain('<a href="/companion">companion</a>');
+  });
+
+  it('has one button, which leads to the list of every file, and no second one in sight', () => {
+    const buttons = page.slice(
+      page.indexOf('<div class="rec-buttons">'),
+      page.indexOf('id="rec-rpm"')
+    );
+    expect(buttons).toMatch(/<a class="btn btn-primary btn-lg" id="rec-primary" href="#all">/);
+    expect(buttons).toMatch(
+      /<a class="btn btn-primary btn-lg" id="rec-secondary" href="#all" hidden>/
+    );
+    expect(page).toMatch(
+      /<p class="rec-rpm" id="rec-rpm" hidden>On Fedora or openSUSE\? <a id="rec-rpm-link" /
+    );
+  });
+
+  it('lists the Linux files with the .deb first, as its buttons have them', () => {
+    for (const row of ['linux', 'linux-arm']) {
+      const from = page.indexOf(`<li data-os="${row}"`);
+      const links = [
+        ...page.slice(from, page.indexOf('</li>', from)).matchAll(/data-asset="([^"]+)"/g),
+      ];
+      expect(links.map((match) => match[1].replace('arm64-', ''))).toEqual([
+        'linux-deb',
+        'linux-appimage',
+        'linux-rpm',
+      ]);
+    }
+  });
+
+  it('lets a long button label wrap and a long command break on a narrow screen', () => {
+    const css = fs.readFileSync(path.resolve(__dirname, '../../website/styles.css'), 'utf8');
+    expect(css).toMatch(
+      /\.rec-buttons \{ display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; /
+    );
+    expect(css).toMatch(/\.rec-buttons \.btn \{[^}]*white-space: normal; \}/);
+    expect(css).toMatch(
+      /@media \(max-width: 860px\) \{\n {2}\.rec-buttons \{ grid-auto-flow: row; grid-auto-rows: 1fr; \}\n\}/
+    );
+    expect(css).toMatch(
+      /\.install-steps code \{ display: inline-block; max-width: 100%; white-space: normal; overflow-wrap: anywhere; \}/
+    );
+    // An option of a command is not broken in two, where it would read as two.
+    expect(css).toMatch(/^\.nowrap \{ white-space: nowrap; \}$/m);
   });
 });
 
@@ -403,7 +751,8 @@ describe('a download the latest release may not have yet', () => {
   const RPM_LINK =
     '<a data-asset="linux-rpm" data-asset-when-released hidden href="https://github.com/latest">.rpm<span data-size hidden></span></a>';
   const html = DOWNLOAD.replace('</main>', `${RPM_LINK}</main>`);
-  const rpmLink = () => document.querySelector('[data-asset="linux-rpm"]');
+  // The link under All downloads; the line under the two Linux buttons is tested with them.
+  const rpmLink = () => document.querySelector('main [data-asset="linux-rpm"]');
 
   // The site deploys from main, so the page knows about the .rpm before a release has one.
   it('keeps the .rpm link out of sight while the latest release has no .rpm', async () => {
@@ -439,12 +788,12 @@ describe('a download the latest release may not have yet', () => {
     expect(steps).toMatch(/keyring/i);
   });
 
-  it('is on the download page, hidden, next to the .deb', () => {
+  it('is on the download page, hidden, after the .deb and the AppImage', () => {
     const fs = require('fs');
     const path = require('path');
     const page = fs.readFileSync(path.resolve(__dirname, '../../website/download.html'), 'utf8');
     expect(page).toMatch(
-      /data-asset="linux-deb"[^\n]*\n\s*<a data-asset="linux-rpm" data-asset-when-released hidden /
+      /data-asset="linux-deb"[^\n]*\n\s*<a data-asset="linux-appimage"[^\n]*\n\s*<a data-asset="linux-rpm" data-asset-when-released hidden /
     );
   });
 });
@@ -490,22 +839,31 @@ describe('Linux on a 64-bit ARM computer', () => {
   ];
   const withArm = release('v4.3.0', { assets: [...X64, ...ARM] });
   const withoutArm = release('v4.2.1', { assets: X64 });
+  // The two Linux buttons: the .deb and the AppImage.
   const button = () => document.getElementById('rec-primary');
+  const second = () => document.getElementById('rec-secondary');
   const note = () => document.getElementById('rec-arch');
   const row = () => document.querySelector('[data-os="linux-arm"]');
+  const RELEASE_PAGE = 'https://github.com/Robertg761/HA-Desktop-Widget/releases/latest';
 
   afterEach(() => {
     delete window.navigator.userAgentData;
   });
 
-  it('is offered the arm64 AppImage once the latest release has one', async () => {
+  it('is offered the arm64 .deb and AppImage once the latest release has them', async () => {
     await loadPage(html, {
       userAgent: FIREFOX_ON_ARM_LINUX,
       answers: answersFor({ stable: withArm }),
     });
     expect(button().hidden).toBe(false);
-    expect(button().href).toBe(ARM[0].browser_download_url);
-    expect(button().dataset.asset).toBe('linux-arm64-appimage');
+    expect(button().href).toBe(ARM[1].browser_download_url);
+    expect(button().dataset.asset).toBe('linux-arm64-deb');
+    expect(second().hidden).toBe(false);
+    expect(second().href).toBe(ARM[0].browser_download_url);
+    expect(second().dataset.asset).toBe('linux-arm64-appimage');
+    // And the .rpm for its processor, on the line under them.
+    expect(document.getElementById('rec-rpm').hidden).toBe(false);
+    expect(document.getElementById('rec-rpm-link').href).toBe(ARM[2].browser_download_url);
     expect(document.getElementById('rec-req').textContent).toBe('64-bit Linux on ARM (arm64).');
     expect(note().hidden).toBe(true);
     expect(document.getElementById('install-steps').textContent).toMatch(
@@ -519,6 +877,8 @@ describe('Linux on a 64-bit ARM computer', () => {
       answers: answersFor({ stable: withoutArm }),
     });
     expect(button().hidden).toBe(true);
+    expect(second().hidden).toBe(true);
+    expect(document.getElementById('rec-rpm').hidden).toBe(true);
     expect(note().hidden).toBe(false);
     expect(note().textContent).toBe(
       'There’s no ARM build for Linux yet. The files below are for x86_64 PCs.'
@@ -526,11 +886,23 @@ describe('Linux on a 64-bit ARM computer', () => {
     expect(row().hidden).toBe(true);
   });
 
+  // The three are built together, but a release that lost one still has a build for ARM.
+  it('is offered what a release has for ARM, whichever of the files that is', async () => {
+    const stable = release('v4.3.0', { assets: [...X64, ARM[1], ARM[2]] });
+    await loadPage(html, { userAgent: FIREFOX_ON_ARM_LINUX, answers: answersFor({ stable }) });
+    expect(note().hidden).toBe(true);
+    expect([button().hidden, button().href]).toEqual([false, ARM[1].browser_download_url]);
+    // The button of the file it lacks leads to the release page, never to the x86_64 file.
+    expect([second().hidden, second().href]).toEqual([false, RELEASE_PAGE]);
+    expect(document.getElementById('rec-rpm-link').href).toBe(ARM[2].browser_download_url);
+  });
+
   it('is pointed at the files marked arm64 when GitHub cannot say what the release has', async () => {
     await loadPage(html, { userAgent: FIREFOX_ON_ARM_LINUX });
     // Neither "no build" nor a link to the x86_64 file: the page does not know.
     expect(button().hidden).toBe(false);
-    expect(button().href).toBe('https://github.com/Robertg761/HA-Desktop-Widget/releases/latest');
+    expect(button().href).toBe(RELEASE_PAGE);
+    expect(second().href).toBe(RELEASE_PAGE);
     expect(note().hidden).toBe(false);
     expect(note().textContent).toBe(
       'This computer has an ARM processor. On the release page, pick a file with arm64 or aarch64 in its name.'
@@ -543,7 +915,8 @@ describe('Linux on a 64-bit ARM computer', () => {
       getHighEntropyValues: () => Promise.resolve({ architecture: 'arm' }),
     };
     await loadPage(html, { answers: answersFor({ stable: withArm }) });
-    expect(button().href).toBe(ARM[0].browser_download_url);
+    expect(button().href).toBe(ARM[1].browser_download_url);
+    expect(second().href).toBe(ARM[0].browser_download_url);
   });
 
   it('gets the beta for ARM too', async () => {
@@ -562,10 +935,13 @@ describe('Linux on a 64-bit ARM computer', () => {
     expect(document.getElementById('beta-link').dataset.betaAsset).toBe('linux-arm64-appimage');
   });
 
-  it('leaves an Intel or AMD computer with the x86_64 AppImage', async () => {
+  it('leaves an Intel or AMD computer with the x86_64 files', async () => {
     await loadPage(html, { answers: answersFor({ stable: withArm }) });
-    expect(button().href).toBe(X64[0].browser_download_url);
-    expect(button().dataset.asset).toBe('linux-appimage');
+    expect(button().href).toBe(X64[1].browser_download_url);
+    expect(button().dataset.asset).toBe('linux-deb');
+    expect(second().href).toBe(X64[0].browser_download_url);
+    expect(second().dataset.asset).toBe('linux-appimage');
+    expect(document.getElementById('rec-rpm-link').href).toBe(X64[2].browser_download_url);
     expect(document.getElementById('rec-req').textContent).toBe('64-bit Linux (x86_64).');
     expect(note().hidden).toBe(true);
     // Each link under All downloads leads to the file for its own processor.
@@ -606,7 +982,7 @@ describe('Linux on a 64-bit ARM computer', () => {
     expect(steps()).toMatch(/allow it to run as a program/);
   });
 
-  it('never has the x86_64 AppImage behind its button while the processor is being asked', async () => {
+  it('never has an x86_64 file behind its buttons while the processor is being asked', async () => {
     let answer;
     window.navigator.userAgentData = {
       getHighEntropyValues: () =>
@@ -620,26 +996,33 @@ describe('Linux on a 64-bit ARM computer', () => {
     expect(document.querySelector('main [data-asset="linux-appimage"]').href).toBe(
       X64[0].browser_download_url
     );
-    expect(button().href).toBe('https://github.com/Robertg761/HA-Desktop-Widget/releases/latest');
-    expect(button().dataset.asset).toBeUndefined();
+    for (const waiting of [button(), second()]) {
+      expect(waiting.href).toBe(RELEASE_PAGE);
+      expect(waiting.dataset.asset).toBeUndefined();
+    }
     answer({ architecture: 'arm', bitness: '64' });
     await flush();
-    expect(button().href).toBe(ARM[0].browser_download_url);
-    expect(button().dataset.asset).toBe('linux-arm64-appimage');
+    expect(button().href).toBe(ARM[1].browser_download_url);
+    expect(button().dataset.asset).toBe('linux-arm64-deb');
+    expect(second().href).toBe(ARM[0].browser_download_url);
+    expect(second().dataset.asset).toBe('linux-arm64-appimage');
   });
 
-  it('opens the next steps from its button, which names its file late', async () => {
+  it('opens the next steps from its buttons, which name their files late', async () => {
     await loadPage(html, {
       userAgent: FIREFOX_ON_ARM_LINUX,
       answers: answersFor({ stable: withArm }),
     });
-    button().addEventListener('click', (event) => event.preventDefault());
-    button().click();
+    const steps = () => document.getElementById('install-steps').textContent;
+    second().addEventListener('click', (event) => event.preventDefault());
+    second().click();
     expect(document.getElementById('install-started').hidden).toBe(false);
     expect(document.getElementById('install-retry').href).toBe(ARM[0].browser_download_url);
-    expect(document.getElementById('install-steps').textContent).toMatch(
-      /allow it to run as a program/
-    );
+    expect(steps()).toMatch(/^Right-click the AppImage.*allow it to run as a program/);
+    button().addEventListener('click', (event) => event.preventDefault());
+    button().click();
+    expect(document.getElementById('install-retry').href).toBe(ARM[1].browser_download_url);
+    expect(steps()).toMatch(/^Open the \.deb with your software installer/);
   });
 
   describe('with a beta that has the ARM files before any stable release does', () => {
@@ -686,6 +1069,7 @@ describe('Linux on a 64-bit ARM computer', () => {
   describe('a 32-bit ARM computer, which has no build', () => {
     const expectNoBuild = () => {
       expect(button().hidden).toBe(true);
+      expect(second().hidden).toBe(true);
       expect(note().hidden).toBe(false);
       expect(note().textContent).toBe(
         'There’s no build for 32-bit ARM. The files below are for 64-bit computers.'
@@ -809,7 +1193,7 @@ describe('Windows on Arm', () => {
     expect(button().hidden).toBe(false);
     expect(button().href).toBe(ARM.browser_download_url);
     expect(button().dataset.asset).toBe('win-arm64-setup');
-    expect(document.getElementById('rec-req').textContent).toBe('Windows 10 or 11 on Arm (arm64).');
+    expect(document.getElementById('rec-req').textContent).toBe('Windows 11 on Arm.');
     // Nothing runs through emulation any more, so the page does not say so.
     expect(note().hidden).toBe(true);
     expect(document.getElementById('install-steps').textContent).toMatch(
@@ -825,7 +1209,8 @@ describe('Windows on Arm', () => {
     expect(button().dataset.asset).toBe('win-setup');
     expect(note().hidden).toBe(false);
     expect(note().textContent).toBe('Runs on Windows 11 on Arm through emulation.');
-    expect(document.getElementById('rec-req').textContent).toBe('Windows 10 or 11, 64-bit.');
+    // Windows 10 on Arm cannot run the x64 installer, so the line above the note does not name it.
+    expect(document.getElementById('rec-req').textContent).toBe('Windows 11 on Arm.');
     expect(armLink().hidden).toBe(true);
   });
 

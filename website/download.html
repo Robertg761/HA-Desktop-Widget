@@ -74,12 +74,20 @@
       <p class="lede">Free for Windows, macOS and Linux.</p>
 
       <div class="rec" id="recommend">
-        <a class="btn btn-primary btn-lg" id="rec-primary" href="#all">
-          <svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-download"/></svg>
-          <span data-download-label>Choose your platform</span>
-        </a>
+        <div class="rec-buttons">
+          <a class="btn btn-primary btn-lg" id="rec-primary" href="#all">
+            <svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-download"/></svg>
+            <span data-download-label>Choose your platform</span>
+          </a>
+          <a class="btn btn-primary btn-lg" id="rec-secondary" href="#all" hidden>
+            <svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-download"/></svg>
+            <span data-download-label></span>
+          </a>
+        </div>
+        <p class="rec-rpm" id="rec-rpm" hidden>On Fedora or openSUSE? <a id="rec-rpm-link" href="https://github.com/Robertg761/HA-Desktop-Widget/releases/latest">Get the .rpm</a>.</p>
         <p class="rec-sub" data-version hidden></p>
         <p class="rec-req" id="rec-req">Windows 10 or later, macOS 13 or later, or 64-bit Linux.</p>
+        <p class="rec-req" id="rec-ha">Works with any Home Assistant this computer can reach; the optional <a href="/companion">companion</a> needs 2026.7+.</p>
         <p class="rec-warn" id="rec-warn" hidden><svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-info"/></svg><span data-warn-text></span></p>
         <p class="rec-beta" id="beta-line" hidden>Want to test upcoming changes? <a id="beta-link" href="https://github.com/Robertg761/HA-Desktop-Widget/releases"></a></p>
         <p class="rec-arch" id="rec-arch" hidden></p>
@@ -87,9 +95,10 @@
           <summary id="install-summary">How to install</summary>
           <p class="install-started" id="install-started" hidden>Your download has started.</p>
           <ol class="install-steps" id="install-steps">
-            <li><b>Windows:</b> run the installer, or double-click the portable .exe.</li>
-            <li><b>macOS:</b> open the .dmg and drag the app into <b>Applications</b>. The first time, Control-click it and choose <b>Open</b>. If macOS still blocks it, choose <b>Open Anyway</b> in <b>System Settings → Privacy &amp; Security</b>.</li>
-            <li><b>Linux:</b> allow the AppImage to run as a program and double-click it, or install the .deb. On Ubuntu 23.10 and later, use the .deb or <a href="https://github.com/Robertg761/HA-Desktop-Widget/blob/main/docs/linux-appimage.md" target="_blank" rel="noopener">start the AppImage with <code>--no-sandbox</code></a>. Remembering your sign-in needs a running keyring, such as GNOME Keyring or KWallet.</li>
+            <li><b>Windows:</b> run the installer, or double-click the portable .exe, which takes a few seconds to start each time. If Edge says the file “isn’t commonly downloaded”, open the <b>…</b> (More actions) menu beside it and choose <b>Keep</b>, then <b>Show more</b> and <b>Keep anyway</b>. If Windows shows a SmartScreen warning, click <b>More info</b>, then <b>Run anyway</b>. The app isn’t code-signed yet. On an Arm computer it needs Windows 11.</li>
+            <li><b>macOS:</b> open the .dmg and drag the app into <b>Applications</b>. <b>macOS 15 or later:</b> open the app once and choose <b>Done</b> on the warning. Then open <b>System Settings → Privacy &amp; Security</b>, scroll down, choose <b>Open Anyway</b> and confirm with your password or Touch ID. <b>macOS 13 or 14:</b> <b>Control-click</b> the app and choose <b>Open</b>. The build isn’t notarized yet.</li>
+            <li><b>Linux:</b> on Ubuntu, Debian, Mint and Pop!_OS, install the .deb. On other distros, allow the AppImage to run as a program and double-click it. On Ubuntu 23.10 and later, use the .deb or <a href="https://github.com/Robertg761/HA-Desktop-Widget/blob/main/docs/linux-appimage.md" target="_blank" rel="noopener">start the AppImage with <code>--no-sandbox</code></a>. Remembering your sign-in needs a running keyring, such as GNOME Keyring or KWallet.</li>
+            <li>The widget lives in the notification area on Windows (by the clock or under the <b>^</b> arrow there), in the menu bar on macOS, and in the system tray on Linux. Closing its window only hides it: click the icon, or open the app again, to bring it back.</li>
             <li>Enter your Home Assistant address and approve it in your browser.</li>
           </ol>
           <p class="install-foot" id="install-foot" hidden>Didn’t start? <a id="install-retry" href="#">Try again</a>.</p>
@@ -126,16 +135,16 @@
         <li data-os="linux">
           <span class="dl-os">Linux</span>
           <span class="dl-links">
-            <a data-asset="linux-appimage" href="https://github.com/Robertg761/HA-Desktop-Widget/releases/latest">AppImage<span class="dl-size" data-size hidden></span></a>
             <a data-asset="linux-deb" href="https://github.com/Robertg761/HA-Desktop-Widget/releases/latest">.deb<span class="dl-size" data-size hidden></span></a>
+            <a data-asset="linux-appimage" href="https://github.com/Robertg761/HA-Desktop-Widget/releases/latest">AppImage<span class="dl-size" data-size hidden></span></a>
             <a data-asset="linux-rpm" data-asset-when-released hidden href="https://github.com/Robertg761/HA-Desktop-Widget/releases/latest">.rpm<span class="dl-size" data-size hidden></span></a>
           </span>
         </li>
         <li data-os="linux-arm" data-asset-when-released hidden>
           <span class="dl-os">Linux on ARM</span>
           <span class="dl-links">
-            <a data-asset="linux-arm64-appimage" href="https://github.com/Robertg761/HA-Desktop-Widget/releases/latest">AppImage<span class="dl-size" data-size hidden></span></a>
             <a data-asset="linux-arm64-deb" href="https://github.com/Robertg761/HA-Desktop-Widget/releases/latest">.deb<span class="dl-size" data-size hidden></span></a>
+            <a data-asset="linux-arm64-appimage" href="https://github.com/Robertg761/HA-Desktop-Widget/releases/latest">AppImage<span class="dl-size" data-size hidden></span></a>
             <a data-asset="linux-arm64-rpm" href="https://github.com/Robertg761/HA-Desktop-Widget/releases/latest">.rpm<span class="dl-size" data-size hidden></span></a>
           </span>
         </li>

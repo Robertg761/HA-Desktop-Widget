@@ -19,19 +19,55 @@ const ASSET_PATTERNS = {
   'linux-arm64-rpm': /linux-aarch64\.rpm$/,
 };
 
-/* The one build the download page recommends for each platform. */
+/* The build the download page recommends for each platform. Linux has two, side by side as equals:
+   the .deb for the distributions that install one, which sets up the sandbox and a menu entry
+   there, and the AppImage for every other. */
 const PLATFORMS = {
   windows: { label: 'Windows', primary: 'win-setup' },
   mac: { label: 'macOS', primary: 'mac-dmg' },
-  linux: { label: 'Linux', primary: 'linux-appimage' },
+  linux: { label: 'Linux', primary: 'linux-deb', secondary: 'linux-appimage' },
 };
-/* The build for a 64-bit ARM computer, where a platform has one of its own. */
+/* What the two Linux buttons say, in place of "Download for Linux". */
+const BUTTON_LABELS = {
+  'linux-deb': 'Ubuntu, Debian, Mint, Pop!_OS: .deb',
+  'linux-appimage': 'Other distros: AppImage',
+};
+/* Said before each of them to a screen reader, which has no download icon to go by. */
+const BUTTON_VERB = '<span class="visually-hidden">Download for </span>';
+/* The build for a 64-bit ARM computer, where a platform has one of its own: the file a release is
+   looked through for, and the one a beta is offered as. */
 const ARM_PRIMARY = { linux: 'linux-arm64-appimage', windows: 'win-arm64-setup' };
+/* Every file a platform has for such a computer: a release with any of them has an ARM build. */
+const ARM_BUILDS = {
+  linux: ['linux-arm64-deb', 'linux-arm64-appimage', 'linux-arm64-rpm'],
+  windows: ['win-arm64-setup'],
+};
+/* The file for a 64-bit ARM computer that takes the place of each recommended one. */
+const ARM_FILES = {
+  'win-setup': 'win-arm64-setup',
+  'linux-deb': 'linux-arm64-deb',
+  'linux-appimage': 'linux-arm64-appimage',
+};
 
 /* What to do after downloading each file. The last step is the same everywhere. */
 const CONNECT = 'Enter your Home Assistant address and approve it in your browser.';
-const SMARTSCREEN = 'If Windows shows a SmartScreen warning, click <b>More info</b>, then <b>Run anyway</b>. The app isn’t code-signed yet.';
-const GATEKEEPER = 'The first time, <b>Control-click</b> the app and choose <b>Open</b>. If macOS still blocks it, open <b>System Settings → Privacy &amp; Security</b> and choose <b>Open Anyway</b>. The build isn’t notarized yet.';
+/* The app isn't code-signed, so the browser may hold the download back before Windows questions the
+   file itself. Edge is the browser Windows comes with, and the one that does. */
+const EDGE = 'If Edge says the file “isn’t commonly downloaded”, open the <b>…</b> (More actions) menu beside it and choose <b>Keep</b>, then <b>Show more</b> and <b>Keep anyway</b>.';
+const SMARTSCREEN = `${EDGE} If Windows shows a SmartScreen warning, click <b>More info</b>, then <b>Run anyway</b>. The app isn’t code-signed yet.`;
+/* macOS 15 took away the Control-click way past the warning for an app that isn't notarized. */
+const GATEKEEPER_15 = '<b>macOS 15 or later:</b> open the app once and choose <b>Done</b> on the warning. Then open <b>System Settings → Privacy &amp; Security</b>, scroll down, choose <b>Open Anyway</b> and confirm with your password or Touch ID.';
+const GATEKEEPER_13 = '<b>macOS 13 or 14:</b> <b>Control-click</b> the app and choose <b>Open</b>.';
+const GATEKEEPER = `${GATEKEEPER_15} ${GATEKEEPER_13} The build isn’t notarized yet.`;
+/* The window has no taskbar button or Dock icon, and closing it only hides it, so each list of
+   steps says where the app went, in the words the app itself uses when it hides. Opening the app
+   again shows the window on every system. */
+const BRING_BACK = 'Closing its window only hides it: click the icon, or open the app again, to bring it back.';
+const TRAY = {
+  windows: `The widget lives in the notification area, by the clock or under the <b>^</b> arrow there. ${BRING_BACK}`,
+  mac: `The widget lives in the menu bar and has no Dock icon. ${BRING_BACK}`,
+  linux: `The widget lives in the system tray, on desktops that have one. ${BRING_BACK}`,
+};
 /* Signing in is stored in the system keyring, and a minimal desktop (i3, Sway, Hyprland) may not run one. */
 const KEYRING = 'Remembering your sign-in needs a running keyring, such as <b>GNOME Keyring</b> or <b>KWallet</b>. Most desktops have one; on a minimal setup, install and start one first.';
 /* Ubuntu 23.10 and later stop an AppImage from starting Chromium's sandbox, so a double-clicked one
@@ -46,30 +82,41 @@ const REQUIREMENTS = {
 };
 /* The step most likely to stop an install, said before the download rather than after it. */
 const WARNINGS = {
-  windows: 'The app isn’t code-signed yet, so Windows may show a SmartScreen warning. Click <b>More info</b>, then <b>Run anyway</b>.',
-  mac: 'The app isn’t notarized yet. The first time, <b>Control-click</b> it and choose <b>Open</b>.',
+  windows: 'The app isn’t code-signed yet, so Edge may hold the download back (choose <b>Keep</b>, then <b>Keep anyway</b>) and Windows may show a SmartScreen warning (click <b>More info</b>, then <b>Run anyway</b>).',
+  mac: 'The app isn’t notarized yet, so macOS blocks the first launch. On macOS 15 or later, allow it with <b>Open Anyway</b> under <b>System Settings → Privacy &amp; Security</b>; on macOS 13 or 14, <b>Control-click</b> it and choose <b>Open</b>.',
 };
 const INSTALL_STEPS = {
-  'win-setup': ['Run the installer from your Downloads folder.', SMARTSCREEN, CONNECT],
-  'win-portable': ['Put the .exe wherever you like and double-click it. Nothing gets installed.', SMARTSCREEN, CONNECT],
-  'mac-dmg': ['Open the .dmg and drag the app into <b>Applications</b>.', GATEKEEPER, CONNECT],
-  'mac-zip': ['Unzip it and move the app into <b>Applications</b>.', GATEKEEPER, CONNECT],
+  'win-setup': ['Run the installer from your Downloads folder.', SMARTSCREEN, TRAY.windows, CONNECT],
+  'win-portable': ['Put the .exe wherever you like and double-click it. Nothing gets installed, and it takes a few seconds to start each time.', SMARTSCREEN, TRAY.windows, CONNECT],
+  'mac-dmg': ['Open the .dmg and drag the app into <b>Applications</b>.', GATEKEEPER, TRAY.mac, CONNECT],
+  'mac-zip': ['Unzip it and move the app into <b>Applications</b>.', GATEKEEPER, TRAY.mac, CONNECT],
+  /* Before a Linux visitor has picked one of the two buttons. */
+  linux: [
+    '<b>The .deb</b>, for Ubuntu, Debian, Mint and Pop!_OS: open it with your software installer, or run <code>sudo apt install ./</code> followed by the file name. Then launch HA Desktop Widget from your app menu.',
+    '<b>The AppImage</b>, for other distros: right-click it, open <b>Properties</b> and allow it to run as a program. Then double-click it to start.',
+    KEYRING,
+    TRAY.linux,
+    CONNECT,
+  ],
   'linux-appimage': [
     'Right-click the AppImage, open <b>Properties</b> and allow it to run as a program.',
     `Double-click it to start. It keeps itself up to date. ${APPIMAGE_SANDBOX}`,
     KEYRING,
+    TRAY.linux,
     CONNECT,
   ],
   'linux-deb': [
     'Open the .deb with your software installer, or run <code>sudo apt install ./</code> followed by the file name.',
     'Launch HA Desktop Widget from your app menu.',
     KEYRING,
+    TRAY.linux,
     CONNECT,
   ],
   'linux-rpm': [
-    'Open the .rpm with your software installer, or run <code>sudo dnf install ./</code> followed by the file name. On openSUSE, run <code>sudo zypper install --allow-unsigned-rpm ./</code> followed by the file name.',
+    'Open the .rpm with your software installer, or run <code>sudo dnf install ./</code> followed by the file name. On openSUSE, run <code>sudo zypper install <span class="nowrap">--allow-unsigned-rpm</span> ./</code> followed by the file name.',
     'Launch HA Desktop Widget from your app menu.',
     KEYRING,
+    TRAY.linux,
     CONNECT,
   ],
 };
@@ -409,8 +456,19 @@ function showSteps(assetKey) {
 if (rec) {
   const help = document.getElementById('install-help');
   // The file to recommend: the platform's main one, until an ARM computer turns out to have one of
-  // its own.
+  // its own. Linux has a second, the AppImage, on a button of its own beside the first.
   let primary = info?.primary;
+  let secondary = info?.secondary || null;
+  // On an ARM computer whose release has files for it, each recommended file gives way to its own.
+  const useArmFiles = () => {
+    primary = ARM_FILES[primary] || primary;
+    if (secondary) secondary = ARM_FILES[secondary] || secondary;
+  };
+  // What the list of steps is for until a file is picked: with two buttons, both files.
+  const firstSteps = () => (secondary ? platform.os : primary);
+  // Set by the first download the visitor picks. GitHub may answer after that, and the steps on
+  // show are then the picked file's to keep.
+  let picked = false;
   // The platform's file for a 64-bit ARM computer, once the visitor's turns out to be one.
   let armFile = null;
   // Resolves true when there's no build for this CPU, so nothing is offered. Linux and Windows have
@@ -434,13 +492,14 @@ if (rec) {
       }
       armFile = armBuild;
       const req = document.getElementById('rec-req');
-      const released = rel?.assets?.some((a) => ASSET_PATTERNS[armBuild].test(a.name));
+      const released = rel?.assets?.some((a) => ARM_BUILDS[platform.os].some((key) => ASSET_PATTERNS[key].test(a.name)));
       if (platform.os === 'windows') {
         // The x64 installer runs on Windows on Arm too, so there is always something to offer.
-        // Only on Windows 11, though: Windows 10 on Arm cannot run an x64 program.
+        // Only on Windows 11, though: Windows 10 on Arm cannot run an x64 program. The line under
+        // the button says so in place of "Windows 10 or 11".
+        if (req) req.textContent = 'Windows 11 on Arm.';
         if (released) {
-          primary = armBuild;
-          if (req) req.textContent = 'Windows 10 or 11 on Arm (arm64).';
+          useArmFiles();
         } else if (rel) {
           say('Runs on Windows 11 on Arm through emulation.');
         } else {
@@ -459,7 +518,7 @@ if (rec) {
         say('There’s no ARM build for Linux yet. The files below are for x86_64 PCs.');
         return true;
       }
-      primary = armBuild;
+      useArmFiles();
       if (req) req.textContent = '64-bit Linux on ARM (arm64).';
       return false;
     })
@@ -474,24 +533,49 @@ if (rec) {
       warn.hidden = false;
     }
     const button = document.getElementById('rec-primary');
+    const second = secondary ? document.getElementById('rec-secondary') : null;
+    const latest = `https://github.com/${REPO}/releases/latest`;
     // Naming a file here lets the list of downloads below point the button straight at it. Where
     // an ARM computer has a file of its own, the button waits until the processor is known, so it
     // never leads to the other processor's file in the meantime.
     if (!ARM_PRIMARY[platform.os]) button.dataset.asset = primary;
-    button.href = `https://github.com/${REPO}/releases/latest`;
-    showSteps(primary);
+    button.href = latest;
+    if (second) {
+      // Two equal buttons, each saying which distributions it is for.
+      const name = (el, key) => {
+        const label = el.querySelector('[data-download-label]');
+        if (label) label.innerHTML = BUTTON_VERB + BUTTON_LABELS[key];
+      };
+      name(button, primary);
+      name(second, secondary);
+      second.href = latest;
+      second.hidden = false;
+    }
+    showSteps(firstSteps());
     noBuild.then((none) => {
       if (!none) return;
       button.hidden = true;
+      if (second) second.hidden = true;
       help.hidden = true;
     });
     Promise.all([getRelease(), noBuild]).then(([rel, none]) => {
       if (none) return;
-      // By now an ARM computer has its own file, if the release has one.
-      button.dataset.asset = primary;
-      showSteps(primary);
-      const asset = rel?.assets?.find((a) => ASSET_PATTERNS[primary].test(a.name));
-      button.href = asset ? asset.browser_download_url : `https://github.com/${REPO}/releases/latest`;
+      // By now an ARM computer has its own files, if the release has them.
+      const point = (el, key) => {
+        el.dataset.asset = key;
+        const asset = rel?.assets?.find((a) => ASSET_PATTERNS[key].test(a.name));
+        el.href = asset ? asset.browser_download_url : latest;
+        return asset;
+      };
+      point(button, primary);
+      if (second) point(second, secondary);
+      if (!picked) showSteps(firstSteps());
+      // Fedora and openSUSE have a package of their own, from the first release that carries it.
+      const rpm = document.getElementById('rec-rpm');
+      const rpmLink = document.getElementById('rec-rpm-link');
+      if (second && rpm && rpmLink) {
+        rpm.hidden = !point(rpmLink, primary === 'linux-arm64-deb' ? 'linux-arm64-rpm' : 'linux-rpm');
+      }
     });
   } else {
     rec.hidden = true;
@@ -507,7 +591,8 @@ if (rec) {
     // An ARM computer gets the beta's ARM file when the beta has one, even if no stable release
     // has yet. With no build in the stable release, the beta is only worth offering for that file.
     const find = (key) => key && rel.assets?.find((a) => ASSET_PATTERNS[key].test(a.name));
-    const key = find(armFile) ? armFile : primary;
+    // On Linux it is the AppImage, which runs on every distribution and takes the next beta itself.
+    const key = find(armFile) ? armFile : secondary || primary;
     const asset = find(key);
     if (none && key !== armFile) return;
     const link = document.getElementById('beta-link');
@@ -518,17 +603,24 @@ if (rec) {
   });
 
   /* Any download on the page opens the matching next steps up top. */
-  document.querySelectorAll('main [data-asset], #rec-primary, #beta-link').forEach((link) => {
+  document.querySelectorAll('main [data-asset], #rec-primary, #rec-secondary, #rec-rpm-link, #beta-link').forEach((link) => {
     link.addEventListener('click', () => {
       rec.hidden = false;
       help.hidden = false;
-      showSteps(link.dataset.asset || link.dataset.betaAsset);
-      document.getElementById('install-started').hidden = false;
-      document.getElementById('install-foot').hidden = false;
+      // A button pressed before GitHub answered names no file yet and leads to the release page:
+      // the steps stay the ones for every file, and nothing has started downloading.
+      const key = link.dataset.asset || link.dataset.betaAsset;
+      const downloading = link.href.startsWith(`https://github.com/${REPO}/releases/download/`);
+      if (key) {
+        picked = true;
+        showSteps(key);
+      }
+      document.getElementById('install-started').hidden = !downloading;
+      document.getElementById('install-foot').hidden = !downloading;
       document.getElementById('install-retry').href = link.href;
       document.getElementById('install-summary').textContent = 'Next steps';
       help.open = true;
-      if (link.id !== 'rec-primary') help.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (!['rec-primary', 'rec-secondary'].includes(link.id)) help.scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
   });
 }
