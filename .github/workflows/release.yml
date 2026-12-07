@@ -20,6 +20,7 @@ on:
       - scripts/check-packaged-arch.cjs
       - scripts/check-release-files.cjs
       - scripts/merge-windows-update-manifests.cjs
+      - scripts/release-file-table.cjs
       - scripts/smoke-launch-release.cjs
       - src/smoke-test-profile.cjs
   workflow_dispatch:
@@ -672,6 +673,14 @@ jobs:
           RELEASE_VERSION: ${{ needs.validate.outputs.release_version }}
         run: node scripts/check-release-files.cjs release-files "$RELEASE_VERSION"
 
+      # The table the release notes will start with (scripts/release-file-table.cjs), on this run's
+      # summary page. The publish job makes it again from the signed files, but a rehearsal stops
+      # before that job, so this is where a change to the files or to the table is first seen.
+      - name: Show the 'Which file?' table of the release notes
+        env:
+          RELEASE_TAG: ${{ needs.validate.outputs.release_tag }}
+        run: node scripts/release-file-table.cjs release-files "$RELEASE_TAG" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Upload release files
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -761,6 +770,14 @@ jobs:
             artifacts+=("$artifact")
           done < <(find release-files -type f -print0)
 
+          # The 'Which file?' table every release's notes start with, made from the files about to
+          # be uploaded. Made before anything is uploaded, so a run that cannot make it publishes
+          # nothing.
+          file_table="$RUNNER_TEMP/which-file.md"
+          release_notes_file="$RUNNER_TEMP/release-notes.md"
+          release_body_file="$RUNNER_TEMP/release-body.md"
+          node scripts/release-file-table.cjs release-files "$RELEASE_TAG" > "$file_table"
+
           # Close the gap between the validation job and publication. Release tags
           # are expected to be immutable; refuse to upload if this one moved.
           git fetch --force origin \
@@ -783,12 +800,17 @@ jobs:
               echo "Delete the release (or its files) by hand to publish it again." >&2
               exit 1
             fi
-            gh release upload "$RELEASE_TAG" "${artifacts[@]}"
+            # What was written for it by hand stays, under the table. Put together before the
+            # upload, so that nothing that can fail here leaves the files up without their table.
+            gh release view "$RELEASE_TAG" --json body --jq .body > "$release_notes_file"
+            node scripts/release-file-table.cjs release-files "$RELEASE_TAG" "$release_notes_file" \
+              > "$release_body_file"
+            release_flags=(--latest)
             if [[ "$RELEASE_PRERELEASE" == "true" ]]; then
-              gh release edit "$RELEASE_TAG" --prerelease
-            else
-              gh release edit "$RELEASE_TAG" --latest
+              release_flags=(--prerelease)
             fi
+            gh release upload "$RELEASE_TAG" "${artifacts[@]}"
+            gh release edit "$RELEASE_TAG" --notes-file "$release_body_file" "${release_flags[@]}"
           else
             release_flags=(--latest)
             if [[ "$RELEASE_PRERELEASE" == "true" ]]; then
@@ -830,11 +852,12 @@ jobs:
               )"
             fi
 
-            release_notes_file="$RUNNER_TEMP/release-notes.md"
             if node scripts/extract-release-notes.cjs "$RELEASE_VERSION" > "$release_notes_file"; then
               changelog_url="https://github.com/$GITHUB_REPOSITORY/blob/$RELEASE_TAG/CHANGELOG.md"
               printf '\n[Full changelog](%s)\n' "$changelog_url" >> "$release_notes_file"
-              notes_flags=(--notes-file "$release_notes_file")
+              node scripts/release-file-table.cjs release-files "$RELEASE_TAG" "$release_notes_file" \
+                > "$release_body_file"
+              notes_flags=(--notes-file "$release_body_file")
               echo "Using the CHANGELOG.md section for $RELEASE_VERSION as the release notes."
             elif [[ -n "$PROMOTED_FROM" ]] &&
               node scripts/extract-release-notes.cjs --unreleased > "$release_notes_file"; then
@@ -845,10 +868,13 @@ jobs:
               printf '\nPromoted from [%s](%s) after it was out as a beta with no newer beta.\n' \
                 "$PROMOTED_FROM" "$beta_url" >> "$release_notes_file"
               printf '\n[Full changelog](%s)\n' "$changelog_url" >> "$release_notes_file"
-              notes_flags=(--notes-file "$release_notes_file")
+              node scripts/release-file-table.cjs release-files "$RELEASE_TAG" "$release_notes_file" \
+                > "$release_body_file"
+              notes_flags=(--notes-file "$release_body_file")
               echo "Using the [Unreleased] CHANGELOG.md section of $PROMOTED_FROM as the release notes."
             elif [[ "$RELEASE_PRERELEASE" == "true" ]]; then
-              notes_flags=(--generate-notes)
+              # GitHub writes these notes, and puts what it is given here before them.
+              notes_flags=(--generate-notes --notes-file "$file_table")
               if [[ -n "$notes_start_tag" ]]; then
                 notes_flags+=(--notes-start-tag "$notes_start_tag")
                 echo "Generating prerelease notes from $notes_start_tag to $RELEASE_TAG."

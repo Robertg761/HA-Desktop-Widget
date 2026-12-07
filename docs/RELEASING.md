@@ -86,6 +86,20 @@ first beta). Notes are written once, when the release is created; to replace a p
 notes, add or correct its `CHANGELOG.md` section on `main` and run the **Update Release Notes**
 workflow with the release's tag.
 
+Every release's notes start with a **Which file?** table: one row for each file a person
+downloads, saying which computer it is for, then a line on what the other files (`.blockmap`,
+`latest*.yml`, `SHA256SUMS`, the Arch bundle) are for. `scripts/release-file-table.cjs` makes it
+from the files of the release itself, so it never offers a file the release does not have, and the
+notes follow under a **What's new** heading. The release workflow puts it there whichever way the
+notes are written, including on a release made by hand before the run, and **Update Release Notes**
+makes it again from the files the published release has. A new kind of release file needs a row
+(or a place among the other files) in that script: its test fails while a file in
+`scripts/check-release-files.cjs` has none. A release rehearsal shows the table on the summary page
+of its run. The table ends with a line the release page does not show,
+`<!-- end of Which file? -->`: what follows that line is the release's own notes, and is kept when
+the table is made again. A release published before the table existed gets one the next time
+**Update Release Notes** is run for its tag.
+
 ## Publishing the website
 
 The website in `website/` is not deployed by GitHub: a change merged to `main` goes live only when

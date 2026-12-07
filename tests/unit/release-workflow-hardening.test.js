@@ -156,11 +156,12 @@ describe('release workflow hardening', () => {
     expect(release).toContain(
       'node scripts/extract-release-notes.cjs "$RELEASE_VERSION" > "$release_notes_file"'
     );
-    expect(release).toContain('notes_flags=(--notes-file "$release_notes_file")');
+    // Under the 'Which file?' table, which release-file-table.test.js covers.
+    expect(release).toContain('notes_flags=(--notes-file "$release_body_file")');
     expect(release).toContain(
       'Stable releases require a non-empty CHANGELOG.md section for $RELEASE_VERSION.'
     );
-    expect(release).toContain('notes_flags=(--generate-notes)');
+    expect(release).toContain('notes_flags=(--generate-notes --notes-file "$file_table")');
     expect(release).toContain('Generating prerelease notes from $notes_start_tag to $RELEASE_TAG.');
   });
 
@@ -194,7 +195,7 @@ describe('release workflow hardening', () => {
     );
     expect(notes).toMatch(/ref: main/);
     expect(notes).toContain('node scripts/extract-release-notes.cjs "${RELEASE_TAG#v}"');
-    expect(notes).toContain('gh release edit "$RELEASE_TAG" --notes-file "$release_notes_file"');
+    expect(notes).toContain('gh release edit "$RELEASE_TAG" --notes-file "$release_body_file"');
     expect(notes).toMatch(/permissions:\s*\n\s+contents: write/);
   });
 });
