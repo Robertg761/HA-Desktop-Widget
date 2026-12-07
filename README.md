@@ -9,7 +9,7 @@ A free, open-source Home Assistant desktop app and frosted-glass widget for Wind
 [![Commit Archive 2026](https://commitarchive.lol/badge/2026/Robertg761/HA-Desktop-Widget.svg)](https://commitarchive.lol/2026/Robertg761/HA-Desktop-Widget)
 
 - Website: https://hadesktopwidget.com
-- Download: https://github.com/Robertg761/HA-Desktop-Widget/releases
+- Download: https://hadesktopwidget.com/download
 - Which Home Assistant desktop app? [Compare Windows, macOS and Linux apps](https://hadesktopwidget.com/home-assistant-desktop-apps), [tray apps](https://hadesktopwidget.com/home-assistant-tray-app), or [how to control Home Assistant from your computer](https://hadesktopwidget.com/guides/control-home-assistant-from-your-computer)
 - By system: [Windows](https://hadesktopwidget.com/windows), [macOS](https://hadesktopwidget.com/mac), [Linux](https://hadesktopwidget.com/linux). Head to head: [HASS.Agent](https://hadesktopwidget.com/vs/hass-agent), [Prism Desktop](https://hadesktopwidget.com/vs/prism-desktop), [HA Desktop by RikoDEV](https://hadesktopwidget.com/vs/ha-desktop-rikodev), [Snapdash](https://hadesktopwidget.com/vs/snapdash)
 - Guides and FAQ: [website guides](https://hadesktopwidget.com/guides) and [FAQ](https://hadesktopwidget.com/faq)
@@ -24,17 +24,35 @@ A free, open-source Home Assistant desktop app and frosted-glass widget for Wind
 
 The app runs on Windows 10 and 11 (x64 and, from version 4.2.2, Windows on Arm), macOS 13 Ventura or later (Intel and Apple Silicon), and Linux desktops on x64 or, from version 4.2.2, 64-bit ARM (arm64).
 
-1. Go to the [Releases](https://github.com/Robertg761/HA-Desktop-Widget/releases) page and download the latest available build for your OS.
+1. Go to the [download page](https://hadesktopwidget.com/download), which picks the build for your computer and lists every other one. Each file is also on the [Releases](https://github.com/Robertg761/HA-Desktop-Widget/releases) page, where, from version 4.2.2, a release's notes start with a table of which file is for which computer.
 2. Windows: run the `.exe` installer or portable build. macOS: open the universal `.dmg` or `.zip` (older releases may be Apple Silicon-only). Linux: use the `.AppImage`, or install the `.deb` package (Debian, Ubuntu) or the `.rpm` package (Fedora, openSUSE; from version 4.2.2).
 3. Open the app and follow its setup to connect Home Assistant (see [First-Time Setup](#first-time-setup)).
 
-> **macOS Gatekeeper notice:** Current macOS artifacts are universal, but they are
-> temporarily not Apple Developer-ID signed or notarized. macOS may block the first launch
-> because it cannot verify the developer. For a copy downloaded from this project's official
-> GitHub Releases page, Control-click the app and choose **Open**; if needed, go to **System
-> Settings > Privacy & Security** and choose **Open Anyway**. The package's ad-hoc integrity
+> **Windows blocks the download or the first run:** The app is not code-signed yet, so Windows is
+> wary of it. In Edge, if a download is marked "isn't commonly downloaded", open the **…** (More
+> actions) menu beside it and choose **Keep**, then **Show more** and **Keep anyway**. On the first
+> run SmartScreen may say "Windows protected your PC": click **More info**, then **Run anyway**.
+> Where **Smart App Control** is on (some Windows 11 PCs) there is no such button: it blocks an
+> unsigned app it does not know, and the widget runs only once Smart App Control is turned off under
+> **Windows Security > App & browser control**, which Windows may not let you turn back on without
+> resetting the PC. Do any of this only for a copy from the download page or this project's GitHub
+> Releases page.
+
+> **macOS Gatekeeper notice:** Current macOS artifacts are universal, but they are temporarily not
+> Apple Developer-ID signed or notarized, so macOS blocks the first launch. For a copy downloaded
+> from the download page or this project's official GitHub Releases page: on **macOS 15 or later**
+> the warning reads "Apple could not verify “HA Desktop Widget” is free of malware that may harm
+> your Mac or compromise your privacy." Choose **Done**, then open **System Settings > Privacy &
+> Security**, scroll down, choose **Open Anyway** and confirm with your password or Touch ID. On
+> **macOS 13 or 14**, Control-click the app and choose **Open**. The package's ad-hoc integrity
 > signature is not a substitute for Developer-ID signing. Do not bypass Gatekeeper for copies
 > obtained elsewhere.
+
+> **Check your download:** Each release from 4.2.1 on has a `SHA256SUMS` file, which lists the
+> SHA-256 hash of every file in it. Work out the hash of the file you downloaded and compare it
+> with its line there: `sha256sum <file>` on Linux, `shasum -a 256 <file>` on macOS, and
+> `Get-FileHash <file>` in PowerShell on Windows. PowerShell prints capital letters where the list
+> has small ones, which makes no difference.
 
 On a Mac the app belongs in **Applications**. Opened from anywhere else (the disk image, Downloads, the Desktop), it offers to move itself there before it starts, and reopens from Applications when you agree. If Applications already has a copy, it asks before replacing it. Choose **Don't Move**, or cancel along the way, and it starts where it is and does not ask again; you can still drag it into Applications yourself. Left on the disk image, it is gone after a restart or once the image is ejected, and **Start at login** cannot find it.
 
@@ -175,11 +193,11 @@ On Windows, macOS, and Linux X11, choose the widget's display in **Settings > Ge
 - **Reorder**: Click the Reorganize button to enter reorganize mode, then drag and drop to reorder. Without dragging, select a tile and then the tile whose place it should take, or press Alt and an arrow key on a tile's buttons to move it
 - **Rename**: In reorganize mode, click the edit icon to set custom display names, or right-click a tile and choose **Edit Tile Settings...**
 - **Tile colors**: In a tile's settings, pick a **Tile color** from the accent presets, your own custom colors, or any color from the picker. The tile's icon, its controls and its glow when it is on take that color, with the same contrast the accent gets; **Accent** puts it back. High contrast keeps its own colors
-- **Right-click a tile**: The menu opens its settings and Reorganize mode (or finishes it), as well as hotkeys, Pin to Desktop and Show in Tray
+- **Right-click a tile**: The menu opens its settings and Reorganize mode (or finishes it), as well as hotkeys, Pin to Desktop and Show in Tray (beta builds)
 - **Camera Previews**: Edit a camera tile to choose an HLS live feed or a 30-second, 10-second, or 5-second snapshot cadence; previews pause while the app or tile is hidden, clicking expands the current feed without restarting it, and the expanded live view includes a Reconnect action for stale sessions
 - **Remove**: In reorganize mode, click the remove button to remove entities
 - **Pin to Desktop**: In reorganize mode or the tile context menu, pin supported Quick Access entities as standalone desktop tiles
-- **Show in Tray**: From the tile context menu or the pencil settings, put an entity's value in the system tray as its own icon (Windows and Linux draw a compact value icon; macOS shows the value as menu-bar text)
+- **Show in Tray** (beta builds): From the tile context menu or the pencil settings, put an entity's value in the system tray as its own icon (Windows and Linux draw a compact value icon; macOS shows the value as menu-bar text)
 - **Chart Type**: In a numeric sensor tile's pencil settings, pick a line chart, a gauge, or no chart. Gauge ranges come from the sensor's unit, `min`/`max` attributes, device class, or recent history, and can be overridden
 
 ### Comparison Graphs

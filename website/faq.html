@@ -45,7 +45,7 @@
         "name": "Which computers does it run on?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Windows: Windows 10 and 11 (x64), as an installer or a portable .exe. macOS: macOS 13 Ventura or later, on Intel and Apple Silicon, as a .dmg or .zip. Linux: 64-bit desktops, as an AppImage or a .deb package. Arch and Omarchy users can build a pacman package. The download page picks the right build for your computer."
+          "text": "Windows: Windows 10 and 11 (x64), as an installer or a portable .exe. macOS: macOS 13 Ventura or later, on Intel and Apple Silicon, as a .dmg or .zip. Linux: 64-bit desktops, as a .deb package or an AppImage. Arch and Omarchy users can build a pacman package. The download page picks the right build for your computer."
         }
       },
       {
@@ -114,10 +114,18 @@
       },
       {
         "@type": "Question",
-        "name": "macOS says it cannot verify the developer. What do I do?",
+        "name": "Windows blocks the download or the first run. What do I do?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "The macOS builds are not notarized by Apple yet. For a copy downloaded from this site or the project's GitHub releases, Control-click the app and choose Open. If macOS still blocks it, choose Open Anyway in System Settings → Privacy & Security. Do not do this for a copy from anywhere else."
+          "text": "The app is not code-signed yet, so Windows is wary of it. In Edge, if the download says the file “isn't commonly downloaded”, open the … (More actions) menu beside it and choose Keep, then Show more and Keep anyway. On the first run, SmartScreen may say “Windows protected your PC”: click More info, then Run anyway. If Smart App Control is on, as it is on some Windows 11 PCs, there is no such button. It blocks an unsigned app it does not know, and the widget runs only once Smart App Control is turned off under Windows Security → App & browser control. Windows may not let you turn it back on without resetting the PC, so that is a choice to make with care. Do any of this only for a copy from this site or the project's GitHub releases."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "macOS says “Apple could not verify…” and will not open the app. What do I do?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "The macOS builds are not notarized by Apple yet, so macOS blocks the first launch. For a copy downloaded from this site or the project's GitHub releases: macOS 15 or later: the warning reads “Apple could not verify “HA Desktop Widget” is free of malware that may harm your Mac or compromise your privacy.” Choose Done, then open System Settings → Privacy & Security, scroll down, choose Open Anyway and confirm with your password or Touch ID. macOS 13 or 14: Control-click the app and choose Open, then Open again on the warning. Do not do this for a copy from anywhere else."
         }
       },
       {
@@ -125,7 +133,23 @@
         "name": "The AppImage closes without opening a window on Ubuntu.",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Ubuntu 23.10 and later block the sandbox the AppImage needs. Install the .deb instead, or start the AppImage with --no-sandbox. To remember your sign-in on Linux, the widget needs a running keyring such as GNOME Keyring or KWallet."
+          "text": "Ubuntu 23.10 and later block the sandbox the AppImage needs. Install the .deb instead, or start the AppImage with --no-sandbox. To remember your sign-in on Linux, the widget needs a running keyring such as GNOME Keyring or KWallet. An AppImage of version 4.2.1 or earlier also needs the FUSE 2 library, which current Ubuntu does not install: run sudo apt install libfuse2t64 on Ubuntu 24.04 and later, or sudo apt install libfuse2 on earlier ones. Later versions start without it."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How do I install, update or remove it on Linux?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Install the .deb with sudo apt install ./ followed by the file name. It installs a package named home-assistant-widget, so sudo apt remove home-assistant-widget removes it; your settings stay in ~/.config/home-assistant-widget. The .deb recommends the indicator library under both of its names, libayatana-appindicator3-1 on current Ubuntu and Debian, or the older libappindicator3-1, so apt finds it on either. On GNOME the tray icon also needs an AppIndicator extension. A package does not update itself: the widget tells you when a new version is out, and you install the new file over the old one. The AppImage is one file and updates itself: nothing is installed, and deleting the file removes it. On Arch and Omarchy, each stable release has a PKGBUILD: save it in an empty folder and run makepkg -si there. It builds the package from the tar.gz of the same release, which it downloads itself. For a new version, do the same with that release's PKGBUILD; sudo pacman -R ha-desktop-widget-bin removes the package. The Omarchy guide covers the bar plugin, Hyprland shortcuts and the rest."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How do I check that my download is the real one?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Each release from 4.2.1 on has a SHA256SUMS file on its GitHub page, which lists the SHA-256 hash of every file in it. Work out the hash of the file you downloaded and compare it with its line there: Linux: sha256sum followed by the file name. macOS: shasum -a 256 followed by the file name. Windows: in PowerShell, Get-FileHash followed by the file name. It prints capital letters where the list has small ones, which makes no difference."
         }
       },
       {
@@ -194,8 +218,11 @@
       <li><a href="#sync">Can I use the same layout on more than one computer?</a></li>
       <li><a href="#privacy">Does it collect any data?</a></li>
       <li><a href="#updates">How does it update?</a></li>
-      <li><a href="#macos-blocked">macOS says it cannot verify the developer. What do I do?</a></li>
+      <li><a href="#windows-blocked">Windows blocks the download or the first run. What do I do?</a></li>
+      <li><a href="#macos-blocked">macOS says “Apple could not verify…” and will not open the app. What do I do?</a></li>
       <li><a href="#linux-appimage">The AppImage closes without opening a window on Ubuntu.</a></li>
+      <li><a href="#linux-packages">How do I install, update or remove it on Linux?</a></li>
+      <li><a href="#verify">How do I check that my download is the real one?</a></li>
       <li><a href="#languages">Which languages does it support?</a></li>
       <li><a href="#help">Something else?</a></li>
       </ol>
@@ -208,7 +235,7 @@
     <ul>
       <li><b>Windows:</b> Windows 10 and 11 (x64), as an installer or a portable .exe.</li>
       <li><b>macOS:</b> macOS 13 Ventura or later, on Intel and Apple Silicon, as a .dmg or .zip.</li>
-      <li><b>Linux:</b> 64-bit desktops, as an AppImage or a .deb package. Arch and Omarchy users can build a pacman package.</li>
+      <li><b>Linux:</b> 64-bit desktops, as a .deb package or an AppImage. Arch and Omarchy users can build a pacman package.</li>
     </ul>
     <p>The <a href="/download">download page</a> picks the right build for your computer.</p>
 
@@ -236,11 +263,33 @@
     <h2 id="updates">How does it update?</h2>
     <p>The Windows installer and the Linux AppImage update themselves. Every other build (the portable Windows build, macOS, the .deb and the Arch package) shows a notification when a new version is out. Release notes are in the <a href="https://github.com/Robertg761/HA-Desktop-Widget/blob/main/CHANGELOG.md" target="_blank" rel="noopener">changelog</a>.</p>
 
-    <h2 id="macos-blocked">macOS says it cannot verify the developer. What do I do?</h2>
-    <p>The macOS builds are not notarized by Apple yet. For a copy downloaded from this site or the project's GitHub releases, Control-click the app and choose <b>Open</b>. If macOS still blocks it, choose <b>Open Anyway</b> in <b>System Settings → Privacy &amp; Security</b>. Do not do this for a copy from anywhere else.</p>
+    <h2 id="windows-blocked">Windows blocks the download or the first run. What do I do?</h2>
+    <p>The app is not code-signed yet, so Windows is wary of it. In Edge, if the download says the file “isn't commonly downloaded”, open the <b>…</b> (More actions) menu beside it and choose <b>Keep</b>, then <b>Show more</b> and <b>Keep anyway</b>. On the first run, SmartScreen may say “Windows protected your PC”: click <b>More info</b>, then <b>Run anyway</b>.</p>
+    <p>If <b>Smart App Control</b> is on, as it is on some Windows 11 PCs, there is no such button. It blocks an unsigned app it does not know, and the widget runs only once Smart App Control is turned off under <b>Windows Security → App &amp; browser control</b>. Windows may not let you turn it back on without resetting the PC, so that is a choice to make with care. Do any of this only for a copy from this site or the project's GitHub releases.</p>
+
+    <h2 id="macos-blocked">macOS says “Apple could not verify…” and will not open the app. What do I do?</h2>
+    <p>The macOS builds are not notarized by Apple yet, so macOS blocks the first launch. For a copy downloaded from this site or the project's GitHub releases:</p>
+    <ul>
+      <li><b>macOS 15 or later:</b> the warning reads “Apple could not verify “HA Desktop Widget” is free of malware that may harm your Mac or compromise your privacy.” Choose <b>Done</b>, then open <b>System Settings → Privacy &amp; Security</b>, scroll down, choose <b>Open Anyway</b> and confirm with your password or Touch ID.</li>
+      <li><b>macOS 13 or 14:</b> Control-click the app and choose <b>Open</b>, then <b>Open</b> again on the warning.</li>
+    </ul>
+    <p>Do not do this for a copy from anywhere else.</p>
 
     <h2 id="linux-appimage">The AppImage closes without opening a window on Ubuntu.</h2>
     <p>Ubuntu 23.10 and later block the sandbox the AppImage needs. Install the .deb instead, or <a href="https://github.com/Robertg761/HA-Desktop-Widget/blob/main/docs/linux-appimage.md" target="_blank" rel="noopener">start the AppImage with <code>--no-sandbox</code></a>. To remember your sign-in on Linux, the widget needs a running keyring such as GNOME Keyring or KWallet.</p>
+    <p>An AppImage of version 4.2.1 or earlier also needs the FUSE 2 library, which current Ubuntu does not install: run <code>sudo apt install libfuse2t64</code> on Ubuntu 24.04 and later, or <code>sudo apt install libfuse2</code> on earlier ones. Later versions start without it.</p>
+
+    <h2 id="linux-packages">How do I install, update or remove it on Linux?</h2>
+    <p>Install the .deb with <code>sudo apt install ./</code> followed by the file name. It installs a package named <code>home-assistant-widget</code>, so <code>sudo apt remove home-assistant-widget</code> removes it; your settings stay in <code>~/.config/home-assistant-widget</code>. The .deb recommends the indicator library under both of its names, <code>libayatana-appindicator3-1</code> on current Ubuntu and Debian, or the older <code>libappindicator3-1</code>, so apt finds it on either. On GNOME the tray icon also needs an AppIndicator extension. A package does not update itself: the widget tells you when a new version is out, and you install the new file over the old one. The AppImage is one file and updates itself: nothing is installed, and deleting the file removes it.</p>
+    <p>On Arch and Omarchy, each stable release has a <a href="https://github.com/Robertg761/HA-Desktop-Widget/releases/latest/download/PKGBUILD">PKGBUILD</a>: save it in an empty folder and run <code>makepkg -si</code> there. It builds the package from the <code>tar.gz</code> of the same <a href="https://github.com/Robertg761/HA-Desktop-Widget/releases/latest" target="_blank" rel="noopener">release</a>, which it downloads itself. For a new version, do the same with that release's PKGBUILD; <code>sudo pacman -R ha-desktop-widget-bin</code> removes the package. The <a href="https://github.com/Robertg761/HA-Desktop-Widget/blob/main/docs/omarchy.md" target="_blank" rel="noopener">Omarchy guide</a> covers the bar plugin, Hyprland shortcuts and the rest.</p>
+
+    <h2 id="verify">How do I check that my download is the real one?</h2>
+    <p>Each release from 4.2.1 on has a <code>SHA256SUMS</code> file on its <a href="https://github.com/Robertg761/HA-Desktop-Widget/releases/latest" target="_blank" rel="noopener">GitHub page</a>, which lists the SHA-256 hash of every file in it. Work out the hash of the file you downloaded and compare it with its line there:</p>
+    <ul>
+      <li><b>Linux:</b> <code>sha256sum</code> followed by the file name.</li>
+      <li><b>macOS:</b> <code>shasum -a 256</code> followed by the file name.</li>
+      <li><b>Windows:</b> in PowerShell, <code>Get-FileHash</code> followed by the file name. It prints capital letters where the list has small ones, which makes no difference.</li>
+    </ul>
 
     <h2 id="languages">Which languages does it support?</h2>
     <p>English, German, Spanish, French, Arabic, Hindi and Chinese. It follows your system language by default, and you can change it in Settings.</p>

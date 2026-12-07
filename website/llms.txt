@@ -30,7 +30,7 @@
 - [Home Assistant hotkeys on your desktop](https://hadesktopwidget.com/guides/home-assistant-hotkeys-desktop): entity hotkeys and popup hotkey
 - [Show a camera on your desktop](https://hadesktopwidget.com/guides/home-assistant-camera-on-desktop): live or snapshot preview, desktop pin, alert pop-up
 - [Keep sensors always on screen](https://hadesktopwidget.com/guides/home-assistant-sensors-always-on-screen): desktop pins, always on top, comparison graphs
-- [FAQ](https://hadesktopwidget.com/faq): platforms, sign-in, remote access, what it controls, data, updates, macOS Gatekeeper, Ubuntu AppImage
+- [FAQ](https://hadesktopwidget.com/faq): platforms, sign-in, remote access, what it controls, data, updates, Windows SmartScreen and Smart App Control, macOS Gatekeeper, Ubuntu AppImage, Linux packages, checking a download
 - [Companion integration](https://hadesktopwidget.com/companion): HACS integration so automations can control the widget
 
 ## Source
