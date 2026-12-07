@@ -560,7 +560,7 @@ export function createFirstRunWizard({
       void renderKeyringNotice(content, 1);
     } else if (stepIndex === 3) {
       content.appendChild(
-        createStepText('h2', 'first-run-title', 'first-run-title', t('Choose rooms and entities'))
+        createStepText('h2', 'first-run-title', 'first-run-title', t('Add page'))
       );
       content.appendChild(
         createStepText(
@@ -612,11 +612,7 @@ export function createFirstRunWizard({
     wizard.skipButton.textContent = stepIndex === 3 ? t('Skip for now') : t('Full settings');
     if (wizard.nextButton) {
       wizard.nextButton.textContent =
-        stepIndex === 3
-          ? t('Choose rooms and entities')
-          : stepIndex === 2
-            ? t('Connect')
-            : t('Next');
+        stepIndex === 3 ? t('Add page') : stepIndex === 2 ? t('Connect') : t('Next');
       // Derived from the pairing rather than left wherever the last run put it, so a step change
       // can always recover the button instead of stranding it disabled.
       wizard.nextButton.disabled = !!wizard.finishInProgress;

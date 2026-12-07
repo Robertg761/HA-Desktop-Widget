@@ -907,7 +907,7 @@ describe('Renderer first-run Home Assistant authorization', () => {
     });
     await reachAuthorizationStep('ha.local:8123');
     await clickButton('Connect');
-    await clickButton('Choose rooms and entities');
+    await clickButton('Add page');
     expect(require('../../src/ui.js').showAddPageModal).toHaveBeenCalledWith({ starter: true });
     expect(document.getElementById('first-run-onboarding').classList).toContain('hidden');
   });
@@ -930,7 +930,7 @@ describe('Renderer first-run Home Assistant authorization', () => {
     mockWebsocket.emit('message', { type: 'auth_ok' });
     mockWebsocket.emit('message', { type: 'result', id: 123, success: true, result: [] });
     await flushAsync();
-    await clickButton('Choose rooms and entities');
+    await clickButton('Add page');
     expect(require('../../src/ui.js').showAddPageModal).toHaveBeenCalledWith({ starter: true });
   });
 
@@ -968,7 +968,9 @@ describe('Renderer first-run Home Assistant authorization', () => {
       expect(panel.textContent).toContain('This page is empty');
       expect(panel.textContent).toContain('Add entities to Garage for one-click control.');
       expect(panel.textContent).not.toContain('No Quick Access entities yet');
-      expect(panel.textContent).toContain('Choose rooms and entities');
+      // The button says what the dialog it opens says: this page is filled, not another added.
+      expect(panel.textContent).toContain('Fill this page');
+      expect(panel.textContent).not.toContain('Add page');
     });
 
     it('keeps the first-run wording when the empty page is the only one', async () => {
@@ -978,6 +980,9 @@ describe('Renderer first-run Home Assistant authorization', () => {
       );
       expect(panel.textContent).toContain('No Quick Access entities yet');
       expect(panel.textContent).not.toContain('This page is empty');
+      // The home's first page: the wizard, this button and the dialog all call it adding a page.
+      expect(panel.textContent).toContain('Add page');
+      expect(panel.textContent).not.toContain('Fill this page');
     });
   });
 
@@ -1178,9 +1183,7 @@ describe('Renderer first-run Home Assistant authorization', () => {
       config: oauthConfig(),
     });
     await clickButton('Connect');
-    expect(document.querySelector('.first-run-title').textContent).toBe(
-      'Choose rooms and entities'
-    );
+    expect(document.querySelector('.first-run-title').textContent).toBe('Add page');
     expect(wizardButton('Back').hidden).toBe(true);
   });
 
@@ -1950,9 +1953,9 @@ describe('Renderer first-run Home Assistant authorization', () => {
       Array.isArray(patch?.customTabs)
     );
     expect(saveIndex).toBeGreaterThanOrEqual(0);
-    expect(mockElectronAPI.updateConfig.mock.calls[saveIndex][0].customTabs[0].name).toBe('All');
-    // The fresh profile's default page gets its name from t('All'), so the catalog must be in
-    // place first or a German profile would be saved with an English "All".
+    expect(mockElectronAPI.updateConfig.mock.calls[saveIndex][0].customTabs[0].name).toBe('Home');
+    // The fresh profile's default page gets its name from the catalog, which must be in place
+    // first or a German profile would be saved with an English "Home".
     expect(i18n.setLocaleBootstrap.mock.invocationCallOrder[0]).toBeLessThan(
       mockElectronAPI.updateConfig.mock.invocationCallOrder[saveIndex]
     );

@@ -943,7 +943,6 @@
   "Calm and refined": "Ruhig und elegant",
   "Light and airy": "Hell und luftig",
   "Neutral and understated": "Neutral und zurückhaltend",
-  "All": "Alle",
   "Passphrase is required for encryption": "Für die Verschlüsselung ist eine Passphrase erforderlich",
   "Unsupported encrypted payload format": "Nicht unterstütztes Format verschlüsselter Daten",
   "Decrypted profile payload is invalid": "Die entschlüsselten Profildaten sind ungültig",
@@ -1519,7 +1518,6 @@
   "Home Assistant is slow to send its states. Retrying automatically.": "Home Assistant sendet seine Zustände nur langsam. Wird automatisch wiederholt.",
   "Using English until the {{language}} language pack is downloaded.": "Englisch wird verwendet, bis das Sprachpaket {{language}} heruntergeladen ist.",
   "HA Desktop Widget is available in {{language}}.": "HA Desktop Widget ist auf {{language}} verfügbar.",
-  "Choose rooms and entities": "Räume und Entitäten auswählen",
   "My entities": "Meine Entitäten",
   "Your connection is saved. Preview a room or choose entities to create your first page. You can also do this later from the empty dashboard.": "Deine Verbindung ist gespeichert. Sieh dir die Vorschau eines Raums an oder wähle Entitäten aus, um deine erste Seite zu erstellen. Du kannst dies auch später über das leere Dashboard tun.",
   "Resize only": "Nur Größe ändern",
@@ -1903,5 +1901,6 @@
   "Drag it into the Applications folder in Finder instead. ({{error}})": "Ziehe die App stattdessen im Finder in den Ordner „Programme“. ({{error}})",
   "It is not in your Applications folder. There it keeps working after the disk image is ejected or the download is deleted, and Start at login can find it.": "Die App liegt nicht im Ordner „Programme“. Dort funktioniert sie weiter, nachdem das Image ausgeworfen oder der Download gelöscht wurde, und „Beim Anmelden starten“ kann sie finden.",
   "Don't Move": "Nicht bewegen",
-  "Replace it with this one? The copy in Applications is removed.": "Durch diese Kopie ersetzen? Die Kopie im Ordner „Programme“ wird entfernt."
+  "Replace it with this one? The copy in Applications is removed.": "Durch diese Kopie ersetzen? Die Kopie im Ordner „Programme“ wird entfernt.",
+  "Page: Home": "Zuhause"
 }

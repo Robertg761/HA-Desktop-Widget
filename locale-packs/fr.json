@@ -2,7 +2,7 @@
   "locale": "fr",
   "displayName": "Français",
   "englishName": "French",
-  "version": "1.2.111",
+  "version": "1.2.112",
   "minAppVersion": "3.4.1",
   "notes": "French language pack for HA Desktop Widget.",
   "messages": {
@@ -2410,6 +2410,7 @@
     "Drag it into the Applications folder in Finder instead. ({{error}})": "Faites-la plutôt glisser dans le dossier Applications dans le Finder. ({{error}})",
     "It is not in your Applications folder. There it keeps working after the disk image is ejected or the download is deleted, and Start at login can find it.": "L'app n'est pas dans le dossier Applications. Là, elle continue de fonctionner après l'éjection de l'image disque ou la suppression du téléchargement, et « Démarrer à l'ouverture de session » peut la trouver.",
     "Don't Move": "Ne pas déplacer",
-    "Replace it with this one? The copy in Applications is removed.": "La remplacer par celle-ci ? La copie du dossier Applications est supprimée."
+    "Replace it with this one? The copy in Applications is removed.": "La remplacer par celle-ci ? La copie du dossier Applications est supprimée.",
+    "Page: Home": "Accueil"
   }
 }

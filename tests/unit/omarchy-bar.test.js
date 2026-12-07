@@ -577,17 +577,17 @@ describe('Omarchy bar settings in shell.json', () => {
     };
     // Without a translator the English the widget would show.
     expect(resolveOmarchyBarEntities(entry, config).sections).toEqual([
-      { name: 'All', ids: ['light.a'] },
+      { name: 'Home', ids: ['light.a'] },
       { name: 'View 3', ids: ['switch.b'] },
       { name: 'Office', ids: ['sensor.temp'] },
     ]);
     const german = (key, vars = {}) =>
-      ({ All: 'Alle', 'View {{index}}': 'Ansicht {{index}}' })[key].replace(
+      ({ 'Page: Home': 'Zuhause', 'View {{index}}': 'Ansicht {{index}}' })[key].replace(
         '{{index}}',
         vars.index
       );
     expect(resolveOmarchyBarEntities(entry, config, german).sections.map((s) => s.name)).toEqual([
-      'Alle',
+      'Zuhause',
       'Ansicht 3',
       'Office',
     ]);

@@ -2,7 +2,7 @@
   "locale": "hi",
   "displayName": "हिन्दी",
   "englishName": "Hindi",
-  "version": "1.2.112",
+  "version": "1.2.113",
   "minAppVersion": "3.4.1",
   "notes": "Hindi language pack for HA Desktop Widget.",
   "messages": {
@@ -2410,6 +2410,7 @@
     "Drag it into the Applications folder in Finder instead. ({{error}})": "इसके बजाय इसे Finder में ऐप्लिकेशन फ़ोल्डर में खींचकर रखें। ({{error}})",
     "It is not in your Applications folder. There it keeps working after the disk image is ejected or the download is deleted, and Start at login can find it.": "यह ऐप्लिकेशन फ़ोल्डर में नहीं है। वहाँ यह डिस्क इमेज निकालने या डाउनलोड हटाने के बाद भी चलता रहता है, और “लॉगिन पर शुरू करें” इसे ढूँढ सकता है।",
     "Don't Move": "न ले जाएँ",
-    "Replace it with this one? The copy in Applications is removed.": "क्या इसे इस कॉपी से बदलें? ऐप्लिकेशन फ़ोल्डर वाली कॉपी हटा दी जाएगी।"
+    "Replace it with this one? The copy in Applications is removed.": "क्या इसे इस कॉपी से बदलें? ऐप्लिकेशन फ़ोल्डर वाली कॉपी हटा दी जाएगी।",
+    "Page: Home": "होम"
   }
 }

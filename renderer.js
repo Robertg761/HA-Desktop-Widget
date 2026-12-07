@@ -1318,7 +1318,8 @@ function renderMainWidgetState() {
         : t('Add your favorite Home Assistant entities for one-click control.'),
       actions: [
         {
-          label: t('Choose rooms and entities'),
+          // The dialog's own name for what it does: its title and its button say the same.
+          label: onePageOfMany ? t('Fill this page') : t('Add page'),
           className: 'btn btn-primary',
           onClick: () => ui.showAddPageModal({ starter: true }),
         },

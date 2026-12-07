@@ -2,7 +2,7 @@
   "locale": "de",
   "displayName": "Deutsch",
   "englishName": "German",
-  "version": "1.2.111",
+  "version": "1.2.112",
   "minAppVersion": "3.4.1",
   "notes": "German language pack for HA Desktop Widget.",
   "messages": {
@@ -2410,6 +2410,7 @@
     "Drag it into the Applications folder in Finder instead. ({{error}})": "Ziehe die App stattdessen im Finder in den Ordner „Programme“. ({{error}})",
     "It is not in your Applications folder. There it keeps working after the disk image is ejected or the download is deleted, and Start at login can find it.": "Die App liegt nicht im Ordner „Programme“. Dort funktioniert sie weiter, nachdem das Image ausgeworfen oder der Download gelöscht wurde, und „Beim Anmelden starten“ kann sie finden.",
     "Don't Move": "Nicht bewegen",
-    "Replace it with this one? The copy in Applications is removed.": "Durch diese Kopie ersetzen? Die Kopie im Ordner „Programme“ wird entfernt."
+    "Replace it with this one? The copy in Applications is removed.": "Durch diese Kopie ersetzen? Die Kopie im Ordner „Programme“ wird entfernt.",
+    "Page: Home": "Zuhause"
   }
 }

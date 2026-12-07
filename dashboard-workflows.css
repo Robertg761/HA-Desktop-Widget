@@ -61,7 +61,7 @@
 
 /* With the page name and the quick picks gone (a page for each room), the rooms start the dialog:
    no rule and no gap above them for the fields that are not there. */
-.add-page-modal .form-group[hidden] + .room-dashboard {
+.add-page-modal .form-group[hidden] + .form-group[hidden] + .room-dashboard {
   padding-block-start: 0;
   border-top: 0;
   margin-block-start: 0;
@@ -121,6 +121,19 @@
 .starter-room-list label:hover,
 .starter-room-list label:has(input:checked) {
   background: var(--accent-bg);
+}
+
+/* An entity's row: its name, and under it what tells it from another of that name. */
+.room-entity-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.room-entity-detail {
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs-plus);
 }
 
 /* Five rooms and half of the sixth, which says there are more: thirty rooms would otherwise put

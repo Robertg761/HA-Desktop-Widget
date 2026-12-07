@@ -1,10 +1,14 @@
 const {
   SMALL_HOME_CONTROLS,
   STARTER_PAGE_SIZE,
+  STARTER_QUICK_PICKS,
   defaultPageEntityIds,
+  entityAreaIds,
+  pickerRowDescriber,
   planStarter,
   selectableEntityIds,
   starterPageEntityIds,
+  starterQuickPicks,
 } = require('../../src/room-dashboard.js');
 const {
   tenEntityHome,
@@ -309,6 +313,141 @@ describe('the Starter in fixture homes', () => {
         if (entity.state === 'on') entity.state = 'off';
       });
       expect(plan(home).startAreaId).toBe('attic');
+    });
+  });
+});
+
+// The Starter's quick picks are rooms of the home it is opened in, never a list of likely names:
+// "Office" in a home with no office named the page and left another room's entities on it.
+describe("the Starter's quick picks", () => {
+  const plan = (home) => planStarter(home.areas, home.entities, home.devices, statesById(home));
+
+  it("are the flat's own rooms, each with something to control", () => {
+    const picks = starterQuickPicks(plan(tenEntityHome()).rooms);
+
+    expect(picks.map((room) => room.name)).toEqual(['Bedroom', 'Kitchen', 'Living room']);
+    expect(picks.every((room) => room.count > 0)).toBe(true);
+  });
+
+  it('are none in a home with no rooms', () => {
+    expect(starterQuickPicks(plan(houseWithoutRooms()).rooms)).toEqual([]);
+  });
+
+  it('are the rooms with the most to control when the home has many, in the order of the list', () => {
+    const rooms = plan(largeHouse({ rooms: true })).rooms;
+    const picks = starterQuickPicks(rooms);
+
+    expect(picks).toHaveLength(STARTER_QUICK_PICKS);
+    // Five rooms have eleven controls; the sixth pick is the first by name of those with ten.
+    expect(picks.map((room) => [room.name, room.count])).toEqual([
+      ['Attic', 11],
+      ['Bathroom', 10],
+      ['Cloakroom', 11],
+      ['Entrance', 11],
+      ['Kitchen', 11],
+      ['Office', 11],
+    ]);
+  });
+
+  it('prefer a room with more in it to one earlier in the list', () => {
+    const rooms = [
+      { areaId: 'attic', name: 'Attic', count: 1 },
+      { areaId: 'kitchen', name: 'Kitchen', count: 4 },
+      { areaId: 'lounge', name: 'Lounge', count: 2 },
+    ];
+
+    expect(starterQuickPicks(rooms, 2).map((room) => room.name)).toEqual(['Kitchen', 'Lounge']);
+    expect(starterQuickPicks(rooms, 5)).toEqual(rooms);
+  });
+});
+
+describe('what tells two picker rows of one name apart', () => {
+  const rows = [
+    { id: 'cover.garage_door', name: 'Garage door' },
+    { id: 'cover.garage_door_2', name: 'Garage door' },
+    { id: 'light.desk', name: 'Desk lamp' },
+    { id: 'sensor.loose', name: 'Loose sensor' },
+  ];
+  const rooms = {
+    'cover.garage_door': 'Garage',
+    'cover.garage_door_2': 'Garage',
+    'light.desk': 'Office',
+  };
+  const kinds = { cover: 'Cover', light: 'Light', sensor: 'Sensor' };
+  const describe = (list, roomOf = (id) => rooms[id]) =>
+    pickerRowDescriber(list, { roomOf, kindOf: (id) => kinds[id.split('.')[0]] });
+
+  it('is the room and the kind for a name that only one row has', () => {
+    const detail = describe(rows);
+
+    expect(detail(rows[2])).toBe('Office · Light');
+    // In no room: the kind alone, with nothing in front of it.
+    expect(detail(rows[3])).toBe('Sensor');
+  });
+
+  it('is the room and the entity id for a name that more than one row has', () => {
+    const detail = describe(rows);
+
+    // The id where the kind would be: two of a name are usually of a kind.
+    expect(detail(rows[0])).toBe('Garage · cover.garage_door');
+    expect(detail(rows[1])).toBe('Garage · cover.garage_door_2');
+  });
+
+  it('keeps the room beside the id, which tells two of a name in two rooms apart at a glance', () => {
+    const list = [
+      { id: 'light.ceiling_light', name: 'Ceiling light' },
+      { id: 'light.ceiling_light_2', name: 'Ceiling light' },
+    ];
+    const detail = describe(
+      list,
+      (id) => ({ 'light.ceiling_light': 'Kitchen', 'light.ceiling_light_2': 'Den' })[id]
+    );
+
+    expect(list.map(detail)).toEqual([
+      'Kitchen · light.ceiling_light',
+      'Den · light.ceiling_light_2',
+    ]);
+  });
+
+  it('is the entity id alone for a repeated name in a list of one room', () => {
+    expect(describe(rows, () => undefined)(rows[0])).toBe('cover.garage_door');
+  });
+
+  it('counts a name as repeated whatever its capitals and the spaces around it', () => {
+    const list = [
+      { id: 'sensor.a_battery', name: 'Battery' },
+      { id: 'sensor.b_battery', name: ' battery ' },
+    ];
+    const detail = describe(list);
+
+    expect(list.map(detail)).toEqual(['sensor.a_battery', 'sensor.b_battery']);
+  });
+
+  it('leaves the room out when nothing says which room, as in the list of one room', () => {
+    expect(describe(rows, () => undefined)(rows[2])).toBe('Light');
+    expect(pickerRowDescriber(rows)(rows[2])).toBe('');
+  });
+
+  it('finds an entity in its own room, else in the room of its device or of the device that one is part of', () => {
+    const areas = entityAreaIds(
+      [
+        { entity_id: 'light.own', area_id: 'office', device_id: 'strip' },
+        { entity_id: 'switch.on_device', area_id: null, device_id: 'strip' },
+        { entity_id: 'switch.on_child', device_id: 'outlet' },
+        { entity_id: 'sensor.nowhere', device_id: 'loose' },
+        { entity_id: 'sensor.no_device' },
+      ],
+      [
+        { id: 'strip', area_id: 'garage', parent_device_id: null },
+        { id: 'outlet', area_id: null, parent_device_id: 'strip' },
+        { id: 'loose', area_id: null, parent_device_id: null },
+      ]
+    );
+
+    expect(Object.fromEntries(areas)).toEqual({
+      'light.own': 'office',
+      'switch.on_device': 'garage',
+      'switch.on_child': 'garage',
     });
   });
 });
