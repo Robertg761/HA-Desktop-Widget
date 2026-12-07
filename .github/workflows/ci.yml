@@ -79,6 +79,11 @@ jobs:
       - name: Package Windows app
         run: npx electron-builder --dir --win --x64 --publish never
 
+      # Every program in the package is built for this processor, and the keyboard hook the app
+      # would load there does load. Each Windows build of a release runs the same check.
+      - name: Check the packaged app is built for x64 throughout
+        run: node scripts/check-packaged-arch.cjs dist/win-unpacked x64
+
       - name: Smoke launch packaged Windows app
         shell: pwsh
         timeout-minutes: 2

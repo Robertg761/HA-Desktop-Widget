@@ -33,7 +33,11 @@ function writeRelease(directory, version) {
   const file = (suffix) => `HA-Desktop-Widget-${version}-${suffix}`;
   const pick = (...names) => names.map((name) => [name, contents[name]]);
   contents['latest.yml'] = Buffer.from(
-    manifest(version, file('win-x64-Setup.exe'), pick(file('win-x64-Setup.exe')))
+    manifest(
+      version,
+      file('win-x64-Setup.exe'),
+      pick(file('win-x64-Setup.exe'), file('win-arm64-Setup.exe'))
+    )
   );
   contents['latest-mac.yml'] = Buffer.from(
     manifest(
@@ -80,7 +84,8 @@ describe('release file set check', () => {
 
   test('names every file a stable release publishes', () => {
     // The files of the v4.2.1 release on GitHub, less SHA256SUMS(.sig), which signing adds, plus
-    // the .rpm and the Linux files for 64-bit ARM, which releases carry from 4.2.2.
+    // the .rpm, the Linux files for 64-bit ARM and the Windows on Arm installer, which releases
+    // carry from 4.2.2.
     expect(expectedReleaseFiles('4.2.1')).toEqual(
       [
         'HA-Desktop-Widget-4.2.1-linux-aarch64.rpm',
@@ -94,6 +99,8 @@ describe('release file set check', () => {
         'HA-Desktop-Widget-4.2.1-universal-mac.zip.blockmap',
         'HA-Desktop-Widget-4.2.1-universal.dmg',
         'HA-Desktop-Widget-4.2.1-universal.dmg.blockmap',
+        'HA-Desktop-Widget-4.2.1-win-arm64-Setup.exe',
+        'HA-Desktop-Widget-4.2.1-win-arm64-Setup.exe.blockmap',
         'HA-Desktop-Widget-4.2.1-win-x64-Portable.exe',
         'HA-Desktop-Widget-4.2.1-win-x64-Setup.exe',
         'HA-Desktop-Widget-4.2.1-win-x64-Setup.exe.blockmap',
@@ -108,7 +115,7 @@ describe('release file set check', () => {
 
   test('leaves the Arch files out of a beta', () => {
     const beta = expectedReleaseFiles('4.2.2-beta.5');
-    expect(beta).toHaveLength(17);
+    expect(beta).toHaveLength(19);
     expect(beta).toContain('HA-Desktop-Widget-4.2.2-beta.5-linux-x86_64.rpm');
     expect(beta).not.toContain('PKGBUILD');
     expect(beta.some((name) => name.endsWith('.tar.gz'))).toBe(false);
@@ -254,6 +261,122 @@ describe('release file set check', () => {
     });
   });
 
+  describe('Windows on Arm', () => {
+    const win = (suffix) => `HA-Desktop-Widget-4.3.0-win-${suffix}`;
+    const writeWindowsManifest = (contents, names, pathName = names[0]) =>
+      fs.writeFileSync(
+        path.join(directory, 'latest.yml'),
+        manifest(
+          '4.3.0',
+          pathName,
+          names.map((name) => [name, contents[name]])
+        )
+      );
+
+    test('fails a release without the arm64 installer or its blockmap', () => {
+      writeRelease(directory, '4.3.0');
+      fs.rmSync(path.join(directory, win('arm64-Setup.exe')));
+      fs.rmSync(path.join(directory, win('arm64-Setup.exe.blockmap')));
+      expect(checkReleaseFiles(directory, '4.3.0')).toEqual([
+        `Missing ${win('arm64-Setup.exe')}.`,
+        `Missing ${win('arm64-Setup.exe.blockmap')}.`,
+        `latest.yml names ${win('arm64-Setup.exe')}, which is not in the release.`,
+      ]);
+    });
+
+    test('has no portable build: one for arm64 is not in the release file set', () => {
+      writeRelease(directory, '4.3.0');
+      fs.writeFileSync(path.join(directory, win('arm64-Portable.exe')), 'x');
+      expect(checkReleaseFiles(directory, '4.3.0')).toEqual([
+        `${win('arm64-Portable.exe')} is not in the release file set.`,
+      ]);
+    });
+
+    test('fails the manifest of the x64 build alone, which would leave arm64 on x64', () => {
+      const contents = writeRelease(directory, '4.3.0');
+      // What the x64 job writes: the merge with the arm64 job's manifest never happened.
+      writeWindowsManifest(contents, [win('x64-Setup.exe')]);
+      expect(checkReleaseFiles(directory, '4.3.0')).toEqual([
+        `latest.yml does not list ${win('arm64-Setup.exe')}.`,
+      ]);
+    });
+
+    test('fails the part the arm64 build job sets aside, should it reach the release', () => {
+      writeRelease(directory, '4.3.0');
+      fs.writeFileSync(path.join(directory, 'latest-win-arm64.yml'), 'version: 4.3.0\n');
+      expect(checkReleaseFiles(directory, '4.3.0')).toEqual([
+        'latest-win-arm64.yml is not in the release file set.',
+      ]);
+    });
+
+    test('fails a manifest that leads with the arm64 installer', () => {
+      const contents = writeRelease(directory, '4.3.0');
+      // Every hash and size is right, and `path` still names the x64 installer.
+      writeWindowsManifest(
+        contents,
+        [win('arm64-Setup.exe'), win('x64-Setup.exe')],
+        win('x64-Setup.exe')
+      );
+      expect(checkReleaseFiles(directory, '4.3.0')).toEqual([
+        `latest.yml lists ${win('arm64-Setup.exe')} first, not ${win('x64-Setup.exe')}.`,
+      ]);
+    });
+
+    test('fails a manifest that would update every x64 install to the arm64 installer', () => {
+      const contents = writeRelease(directory, '4.3.0');
+      writeWindowsManifest(contents, [win('arm64-Setup.exe'), win('x64-Setup.exe')]);
+      expect(checkReleaseFiles(directory, '4.3.0')).toEqual([
+        `latest.yml updates to ${win('arm64-Setup.exe')}, not ${win('x64-Setup.exe')}.`,
+        `latest.yml lists ${win('arm64-Setup.exe')} first, not ${win('x64-Setup.exe')}.`,
+      ]);
+    });
+
+    test('fails a manifest that offers an installer twice or the portable build', () => {
+      const contents = writeRelease(directory, '4.3.0');
+      writeWindowsManifest(contents, [
+        win('x64-Setup.exe'),
+        win('arm64-Setup.exe'),
+        win('arm64-Setup.exe'),
+        win('x64-Portable.exe'),
+      ]);
+      expect(checkReleaseFiles(directory, '4.3.0')).toEqual([
+        `latest.yml lists ${win('arm64-Setup.exe')} more than once.`,
+        `latest.yml offers ${win('x64-Portable.exe')}, which is not one of its files.`,
+      ]);
+    });
+
+    // The app's updater, electron-updater, reads latest.yml on Windows on every processor and
+    // picks the installer from its `files` list. A version of it that asked for another manifest
+    // or picked another way would hand an installed copy the other processor's installer.
+    describe('what an installed copy takes from the manifest', () => {
+      const { Provider, findFile } = require('electron-updater/out/providers/Provider');
+      const { getChannelFilename } = require('electron-updater/out/util');
+      const arch = Object.getOwnPropertyDescriptor(process, 'arch');
+      afterEach(() => Object.defineProperty(process, 'arch', arch));
+
+      const offered = () => {
+        const contents = writeRelease(directory, '4.3.0');
+        const parsed = parseUpdateManifest(contents['latest.yml'].toString());
+        return parsed.files.map((info) => ({
+          url: new URL(`https://github.com/o/r/releases/download/v4.3.0/${info.url}`),
+          info,
+        }));
+      };
+
+      test.each([
+        ['x64', win('x64-Setup.exe')],
+        ['arm64', win('arm64-Setup.exe')],
+        // No installer names it, so it gets the first one: the x64 installer.
+        ['ia32', win('x64-Setup.exe')],
+      ])('on %s, the installer for it', (processor, name) => {
+        Object.defineProperty(process, 'arch', { ...arch, value: processor });
+        const provider = new Provider({ platform: 'win32', executor: null });
+        expect(getChannelFilename(provider.getDefaultChannelName())).toBe('latest.yml');
+        expect(findFile(offered(), 'exe').info.url).toBe(name);
+      });
+    });
+  });
+
   test('fails a release without its .rpm, or whose Linux manifest leaves it out', () => {
     const contents = writeRelease(directory, '4.3.0');
     const rpm = 'HA-Desktop-Widget-4.3.0-linux-x86_64.rpm';
@@ -313,7 +436,9 @@ describe('release file set check', () => {
     expect(checkReleaseFiles(directory, '4.3.0')).toEqual([
       'latest.yml updates to HA Desktop Widget-4.3.0-win-x64-Setup.exe, not HA-Desktop-Widget-4.3.0-win-x64-Setup.exe.',
       'latest.yml does not list HA-Desktop-Widget-4.3.0-win-x64-Setup.exe.',
+      'latest.yml does not list HA-Desktop-Widget-4.3.0-win-arm64-Setup.exe.',
       'latest.yml names HA Desktop Widget-4.3.0-win-x64-Setup.exe, which is not in the release.',
+      'latest.yml names HA Desktop Widget-4.3.0-win-arm64-Setup.exe, which is not in the release.',
     ]);
   });
 

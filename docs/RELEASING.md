@@ -31,7 +31,9 @@ been checked as a set (see `docs/adr/0001-exact-release-file-set-before-signing.
 
 - **Smoke launches**: each build job runs `scripts/smoke-launch-release.cjs` before uploading its
   files. Windows installs the `Setup.exe` silently and launches the installed app, then launches
-  the portable `.exe`. macOS launches the app from the mounted `.dmg` and from the update `.zip`.
+  the portable `.exe`; the installer for Windows on Arm is built, installed and launched by a
+  second job on a `windows-11-arm` runner, which also reads the installed program to see that it
+  is the arm64 build, since Windows on Arm would start an x64 one too. macOS launches the app from the mounted `.dmg` and from the update `.zip`.
   Linux launches the AppImage, installs and launches the `.deb`, installs the `.rpm` with `dnf` on
   the current Fedora in a container and launches it there, and on a stable release unpacks and
   launches the Arch tarball. The Linux files are built and launched twice, for 64-bit Intel and
@@ -40,7 +42,9 @@ been checked as a set (see `docs/adr/0001-exact-release-file-set-before-signing.
   `scripts/check-packaged-arch.cjs` checks that every program in the packed app is built for that
   processor, that the layer-shell helper is in it and starts, and that its keyboard hook loads: the hook
   that comes ready-made for arm64 is in fact an x86-64 build, so the arm64 package needs the one
-  compiled on its runner. The AppImage is refused before it is launched if its runtime
+  compiled on its runner. The two Windows jobs run the same check on their packed app: there the
+  ready-made hooks are what they say, and what it catches is a hook compiled for another
+  processor, which the app would take first. The AppImage is refused before it is launched if its runtime
   loads `libfuse.so.2`, the library current Ubuntu does not install, or any other library from the
   system (see [docs/linux-appimage.md](linux-appimage.md#what-the-appimage-needs-to-start)). Each
   launch is the app's `--smoke-test`, which must exit 0 and write `HA_WIDGET_SMOKE_TEST_OK` to the
@@ -50,8 +54,13 @@ been checked as a set (see `docs/adr/0001-exact-release-file-set-before-signing.
   `latest.yml`, `latest-mac.yml`, `latest-linux.yml`, `latest-linux-arm64.yml` and the Arch
   `PKGBUILD` must name files in the release with matching hashes and sizes. An installed AppImage
   asks for the manifest of its own processor (`latest-linux-arm64.yml` on 64-bit ARM), so each
-  Linux manifest must offer its own three files and none of the other's. A new kind of download, or a renamed one, is added to the
-  list in the same pull request, or the release fails.
+  Linux manifest must offer its own three files and none of the other's. Windows has one
+  manifest for both processors: an installed copy reads `latest.yml` whatever its processor and
+  takes the installer with that processor in its name. Each Windows job writes a `latest.yml`
+  for its own installer, so `scripts/merge-windows-update-manifests.cjs` adds the arm64 job's
+  entry to the x64 job's file before the check, which then wants both installers in it, the x64
+  one first. A new kind of download, or a renamed one, is added to the list in the same pull
+  request, or the release fails.
 - **Rehearsals**: a pull request that changes the release workflow, `electron-builder.yml`,
   `package.json`, `build/`, `packaging/`, the layer-shell helper or the release scripts runs the
   release workflow as a rehearsal: it builds the `package.json` version, launches every file and

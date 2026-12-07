@@ -12,7 +12,8 @@
  * the Arch PKGBUILD does not describe the files beside it: a missing manifest, or one that names a
  * file the release does not have or gives a different hash or size, stops every installed copy
  * from updating, and one that offers a file built for another processor hands that file to an
- * update.
+ * update. latest.yml is the one manifest that offers two processors' files: Windows has a single
+ * manifest, from which an installed copy takes the installer with its own processor in the name.
  *
  * It runs in the job that holds the signing key, before `npm ci` could run there, so it needs no
  * dependency: the manifests are read with a small reader for the shape electron-builder writes,
@@ -43,6 +44,9 @@ function expectedReleaseFiles(version) {
     `${PRODUCT}-${version}-win-x64-Setup.exe`,
     `${PRODUCT}-${version}-win-x64-Setup.exe.blockmap`,
     `${PRODUCT}-${version}-win-x64-Portable.exe`,
+    // Windows on Arm: an installer of its own. The portable build is x64 only.
+    `${PRODUCT}-${version}-win-arm64-Setup.exe`,
+    `${PRODUCT}-${version}-win-arm64-Setup.exe.blockmap`,
     'latest.yml',
     // macOS
     `${PRODUCT}-${version}-universal.dmg`,
@@ -72,13 +76,20 @@ function expectedReleaseFiles(version) {
  * and `files` the files its `files` list must name, those and no other. An installed copy on Linux
  * reads the manifest for its own processor: latest-linux.yml on 64-bit Intel and AMD, and
  * latest-linux-arm64.yml on 64-bit ARM (electron-updater adds the processor to the name for every
- * one but x64).
+ * one but x64). On Windows it reads latest.yml on every processor and takes from `files` the
+ * installer with its own processor in the name, or the first one when it finds none (electron-
+ * updater's findFile). So latest.yml offers both installers, and `first` says which must lead: the
+ * x64 one, which is also what `path` names for updaters older than the `files` list.
  */
 function expectedManifests(version) {
   return {
     'latest.yml': {
       path: `${PRODUCT}-${version}-win-x64-Setup.exe`,
-      files: [`${PRODUCT}-${version}-win-x64-Setup.exe`],
+      files: [
+        `${PRODUCT}-${version}-win-x64-Setup.exe`,
+        `${PRODUCT}-${version}-win-arm64-Setup.exe`,
+      ],
+      first: `${PRODUCT}-${version}-win-x64-Setup.exe`,
     },
     'latest-mac.yml': {
       path: `${PRODUCT}-${version}-universal-mac.zip`,
@@ -180,6 +191,14 @@ function checkManifest(directory, name, expected, version, present, problems) {
   const urls = manifest.files.map((file) => file.url);
   for (const wanted of expected.files) {
     if (!urls.includes(wanted)) problems.push(`${name} does not list ${wanted}.`);
+  }
+  if (expected.first && urls.includes(expected.first) && urls[0] !== expected.first) {
+    problems.push(`${name} lists ${urls[0]} first, not ${expected.first}.`);
+  }
+  for (const url of new Set(urls)) {
+    if (url && urls.indexOf(url) !== urls.lastIndexOf(url)) {
+      problems.push(`${name} lists ${url} more than once.`);
+    }
   }
   const hashes = new Map();
   const hashOf = (file) => {
