@@ -149,8 +149,9 @@ the deep-module vocabulary: a **deep** module hides a lot of behaviour behind a 
   (`vX.Y.Z-beta.N`, a prerelease).
 - **Release file set**: the exact files a release must carry, by platform and by stable or beta. A
   release with a file missing or a file the set does not name is not published.
-- **Update manifest**: a `latest.yml`, `latest-mac.yml` or `latest-linux.yml` in a release. It
-  names the file an installed copy downloads to update, with that file's hash and size.
+- **Update manifest**: a `latest.yml`, `latest-mac.yml`, `latest-linux.yml` or
+  `latest-linux-arm64.yml` in a release. It names the file an installed copy downloads to update,
+  with that file's hash and size. Linux has one per processor.
 - **Signed checksum list**: `SHA256SUMS`, the hash of every file in the release, and
   `SHA256SUMS.sig`, its signature. The app installs an update only when the file is in this list.
 - **Smoke launch**: starting a build with `--smoke-test`, which opens the app on a throwaway profile,

@@ -8,9 +8,11 @@
  *
  * <dir> holds the release files under their published names, and nothing else. The check fails
  * when a file the release must carry is missing, when a file the set does not name is present, or
- * when an update manifest (latest.yml, latest-mac.yml, latest-linux.yml) or the Arch PKGBUILD does
- * not describe the files beside it: a missing manifest, or one that names a file the release does
- * not have or gives a different hash or size, stops every installed copy from updating.
+ * when an update manifest (latest.yml, latest-mac.yml, latest-linux.yml, latest-linux-arm64.yml) or
+ * the Arch PKGBUILD does not describe the files beside it: a missing manifest, or one that names a
+ * file the release does not have or gives a different hash or size, stops every installed copy
+ * from updating, and one that offers a file built for another processor hands that file to an
+ * update.
  *
  * It runs in the job that holds the signing key, before `npm ci` could run there, so it needs no
  * dependency: the manifests are read with a small reader for the shape electron-builder writes,
@@ -48,11 +50,16 @@ function expectedReleaseFiles(version) {
     `${PRODUCT}-${version}-universal-mac.zip`,
     `${PRODUCT}-${version}-universal-mac.zip.blockmap`,
     'latest-mac.yml',
-    // Linux
+    // Linux on 64-bit Intel and AMD
     `${PRODUCT}-${version}-linux-x86_64.AppImage`,
     `${PRODUCT}-${version}-linux-amd64.deb`,
     `${PRODUCT}-${version}-linux-x86_64.rpm`,
     'latest-linux.yml',
+    // Linux on 64-bit ARM. Each package format has its own name for the processor.
+    `${PRODUCT}-${version}-linux-arm64.AppImage`,
+    `${PRODUCT}-${version}-linux-arm64.deb`,
+    `${PRODUCT}-${version}-linux-aarch64.rpm`,
+    'latest-linux-arm64.yml',
   ];
   if (!isPrerelease(version)) {
     files.push(`ha-desktop-widget-${version}-linux-x64.tar.gz`, 'PKGBUILD');
@@ -62,7 +69,10 @@ function expectedReleaseFiles(version) {
 
 /**
  * What each update manifest must offer: `path` is the file an installed copy downloads to update,
- * and `files` every file its `files` list must name.
+ * and `files` the files its `files` list must name, those and no other. An installed copy on Linux
+ * reads the manifest for its own processor: latest-linux.yml on 64-bit Intel and AMD, and
+ * latest-linux-arm64.yml on 64-bit ARM (electron-updater adds the processor to the name for every
+ * one but x64).
  */
 function expectedManifests(version) {
   return {
@@ -80,6 +90,14 @@ function expectedManifests(version) {
         `${PRODUCT}-${version}-linux-x86_64.AppImage`,
         `${PRODUCT}-${version}-linux-amd64.deb`,
         `${PRODUCT}-${version}-linux-x86_64.rpm`,
+      ],
+    },
+    'latest-linux-arm64.yml': {
+      path: `${PRODUCT}-${version}-linux-arm64.AppImage`,
+      files: [
+        `${PRODUCT}-${version}-linux-arm64.AppImage`,
+        `${PRODUCT}-${version}-linux-arm64.deb`,
+        `${PRODUCT}-${version}-linux-aarch64.rpm`,
       ],
     },
   };
@@ -172,6 +190,9 @@ function checkManifest(directory, name, expected, version, present, problems) {
     if (!file.url || !present.has(file.url)) {
       problems.push(`${name} names ${file.url || '(no url)'}, which is not in the release.`);
       continue;
+    }
+    if (!expected.files.includes(file.url)) {
+      problems.push(`${name} offers ${file.url}, which is not one of its files.`);
     }
     if (file.sha512 !== hashOf(file.url)) {
       problems.push(`${name} gives ${file.url} a sha512 that does not match the file.`);

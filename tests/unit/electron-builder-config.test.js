@@ -352,18 +352,71 @@ describe('package metadata', () => {
     expect(known).toMatch(/readonly appimage\?: [^;]*"1\.0\.3"/);
   });
 
-  it('builds an AppImage, a .deb and an .rpm for 64-bit Intel and AMD', () => {
+  it('builds an AppImage, a .deb and an .rpm for 64-bit Intel and AMD and for 64-bit ARM', () => {
     expect(config.linux.target).toEqual([
-      { target: 'AppImage', arch: ['x64'] },
-      { target: 'deb', arch: ['x64'] },
-      { target: 'rpm', arch: ['x64'] },
+      { target: 'AppImage', arch: ['x64', 'arm64'] },
+      { target: 'deb', arch: ['x64', 'arm64'] },
+      { target: 'rpm', arch: ['x64', 'arm64'] },
     ]);
   });
 
-  // The release workflow builds with this script, which names its targets itself.
+  // electron-builder puts each format's own name for the processor where the file name says
+  // ${arch}; the release file set and the smoke launches look for the files under those names.
+  it('names each Linux file after its processor, as the release file set expects', () => {
+    expect(config.linux.artifactName).toBe('${productName}-${version}-linux-${arch}.${ext}');
+    const { expectedReleaseFiles } = require('../../scripts/check-release-files.cjs');
+    const { Arch, getArtifactArchName } = require('builder-util');
+    const names = expectedReleaseFiles('4.3.0');
+    for (const arch of [Arch.x64, Arch.arm64]) {
+      for (const [ext, format] of [
+        ['AppImage', 'AppImage'],
+        ['deb', 'deb'],
+        ['rpm', 'rpm'],
+      ]) {
+        expect(names).toContain(
+          `HA-Desktop-Widget-4.3.0-linux-${getArtifactArchName(arch, format)}.${ext}`
+        );
+      }
+    }
+  });
+
+  // The release workflow builds with this script, which names its targets itself. It names no
+  // processor, so the files are for the computer it runs on; the workflow runs it once on a runner
+  // of each kind.
   it('builds every one of them with npm run dist:linux', () => {
     const { scripts } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
     expect(scripts['dist:linux']).toMatch(/electron-builder --linux AppImage deb rpm$/);
+    const release = fs.readFileSync(path.join(root, '.github/workflows/release.yml'), 'utf8');
+    const job = release.split('\n  build-linux:\n')[1].split('\n  assemble-release:\n')[0];
+    // Each runner builds the layer-shell helper for its own processor.
+    expect(job).toMatch(
+      /- arch: x64\n {12}runner: ubuntu-latest\n {12}rust_target: x86_64-unknown-linux-musl\n/
+    );
+    expect(job).toMatch(
+      /- arch: arm64\n {12}runner: ubuntu-24\.04-arm\n {12}rust_target: aarch64-unknown-linux-musl\n/
+    );
+    expect(job).toContain('targets: ${{ matrix.rust_target }}');
+    expect(job).toContain('runs-on: ${{ matrix.runner }}');
+    // One job's failure does not hide what the other would have shown.
+    expect(job).toContain('fail-fast: false');
+    // The build step is told the processor it names: without it the flag would be a bare "--".
+    const build = job.slice(job.indexOf('- name: Build Linux artifacts'));
+    expect(build.slice(0, build.indexOf('\n\n'))).toBe(
+      [
+        '- name: Build Linux artifacts (AppImage, deb and rpm)',
+        '        env:',
+        '          BUILD_ARCH: ${{ matrix.arch }}',
+        '        run: |',
+        '          npm run dist:linux -- "--$BUILD_ARCH" --publish never',
+      ].join('\n')
+    );
+    // The release takes the files of every build job.
+    expect(release).toMatch(/pattern: release-\*\n/);
+    // Each set of files is uploaded under its own name, and the Arch bundle is built once.
+    expect(job).toContain('name: release-linux-${{ matrix.arch }}');
+    expect(job).toContain(
+      "if: matrix.arch == 'x64' && needs.validate.outputs.release_prerelease != 'true'"
+    );
   });
 
   describe('the .rpm', () => {

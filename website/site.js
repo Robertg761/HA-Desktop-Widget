@@ -11,6 +11,10 @@ const ASSET_PATTERNS = {
   'linux-appimage': /x86_64\.AppImage$/,
   'linux-deb': /amd64\.deb$/,
   'linux-rpm': /x86_64\.rpm$/,
+  /* Linux on 64-bit ARM. Each package format has its own name for the processor. */
+  'linux-arm64-appimage': /linux-arm64\.AppImage$/,
+  'linux-arm64-deb': /linux-arm64\.deb$/,
+  'linux-arm64-rpm': /linux-aarch64\.rpm$/,
 };
 
 /* The one build the download page recommends for each platform. */
@@ -19,6 +23,8 @@ const PLATFORMS = {
   mac: { label: 'macOS', primary: 'mac-dmg' },
   linux: { label: 'Linux', primary: 'linux-appimage' },
 };
+/* The build for a 64-bit ARM computer, where a platform has one of its own. */
+const ARM_PRIMARY = { linux: 'linux-arm64-appimage' };
 
 /* What to do after downloading each file. The last step is the same everywhere. */
 const CONNECT = 'Enter your Home Assistant address and approve it in your browser.';
@@ -65,6 +71,8 @@ const INSTALL_STEPS = {
     CONNECT,
   ],
 };
+/* The files for 64-bit ARM install the same way as the ones for Intel and AMD. */
+for (const format of ['appimage', 'deb', 'rpm']) INSTALL_STEPS[`linux-arm64-${format}`] = INSTALL_STEPS[`linux-${format}`];
 
 export function detectPlatform() {
   const ua = navigator.userAgent;
@@ -79,13 +87,18 @@ export function detectPlatform() {
   return { os: null, mobile: false };
 }
 
-/* Chromium can tell us the CPU; other browsers can't, and that's fine. */
+/* Chromium can tell us the CPU when asked; Firefox says it in its user agent on Linux, and other
+   browsers do not say. Resolves 64 or 32 for an ARM processor of that many bits, else 0. */
 async function detectArm() {
   try {
-    const data = await navigator.userAgentData?.getHighEntropyValues?.(['architecture']);
-    if (data?.architecture) return data.architecture === 'arm';
+    const data = await navigator.userAgentData?.getHighEntropyValues?.(['architecture', 'bitness']);
+    if (data?.architecture) {
+      if (data.architecture !== 'arm') return 0;
+      return data.bitness === '32' ? 32 : 64;
+    }
   } catch { /* not exposed */ }
-  return /aarch64|arm64/i.test(navigator.userAgent);
+  if (/aarch64|arm64/i.test(navigator.userAgent)) return 64;
+  return /\barmv[678]l\b/i.test(navigator.userAgent) ? 32 : 0;
 }
 
 /* GitHub answers 60 unauthenticated requests an hour per IP, so a page only asks for what it
@@ -331,8 +344,10 @@ if (document.querySelector('[data-version], [data-asset]')) {
       if (!asset) continue;
       document.querySelectorAll(`[data-asset="${key}"]`).forEach((el) => {
         el.href = asset.browser_download_url;
-        // A format newer than the latest release stays out of sight until a release carries it.
-        if (el.hasAttribute('data-asset-when-released')) el.hidden = false;
+        // A format newer than the latest release stays out of sight until a release carries it:
+        // the link itself, or the row it is in.
+        const waiting = el.closest('[data-asset-when-released]');
+        if (waiting) waiting.hidden = false;
         const size = el.querySelector('[data-size]');
         if (size && asset.size) {
           size.textContent = formatMB(asset.size);
@@ -390,19 +405,42 @@ function showSteps(assetKey) {
 
 if (rec) {
   const help = document.getElementById('install-help');
-  // Resolves true when there's no build for this CPU, so nothing is offered.
+  // The file to recommend: the platform's main one, until an ARM computer turns out to have one of
+  // its own.
+  let primary = info?.primary;
+  // The platform's file for a 64-bit ARM computer, once the visitor's turns out to be one.
+  let armFile = null;
+  // Resolves true when there's no build for this CPU, so nothing is offered. Linux has files for
+  // ARM from the first release that carries them, so there the answer waits for the release.
   const noBuild = info
-    ? detectArm().then((arm) => {
-      const text = arm && {
-        windows: 'Runs on Windows on Arm through emulation.',
-        linux: 'There’s no ARM build for Linux yet. The files below are for x86_64 PCs.',
-      }[platform.os];
-      if (text) {
+    ? Promise.all([detectArm(), platform.os === 'linux' ? getRelease() : null]).then(([arm, rel]) => {
+      if (!arm) return false;
+      const say = (text) => {
         const el = document.getElementById('rec-arch');
         el.textContent = text;
         el.hidden = false;
+      };
+      if (platform.os === 'windows') say('Runs on Windows on Arm through emulation.');
+      if (platform.os !== 'linux') return false;
+      if (arm === 32) {
+        say('There’s no build for 32-bit ARM. The files below are for 64-bit computers.');
+        return true;
       }
-      return arm && platform.os === 'linux';
+      armFile = ARM_PRIMARY.linux;
+      const req = document.getElementById('rec-req');
+      if (!rel) {
+        // GitHub did not answer, so the page cannot tell which files the release has.
+        say('This computer has an ARM processor. On the release page, pick a file with arm64 or aarch64 in its name.');
+        if (req) req.textContent = '64-bit Linux.';
+        return false;
+      }
+      if (!rel.assets?.some((a) => ASSET_PATTERNS[ARM_PRIMARY.linux].test(a.name))) {
+        say('There’s no ARM build for Linux yet. The files below are for x86_64 PCs.');
+        return true;
+      }
+      primary = ARM_PRIMARY.linux;
+      if (req) req.textContent = '64-bit Linux on ARM (arm64).';
+      return false;
     })
     : Promise.resolve(true);
 
@@ -415,17 +453,24 @@ if (rec) {
       warn.hidden = false;
     }
     const button = document.getElementById('rec-primary');
-    button.dataset.asset = info.primary;
+    // Naming a file here lets the list of downloads below point the button straight at it. Where
+    // an ARM computer has a file of its own, the button waits until the processor is known, so it
+    // never leads to the other processor's file in the meantime.
+    if (!ARM_PRIMARY[platform.os]) button.dataset.asset = primary;
     button.href = `https://github.com/${REPO}/releases/latest`;
-    showSteps(info.primary);
+    showSteps(primary);
     noBuild.then((none) => {
       if (!none) return;
       button.hidden = true;
       help.hidden = true;
     });
     Promise.all([getRelease(), noBuild]).then(([rel, none]) => {
-      const asset = rel?.assets?.find((a) => ASSET_PATTERNS[info.primary].test(a.name));
-      if (asset && !none) button.href = asset.browser_download_url;
+      if (none) return;
+      // By now an ARM computer has its own file, if the release has one.
+      button.dataset.asset = primary;
+      showSteps(primary);
+      const asset = rel?.assets?.find((a) => ASSET_PATTERNS[primary].test(a.name));
+      button.href = asset ? asset.browser_download_url : `https://github.com/${REPO}/releases/latest`;
     });
   } else {
     rec.hidden = true;
@@ -437,17 +482,21 @@ if (rec) {
 
   /* Offer a newer beta, quietly, for the visitor's own platform. */
   Promise.all([getBeta(), noBuild]).then(([rel, none]) => {
-    if (!rel || none || !info) return;
-    const asset = rel.assets?.find((a) => ASSET_PATTERNS[info.primary].test(a.name));
+    if (!rel || !info) return;
+    // With no build in the stable release, the beta is only worth offering when it has the file
+    // for this computer: an ARM build that has not reached a stable release yet.
+    const key = none ? armFile : primary;
+    const asset = key && rel.assets?.find((a) => ASSET_PATTERNS[key].test(a.name));
+    if (none && !asset) return;
     const link = document.getElementById('beta-link');
     link.textContent = `Try ${rel.tag_name.replace(/^v/, '')}`;
     link.href = asset?.browser_download_url || rel.html_url;
-    link.dataset.betaAsset = info.primary;
+    link.dataset.betaAsset = key;
     document.getElementById('beta-line').hidden = false;
   });
 
   /* Any download on the page opens the matching next steps up top. */
-  document.querySelectorAll('main [data-asset], #beta-link').forEach((link) => {
+  document.querySelectorAll('main [data-asset], #rec-primary, #beta-link').forEach((link) => {
     link.addEventListener('click', () => {
       rec.hidden = false;
       help.hidden = false;

@@ -21,7 +21,7 @@
     "dist:win": "npm run build:renderer && electron-builder --win nsis",
     "dist:mac": "npm run build:renderer && electron-builder --mac dmg zip --universal",
     "build:windowtolayer": "cargo build --release --manifest-path vendor/windowtolayer/Cargo.toml",
-    "build:windowtolayer:static": "cargo build --release --locked --target x86_64-unknown-linux-musl --manifest-path vendor/windowtolayer/Cargo.toml && node scripts/check-glibc-floor.cjs vendor/windowtolayer/target/x86_64-unknown-linux-musl/release/windowtolayer",
+    "build:windowtolayer:static": "node scripts/build-layer-shell-helper.cjs",
     "dist:linux": "npm run build:renderer && npm run build:windowtolayer:static && electron-builder --linux AppImage deb rpm",
     "postinstall": "electron-builder install-app-deps",
     "lint": "eslint .",

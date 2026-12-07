@@ -1,6 +1,6 @@
 # HA Desktop Widget on Omarchy
 
-Use the Arch package for a stable `ha-desktop-widget` command and launcher entry. Updates to that installation belong to pacman. AppImage users can continue using the in-app updater.
+Use the Arch package for a stable `ha-desktop-widget` command and launcher entry. Updates to that installation belong to pacman. AppImage users can continue using the in-app updater. The Arch package is for x86_64 computers. On a 64-bit ARM computer, such as Omarchy on an Apple silicon Mac, use the `arm64` AppImage (from version 4.2.2).
 
 On Hyprland the widget uses a native Wayland desktop layer. Normal windows cover it. Drag the title area to move it within its monitor, or use the tray's Move to Monitor menu. Desktop pins keep their own positions on each monitor. Pins move in desktop-pin edit mode.
 

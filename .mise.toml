@@ -1,5 +1,6 @@
 # Rust builds the vendored windowtolayer layer-shell helper (npm run build:windowtolayer).
 # vendor/windowtolayer/Cargo.toml requires rust >= 1.80.
 [tools]
-# The musl target builds the static helper that Linux packages ship (build:windowtolayer:static).
-rust = { version = "1.98.0", targets = "x86_64-unknown-linux-musl" }
+# The musl targets build the static helper that Linux packages ship (build:windowtolayer:static),
+# for 64-bit Intel and AMD and for 64-bit ARM; a computer of either kind can build both.
+rust = { version = "1.98.0", targets = "x86_64-unknown-linux-musl,aarch64-unknown-linux-musl" }

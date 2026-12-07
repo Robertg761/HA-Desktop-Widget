@@ -16,6 +16,8 @@ on:
       - vendor/windowtolayer/**
       - scripts/after-pack-mac-adhoc-sign.cjs
       - scripts/build-arch-package.cjs
+      - scripts/build-layer-shell-helper.cjs
+      - scripts/check-packaged-arch.cjs
       - scripts/check-release-files.cjs
       - scripts/smoke-launch-release.cjs
       - src/smoke-test-profile.cjs
@@ -438,9 +440,26 @@ jobs:
             !dist/builder-debug.yml
           if-no-files-found: error
 
+  # One build for each processor the Linux files come for, each on a runner with that processor:
+  # the app's native code is compiled where it is packed, and every file is launched where it can
+  # start, which an arm64 file built on an x64 runner could not be. `unpacked` is the folder
+  # electron-builder packs the app in.
   build-linux:
     needs: validate
-    runs-on: ubuntu-latest
+    strategy:
+      # One processor's failure does not stop the other's job, whose result a rehearsal wants too.
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-latest
+            rust_target: x86_64-unknown-linux-musl
+            unpacked: linux-unpacked
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            rust_target: aarch64-unknown-linux-musl
+            unpacked: linux-arm64-unpacked
+    runs-on: ${{ matrix.runner }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -482,24 +501,35 @@ jobs:
         with:
           toolchain: 1.98.0
           # The shipped helper is a static musl binary, so it needs no particular glibc.
-          targets: x86_64-unknown-linux-musl
+          targets: ${{ matrix.rust_target }}
 
       - name: Cache Rust build
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: vendor/windowtolayer
+          key: ${{ matrix.arch }}
 
+      # dist:linux builds the helper for the runner's own processor; the flag has electron-builder
+      # pack for the same one, whatever its default.
       - name: Build Linux artifacts (AppImage, deb and rpm)
+        env:
+          BUILD_ARCH: ${{ matrix.arch }}
         run: |
-          npm run dist:linux -- --publish never
+          npm run dist:linux -- "--$BUILD_ARCH" --publish never
 
+      # The Arch recipe is for x86_64 only.
       - name: Build checksum-pinned Arch release bundle
-        if: needs.validate.outputs.release_prerelease != 'true'
+        if: matrix.arch == 'x64' && needs.validate.outputs.release_prerelease != 'true'
         run: node scripts/build-arch-package.cjs
 
-      # Launches the AppImage, installs and launches the .deb, installs and launches the .rpm on
-      # Fedora in a container, and on a stable release unpacks and launches the Arch tarball, each
-      # with --smoke-test. The AppImage is mounted the way people
+      # First checks that everything in the packed app is built for this processor, that its
+      # keyboard hook loads and that its layer-shell helper starts (scripts/check-packaged-arch.cjs):
+      # the app does not load the hook on Linux, and only calls the helper under a Wayland
+      # compositor, so the launches below would pass without either.
+      #
+      # Then launches the AppImage, installs and launches the .deb, installs and launches the .rpm
+      # on Fedora in a container, and on a stable x64 release unpacks and launches the Arch tarball,
+      # each with --smoke-test. The AppImage is mounted the way people
       # run it, with fusermount3 (the fuse3 package, which a desktop install has) and without the
       # old FUSE 2 library that Ubuntu no longer installs: its static runtime does not need it,
       # and the script refuses an AppImage whose runtime does. Lifting Ubuntu's AppArmor block on
@@ -509,6 +539,8 @@ jobs:
         timeout-minutes: 20
         env:
           RELEASE_VERSION: ${{ needs.validate.outputs.release_version }}
+          BUILD_ARCH: ${{ matrix.arch }}
+          UNPACKED: ${{ matrix.unpacked }}
         run: |
           sudo apt-get install -y fuse3 xvfb dbus
           # For the record: what the AppImage's start script finds on a stock Ubuntu. It adds
@@ -518,13 +550,14 @@ jobs:
           else
             echo "Stock runner: an unprivileged user namespace is refused."
           fi
+          xvfb-run -a node scripts/check-packaged-arch.cjs "dist/$UNPACKED" "$BUILD_ARCH"
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           node scripts/smoke-launch-release.cjs dist "$RELEASE_VERSION"
 
       - name: Upload Linux artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: release-linux
+          name: release-linux-${{ matrix.arch }}
           path: |
             dist/*.AppImage
             dist/*.deb

@@ -22,7 +22,7 @@ A free, open-source Home Assistant desktop app and frosted-glass widget for Wind
 
 ### Download & Install
 
-The app runs on Windows 10 and 11 (x64), macOS 13 Ventura or later (Intel and Apple Silicon), and x64 Linux desktops.
+The app runs on Windows 10 and 11 (x64), macOS 13 Ventura or later (Intel and Apple Silicon), and Linux desktops on x64 or, from version 4.2.2, 64-bit ARM (arm64).
 
 1. Go to the [Releases](https://github.com/Robertg761/HA-Desktop-Widget/releases) page and download the latest available build for your OS.
 2. Windows: run the `.exe` installer or portable build. macOS: open the universal `.dmg` or `.zip` (older releases may be Apple Silicon-only). Linux: use the `.AppImage`, or install the `.deb` package (Debian, Ubuntu) or the `.rpm` package (Fedora, openSUSE; from version 4.2.2).
@@ -56,6 +56,13 @@ On a Mac the app belongs in **Applications**. Opened from anywhere else (the dis
 > **AppImage and FUSE:** The AppImage no longer needs `libfuse2`, which current Ubuntu does not
 > install. Version 4.2.1 and earlier need it (`sudo apt install libfuse2t64` on Ubuntu 24.04). See
 > [What the AppImage needs to start](docs/linux-appimage.md#what-the-appimage-needs-to-start).
+
+> **Linux on ARM:** From version 4.2.2 each release has a second set of Linux files, for
+> computers with a 64-bit ARM processor (`uname -m` prints `aarch64`): the AppImage and the `.deb`
+> with `arm64` in their names, and the `.rpm` with `aarch64`. The files with `x86_64` or `amd64`
+> are for Intel and AMD processors and do not start on ARM. Everything said here about a Linux
+> file holds for its ARM twin, and the arm64 AppImage updates itself to the arm64 build of each
+> new version.
 
 > **Linux packages:** Install the `.deb` with `sudo apt install ./<file>.deb`, and the `.rpm` with
 > `sudo dnf install ./<file>.rpm` on Fedora or
@@ -518,11 +525,14 @@ npm run dist:linux  # Build Linux AppImage, deb and rpm artifacts (rpm needs rpm
 ```
 
 Building the Linux artifacts additionally requires a Rust toolchain, 1.80 or newer
-(`.mise.toml` pins 1.98.0) with the `x86_64-unknown-linux-musl` target
-(`rustup target add x86_64-unknown-linux-musl`), and `python3`: `npm run dist:linux` compiles
-the bundled `windowtolayer` layer-shell helper from `vendor/windowtolayer` as a static binary
-before packaging, so it runs on older distributions too, and checks that it needs no newer glibc
-than 2.31 (`scripts/check-glibc-floor.cjs`, which uses `readelf` from binutils).
+(`.mise.toml` pins 1.98.0) with the musl target for your processor
+(`rustup target add x86_64-unknown-linux-musl`, or `aarch64-unknown-linux-musl` on a 64-bit ARM
+computer), and `python3`: `npm run dist:linux` compiles the bundled `windowtolayer` layer-shell
+helper from `vendor/windowtolayer` as a static binary before packaging
+(`scripts/build-layer-shell-helper.cjs`), so it runs on older distributions too, and checks that
+it needs no newer glibc than 2.31 (`scripts/check-glibc-floor.cjs`, which uses `readelf` from
+binutils). The artifacts are for the processor of the computer that builds them; a release builds
+the x64 and the arm64 set on a runner of each kind.
 
 [CONTRIBUTING.md](CONTRIBUTING.md#climate-ui-demo) describes `npm run dev:climate-demo` and its
 `dev:climate-overlay` variant. [docs/RELEASING.md](docs/RELEASING.md) covers release channels,
