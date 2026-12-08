@@ -1532,7 +1532,9 @@ describe('Home Assistant OAuth', () => {
       profile.state.keeps = true;
       expect(client.keepSessionCredentials()).toBe(true);
 
-      expect(fs.statSync(profile.unprotectedPath).mode & 0o777).toBe(0o600);
+      if (process.platform !== 'win32') {
+        expect(fs.statSync(profile.unprotectedPath).mode & 0o777).toBe(0o600);
+      }
       await expect(profile.start().restore()).resolves.toMatchObject({ accessToken: 'access-two' });
       // Already saved: a second call leaves it alone.
       expect(client.keepSessionCredentials()).toBe(false);

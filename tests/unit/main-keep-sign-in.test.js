@@ -304,7 +304,8 @@ describe('choosing to keep sign-in without a keyring', () => {
     expect(JSON.stringify(saved)).not.toContain('my-token');
     expect(main.log.warn).toHaveBeenCalledWith(
       'Could not keep the token in the unprotected sign-in file:',
-      expect.objectContaining({ code: 'EISDIR' })
+      // Replacing a folder with a file fails as EISDIR on Linux and macOS, EPERM on Windows.
+      expect.objectContaining({ code: expect.stringMatching(/^(EISDIR|EPERM)$/) })
     );
   });
 });
