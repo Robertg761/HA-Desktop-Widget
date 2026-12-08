@@ -6660,6 +6660,8 @@ async function settleUnprotectedSignIn() {
     log.warn('The keyring would not seal the Home Assistant sign-in; it stays where it is:', error);
     return false;
   }
+  // The file as it is now, for a move that the save below never records.
+  const putFileBack = rememberUnprotectedSignIn(unprotectedSignIn);
   if (usesOAuth) {
     try {
       // Reading it seals it into the keyring and deletes the unprotected copy.
@@ -6687,6 +6689,13 @@ async function settleUnprotectedSignIn() {
   }
   if (!persistence.success) {
     log.warn('The choice to keep the sign-in without a keyring stays on:', persistence.error);
+    // config.json still holds the choice, so a start without a keyring would look in the file:
+    // an authorization already moved out of it goes back, and the next start moves it again.
+    try {
+      putFileBack();
+    } catch (error) {
+      log.warn('Could not put the unprotected sign-in file back:', error);
+    }
     return false;
   }
   try {

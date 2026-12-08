@@ -131,6 +131,7 @@ function startMain({ profile = createProfile(), keyring = false, platform = 'lin
     configStore,
     askedAboutKeyring: context.isSecureProfileSyncStorageAvailable,
     filePath: context.unprotectedSignIn.path,
+    unprotectedSignIn: context.unprotectedSignIn,
     kept: () => unprotected.createUnprotectedSignIn({ userDataPath: profile }).read(),
     setKeep: (enabled) => handlers['set-keep-sign-in-without-keyring']({}, enabled),
     disconnect: () => handlers['disconnect-home-assistant-oauth']({}),
@@ -602,6 +603,36 @@ describe('a start, once the keyring can be asked about', () => {
 
     expect(main.oauthClient.readCredentials).toHaveBeenCalledTimes(1);
     expect(main.config.homeAssistant.keepSignInWithoutKeyring).toBeUndefined();
+  });
+
+  it('puts a moved authorization back in the file when the choice could not be withdrawn', async () => {
+    const authorization = {
+      kind: 'oauth',
+      baseUrl: 'http://ha.local:8123',
+      clientId: 'http://127.0.0.1:1234/',
+      redirectUri: 'http://127.0.0.1:1234/callback',
+      refreshToken: 'refresh-secret',
+    };
+    const profile = createProfile();
+    unprotected.createUnprotectedSignIn({ userDataPath: profile }).write(authorization);
+    const main = startMain({
+      profile,
+      keyring: true,
+      config: oauthConfig({ keepSignInWithoutKeyring: true }),
+    });
+    // As the client does, through the store it shares with main: sealed into the keyring, and
+    // the unprotected copy deleted.
+    main.oauthClient.readCredentials.mockImplementation(() => {
+      main.unprotectedSignIn.clear();
+      return authorization;
+    });
+    main.failNextWrite('disk full');
+
+    await expect(main.settle()).resolves.toBe(false);
+
+    // config.json still holds the choice, and a start without a keyring finds the sign-in.
+    expect(main.config.homeAssistant.keepSignInWithoutKeyring).toBe(true);
+    expect(main.kept()).toEqual(authorization);
   });
 
   it('still withdraws the choice when the authorization cannot be read', async () => {
