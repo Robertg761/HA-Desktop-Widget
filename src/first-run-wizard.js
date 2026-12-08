@@ -36,6 +36,8 @@ export const WIZARD_WAIT_NOTICE_DELAY_MS = 4000;
  * @param {() => void} app.startConfiguredRuntime Starts the connected dashboard.
  * @param {() => (void | Promise<void>)} app.openSettings Opens Settings (the "Full settings"
  *   detour), settling once it has opened.
+ * @param {() => (void | Promise<void>)} app.openTokenSettings Opens Settings on the access token
+ *   field, settling once it has opened.
  * @param {() => Promise<void>} app.refreshLocale Reloads the interface language.
  * @param {() => void} app.renderCurrentMode Redraws the window in the new language.
  * @param {() => void} [app.onVisibilityChange] Called after the wizard shows or hides.
@@ -48,6 +50,7 @@ export function createFirstRunWizard({
   hasDashboardEntities,
   startConfiguredRuntime,
   openSettings,
+  openTokenSettings,
   refreshLocale,
   renderCurrentMode,
   onVisibilityChange = () => {},
@@ -137,6 +140,101 @@ export function createFirstRunWizard({
 
   function getTypedUrl() {
     return wizard?.urlInput?.value || getConfig()?.homeAssistant?.url || '';
+  }
+
+  // Whether this is Linux with no unlocked keyring, where neither a browser sign-in nor an access
+  // token can be kept. Asked once, when the address step first opens and never on the welcome step
+  // (the question can open a keyring unlock prompt): the answer cannot change until a restart.
+  function hasNoKeyring() {
+    wizard.keyringMissing ||= (async () => {
+      // Only Linux can be without one, and elsewhere the question is not worth a keychain prompt.
+      if (window.electronAPI?.platform !== 'linux') return false;
+      try {
+        const info = await window.electronAPI.getDesktopIntegration?.();
+        return info?.secureStorageAvailable === false;
+      } catch (error) {
+        log.warn('Could not ask whether a system keyring is available:', error);
+        return false;
+      }
+    })();
+    return wizard.keyringMissing;
+  }
+
+  // Said on the address and authorize steps, before Connect, with what to install and the restart
+  // that picks it up. Someone with no keyring installed cannot "start or unlock" one.
+  async function renderKeyringNotice(content, stepIndex) {
+    if (!(await hasNoKeyring())) return;
+    if (wizard?.step !== stepIndex || content.querySelector('#first-run-keyring-notice')) return;
+    const notice = document.createElement('div');
+    notice.id = 'first-run-keyring-notice';
+    notice.className = 'first-run-keyring-notice';
+    // It arrives after the step has taken focus, so it is announced like the status line is, and
+    // its button says what it is for to someone who reaches it by Tab.
+    notice.setAttribute('role', 'status');
+    const text = createTextElement(
+      'p',
+      '',
+      t(
+        'No unlocked system keyring was found, so this computer cannot keep you signed in to Home Assistant. Install and start gnome-keyring or KWallet, then restart the widget.'
+      )
+    );
+    text.id = 'first-run-keyring-text';
+    notice.appendChild(text);
+    const restart = notice.appendChild(
+      createActionButton(t('Restart widget'), 'btn btn-secondary', async () => {
+        try {
+          await window.electronAPI.restartApp();
+        } catch (error) {
+          log.error('Failed to restart the widget from first-run setup:', error);
+          setStatus(t('Could not restart the widget. Quit it and open it again.'), 'error');
+        }
+      })
+    );
+    restart.setAttribute('aria-describedby', text.id);
+    // On the authorize step, under the lead paragraph and above what Connect is about to do. On
+    // the address step, under the field: in the smallest window the field stays in view and the
+    // notice is what scrolls.
+    if (stepIndex === 1) content.appendChild(notice);
+    else content.querySelector('#first-run-copy')?.after(notice);
+  }
+
+  // The other way in, under the authorize step: a long-lived access token, for a browser that
+  // cannot be used here. It names the page of this Home Assistant where one is made, as a link
+  // and as text that can be typed into a browser on another device.
+  function renderTokenRoute(content, address) {
+    if (!address) return;
+    const tokenPage = `${address}/profile/security`;
+    const route = document.createElement('div');
+    route.id = 'first-run-token-route';
+    route.className = 'first-run-token-route';
+    const line = document.createElement('p');
+    const [before, after = ''] = t(
+      "Can't use the browser? Use an access token instead: create one at {{address}}, then enter it in Settings.",
+      { address: '\u0000' }
+    ).split('\u0000');
+    const link = document.createElement('a');
+    link.href = tokenPage;
+    const linkText = createTextElement('bdi', '', tokenPage);
+    linkText.dir = 'ltr';
+    link.appendChild(linkText);
+    link.addEventListener('click', async (event) => {
+      // The app's own window never navigates; the page opens in the browser.
+      event.preventDefault();
+      // A browser that will not open is why this route is here: the address is also in the line
+      // as text, to type into a browser anywhere.
+      try {
+        const opened = await window.electronAPI.openExternal(tokenPage);
+        if (opened?.success === false) throw new Error(opened.error || 'not opened');
+      } catch (error) {
+        log.warn('Could not open the Home Assistant access token page:', error);
+      }
+    });
+    line.append(before, link, after);
+    route.appendChild(line);
+    route.appendChild(
+      createActionButton(t('Enter an access token'), 'btn btn-secondary', openAccessTokenSettings)
+    );
+    content.appendChild(route);
   }
 
   // What the welcome step says about the desktop. It asks main only whether this is Hyprland's
@@ -383,6 +481,7 @@ export function createFirstRunWizard({
       wizard.urlInput = input;
       content.appendChild(label);
       content.appendChild(input);
+      void renderKeyringNotice(content, 1);
     } else if (stepIndex === 3) {
       content.appendChild(
         createStepText('h2', 'first-run-title', 'first-run-title', t('Choose rooms and entities'))
@@ -429,6 +528,8 @@ export function createFirstRunWizard({
           )
         )
       );
+      renderTokenRoute(content, authorizeUrl);
+      void renderKeyringNotice(content, 2);
     }
 
     syncBackButton();
@@ -480,7 +581,8 @@ export function createFirstRunWizard({
         }
       })
     );
-    wizard.content.appendChild(help);
+    // Above the access-token route: these two belong to the browser sign-in the step is about.
+    wizard.content.insertBefore(help, wizard.content.querySelector('#first-run-token-route'));
   }
 
   function hideBrowserHelp() {
@@ -626,6 +728,21 @@ export function createFirstRunWizard({
     watchSettingsClose();
   }
 
+  // Enter an access token, from the authorize step: Settings on the token field, with the address
+  // already typed here, then back to the wizard if Settings closes with no connection.
+  async function openAccessTokenSettings() {
+    // A pairing left waiting in the browser would otherwise capture the next Connect in Settings.
+    void cancelAuthorization();
+    const wizardUrl = normalizeBaseUrl(getTypedUrl());
+    setVisible(false);
+    watchSettingsClose();
+    await openTokenSettings();
+    const settingsUrl = document.getElementById('ha-url');
+    if (settingsUrl && !settingsUrl.value && wizardUrl) settingsUrl.value = wizardUrl;
+    // Settings that never opened would leave neither it nor the wizard showing.
+    showAgainAfterSettingsClose();
+  }
+
   function skipToSettings() {
     const finishedConnection = wizard?.step === 3;
     // A pairing left waiting in the browser would otherwise capture the next Connect in Settings.
@@ -722,6 +839,7 @@ export function createFirstRunWizard({
       statusType: '',
       urlInput: null,
       resolvedUrl: '',
+      keyringMissing: null,
     };
     renderStep();
     return wizard;

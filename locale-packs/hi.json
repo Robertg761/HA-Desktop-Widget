@@ -2,7 +2,7 @@
   "locale": "hi",
   "displayName": "हिन्दी",
   "englishName": "Hindi",
-  "version": "1.2.104",
+  "version": "1.2.105",
   "minAppVersion": "3.4.1",
   "notes": "Hindi language pack for HA Desktop Widget.",
   "messages": {
@@ -1410,7 +1410,6 @@
     "Updated {{time}}": "{{time}} पर अपडेट किया गया",
     "Edit alert": "अलर्ट संपादित करें",
     "Add alert": "अलर्ट जोड़ें",
-    "Access token": "एक्सेस टोकन",
     "Offline language packs": "ऑफलाइन भाषा पैक",
     "Time format": "समय प्रारूप",
     "Date format": "दिनांक प्रारूप",
@@ -2369,6 +2368,13 @@
     "Could not open the browser. Copy the link into a browser instead.": "ब्राउज़र नहीं खोला जा सका। इसके बजाय लिंक को किसी ब्राउज़र में कॉपी करें।",
     "On Hyprland the widget sits underneath normal windows, and the last step of setup helps you set a hotkey to bring it forward.": "Hyprland पर विजेट सामान्य विंडो के नीचे रहता है, और सेटअप का आखिरी चरण इसे सामने लाने के लिए हॉटकी सेट करने में आपकी मदद करता है।",
     "On Hyprland the widget sits underneath normal windows. A popup hotkey brings it forward: set one in Settings, such as {{hotkey}}, then copy its binding into your Hyprland configuration.": "Hyprland पर विजेट सामान्य विंडो के नीचे रहता है। पॉपअप हॉटकी इसे सामने लाती है: सेटिंग्स में एक सेट करें, जैसे {{hotkey}}, फिर उसकी बाइंडिंग अपनी Hyprland कॉन्फ़िगरेशन में कॉपी करें।",
-    "Press your popup hotkey, then check that the widget received it.": "अपनी पॉपअप हॉटकी दबाएँ, फिर जाँचें कि विजेट को वह मिली।"
+    "Press your popup hotkey, then check that the widget received it.": "अपनी पॉपअप हॉटकी दबाएँ, फिर जाँचें कि विजेट को वह मिली।",
+    "Access token": "एक्सेस टोकन",
+    "Browser authorization is recommended. The access token option remains available below.": "ब्राउज़र से प्राधिकरण की सलाह दी जाती है। एक्सेस टोकन का विकल्प नीचे उपलब्ध है।",
+    "No unlocked system keyring was found, so this computer cannot keep you signed in to Home Assistant. Install and start gnome-keyring or KWallet, then restart the widget.": "कोई अनलॉक सिस्टम कीरिंग नहीं मिली, इसलिए यह कंप्यूटर आपको Home Assistant में साइन इन नहीं रख सकता। gnome-keyring या KWallet इंस्टॉल करके शुरू करें, फिर विजेट को पुनः आरंभ करें।",
+    "Could not restart the widget. Quit it and open it again.": "विजेट को पुनः आरंभ नहीं किया जा सका। इसे बंद करके दोबारा खोलें।",
+    "Can't use the browser? Use an access token instead: create one at {{address}}, then enter it in Settings.": "ब्राउज़र का उपयोग नहीं कर सकते? इसके बजाय एक्सेस टोकन का उपयोग करें: {{address}} पर एक बनाएँ, फिर उसे सेटिंग्स में दर्ज करें।",
+    "Enter an access token": "एक्सेस टोकन दर्ज करें",
+    "Create one in Home Assistant: open your profile, then Security, then Long-lived access tokens.": "Home Assistant में एक बनाएँ: अपनी प्रोफ़ाइल खोलें, फिर सुरक्षा, फिर लॉन्ग-लिव्ड एक्सेस टोकन।"
   }
 }

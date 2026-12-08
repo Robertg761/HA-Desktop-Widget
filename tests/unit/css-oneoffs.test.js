@@ -348,7 +348,7 @@ describe('stylesheet one-offs', () => {
 
     it('keeps the Test connection button off the token field above it', () => {
       render(`<div id="settings-modal"><div class="settings-group-body"><details open class="settings-details settings-disclosure">
-        <summary>Legacy access token</summary>
+        <summary>Access token</summary>
         <div class="settings-details-body">
           <div class="form-group"><input /></div>
           <div class="connection-test-row"><button class="btn">Test</button></div>
@@ -432,7 +432,7 @@ describe('stylesheet one-offs', () => {
     });
 
     it('draws the legacy token disclosure like the other disclosures', () => {
-      render(`<div id="settings-modal"><details id="legacy-ha-token-settings" class="settings-details settings-disclosure"><summary>Legacy access token</summary></details>
+      render(`<div id="settings-modal"><details id="legacy-ha-token-settings" class="settings-details settings-disclosure"><summary>Access token</summary></details>
         <details class="settings-details settings-disclosure"><summary>Offline language packs</summary></details></div>`);
       const [legacy, other] = [...document.querySelectorAll('summary')];
       expect(resolvedValue(legacy, 'font-size')).toBe(resolvedValue(other, 'font-size'));
@@ -976,6 +976,37 @@ describe('stylesheet one-offs', () => {
       const status = document.querySelector('.first-run-status');
       expect(resolvedValue(status, 'position')).toBe('static');
       expect(resolvedValue(status, 'min-height')).toBe('1.4em');
+    });
+
+    // A long address in the access-token line must wrap inside the card, and in a short window the
+    // route is the step's last line, so the status line's own gap is the only one under it.
+    it('wraps the access-token route and ends the Authorize step with it', () => {
+      render(
+        step(
+          '<p class="first-run-security-note">Your password never enters this app.</p><div class="first-run-token-route"><p>Create one at <a href="#">https://ha.example.com/profile/security</a></p><button>Enter an access token</button></div>'
+        )
+      );
+      const route = document.querySelector('.first-run-token-route');
+      const short = { viewport: { width: 320, height: 360 } };
+
+      expect(resolvedValue(route, 'flex-wrap')).toBe('wrap');
+      expect(resolvedValue(route.querySelector('p'), 'overflow-wrap')).toBe('anywhere');
+      expect(resolvedValue(route, 'margin-bottom', short)).toBe('0');
+      expect(
+        resolvedValue(document.querySelector('.first-run-security-note'), 'margin-bottom', short)
+      ).toBe('0.5rem');
+    });
+
+    it('writes the missing-keyring notice in the warning colour', () => {
+      render(
+        step(
+          '<div class="first-run-keyring-notice"><p>No unlocked system keyring was found.</p><button>Restart widget</button></div>'
+        )
+      );
+      const notice = document.querySelector('.first-run-keyring-notice');
+
+      expect(resolvedValue(notice.querySelector('p'), 'color')).toBe('#ffb74d');
+      expect(resolvedValue(notice, 'flex-wrap')).toBe('wrap');
     });
 
     it('keeps the same room once it has a one-line message', () => {

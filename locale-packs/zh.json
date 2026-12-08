@@ -2,7 +2,7 @@
   "locale": "zh",
   "displayName": "简体中文",
   "englishName": "Chinese (Simplified)",
-  "version": "1.2.103",
+  "version": "1.2.104",
   "minAppVersion": "3.4.1",
   "notes": "Simplified Chinese language pack for HA Desktop Widget.",
   "messages": {
@@ -1410,7 +1410,6 @@
     "Updated {{time}}": "更新于 {{time}}",
     "Edit alert": "编辑警报",
     "Add alert": "添加警报",
-    "Access token": "访问令牌",
     "Offline language packs": "离线语言包",
     "Time format": "时间格式",
     "Date format": "日期格式",
@@ -2369,6 +2368,13 @@
     "Could not open the browser. Copy the link into a browser instead.": "无法打开浏览器。请改为将链接复制到浏览器中。",
     "On Hyprland the widget sits underneath normal windows, and the last step of setup helps you set a hotkey to bring it forward.": "在 Hyprland 上，小组件位于普通窗口下方，设置的最后一步会帮你设定一个将其置于前台的快捷键。",
     "On Hyprland the widget sits underneath normal windows. A popup hotkey brings it forward: set one in Settings, such as {{hotkey}}, then copy its binding into your Hyprland configuration.": "在 Hyprland 上，小组件位于普通窗口下方。弹出快捷键可将其置于前台：在设置中设定一个，例如 {{hotkey}}，然后把它的绑定复制到你的 Hyprland 配置中。",
-    "Press your popup hotkey, then check that the widget received it.": "按下你的弹出快捷键，然后检查小组件是否已收到。"
+    "Press your popup hotkey, then check that the widget received it.": "按下你的弹出快捷键，然后检查小组件是否已收到。",
+    "Access token": "访问令牌",
+    "Browser authorization is recommended. The access token option remains available below.": "推荐使用浏览器授权。下方仍可使用访问令牌选项。",
+    "No unlocked system keyring was found, so this computer cannot keep you signed in to Home Assistant. Install and start gnome-keyring or KWallet, then restart the widget.": "未找到已解锁的系统密钥环，因此此电脑无法让你保持登录 Home Assistant。请安装并启动 gnome-keyring 或 KWallet，然后重新启动小组件。",
+    "Could not restart the widget. Quit it and open it again.": "无法重新启动小组件。请退出后重新打开。",
+    "Can't use the browser? Use an access token instead: create one at {{address}}, then enter it in Settings.": "无法使用浏览器？可改用访问令牌：在 {{address}} 创建一个，然后在设置中输入。",
+    "Enter an access token": "输入访问令牌",
+    "Create one in Home Assistant: open your profile, then Security, then Long-lived access tokens.": "在 Home Assistant 中创建：打开你的个人资料，然后依次进入“安全”和“长期访问令牌”。"
   }
 }

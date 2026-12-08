@@ -6911,7 +6911,7 @@ function updateHomeAssistantAuthUi() {
     } else {
       // Standing advice, not progress: plain help text, not the accent-coloured pending line.
       setHomeAssistantOAuthStatus(
-        t('Browser authorization is recommended. The legacy token option remains available below.'),
+        t('Browser authorization is recommended. The access token option remains available below.'),
         ''
       );
     }

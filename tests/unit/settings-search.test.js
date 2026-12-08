@@ -43,7 +43,7 @@ describe('settings search', () => {
     const details = document.getElementById('legacy-ha-token-settings');
     expect(details.open).toBe(false);
     search('access token')
-      .find((button) => /access token$/i.test(button.firstChild.textContent))
+      .find((button) => /long-lived access token$/i.test(button.firstChild.textContent))
       .click();
     expect(details.open).toBe(true);
     expect(document.activeElement.id).toBe('ha-token');
