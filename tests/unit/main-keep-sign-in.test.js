@@ -605,6 +605,18 @@ describe('where a start uses the Unprotected sign-in', () => {
     expect(reconcile).toBeGreaterThan(adopt);
   });
 
+  it('drops the choice from an imported legacy config before its first save', () => {
+    const load = between('function loadConfig(', 'function enableDevelopmentClimateDemo(');
+    const legacy = load.slice(load.indexOf('// Migrate legacy config if present in app directory'));
+    const drop = legacy.indexOf('delete config.homeAssistant.keepSignInWithoutKeyring');
+    const save = legacy.indexOf("configStore.save({ origin: 'startup' })");
+
+    expect(drop).toBeGreaterThan(-1);
+    expect(save).toBeGreaterThan(drop);
+    // Nothing between the import and that save writes the config first.
+    expect(legacy.slice(0, drop)).not.toContain('configStore.save(');
+  });
+
   it('settles the file before the saved browser sign-in is restored', () => {
     const startup = between(
       'function schedulePostWindowStartupTasks(',

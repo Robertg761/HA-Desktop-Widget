@@ -4065,6 +4065,10 @@ function loadConfig(options = {}) {
       ensureFollowOmarchyDefault(config);
       normalizeDesktopPinsConfig(config);
       normalizeTrayEntitiesConfigInPlace(config);
+      // A config imported from before the option existed cannot have chosen to keep its sign-in
+      // without a keyring, on any system: a flag found in it is dropped before the first save,
+      // which would otherwise write the token to the unencrypted file on its word.
+      if (config.homeAssistant) delete config.homeAssistant.keepSignInWithoutKeyring;
       // Ensure directory exists and persist
       fs.mkdirSync(userDataDir, { recursive: true });
       configStore.save({ origin: 'startup' });
