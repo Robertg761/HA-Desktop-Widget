@@ -796,7 +796,9 @@ class HomeAssistantOAuthClient {
 
   // A keyring is available and an authorization is still in the Unprotected sign-in, from a start
   // without one: seal it into the keyring, which deletes the unprotected copy. It is the one last
-  // used, so it replaces an older sealed one. If it cannot be moved it stays for the next start.
+  // used, so it replaces an older sealed one. If it cannot be moved it stays for the next start,
+  // and while the choice to keep it stands it is returned: it is still the authorization to use,
+  // ahead of any older sealed one.
   adoptUnprotectedCredentials() {
     let unprotected;
     try {
@@ -804,22 +806,25 @@ class HomeAssistantOAuthClient {
     } catch {
       // Not an authorization this app could have written: nothing to move, and nothing to keep.
       this.forgetUnprotectedCredentials();
-      return;
+      return null;
     }
-    if (!unprotected) return;
+    if (!unprotected) return null;
     try {
       this.writeCredentials(unprotected);
+      return null;
     } catch (error) {
       this.log.warn?.(
         'Could not move the Home Assistant authorization into the keyring:',
         error?.message || error
       );
+      return this.keepsSignInWithoutKeyring?.() ? unprotected : null;
     }
   }
 
   readCredentials() {
     if (this.credentialsPlace() === 'unprotected') return this.readUnprotectedCredentials();
-    this.adoptUnprotectedCredentials();
+    const notYetSealed = this.adoptUnprotectedCredentials();
+    if (notYetSealed) return notYetSealed;
     let stored;
     try {
       stored = JSON.parse(fs.readFileSync(this.credentialsPath, 'utf8'));

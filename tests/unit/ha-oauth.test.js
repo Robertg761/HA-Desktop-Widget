@@ -1439,7 +1439,7 @@ describe('Home Assistant OAuth', () => {
       expect(fs.existsSync(profile.unprotectedPath)).toBe(false);
     });
 
-    test('leaves the file for the next start when the keyring will not take it', () => {
+    test('keeps using the file, and leaves it for the next start, when the keyring will not take it', () => {
       const profile = createProfile();
       profile.start().writeCredentials(credentials());
       profile.state.keyring = true;
@@ -1448,8 +1448,32 @@ describe('Home Assistant OAuth', () => {
         throw new Error('keyring refused');
       });
 
-      expect(profile.start({ safeStorage }).readCredentials()).toBeNull();
+      expect(profile.start({ safeStorage }).readCredentials()).toEqual(credentials());
       expect(fs.existsSync(profile.unprotectedPath)).toBe(true);
+      // Not once the choice is off: the file is then no longer this setup's sign-in.
+      profile.state.keeps = false;
+      expect(profile.start({ safeStorage }).readCredentials()).toBeNull();
+    });
+
+    test('uses the one last used, not an older sealed one, while the keyring will not take it', () => {
+      const profile = createProfile();
+      profile.state.keyring = true;
+      profile.start().writeCredentials(credentials('sealed-earlier'));
+      profile.state.keyring = false;
+      profile.start().writeCredentials(credentials('kept-later'));
+      profile.state.keyring = true;
+      const safeStorage = createSafeStorage();
+      safeStorage.encryptString.mockImplementation(() => {
+        throw new Error('keyring refused');
+      });
+
+      const client = profile.start({ safeStorage });
+      expect(client.readCredentials()).toMatchObject({ refreshToken: 'kept-later' });
+      expect(fs.existsSync(profile.unprotectedPath)).toBe(true);
+      expect(client.log.warn).toHaveBeenCalledWith(
+        'Could not move the Home Assistant authorization into the keyring:',
+        'keyring refused'
+      );
     });
 
     test('leaves an access token in the file alone', () => {

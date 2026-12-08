@@ -4417,6 +4417,8 @@ function findRestorableConfigBackup(userDataDir) {
  */
 function encodeConfigForSave(currentConfig) {
   ensureConfigBackupBeforeFirstWrite('pre-save');
+  const mustSealToken = tokenMustBeSealedBySave;
+  tokenMustBeSealedBySave = false;
 
   // Create a copy for saving with encrypted token
   const configToSave = JSON.parse(JSON.stringify(currentConfig));
@@ -4447,6 +4449,9 @@ function encodeConfigForSave(currentConfig) {
   // restarting could bring back.
   let tokenKeptUnprotected = false;
   const omitTokenFromSavedConfig = (warning, error = null) => {
+    // The save that withdraws the choice to keep the sign-in without a keyring: it seals the
+    // token or it is not made, so config.json never loses the choice while the token is unsealed.
+    if (mustSealToken) throw error || new Error(warning);
     configToSave.homeAssistant = configToSave.homeAssistant || {};
     const unsealedToken = configToSave.homeAssistant.token;
     delete configToSave.homeAssistant.token;
@@ -4523,6 +4528,10 @@ function encodeConfigForSave(currentConfig) {
   emitConfigPersistenceWarnings(persistenceWarnings);
   return { text: JSON.stringify(configToSave, null, 2), persistenceWarnings };
 }
+
+// Set by settleUnprotectedSignIn for its one save, and read (and cleared) by the encoder: a token
+// that cannot be sealed then fails the save instead of being left out of it.
+let tokenMustBeSealedBySave = false;
 
 // Encoding a snapshot changes the Unprotected sign-in: a token goes in, or one that is the sign-in
 // no longer comes out. When the snapshot never reaches config.json the config goes back to what it
@@ -6660,33 +6669,24 @@ async function settleUnprotectedSignIn() {
     }
     if (unprotectedSignIn.read()?.kind === 'oauth') return false;
   }
-  // The save seals an access token into config.json. Its unprotected copy goes once that is on disk.
-  const persistence = await configStore.apply(
-    (current) => {
-      delete current.homeAssistant.keepSignInWithoutKeyring;
-    },
-    { origin: 'startup' }
-  );
-  if (!persistence.success) return false;
-  // A keyring that sealed the token a moment ago and refused it for the save left the token out of
-  // config.json. The file is then its only copy: it stays, and the choice goes back on, so this
-  // start changes nothing and the next one tries again.
-  if (
-    persistence.persistenceWarnings?.some(
-      (warning) => warning.code === 'home_assistant_token_not_persisted'
-    )
-  ) {
-    log.warn('The keyring would not seal the access token; it stays in the unprotected file');
-    const keepChoice = (current) => {
-      current.homeAssistant.keepSignInWithoutKeyring = true;
-    };
-    const restored = await configStore.apply(keepChoice, { origin: 'startup' });
-    if (!restored.success) {
-      // config.json still says the choice is off, and a start that reads that deletes the file.
-      // The choice goes back on in memory, so the next save of this session writes it.
-      log.warn('Could not save the keep-sign-in choice again; the next save will:', restored.error);
-      await configStore.apply(keepChoice, { origin: 'startup', persist: false });
-    }
+  // The save seals an access token into config.json, and its unprotected copy goes once that is on
+  // disk. A keyring that sealed the token a moment ago and refuses it for the save fails the save
+  // (see encodeConfigForSave): nothing is written, the choice is back on, and the file, the only
+  // copy of the token, stays for the next start to try again.
+  let persistence;
+  try {
+    persistence = await configStore.apply(
+      (current) => {
+        delete current.homeAssistant.keepSignInWithoutKeyring;
+        tokenMustBeSealedBySave = true;
+      },
+      { origin: 'startup' }
+    );
+  } finally {
+    tokenMustBeSealedBySave = false;
+  }
+  if (!persistence.success) {
+    log.warn('The choice to keep the sign-in without a keyring stays on:', persistence.error);
     return false;
   }
   try {
@@ -6736,11 +6736,22 @@ ipcRoutes.handle('set-keep-sign-in-without-keyring', async (_sender, enabled) =>
     }
   } else if (config.homeAssistant?.authMethod === 'oauth') {
     // Turned off and on again in one session: the browser sign-in still running goes back in the
-    // file. Without it the choice is on all the same, and the next sign-in is kept.
+    // file.
     try {
       getHomeAssistantOAuthClient().keepSessionCredentials();
     } catch (error) {
+      // The sign-in in use is not kept, so the choice does not stand: it goes back off and the
+      // failure is reported, as for any setting that could not be saved.
       log.warn('Could not save the running Home Assistant authorization:', error);
+      await configStore.apply(
+        (current) => {
+          delete current.homeAssistant.keepSignInWithoutKeyring;
+        },
+        { origin: 'renderer-setting' }
+      );
+      return failed(
+        mainT('Failed to save settings: {{error}}', { error: error?.message || String(error) })
+      );
     }
   }
   log.info(`Keep sign-in without a keyring: ${enabled ? 'on' : 'off'}`);

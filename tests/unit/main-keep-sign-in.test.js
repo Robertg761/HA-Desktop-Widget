@@ -106,7 +106,7 @@ function startMain({ profile = createProfile(), keyring = false, platform = 'lin
       .replace(/^const /gm, 'var '),
     context
   );
-  const { configStore, failNextWrite, interceptNextWrite } = createMainConfigStore(
+  const { configStore, failNextWrite, writeCount } = createMainConfigStore(
     config,
     {},
     {
@@ -126,13 +126,7 @@ function startMain({ profile = createProfile(), keyring = false, platform = 'lin
     written,
     oauthClient,
     failNextWrite,
-    // The next write lands and the one after it fails.
-    failWriteAfterNext: (message) => {
-      interceptNextWrite(() => {});
-      interceptNextWrite(() => {
-        throw new Error(message);
-      });
-    },
+    wroteToDisk: writeCount,
     log: context.log,
     configStore,
     askedAboutKeyring: context.isSecureProfileSyncStorageAvailable,
@@ -279,15 +273,21 @@ describe('choosing to keep sign-in without a keyring', () => {
     expect(main.oauthClient.keepSessionCredentials).toHaveBeenCalledTimes(1);
   });
 
-  it('is turned on all the same when the running sign-in cannot be saved', async () => {
+  it('stays off, and says why, when the running sign-in cannot be saved', async () => {
     const main = startMain({ config: oauthConfig() });
     main.oauthClient.keepSessionCredentials.mockImplementation(() => {
       throw new Error('read-only folder');
     });
 
-    await expect(main.setKeep(true)).resolves.toMatchObject({ success: true });
+    const result = await main.setKeep(true);
 
-    expect(main.config.homeAssistant.keepSignInWithoutKeyring).toBe(true);
+    expect(result.success).toBe(false);
+    expect(result.error).toBe('Failed to save settings: read-only folder');
+    expect(result.config.homeAssistant.keepSignInWithoutKeyring).toBeUndefined();
+    expect(main.config.homeAssistant.keepSignInWithoutKeyring).toBeUndefined();
+    expect(main.written[main.written.length - 1].homeAssistant.keepSignInWithoutKeyring).toBe(
+      undefined
+    );
     expect(main.log.warn).toHaveBeenCalledWith(
       'Could not save the running Home Assistant authorization:',
       expect.any(Error)
@@ -538,7 +538,7 @@ describe('a start, once the keyring can be asked about', () => {
     expect(main.config.homeAssistant.keepSignInWithoutKeyring).toBe(true);
   });
 
-  it('keeps the file and the choice when the keyring refuses the token for the save', async () => {
+  it('writes nothing when the keyring refuses the token for the save', async () => {
     const earlier = startMain({ config: tokenConfig() });
     await earlier.setKeep(true);
     const main = startMain({
@@ -549,36 +549,17 @@ describe('a start, once the keyring can be asked about', () => {
 
     await expect(main.settle()).resolves.toBe(false);
 
-    // The only copy of the token is still there, and the next start finds it and the choice.
-    expect(main.kept()).toEqual({ kind: 'token', token: 'my-token' });
-    expect(main.config.homeAssistant.keepSignInWithoutKeyring).toBe(true);
-    const saved = main.written[main.written.length - 1];
-    expect(saved.homeAssistant.keepSignInWithoutKeyring).toBe(true);
-    expect(saved.homeAssistant.token).toBeUndefined();
-    expect(saved.tokenResetReason).toBeUndefined();
-    expect(main.nextStartConfig().homeAssistant.token).toBe('my-token');
-  });
-
-  it('puts the choice back in memory when it cannot be saved again, for the next save', async () => {
-    const earlier = startMain({ config: tokenConfig() });
-    await earlier.setKeep(true);
-    const main = startMain({
-      profile: earlier.profile,
-      keyring: 'refusing-after-the-first',
-      config: tokenConfig({ keepSignInWithoutKeyring: true }),
-    });
-    // The write that withdraws the choice lands; the one that puts it back does not.
-    main.failWriteAfterNext('disk full');
-
-    await expect(main.settle()).resolves.toBe(false);
-
+    // config.json never says the choice is off while the file is the token's only copy: the save
+    // that would withdraw it is not made, and the next start finds the file and the choice.
+    expect(main.written).toHaveLength(0);
+    expect(main.wroteToDisk()).toBe(0);
     expect(main.kept()).toEqual({ kind: 'token', token: 'my-token' });
     expect(main.config.homeAssistant.keepSignInWithoutKeyring).toBe(true);
     expect(main.log.warn).toHaveBeenCalledWith(
-      'Could not save the keep-sign-in choice again; the next save will:',
-      'disk full'
+      'The choice to keep the sign-in without a keyring stays on:',
+      'The keyring refused to seal it'
     );
-    // Any later save of this session carries the choice, and the next start finds the token.
+    // Only that one save had to seal: a later one keeps the token in the file as usual.
     await main.save();
     const saved = main.written[main.written.length - 1];
     expect(saved.homeAssistant.keepSignInWithoutKeyring).toBe(true);
