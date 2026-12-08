@@ -6639,14 +6639,19 @@ async function settleUnprotectedSignIn() {
   }
   if (!isSecureProfileSyncStorageAvailable(safeStorage, process.platform)) return false;
   // The choice is withdrawn only once the keyring has really taken the sign-in. One that says it
-  // is there and then refuses to seal leaves the file, and the choice, for the next start.
+  // is there and then refuses to seal leaves the file, and the choice, for the next start: it is
+  // asked to seal the access token itself before anything is written.
+  const usesOAuth = config.homeAssistant?.authMethod === 'oauth';
+  const token = config.homeAssistant?.token;
   try {
-    safeStorage.encryptString('keyring check');
+    safeStorage.encryptString(
+      !usesOAuth && !isPlaceholderOrEmptyToken(token) ? token : 'keyring check'
+    );
   } catch (error) {
     log.warn('The keyring would not seal the Home Assistant sign-in; it stays where it is:', error);
     return false;
   }
-  if (config.homeAssistant?.authMethod === 'oauth') {
+  if (usesOAuth) {
     try {
       // Reading it seals it into the keyring and deletes the unprotected copy.
       getHomeAssistantOAuthClient().readCredentials();
@@ -6663,7 +6668,7 @@ async function settleUnprotectedSignIn() {
     { origin: 'startup' }
   );
   if (!persistence.success) return false;
-  // A keyring that sealed the check and then refused the token itself left the token out of
+  // A keyring that sealed the token a moment ago and refused it for the save left the token out of
   // config.json. The file is then its only copy: it stays, and the choice goes back on, so this
   // start changes nothing and the next one tries again.
   if (
@@ -6672,12 +6677,16 @@ async function settleUnprotectedSignIn() {
     )
   ) {
     log.warn('The keyring would not seal the access token; it stays in the unprotected file');
-    await configStore.apply(
-      (current) => {
-        current.homeAssistant.keepSignInWithoutKeyring = true;
-      },
-      { origin: 'startup' }
-    );
+    const keepChoice = (current) => {
+      current.homeAssistant.keepSignInWithoutKeyring = true;
+    };
+    const restored = await configStore.apply(keepChoice, { origin: 'startup' });
+    if (!restored.success) {
+      // config.json still says the choice is off, and a start that reads that deletes the file.
+      // The choice goes back on in memory, so the next save of this session writes it.
+      log.warn('Could not save the keep-sign-in choice again; the next save will:', restored.error);
+      await configStore.apply(keepChoice, { origin: 'startup', persist: false });
+    }
     return false;
   }
   try {
