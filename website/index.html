@@ -40,6 +40,14 @@
         "url": "https://hadesktopwidget.com/"
       },
       {
+        "@type": "Organization",
+        "@id": "https://hadesktopwidget.com/#org",
+        "name": "HA Desktop Widget",
+        "url": "https://hadesktopwidget.com/",
+        "logo": "https://hadesktopwidget.com/assets/icon-180.png",
+        "sameAs": ["https://github.com/Robertg761/HA-Desktop-Widget", "https://github.com/sponsors/Robertg761"]
+      },
+      {
         "@type": "SoftwareApplication",
         "@id": "https://hadesktopwidget.com/#app",
         "name": "HA Desktop Widget",
@@ -57,11 +65,14 @@
         ],
         "isAccessibleForFree": true,
         "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "softwareVersion": "4.2.1",
+        "datePublished": "2025-08-29",
+        "dateModified": "2026-12-08",
         "license": "https://opensource.org/licenses/MIT",
         "codeRepository": "https://github.com/Robertg761/HA-Desktop-Widget",
         "sameAs": ["https://github.com/Robertg761/HA-Desktop-Widget"],
         "author": { "@type": "Person", "name": "Robert Gordon", "url": "https://github.com/Robertg761" },
-        "publisher": { "@id": "https://hadesktopwidget.com/#website" }
+        "publisher": { "@id": "https://hadesktopwidget.com/#org" }
       }
     ]
   }
@@ -440,6 +451,13 @@
       </div>
     </section>
 
+    <section class="section" id="compare">
+      <header class="section-head reveal">
+        <h2>Which Home Assistant desktop app?</h2>
+        <p class="section-sub">Home Assistant has no official Windows or Linux app. HA Desktop Widget controls your home from the desktop. To make your PC report sensors to Home Assistant, use a PC agent such as HASS.Agent. See the <a href="/home-assistant-desktop-apps">full comparison of Home Assistant desktop apps</a>, the <a href="/home-assistant-tray-app">tray app options</a>, the <a href="/guides/control-home-assistant-from-your-computer">guide to controlling Home Assistant from your computer</a>, or the head to head pages for <a href="/vs/hass-agent">HASS.Agent</a>, <a href="/vs/prism-desktop">Prism Desktop</a>, <a href="/vs/ha-desktop-rikodev">HA Desktop by RikoDEV</a> and <a href="/vs/snapdash">Snapdash</a>.</p>
+      </header>
+    </section>
+
     <section class="section closing reveal">
       <img src="/assets/icon-180.png" alt="" width="64" height="64">
       <h2>Made by one person with more temperature sensors than rooms.</h2>
@@ -472,6 +490,9 @@
         <a href="/vs/hass-agent">vs HASS.Agent</a>
         <a href="/vs/prism-desktop">vs Prism Desktop</a>
         <a href="/alternatives/hass-agent">HASS.Agent alternatives</a>
+        <a href="/alternatives">All alternatives</a>
+        <a href="/home-assistant-desktop-apps">Compare apps</a>
+        <a href="/home-assistant-tray-app">Tray app</a>
         <a href="/guides">Guides</a>
         <a href="/faq">FAQ</a>
         <a href="/privacy">Privacy</a>

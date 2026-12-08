@@ -10,6 +10,9 @@ A free, open-source Home Assistant desktop app and frosted-glass widget for Wind
 
 - Website: https://hadesktopwidget.com
 - Download: https://github.com/Robertg761/HA-Desktop-Widget/releases
+- Which Home Assistant desktop app? [Compare Windows, macOS and Linux apps](https://hadesktopwidget.com/home-assistant-desktop-apps), [tray apps](https://hadesktopwidget.com/home-assistant-tray-app), or [how to control Home Assistant from your computer](https://hadesktopwidget.com/guides/control-home-assistant-from-your-computer)
+- By system: [Windows](https://hadesktopwidget.com/windows), [macOS](https://hadesktopwidget.com/mac), [Linux](https://hadesktopwidget.com/linux). Head to head: [HASS.Agent](https://hadesktopwidget.com/vs/hass-agent), [Prism Desktop](https://hadesktopwidget.com/vs/prism-desktop), [HA Desktop by RikoDEV](https://hadesktopwidget.com/vs/ha-desktop-rikodev), [Snapdash](https://hadesktopwidget.com/vs/snapdash)
+- Guides and FAQ: [website guides](https://hadesktopwidget.com/guides) and [FAQ](https://hadesktopwidget.com/faq)
 
 [![GitHub Sponsors](https://img.shields.io/badge/GitHub_Sponsors-Support_the_project-ea4aaa?logo=githubsponsors)](https://github.com/sponsors/Robertg761)
 

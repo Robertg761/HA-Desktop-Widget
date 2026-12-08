@@ -1,20 +1,29 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://hadesktopwidget.com/</loc><lastmod>2026-12-05</lastmod></url>
+  <url><loc>https://hadesktopwidget.com/</loc><lastmod>2026-12-08</lastmod></url>
   <url><loc>https://hadesktopwidget.com/download</loc><lastmod>2026-12-05</lastmod></url>
-  <url><loc>https://hadesktopwidget.com/faq</loc><lastmod>2026-12-05</lastmod></url>
-  <url><loc>https://hadesktopwidget.com/windows</loc><lastmod>2026-12-05</lastmod></url>
-  <url><loc>https://hadesktopwidget.com/mac</loc><lastmod>2026-12-05</lastmod></url>
-  <url><loc>https://hadesktopwidget.com/linux</loc><lastmod>2026-12-05</lastmod></url>
+  <url><loc>https://hadesktopwidget.com/faq</loc><lastmod>2026-12-08</lastmod></url>
+  <url><loc>https://hadesktopwidget.com/windows</loc><lastmod>2026-12-08</lastmod></url>
+  <url><loc>https://hadesktopwidget.com/mac</loc><lastmod>2026-12-08</lastmod></url>
+  <url><loc>https://hadesktopwidget.com/linux</loc><lastmod>2026-12-08</lastmod></url>
   <url><loc>https://hadesktopwidget.com/vs/hass-agent</loc><lastmod>2026-12-05</lastmod></url>
   <url><loc>https://hadesktopwidget.com/companion</loc><lastmod>2026-12-05</lastmod></url>
   <url><loc>https://hadesktopwidget.com/privacy</loc><lastmod>2026-12-05</lastmod></url>
   <url><loc>https://hadesktopwidget.com/terms</loc><lastmod>2026-12-05</lastmod></url>
-  <url><loc>https://hadesktopwidget.com/alternatives/hass-agent</loc><lastmod>2026-12-05</lastmod></url>
+  <url><loc>https://hadesktopwidget.com/alternatives/hass-agent</loc><lastmod>2026-12-08</lastmod></url>
   <url><loc>https://hadesktopwidget.com/vs/prism-desktop</loc><lastmod>2026-12-05</lastmod></url>
-  <url><loc>https://hadesktopwidget.com/guides</loc><lastmod>2026-12-05</lastmod></url>
+  <url><loc>https://hadesktopwidget.com/guides</loc><lastmod>2026-12-08</lastmod></url>
   <url><loc>https://hadesktopwidget.com/guides/door-open-alert-desktop</loc><lastmod>2026-12-05</lastmod></url>
   <url><loc>https://hadesktopwidget.com/guides/home-assistant-hotkeys-desktop</loc><lastmod>2026-12-05</lastmod></url>
   <url><loc>https://hadesktopwidget.com/guides/home-assistant-camera-on-desktop</loc><lastmod>2026-12-05</lastmod></url>
   <url><loc>https://hadesktopwidget.com/guides/home-assistant-sensors-always-on-screen</loc><lastmod>2026-12-05</lastmod></url>
+  <url><loc>https://hadesktopwidget.com/home-assistant-desktop-apps</loc><lastmod>2026-12-08</lastmod></url>
+  <url><loc>https://hadesktopwidget.com/home-assistant-tray-app</loc><lastmod>2026-12-08</lastmod></url>
+  <url><loc>https://hadesktopwidget.com/alternatives</loc><lastmod>2026-12-08</lastmod></url>
+  <url><loc>https://hadesktopwidget.com/alternatives/home-assistant-companion-mac</loc><lastmod>2026-12-08</lastmod></url>
+  <url><loc>https://hadesktopwidget.com/vs/ha-desktop-rikodev</loc><lastmod>2026-12-08</lastmod></url>
+  <url><loc>https://hadesktopwidget.com/vs/snapdash</loc><lastmod>2026-12-08</lastmod></url>
+  <url><loc>https://hadesktopwidget.com/vs/itsyhome</loc><lastmod>2026-12-08</lastmod></url>
+  <url><loc>https://hadesktopwidget.com/vs/butler</loc><lastmod>2026-12-08</lastmod></url>
+  <url><loc>https://hadesktopwidget.com/guides/control-home-assistant-from-your-computer</loc><lastmod>2026-12-08</lastmod></url>
 </urlset>
