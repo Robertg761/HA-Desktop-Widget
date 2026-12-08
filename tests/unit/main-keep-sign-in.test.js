@@ -61,6 +61,10 @@ function startMain({ profile = createProfile(), keyring = false, platform = 'lin
       isEncryptionAvailable: () => !!keyring,
       encryptString: (value) => {
         if (keyring === 'refusing') throw new Error('The keyring refused to seal it');
+        // One that seals the start's check and then refuses the token itself.
+        if (keyring === 'refusing-the-token' && value !== 'keyring check') {
+          throw new Error('The keyring refused to seal it');
+        }
         return Buffer.from(`sealed:${value}`);
       },
     },
@@ -502,6 +506,27 @@ describe('a start, once the keyring can be asked about', () => {
     expect(main.kept()).toEqual({ kind: 'token', token: 'my-token' });
     expect(main.config.homeAssistant.keepSignInWithoutKeyring).toBe(true);
     expect(main.oauthClient.readCredentials).not.toHaveBeenCalled();
+  });
+
+  it('keeps the file and the choice when the keyring seals the check but not the token', async () => {
+    const earlier = startMain({ config: tokenConfig() });
+    await earlier.setKeep(true);
+    const main = startMain({
+      profile: earlier.profile,
+      keyring: 'refusing-the-token',
+      config: tokenConfig({ keepSignInWithoutKeyring: true }),
+    });
+
+    await expect(main.settle()).resolves.toBe(false);
+
+    // The only copy of the token is still there, and the next start finds it and the choice.
+    expect(main.kept()).toEqual({ kind: 'token', token: 'my-token' });
+    expect(main.config.homeAssistant.keepSignInWithoutKeyring).toBe(true);
+    const saved = main.written[main.written.length - 1];
+    expect(saved.homeAssistant.keepSignInWithoutKeyring).toBe(true);
+    expect(saved.homeAssistant.token).toBeUndefined();
+    expect(saved.tokenResetReason).toBeUndefined();
+    expect(main.nextStartConfig().homeAssistant.token).toBe('my-token');
   });
 
   it('keeps the choice while the browser authorization is still in the file', async () => {

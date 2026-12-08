@@ -6663,6 +6663,23 @@ async function settleUnprotectedSignIn() {
     { origin: 'startup' }
   );
   if (!persistence.success) return false;
+  // A keyring that sealed the check and then refused the token itself left the token out of
+  // config.json. The file is then its only copy: it stays, and the choice goes back on, so this
+  // start changes nothing and the next one tries again.
+  if (
+    persistence.persistenceWarnings?.some(
+      (warning) => warning.code === 'home_assistant_token_not_persisted'
+    )
+  ) {
+    log.warn('The keyring would not seal the access token; it stays in the unprotected file');
+    await configStore.apply(
+      (current) => {
+        current.homeAssistant.keepSignInWithoutKeyring = true;
+      },
+      { origin: 'startup' }
+    );
+    return false;
+  }
   try {
     if (forgetUnprotectedToken(unprotectedSignIn)) {
       log.info('Access token moved into the keyring; the unprotected copy is deleted');
