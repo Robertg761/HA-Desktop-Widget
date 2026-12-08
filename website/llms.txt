@@ -16,6 +16,15 @@
 - [HA Desktop Widget vs HASS.Agent](https://hadesktopwidget.com/vs/hass-agent): the two do opposite jobs and can run together
 - [HA Desktop Widget vs Prism Desktop](https://hadesktopwidget.com/vs/prism-desktop): fair comparison of two free, open-source Home Assistant desktop apps, including where Prism is ahead
 - [Alternatives to HASS.Agent](https://hadesktopwidget.com/alternatives/hass-agent): System Bridge and Go Hass Agent for PC sensors, HA Desktop Widget and Prism Desktop for control
+- [Home Assistant desktop apps compared](https://hadesktopwidget.com/home-assistant-desktop-apps): dated, first-party comparison of HA Desktop Widget, Prism Desktop, HA Desktop by RikoDEV, Snapdash, Itsyhome, Peek, Butler, HASS.Agent, Go Hass Agent, LNXlink and System Bridge
+- [Home Assistant tray apps](https://hadesktopwidget.com/home-assistant-tray-app): tray and menu bar apps for Windows, macOS and Linux
+- [How to control Home Assistant from your computer](https://hadesktopwidget.com/guides/control-home-assistant-from-your-computer): browser, web app or desktop app, plus the Nabu Casa question
+- [All alternatives and comparisons](https://hadesktopwidget.com/alternatives): index of comparison pages
+- [Alternatives to the Home Assistant Companion app on Mac](https://hadesktopwidget.com/alternatives/home-assistant-companion-mac): Mac options with macOS versions and sign-in
+- [HA Desktop Widget vs HA Desktop by RikoDEV](https://hadesktopwidget.com/vs/ha-desktop-rikodev): both free, open source and cross platform; RikoDEV can also share PC sensors
+- [HA Desktop Widget vs Snapdash](https://hadesktopwidget.com/vs/snapdash): Rust desktop widgets, early development, token sign-in
+- [HA Desktop Widget vs Itsyhome](https://hadesktopwidget.com/vs/itsyhome): macOS menu bar app for HomeKit and Home Assistant
+- [HA Desktop Widget vs Butler](https://hadesktopwidget.com/vs/butler): GNOME window around your Home Assistant dashboard
 - [Guides](https://hadesktopwidget.com/guides): how-to guides for desktop Home Assistant
 - [Door-open alert on your desktop](https://hadesktopwidget.com/guides/door-open-alert-desktop): alert rules, duration and pop-up card
 - [Home Assistant hotkeys on your desktop](https://hadesktopwidget.com/guides/home-assistant-hotkeys-desktop): entity hotkeys and popup hotkey

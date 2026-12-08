@@ -38,7 +38,7 @@
       "name": "What is an alternative to HASS.Agent?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "For PC sensors and commands, System Bridge and Go Hass Agent. For controlling Home Assistant from your desktop, HA Desktop Widget and Prism Desktop."
+        "text": "For PC sensors and commands, System Bridge, Go Hass Agent and LNXlink. For controlling Home Assistant from your desktop, HA Desktop Widget, Prism Desktop, HA Desktop by RikoDEV and Snapdash."
       }
     },
     {
@@ -106,6 +106,7 @@
     <ul>
       <li><b><a href="https://github.com/timmo001/system-bridge" target="_blank" rel="noopener">System Bridge</a>.</b> Shares system information through an API and WebSocket server and can control the system. Its README says it supports Linux and Windows, and that macOS is untested. It has an official <a href="https://www.home-assistant.io/integrations/system_bridge/" target="_blank" rel="noopener">Home Assistant integration</a> with sensors, power buttons, command buttons, a media player and notifications, and an Android app. Free, Apache-2.0.</li>
       <li><b><a href="https://github.com/joshuar/go-hass-agent" target="_blank" rel="noopener">Go Hass Agent</a>.</b> A Home Assistant native app integration for desktops and laptops. It exposes sensors, controls and events, supports custom sensors from scripts, and adds controls through MQTT. Its README lists packages for Fedora, Ubuntu and Debian and Arch, and a Homebrew formula. Free, MIT.</li>
+      <li><b><a href="https://github.com/bkbilly/lnxlink" target="_blank" rel="noopener">LNXlink</a>.</b> A Linux companion that uses MQTT autodiscovery to create Home Assistant entities for sensors and remote commands. Free, MIT. Its README lists installs through pipx, Docker and Flathub.</li>
       <li><b>The official Home Assistant companion app for macOS.</b> It reports your Mac to Home Assistant. Home Assistant has no official Windows or Linux app.</li>
     </ul>
 
@@ -113,6 +114,9 @@
     <ul>
       <li><b><a href="/">HA Desktop Widget</a>.</b> A free, open-source panel with tiles, desktop pins, alerts, camera previews and sensor graphs for Windows, macOS and Linux. Sign-in happens on Home Assistant's own page. It does not send PC sensors to Home Assistant. See <a href="/vs/hass-agent">the comparison with HASS.Agent</a>.</li>
       <li><b><a href="https://github.com/lasselian/prism-desktop" target="_blank" rel="noopener">Prism Desktop</a>.</b> A free, open-source tray dashboard for Windows, macOS and Linux with a floating camera window and optional Assist. Its README asks for a long-lived access token. See <a href="/vs/prism-desktop">the comparison</a>.</li>
+      <li><b><a href="https://github.com/RikoDEV/ha-desktop" target="_blank" rel="noopener">HA Desktop by RikoDEV</a>.</b> A free, MIT-licensed tray app for Windows, macOS and Linux, built with C# and Avalonia. It signs in through your browser, shows tiles in a tray flyout, and can optionally share this PC's sensors with Home Assistant, so it covers some of both jobs. A young project: v1.1.0 was released on December 5, 2026. See <a href="/vs/ha-desktop-rikodev">the comparison</a>.</li>
+      <li><b><a href="https://github.com/schizza/snapdash" target="_blank" rel="noopener">Snapdash</a>.</b> A free, Apache-2.0 Rust app that pins Home Assistant entities to the desktop as widgets, for Windows, macOS (Apple Silicon) and Linux. Its README says it is in early development and asks for a long-lived access token. See <a href="/vs/snapdash">the comparison</a>.</li>
+      <li><b><a href="https://github.com/cassidyjames/butler" target="_blank" rel="noopener">Butler</a>.</b> A free, GPL-3.0 Linux app for GNOME that wraps your Home Assistant dashboard in a native window, installed from Flathub. See <a href="/vs/butler">the comparison</a>.</li>
       <li><b>Your browser, installed as an app.</b> Edge and Chrome can install your Home Assistant dashboard as an app with its own window.</li>
     </ul>
 
@@ -122,12 +126,12 @@
     <h2>Which should you pick?</h2>
     <ul>
       <li>Windows, PC sensors and commands: HASS.Agent or System Bridge</li>
-      <li>Linux, PC sensors: Go Hass Agent or System Bridge</li>
+      <li>Linux, PC sensors: Go Hass Agent, LNXlink or System Bridge</li>
       <li>Mac: the official companion app for sensors, plus a desktop app for control</li>
-      <li>Control from the desktop on any of the three: HA Desktop Widget or Prism Desktop</li>
+      <li>Control from the desktop on any of the three: HA Desktop Widget, Prism Desktop or HA Desktop by RikoDEV</li>
       <li>Both directions: run one of each group. They do not conflict.</li>
     </ul>
-    <p class="fine-print">Facts are from each project's own README or documentation, read on December 5, 2026. Check them for the latest.</p>
+    <p class="fine-print">Facts are from each project's own README or documentation, read on December 5 and December 8, 2026. Check them for the latest. See also the <a href="/home-assistant-desktop-apps">full comparison of Home Assistant desktop apps</a>.</p>
 
     <p><a class="btn btn-primary" href="/download">Download HA Desktop Widget</a></p>
     <p>See also <a href="/vs/hass-agent">HA Desktop Widget vs HASS.Agent</a>, <a href="/vs/prism-desktop">vs Prism Desktop</a> and the <a href="/guides">guides</a>.</p>
@@ -148,6 +152,9 @@
         <a href="/vs/hass-agent">vs HASS.Agent</a>
         <a href="/vs/prism-desktop">vs Prism Desktop</a>
         <a href="/alternatives/hass-agent">HASS.Agent alternatives</a>
+        <a href="/alternatives">All alternatives</a>
+        <a href="/home-assistant-desktop-apps">Compare apps</a>
+        <a href="/home-assistant-tray-app">Tray app</a>
         <a href="/guides">Guides</a>
         <a href="/faq">FAQ</a>
         <a href="/privacy">Privacy</a>
