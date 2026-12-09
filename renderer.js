@@ -1352,9 +1352,32 @@ function getFirstRunWizard() {
     openTokenSettings,
     refreshLocale: refreshLocaleBootstrap,
     renderCurrentMode,
-    onVisibilityChange: renderMainWidgetState,
+    putWindowAway: () => window.electronAPI.minimizeWindow(),
+    onVisibilityChange: () => {
+      refreshSeasonalTheme();
+      renderMainWidgetState();
+    },
   });
   return firstRunWizard;
+}
+
+// A newcomer's first screens look the way the app normally does. In December the holiday's red
+// accent, snow and lights over "Welcome" and an empty dashboard read as something gone wrong, so
+// a holiday waits until the wizard is closed and a page has its first tile. The wizard's detour
+// through Settings counts as the wizard: it comes back when Settings closes.
+function holdsSeasonalTheme() {
+  return !!firstRunWizard?.visible || !!firstRunWizard?.inSettingsDetour || !hasDashboardEntities();
+}
+
+// The holiday is held or let go by what the wizard and the dashboard are doing, so it is asked
+// again whenever either changes.
+function refreshSeasonalTheme() {
+  try {
+    window.seasonalEffects?.refresh();
+  } catch (error) {
+    // A decoration that fails must not stop the config or the wizard it was asked from.
+    log.error('Failed to refresh the seasonal theme:', error);
+  }
 }
 
 async function executeDesktopCompanionCommand({ action, payload }) {
@@ -1611,6 +1634,10 @@ function applyRendererConfig(nextConfig) {
     // Keep unsaved Settings previews on screen; the echo carries the saved appearance.
     settings.reapplySettingsPreviews?.();
   }
+
+  // The first tile on a page lets a waiting holiday in (see holdsSeasonalTheme), and that edit
+  // skips the appearance pass above.
+  refreshSeasonalTheme();
 
   // Keep Home Assistant's stored layout snapshot current (deduplicated in the client).
   void desktopCompanionClient?.reportConfigSnapshot();
@@ -2789,7 +2816,9 @@ async function init() {
     // Seasonal themes follow every applyUiPreferences call, which covers the first config,
     // Settings previews and saves. Pin windows skip them with the weather canvas above.
     try {
-      window.seasonalEffects = new SeasonalEffectsManager('seasonal-effects-canvas');
+      window.seasonalEffects = new SeasonalEffectsManager('seasonal-effects-canvas', {
+        isHeld: holdsSeasonalTheme,
+      });
       uiUtils.setUiPreferencesObserver((ui) => window.seasonalEffects.apply(ui));
     } catch (e) {
       log.error('Failed to initialize seasonal themes:', e);

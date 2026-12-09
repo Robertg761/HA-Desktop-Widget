@@ -441,6 +441,18 @@ function createLocalizationService(options = {}) {
     };
   }
 
+  /**
+   * The sentence and button the first-run wizard shows to offer a language that is not downloaded
+   * yet, in that language. The manifest is fetched, so anything but two short texts is dropped and
+   * the wizard falls back to its own words.
+   */
+  function normalizeFirstRunOffer(offer) {
+    const text = typeof offer?.text === 'string' ? offer.text.trim() : '';
+    const action = typeof offer?.action === 'string' ? offer.action.trim() : '';
+    if (!text || !action || text.length > 200 || action.length > 40) return null;
+    return { text, action };
+  }
+
   async function fetchAvailableLocaleManifest(forceRefresh = false) {
     const now = Date.now();
     if (!forceRefresh && manifestCache.packs && now - manifestCache.fetchedAt < 5 * 60 * 1000) {
@@ -473,6 +485,7 @@ function createLocalizationService(options = {}) {
       })(),
       sha256: (pack.sha256 || '').toLowerCase(),
       notes: pack.notes || '',
+      offer: normalizeFirstRunOffer(pack.offer),
       installed: false,
     }));
     return manifestCache.packs;

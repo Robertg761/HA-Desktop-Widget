@@ -69,6 +69,7 @@ function setup({
     openTokenSettings: jest.fn(async () => showSettingsModal()),
     refreshLocale: jest.fn(async () => {}),
     renderCurrentMode: jest.fn(),
+    putWindowAway: jest.fn(),
     onVisibilityChange: jest.fn(),
     waitNoticeDelayMs,
   };

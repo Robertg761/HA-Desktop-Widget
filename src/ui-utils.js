@@ -869,6 +869,19 @@ function hideConnectionStatusTooltip({ force = false } = {}) {
   connectionStatusTooltip.setAttribute('aria-hidden', 'true');
 }
 
+// Escape closes the tooltip. One that was opened on purpose (pinned by a click or a key, or shown
+// by focus on the ring) uses the key up, so the same press does not also go on to close a dialog
+// or, over the first-run wizard, put the window away. A tooltip the pointer merely rests on does
+// not take the key from whatever it was meant for.
+function closeConnectionStatusTooltipForEscape(event) {
+  const showing = !!connectionStatusTooltip?.classList.contains('visible');
+  const askedFor =
+    connectionStatusTooltipPinned ||
+    (!!connectionStatusBoundElement && document.activeElement === connectionStatusBoundElement);
+  hideConnectionStatusTooltip({ force: true });
+  if (showing && askedFor && !event.defaultPrevented) event.preventDefault();
+}
+
 function bindConnectionStatusHandlers(status) {
   if (!status) return;
   if (connectionStatusBoundElement === status) return;
@@ -931,7 +944,7 @@ function bindConnectionStatusHandlers(status) {
         showConnectionStatusTooltip(status, { pinned: true });
       }
     } else if (event.key === 'Escape') {
-      hideConnectionStatusTooltip({ force: true });
+      closeConnectionStatusTooltipForEscape(event);
     }
   };
 
@@ -963,9 +976,7 @@ function bindConnectionStatusHandlers(status) {
       hideConnectionStatusTooltip({ force: true });
     });
     document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape') {
-        hideConnectionStatusTooltip({ force: true });
-      }
+      if (event.key === 'Escape') closeConnectionStatusTooltipForEscape(event);
     });
     // Hiding the widget closes the tooltip, pinned or not, so it is not over the dashboard the
     // next time the widget opens (issue #214).

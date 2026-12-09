@@ -302,8 +302,9 @@ const startupScenes = [
       await ctx.expect(HEADER_NOT_SET_UP, 'the header names the widget and says it is not set up');
     },
   },
-  // A system language the app has as a pack that is not downloaded: the welcome step offers it.
-  // Only Linux takes the system language from the environment of one app.
+  // A system language the app has as a pack that is not downloaded: the welcome step offers it,
+  // in that language, before any of it is downloaded. Only Linux takes the system language from
+  // the environment of one app.
   {
     name: 'startup-first-run-ar-system',
     platforms: ['linux'],
@@ -311,7 +312,19 @@ const startupScenes = [
       config: firstInstall,
       env: { LANGUAGE: 'ar', LANG: 'ar_EG.UTF-8', LC_ALL: '', LC_MESSAGES: '' },
     },
-    setup: (ctx) => ctx.waitForSelector('#first-run-language-offer:not([hidden]) button'),
+    setup: async (ctx) => {
+      await ctx.waitForSelector('#first-run-language-offer:not([hidden]) button');
+      await ctx.expect(
+        `(() => {
+          const offer = document.getElementById('first-run-language-offer');
+          const arabic = /[\u0600-\u06FF]/;
+          return offer.lang === 'ar' && offer.dir === 'rtl' &&
+            arabic.test(offer.querySelector('button').textContent) &&
+            !/available in/.test(offer.textContent);
+        })()`,
+        'the offer and its button are in Arabic, right to left'
+      );
+    },
   },
   {
     name: 'startup-token-unreadable',

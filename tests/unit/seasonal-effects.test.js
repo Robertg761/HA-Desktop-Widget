@@ -149,6 +149,60 @@ describe('SeasonalEffectsManager', () => {
     expect([canvas.width, canvas.height]).toEqual([0, 0]);
   });
 
+  // A newcomer's first screens look the way the app normally does: a red accent and falling snow
+  // over "Welcome" read as something having gone wrong.
+  describe('while it is held back', () => {
+    let held;
+    beforeEach(() => {
+      manager.destroy();
+      held = true;
+      manager = new SeasonalEffectsManager('seasonal-effects-canvas', { isHeld: () => held });
+      setSeasonalColors.mockClear();
+    });
+
+    test('shows nothing of a holiday the calendar brought round: no mark, colours or scene', () => {
+      manager.apply({});
+
+      expect(document.body.dataset.season).toBeUndefined();
+      expect(setSeasonalColors).toHaveBeenLastCalledWith(null);
+      expect(manager.getActiveHolidayId()).toBeNull();
+      expect(manager.getParticleCount()).toBe(0);
+    });
+
+    test('shows the holiday at the next refresh once it is let go', () => {
+      manager.apply({});
+      held = false;
+
+      manager.refresh();
+
+      expect(document.body.dataset.season).toBe('halloween');
+      expect(setSeasonalColors).toHaveBeenLastCalledWith(
+        expect.objectContaining({ accent: '#f97316' })
+      );
+      expect(manager.getParticleCount()).toBeGreaterThan(0);
+    });
+
+    test('takes a running holiday away again when it is held anew', () => {
+      held = false;
+      manager.apply({});
+      expect(document.body.dataset.season).toBe('halloween');
+
+      held = true;
+      manager.refresh();
+
+      expect(document.body.dataset.season).toBeUndefined();
+      expect(setSeasonalColors).toHaveBeenLastCalledWith(null);
+      expect(manager.getParticleCount()).toBe(0);
+    });
+
+    test('still shows a holiday picked under "Holiday to show", which was asked for', () => {
+      manager.apply({ seasonal: picked('christmas') });
+
+      expect(document.body.dataset.season).toBe('christmas');
+      expect(manager.getParticleCount()).toBeGreaterThan(0);
+    });
+  });
+
   test('stays off by default under reduced motion and follows the system setting', () => {
     reducedMotion = true;
     manager.apply({});

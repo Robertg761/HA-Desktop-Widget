@@ -86,7 +86,7 @@ works.
 - **Themes**: Auto, Dark or Light (Auto follows the system)
 - **Color Personalization**: Built-in and custom accent/background colors with live preview, and adjustable window opacity
 - **Weather Effects**: Optional subtle rain, snow, clouds, sun, and storm animations when frosted glass is enabled
-- **Seasonal Themes**: Halloween, Christmas, New Year, Lunar New Year, Valentine's Day, St. Patrick's Day, Easter, and Thanksgiving decorate the window and bring their own colors. **Settings → Appearance → Seasonal themes** switches each holiday on or off and can show any holiday now. They start off when the system asks for reduced motion or high contrast is on
+- **Seasonal Themes**: Halloween, Christmas, New Year, Lunar New Year, Valentine's Day, St. Patrick's Day, Easter, and Thanksgiving decorate the window and bring their own colors. **Settings → Appearance → Seasonal themes** switches each holiday on or off and can show any holiday now. They start off when the system asks for reduced motion or high contrast is on. A holiday waits while the setup screens are open and until a page has its first tile, so a new install looks the way the app normally does
 - **Smooth Animations**: Fluid drag-and-drop and hover effects
 - **Toast Notifications**: Real-time feedback for all actions
 

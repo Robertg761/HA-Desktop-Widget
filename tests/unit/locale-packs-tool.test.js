@@ -634,6 +634,90 @@ describe('locale-packs bump and manifest', () => {
   });
 });
 
+// The first-run wizard offers a system language before its pack is downloaded, so the one sentence
+// and the button it needs travel in the manifest, in that language.
+describe('locale-packs manifest: the first-run offer', () => {
+  const OFFER = 'HA Desktop Widget is available in {{language}}.';
+
+  function createRepoWithOffer() {
+    const root = createRepo();
+    const english = readJson(root, 'locales/en.json');
+    writeJson(root, 'locales/en.json', { ...english, [OFFER]: OFFER, Download: 'Download' });
+    const texts = {
+      de: ['HA Desktop Widget ist auf {{language}} verfügbar.', 'Herunterladen', 'Deutsch'],
+      fr: ['HA Desktop Widget est disponible en {{language}}.', 'Télécharger', 'Français'],
+    };
+    for (const [locale, [offer, download, name]] of Object.entries(texts)) {
+      const pack = readJson(root, `locale-packs/${locale}.json`);
+      pack.messages = { ...pack.messages, [OFFER]: offer, Download: download };
+      writeJson(root, `locale-packs/${locale}.json`, pack);
+      const manifest = readJson(root, 'locale-packs/manifest.json');
+      manifest.packs.find((entry) => entry.locale === locale).displayName = name;
+      writeJson(root, 'locale-packs/manifest.json', manifest);
+    }
+    const german = readJson(root, 'locales/de.json');
+    writeJson(root, 'locales/de.json', { ...german, [OFFER]: texts.de[0], Download: texts.de[1] });
+    return root;
+  }
+  const entryFor = (root, locale) =>
+    readJson(root, 'locale-packs/manifest.json').packs.find((entry) => entry.locale === locale);
+
+  it('writes the sentence, with the language named in its own words, and the button', () => {
+    const root = createRepoWithOffer();
+
+    expect(tool.syncManifest(tool.pathsFor(root)).sort()).toEqual(['de', 'fr']);
+
+    expect(entryFor(root, 'de').offer).toEqual({
+      text: 'HA Desktop Widget ist auf Deutsch verfügbar.',
+      action: 'Herunterladen',
+    });
+    // French lists the language as "Français" and writes it small inside a sentence.
+    expect(entryFor(root, 'fr').offer).toEqual({
+      text: 'HA Desktop Widget est disponible en français.',
+      action: 'Télécharger',
+    });
+    expect(tool.syncManifest(tool.pathsFor(root))).toEqual([]);
+    expect(tool.checkPacks(tool.pathsFor(root))).toEqual([]);
+  });
+
+  it('is reported by check when the pack rewords it and the manifest was not refreshed', () => {
+    const root = createRepoWithOffer();
+    tool.syncManifest(tool.pathsFor(root));
+    const manifest = readJson(root, 'locale-packs/manifest.json');
+    manifest.packs.find((entry) => entry.locale === 'fr').offer.action = 'Obtenir';
+    writeJson(root, 'locale-packs/manifest.json', manifest);
+
+    expect(tool.checkPacks(tool.pathsFor(root))).toEqual([
+      'manifest.json has a stale first-run offer for fr (run "manifest")',
+    ]);
+
+    tool.syncManifest(tool.pathsFor(root));
+    expect(entryFor(root, 'fr').offer.action).toBe('Télécharger');
+  });
+
+  it('is left out for a pack that has not translated it', () => {
+    const root = createRepo();
+
+    expect(entryFor(root, 'de')).not.toHaveProperty('offer');
+    expect(tool.checkPacks(tool.pathsFor(root))).toEqual([]);
+  });
+
+  it('is in the repository manifest for every language', () => {
+    const { packs } = readJson(REPO_ROOT, 'locale-packs/manifest.json');
+
+    for (const entry of packs) {
+      // Named in its own words; Spanish and French write the name small inside a sentence.
+      expect(entry.offer.text.toLowerCase()).toContain(entry.displayName.toLowerCase());
+      expect(entry.offer.text).not.toMatch(/\{\{/);
+      expect(entry.offer.action).not.toBe('Download');
+    }
+    expect(packs.find((entry) => entry.locale === 'ar').offer).toEqual({
+      text: 'HA Desktop Widget متوفر باللغة العربية.',
+      action: 'تنزيل',
+    });
+  });
+});
+
 describe('locale-packs merge recipe', () => {
   it('keeps both sides keys after a conflicting merge', () => {
     const root = createRepo();

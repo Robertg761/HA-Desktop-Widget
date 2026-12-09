@@ -2,7 +2,7 @@
   "locale": "de",
   "displayName": "Deutsch",
   "englishName": "German",
-  "version": "1.2.107",
+  "version": "1.2.108",
   "minAppVersion": "3.4.1",
   "notes": "German language pack for HA Desktop Widget.",
   "messages": {
@@ -2389,6 +2389,7 @@
     "Search and commands": "Suche und Befehle",
     "Search and commands ({{shortcut}})": "Suche und Befehle ({{shortcut}})",
     "It is in the notification area, by the clock or under the ^ arrow there. Open the app again to bring it back.": "Es befindet sich im Infobereich, neben der Uhr oder dort unter dem Pfeil ^. Öffne die App erneut, um es zurückzuholen.",
-    "It is in the menu bar. Open the app again to bring it back.": "Es befindet sich in der Menüleiste. Öffne die App erneut, um es zurückzuholen."
+    "It is in the menu bar. Open the app again to bring it back.": "Es befindet sich in der Menüleiste. Öffne die App erneut, um es zurückzuholen.",
+    "{{holiday}} will show once setup is finished and a page has its first tile.": "{{holiday}} wird angezeigt, sobald die Einrichtung abgeschlossen ist und eine Seite ihre erste Kachel hat."
   }
 }

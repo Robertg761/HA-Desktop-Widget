@@ -42,7 +42,14 @@ const SCROLLER_SELECTOR = '.widget-content';
 const NO_FLY_SELECTOR = '.quick-access-header';
 
 export class SeasonalEffectsManager {
-  constructor(canvasId) {
+  /**
+   * @param {string} canvasId
+   * @param {object} [options]
+   * @param {() => boolean} [options.isHeld] Whether a holiday the calendar brings round should
+   *   wait for now. It is asked at every refresh.
+   */
+  constructor(canvasId, { isHeld = () => false } = {}) {
+    this.isHeld = isHeld;
     this.canvas = document.getElementById(canvasId);
     this.ctx = this.canvas?.getContext?.('2d') || null;
     this.ui = {};
@@ -204,11 +211,14 @@ export class SeasonalEffectsManager {
   }
 
   refresh({ restartScene = false } = {}) {
-    const holiday = resolveSeasonalHoliday(this.ui, {
+    const settings = normalizeSeasonalSettings(this.ui.seasonal);
+    let holiday = resolveSeasonalHoliday(this.ui, {
       date: new Date(),
       reducedMotion: this.prefersReducedMotion(),
     });
-    const settings = normalizeSeasonalSettings(this.ui.seasonal);
+    // Only what the calendar brought round waits. A holiday picked under "Holiday to show" was
+    // asked for, and is shown.
+    if (holiday && settings.show === 'auto' && this.isHeld()) holiday = null;
     const id = holiday?.id || null;
     const body = document.body;
     if (body) {

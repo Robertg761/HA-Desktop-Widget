@@ -25,7 +25,8 @@
  *                                      patch-bump every pack whose content differs from <ref>
  *                                      (default HEAD) and has not been bumped yet, or exactly the
  *                                      named packs; then refreshes the manifest
- *   manifest                           copy each pack's version and sha256 into manifest.json
+ *   manifest                           copy each pack's version, sha256 and first-run offer into
+ *                                      manifest.json
  *
  * Packs outlive the app versions that wrote them: installed apps download whatever is on main,
  * merge it over their own bundled English and look strings up by English text. A key a newer
@@ -318,6 +319,9 @@ function checkPacks(paths, { against } = {}) {
     if (entry.sha256 !== sha256(packFile(paths, locale))) {
       problems.push(`manifest.json has a stale sha256 for ${locale} (run "manifest")`);
     }
+    if (!sameOffer(entry.offer, offerFor(entry, pack))) {
+      problems.push(`manifest.json has a stale first-run offer for ${locale} (run "manifest")`);
+    }
 
     if (against && parseVersion(pack.version)) {
       const base = readJsonAt(paths.root, against, `locale-packs/${locale}.json`);
@@ -558,7 +562,37 @@ function exportStrings(paths, baseRef, headRef = 'HEAD') {
   return result;
 }
 
-/** Copy every pack's version and sha256 into manifest.json. Returns the locales that changed. */
+// The first-run wizard offers the system's language when its pack is not downloaded yet. That
+// offer has to be readable before the pack is there, so the manifest carries its sentence and its
+// button in the pack's own language, copied from the pack.
+const OFFER_TEXT_KEY = 'HA Desktop Widget is available in {{language}}.';
+const OFFER_ACTION_KEY = 'Download';
+
+// A language's own name is listed with a capital ("Español", "Français"), which is how a list shows
+// it. Inside a sentence these languages write it small.
+const LOWERCASE_LANGUAGE_NAME_IN_A_SENTENCE = new Set(['es', 'fr']);
+
+/** The first-run offer for a manifest entry, or null for a pack that has not translated it. */
+function offerFor(entry, pack) {
+  const text = pack.messages?.[OFFER_TEXT_KEY];
+  const action = pack.messages?.[OFFER_ACTION_KEY];
+  if (!text || !action) return null;
+  const listed = entry.displayName || pack.displayName || '';
+  const name = (match, offset) =>
+    offset > 0 && LOWERCASE_LANGUAGE_NAME_IN_A_SENTENCE.has(entry.locale)
+      ? listed.toLocaleLowerCase(entry.locale)
+      : listed;
+  return { text: text.replace(/\{\{\s*language\s*\}\}/g, name), action };
+}
+
+function sameOffer(a, b) {
+  return (a?.text || '') === (b?.text || '') && (a?.action || '') === (b?.action || '');
+}
+
+/**
+ * Copy every pack's version, sha256 and first-run offer into manifest.json. Returns the locales
+ * that changed.
+ */
 function syncManifest(paths) {
   const manifest = readJson(paths.manifest);
   const changed = [];
@@ -569,11 +603,15 @@ function syncManifest(paths) {
         `manifest.json lists ${entry.locale}, but locale-packs/${entry.locale}.json is missing.`
       );
     }
-    const version = readJson(file).version;
+    const pack = readJson(file);
+    const version = pack.version;
     const hash = sha256(file);
-    if (entry.version !== version || entry.sha256 !== hash) {
+    const offer = offerFor(entry, pack);
+    if (entry.version !== version || entry.sha256 !== hash || !sameOffer(entry.offer, offer)) {
       entry.version = version;
       entry.sha256 = hash;
+      if (offer) entry.offer = offer;
+      else delete entry.offer;
       changed.push(entry.locale);
     }
   }

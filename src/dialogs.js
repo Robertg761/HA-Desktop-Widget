@@ -1218,7 +1218,7 @@ function routeDialogKeydown(event) {
     if (!layer.dismiss) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    void layer.dismiss('escape');
+    void layer.dismiss('escape', event);
     return;
   }
   if (!layer.onEnter || event.repeat || event.target?.closest?.(ENTER_NATIVE_SELECTOR)) return;
@@ -1249,7 +1249,7 @@ function installDialogKeyRouter() {
  * @param {string|HTMLElement|Array} [options.describedBy] - Text (or its id) that describes the dialog, read after the name.
  * @param {HTMLElement|string|Function|false} [options.initialFocus] - First control to focus; defaults to the first one outside the header, or false to leave focus to the caller.
  * @param {HTMLElement|string|Function} [options.focusFallback] - Where focus returns if the opener was rebuilt and cannot be found.
- * @param {Function|null} [options.dismiss] - Called with 'escape' or 'backdrop' when the user dismisses this dialog; defaults to {@link closeDialog}. Null makes it undismissable.
+ * @param {Function|null} [options.dismiss] - Called with 'escape' or 'backdrop' when the user dismisses this dialog, and for Escape with its key event; defaults to {@link closeDialog}. Null makes it undismissable.
  * @param {boolean} [options.dismissOnBackdrop=true] - False when only Escape and the buttons close it.
  * @param {Function} [options.onEnter] - Called when Enter is pressed outside a button or link, to run the dialog's default action.
  * @param {HTMLElement} [options.replaces] - A dialog being rebuilt in place (a pop-up that gains controls while open). The new one takes its place in the stack and its opener, skips the entry animation, and the caller removes the old element.
