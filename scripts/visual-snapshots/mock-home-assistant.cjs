@@ -73,7 +73,7 @@ function decodeFrames(buffer) {
   return [frames, buffer.subarray(offset)];
 }
 
-function resultFor(message, { states, services, serviceResponses, histories }) {
+function resultFor(message, { states, services, serviceResponses, histories, registries = null }) {
   switch (message.type) {
     case 'history/history_during_period': {
       // Home Assistant's minimal response: rows of {s: state, lu: last_updated in seconds}, keyed by
@@ -118,6 +118,13 @@ function resultFor(message, { states, services, serviceResponses, histories }) {
       return { id: 'snapshot', name: 'Snapshot', is_owner: true, is_admin: true };
     case 'config/entity_registry/list_for_display':
       return { entity_categories: {}, entities: [] };
+    // The rooms a scene gave the home (server.setRegistries); without them every list is empty.
+    case 'config/area_registry/list':
+      return registries?.areas || [];
+    case 'config/entity_registry/list':
+      return registries?.entities || [];
+    case 'config/device_registry/list':
+      return registries?.devices || [];
     default:
       if (message.type.endsWith('/list')) return [];
       if (message.type.startsWith('history/') || message.type.startsWith('recorder/')) return {};
@@ -243,6 +250,16 @@ function startMockHomeAssistant({
   };
 
   /**
+   * Gives the home rooms, or takes them away again with null: what the area, entity and device
+   * registries answer from then on. The home has none unless a scene says so.
+   * @param {{areas?: Array, entities?: Array, devices?: Array}|null} next
+   */
+  let registries = null;
+  server.setRegistries = (next) => {
+    registries = next;
+  };
+
+  /**
    * Changes what the home holds while the app runs: the entities in `add` appear (or are
    * replaced) and those in `remove` (entity ids) go, and every state_changed subscription is told
    * as it would be by Home Assistant. A later get_states, such as after a reconnect, answers with
@@ -327,7 +344,13 @@ function startMockHomeAssistant({
               id: item.id,
               type: 'result',
               success: true,
-              result: resultFor(item, { states, services, serviceResponses, histories }),
+              result: resultFor(item, {
+                states,
+                services,
+                serviceResponses,
+                histories,
+                registries,
+              }),
             });
             // What a subscription starts with, sent under the subscription's own id.
             for (const event of subscriptionEvents?.(item) || []) {

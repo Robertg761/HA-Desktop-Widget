@@ -259,6 +259,42 @@ const HEADER_NOT_SET_UP = `(() => {
 const HEADER_SEARCH_NAMES_SHORTCUT = `/^Search and commands \\((Ctrl|Cmd)\\+K\\)$/.test(
   document.getElementById('command-palette-btn').title
 )`;
+// Rooms for the fixture home, which has none: its lights, switches, climate and players by the
+// room their ids name. The rest of the home is left unassigned, which is under half of what it
+// has to control: with less than half of a home in rooms the Starter does not open on them.
+const STARTER_ROOM_NAMES = {
+  living_room: 'Living room',
+  bedroom: 'Bedroom',
+  office: 'Office',
+  hallway: 'Hallway',
+  garage: 'Garage',
+};
+const STARTER_ROOM_ENTITIES = {
+  living_room: [
+    'light.desk_lamp',
+    'light.shelf_leds',
+    'light.colour_strip',
+    'climate.living_room',
+    'media_player.living_room',
+    'media_player.theater',
+  ],
+  bedroom: ['light.rgb_strip', 'climate.bedroom', 'fan.bedroom', 'media_player.bedroom_tv'],
+  office: ['switch.coffee_maker', 'fan.office'],
+  hallway: [
+    'light.upstairs_hallway_ceiling',
+    'light.hallway_ceiling_long',
+    'media_player.hall_chime',
+  ],
+  garage: ['cover.garage', 'cover.garage_door', 'cover.garage_simple', 'vacuum.robot'],
+};
+const STARTER_ROOMS = {
+  areas: Object.entries(STARTER_ROOM_NAMES).map(([area_id, name]) => ({ area_id, name })),
+  entities: Object.entries(STARTER_ROOM_ENTITIES).flatMap(([area_id, ids]) =>
+    ids.map((entity_id) => ({ entity_id, area_id }))
+  ),
+  devices: [],
+};
+
 // A first install: only the window's place and seasonal themes off are saved, so the picture is
 // the same whatever the date.
 const firstInstall = (base) => ({
@@ -2659,6 +2695,36 @@ const scenes = [
     setup: async (ctx) => {
       await ctx.click('.widget-state-actions .btn-primary');
       await ctx.waitForSelector('#add-page-modal .room-entity-list label');
+    },
+  },
+  // The Starter in a home with rooms and more than a page of things to control: the rooms to tick,
+  // each with how much it has, and with two ticked a page for each in place of one page's name
+  // and list. The fixture home has no rooms of its own, so the scene gives it five.
+  {
+    name: 'dialog-starter-rooms',
+    config: {
+      customTabs: [{ id: 'default', name: 'Home', entityIds: [] }],
+      activeTabId: 'default',
+    },
+    setup: async (ctx) => {
+      ctx.setRegistries(STARTER_ROOMS);
+      await ctx.click('.widget-state-actions .btn-primary');
+      await ctx.waitForSelector('#add-page-modal .starter-room-list label');
+      await ctx.expect(
+        `[...document.querySelectorAll('.starter-room-list input:checked')].length === 1 &&
+          !document.querySelector('#add-page-modal .room-entity-list').hidden`,
+        "it opens on one room, with that room's entities to choose from"
+      );
+      await ctx.click('.starter-room-list label:last-child input');
+      await ctx.expect(
+        `document.getElementById('add-page-save-btn').textContent === 'Add 2 pages' &&
+          document.querySelector('#add-page-modal .room-entity-list').hidden &&
+          document.querySelectorAll('.room-preview-tile').length === 2`,
+        'two rooms ticked are two pages, named after them'
+      );
+      await ctx.ev(
+        `document.querySelector('.starter-room-list').scrollIntoView({ block: 'start' })`
+      );
     },
   },
   // A page with nothing on it says so instead of showing an empty grid.

@@ -1883,5 +1883,14 @@
   "Search and commands ({{shortcut}})": "Search and commands ({{shortcut}})",
   "It is in the notification area, by the clock or under the ^ arrow there. Open the app again to bring it back.": "It is in the notification area, by the clock or under the ^ arrow there. Open the app again to bring it back.",
   "It is in the menu bar. Open the app again to bring it back.": "It is in the menu bar. Open the app again to bring it back.",
-  "{{holiday}} will show once setup is finished and a page has its first tile.": "{{holiday}} will show once setup is finished and a page has its first tile."
+  "{{holiday}} will show once setup is finished and a page has its first tile.": "{{holiday}} will show once setup is finished and a page has its first tile.",
+  "Rooms": "Rooms",
+  "1 control": "1 control",
+  "{{count}} controls": "{{count}} controls",
+  "1 entity": "1 entity",
+  "{{count}} entities": "{{count}} entities",
+  "Page preview: {{count}} pages": "Page preview: {{count}} pages",
+  "Add {{count}} pages": "Add {{count}} pages",
+  "{{count}} pages added": "{{count}} pages added",
+  "Each room you select becomes a page.": "Each room you select becomes a page."
 }

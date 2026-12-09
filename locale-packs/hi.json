@@ -2,7 +2,7 @@
   "locale": "hi",
   "displayName": "हिन्दी",
   "englishName": "Hindi",
-  "version": "1.2.109",
+  "version": "1.2.110",
   "minAppVersion": "3.4.1",
   "notes": "Hindi language pack for HA Desktop Widget.",
   "messages": {
@@ -2390,6 +2390,15 @@
     "Search and commands ({{shortcut}})": "खोज और कमांड ({{shortcut}})",
     "It is in the notification area, by the clock or under the ^ arrow there. Open the app again to bring it back.": "यह नोटिफ़िकेशन क्षेत्र में है, घड़ी के पास या वहाँ ^ तीर के नीचे। इसे वापस लाने के लिए ऐप फिर से खोलें।",
     "It is in the menu bar. Open the app again to bring it back.": "यह मेनू बार में है। इसे वापस लाने के लिए ऐप फिर से खोलें।",
-    "{{holiday}} will show once setup is finished and a page has its first tile.": "सेटअप पूरा होने और किसी पेज पर पहली टाइल जुड़ने के बाद {{holiday}} दिखेगा।"
+    "{{holiday}} will show once setup is finished and a page has its first tile.": "सेटअप पूरा होने और किसी पेज पर पहली टाइल जुड़ने के बाद {{holiday}} दिखेगा।",
+    "Rooms": "कमरे",
+    "1 control": "1 नियंत्रण",
+    "{{count}} controls": "{{count}} नियंत्रण",
+    "1 entity": "1 एंटिटी",
+    "{{count}} entities": "{{count}} एंटिटी",
+    "Page preview: {{count}} pages": "पूर्वावलोकन: {{count}} पेज",
+    "Add {{count}} pages": "{{count}} पेज जोड़ें",
+    "{{count}} pages added": "{{count}} पेज जोड़े गए",
+    "Each room you select becomes a page.": "आप जिस कमरे को चुनते हैं, वह एक पेज बन जाता है।"
   }
 }

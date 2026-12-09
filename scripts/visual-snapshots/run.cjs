@@ -567,6 +567,13 @@ async function captureSharedScenes(selected, { server, baseConfig, failures }) {
         server.changeStates(changes);
       },
       /**
+       * Give the home rooms for this scene ({areas, entities, devices}, as the registries list
+       * them). They are taken away again after the scene.
+       */
+      setRegistries(registries) {
+        server.setRegistries(registries);
+      },
+      /**
        * Wait for the pop-up alert card of an entity (an alert rule opens it) and return the CDP
        * client of its window. The runner closes it after the scene.
        */
@@ -809,6 +816,8 @@ async function captureSharedScenes(selected, { server, baseConfig, failures }) {
         await capture(`${scene.name}-failed`, cdp).catch(() => {});
       }
       try {
+        // First, since nothing in it can fail: rooms a scene gave the home are not the next one's.
+        server.setRegistries(null);
         // A scene that keeps its toast for the picture must not leave it for the next scene.
         await cdp.evaluate(REMOVE_TOASTS);
         // Whatever the scene did to the page itself, which nothing here knows how to put back.

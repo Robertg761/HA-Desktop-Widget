@@ -83,6 +83,28 @@ describe('visual snapshot mock Home Assistant service responses', () => {
   });
 });
 
+describe('visual snapshot mock Home Assistant rooms', () => {
+  const lists = ['area', 'entity', 'device'].map((kind) => `config/${kind}_registry/list`);
+  const context = { states: [], services: {}, serviceResponses: {} };
+
+  test('has no rooms unless it is given some: every registry lists nothing', () => {
+    for (const type of lists) expect(resultFor({ type }, context)).toEqual([]);
+  });
+
+  test('answers each registry from the rooms a scene gave the home', () => {
+    const registries = {
+      areas: [{ area_id: 'office', name: 'Office' }],
+      entities: [{ entity_id: 'fan.office', area_id: 'office' }],
+      devices: [],
+    };
+    expect(lists.map((type) => resultFor({ type }, { ...context, registries }))).toEqual([
+      registries.areas,
+      registries.entities,
+      registries.devices,
+    ]);
+  });
+});
+
 describe('visual snapshot mock Home Assistant refused calls', () => {
   const failing = ['light.unreachable'];
 

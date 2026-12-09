@@ -344,10 +344,11 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
 
       document.querySelector('input[value="switch.offline"]').click();
       document.querySelector('.room-show-all input').click();
-      // In the order of the names the rows show ("core", "Desk lamp", "me", "offline", "Temperature").
+      // What is suggested first, then in the order of the names the rows show ("core", "me",
+      // "offline", "Temperature").
       expect(values()).toEqual([
-        'update.core',
         'light.desk',
+        'update.core',
         'person.me',
         'switch.offline',
         'sensor.temperature',
@@ -564,8 +565,9 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
       await flush();
       document.querySelector('#add-page-save-btn').click();
       await flush();
+      // Two lights in two rooms: a home this small goes on its first page whole.
       expect(state.CONFIG.customTabs).toEqual([
-        { id: 'default', name: 'Kitchen', entityIds: ['light.stove'] },
+        { id: 'default', name: 'My entities', entityIds: ['light.desk', 'light.stove'] },
       ]);
     });
 
@@ -614,7 +616,7 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
       registryResponses();
       ui.showAddPageModal({ starter: true });
       await flush();
-      expect(document.querySelector('#add-page-room').value).toBe('kitchen');
+      expect(document.querySelector('#add-page-room').value).toBe('');
       document.querySelector('.qa-add-chip[data-name="Office"]').click();
       expect(document.querySelector('#add-page-room').value).toBe('office');
       expect(document.querySelector('#add-page-name').value).toBe('Office');
@@ -695,7 +697,7 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
       );
     });
 
-    it('preselects a populated room and lets users cancel without saving', async () => {
+    it('opens a small home on all of it, with its rooms to choose from, and lets users cancel without saving', async () => {
       mockRequest.mockImplementation(({ type }) =>
         Promise.resolve({
           success: true,
@@ -709,13 +711,19 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
       );
       ui.showAddPageModal({ starter: true });
       await flush();
-      expect(document.querySelector('#add-page-room').value).toBe('office');
+      const room = document.querySelector('#add-page-room');
+      expect(room.value).toBe('');
+      expect(room.hidden).toBe(false);
+      expect(document.querySelector('.starter-room-list').hidden).toBe(true);
+      expect(document.querySelector('#add-page-name').value).toBe('My entities');
+      room.value = 'office';
+      room.onchange();
       expect(document.querySelector('#add-page-name').value).toBe('Office');
       document.querySelector('#add-page-cancel-btn').click();
       expect(mockElectronAPI.updateConfig).not.toHaveBeenCalled();
       expect(document.querySelector('#add-page-modal')).toBeNull();
     });
-    it('starts from the room with real devices, and ticks no device setting', async () => {
+    it('ticks no device setting, in the whole home or in a room', async () => {
       const homeStates = [
         { entity_id: 'switch.attic_led_indicator', state: 'on', attributes: {} },
         { entity_id: 'light.kitchen_ceiling', state: 'on', attributes: {} },
@@ -752,13 +760,19 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
       ui.showAddPageModal({ starter: true });
       await flush();
 
-      // Attic comes first by name but holds only a device setting.
-      expect(document.querySelector('#add-page-room').value).toBe('kitchen');
+      const checked = () =>
+        [...document.querySelectorAll('.room-entity-list input:checked')].map(
+          (input) => input.value
+        );
+      // One light is all this home has to control: the first page is that light.
+      expect(document.querySelector('#add-page-room').value).toBe('');
+      expect(checked()).toEqual(['light.kitchen_ceiling']);
+
+      const room = document.querySelector('#add-page-room');
+      room.value = 'kitchen';
+      room.onchange();
       expect(document.querySelector('#add-page-name').value).toBe('Kitchen');
-      const checked = [...document.querySelectorAll('.room-dashboard input:checked')].map(
-        (input) => input.value
-      );
-      expect(checked).toEqual(['light.kitchen_ceiling']);
+      expect(checked()).toEqual(['light.kitchen_ceiling']);
       // The setting is still listed for anyone who wants it.
       expect(document.querySelector('input[value="switch.kitchen_child_lock"]')).not.toBeNull();
     });
@@ -874,6 +888,20 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
         expect(document.querySelector('.room-list-note').textContent).toBe(
           'Showing the first 100 of 1,000 entities. Type to narrow them.'
         );
+        // Eight are suggested from along the thousand, and head the list where they can be seen.
+        expect(
+          [...rows()].slice(0, 9).map((input) => [input.value.slice(-4), input.checked])
+        ).toEqual([
+          ['0100', true],
+          ['0166', true],
+          ['0300', true],
+          ['0499', true],
+          ['0500', true],
+          ['0700', true],
+          ['0833', true],
+          ['0900', true],
+          ['0000', false],
+        ]);
         rows().forEach((input) => {
           if (!input.checked) input.click();
         });
@@ -1164,6 +1192,454 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
       expect(label.tagName).toBe('SPAN');
     });
 
+    // The homes the Starter is checked against (tests/fixtures/starter-homes.js): what it opens
+    // on in each, and what the first page, or pages, come out as.
+    describe('in homes of 10, 114 and 595 entities', () => {
+      const {
+        tenEntityHome,
+        bungalow,
+        houseWithoutRooms,
+        largeHouse,
+      } = require('../fixtures/starter-homes.js');
+      const answerWith = (home) =>
+        mockRequest.mockImplementation(({ type }) =>
+          Promise.resolve({
+            success: true,
+            result: {
+              get_states: home.states,
+              'config/area_registry/list': home.areas,
+              'config/entity_registry/list': home.entities,
+              'config/device_registry/list': home.devices,
+            }[type],
+          })
+        );
+      const openStarter = async (home) => {
+        state.setConfig({
+          ...state.CONFIG,
+          customTabs: [{ id: 'default', name: 'All', entityIds: [] }],
+          activeTabId: 'default',
+        });
+        answerWith(home);
+        ui.showAddPageModal({ starter: true });
+        await flush();
+      };
+      const save = async () => {
+        document.querySelector('#add-page-save-btn').click();
+        await flush();
+      };
+      const ticked = () =>
+        [...document.querySelectorAll('.room-entity-list input:checked')].map(
+          (input) => input.value
+        );
+      const roomRows = () => [...document.querySelectorAll('.starter-room-list label')];
+      const roomBox = (areaId) =>
+        document.querySelector(`.starter-room-list input[value="${areaId}"]`);
+      const domainOf = (id) => id.split('.')[0];
+
+      it('puts every control of the flat on its first page', async () => {
+        await openStarter(tenEntityHome());
+
+        // Not one room of it: the picker is on "All entities", and its rooms are still there.
+        const room = document.querySelector('#add-page-room');
+        expect(room.value).toBe('');
+        expect(room.hidden).toBe(false);
+        expect([...room.options].map((option) => option.textContent)).toEqual([
+          'All entities',
+          'Bedroom',
+          'Kitchen',
+          'Living room',
+        ]);
+        expect(document.querySelector('.starter-room-list').hidden).toBe(true);
+        expect(ticked()).toHaveLength(7);
+        expect(document.querySelector('.room-dashboard-preview').textContent).toContain(
+          'Page preview: 7 entities'
+        );
+
+        await save();
+        expect(state.CONFIG.customTabs).toEqual([
+          {
+            id: 'default',
+            name: 'My entities',
+            entityIds: [
+              // Lights, then the switch, then the rest, each by name; the TV last.
+              'light.bedroom_ceiling',
+              'light.bedside_lamp',
+              'light.kitchen_light',
+              'light.living_room_light',
+              'switch.coffee_machine',
+              'fan.bedroom_fan',
+              'media_player.living_room_tv',
+            ],
+          },
+        ]);
+      });
+
+      it('keeps lights first and the speaker last when the person ticks one more', async () => {
+        await openStarter(largeHouse({ rooms: true }));
+        // The kitchen's fifth light is the one its page of eight left out.
+        document.querySelector('.room-entity-list input[value="light.kitchen_spots"]').click();
+
+        await save();
+        expect(state.CONFIG.customTabs[0].entityIds.map(domainOf)).toEqual([
+          'light',
+          'light',
+          'light',
+          'light',
+          'light',
+          'switch',
+          'climate',
+          'cover',
+          'media_player',
+        ]);
+      });
+
+      it('puts all twelve controls of the bungalow on its first page, appliances too', async () => {
+        await openStarter(bungalow());
+
+        expect(document.querySelector('#add-page-room').value).toBe('');
+        expect(document.querySelector('.starter-room-list').hidden).toBe(true);
+        // More than the eight a chosen page holds, and not only lights and switches.
+        expect(ticked()).toHaveLength(12);
+        expect(ticked()).toEqual(
+          expect.arrayContaining([
+            'vacuum.robot_vacuum',
+            'humidifier.bathroom_dehumidifier',
+            'water_heater.boiler',
+          ])
+        );
+
+        await save();
+        expect(state.CONFIG.customTabs[0].entityIds).toHaveLength(12);
+        expect(state.CONFIG.customTabs[0].entityIds.slice(-4)).toEqual([
+          'vacuum.robot_vacuum',
+          'humidifier.bathroom_dehumidifier',
+          'water_heater.boiler',
+          'media_player.living_room_tv',
+        ]);
+      });
+
+      it('gives the bungalow its rooms to tick once it has a thirteenth control', async () => {
+        await openStarter(bungalow({ porchLight: true }));
+
+        expect(document.querySelector('.starter-room-list').hidden).toBe(false);
+        expect(roomRows().map((row) => row.textContent)).toEqual([
+          'Bathroom 3 controls',
+          'Bedroom 3 controls',
+          'Hallway 3 controls',
+          'Kitchen 2 controls',
+          'Living room 2 controls',
+        ]);
+      });
+
+      it('chooses a first page for the house with no rooms that is not its first eight names', async () => {
+        await openStarter(houseWithoutRooms());
+
+        expect(document.querySelector('.room-dashboard [role="status"]').textContent).toBe(
+          'No rooms are set up in Home Assistant yet. Choose from your entities instead.'
+        );
+        expect(document.querySelector('.starter-room-list').hidden).toBe(true);
+        expect(ticked()).toHaveLength(8);
+
+        await save();
+        const [page] = state.CONFIG.customTabs;
+        expect(page.name).toBe('My entities');
+        expect(page.entityIds).toEqual([
+          'light.kitchen_ceiling',
+          'light.living_room_lamp',
+          'light.office_strip',
+          expect.stringMatching(/^light\./),
+          'switch.office_outlet',
+          'climate.central_heating',
+          expect.stringMatching(/^(climate|fan|cover)\./),
+          'media_player.apple_tv',
+        ]);
+      });
+
+      it('chooses eight from along the large house with no rooms', async () => {
+        await openStarter(largeHouse());
+
+        // The list draws its first hundred rows; the preview counts every tick.
+        expect(document.querySelector('.room-dashboard-preview').textContent).toContain(
+          'Page preview: 8 entities'
+        );
+        await save();
+        const { entityIds } = state.CONFIG.customTabs[0];
+        expect(entityIds.slice(0, 2)).toEqual([
+          'light.kitchen_ceiling',
+          'light.living_room_ceiling',
+        ]);
+        expect(entityIds.filter((id) => id.startsWith('light.attic'))).toEqual([]);
+        expect(entityIds.map(domainOf).filter((domain) => domain === 'media_player')).toEqual([
+          'media_player',
+        ]);
+      });
+
+      describe('the large house with its 30 rooms', () => {
+        it('lists the rooms to tick, each with how much it has to control, in place of the one-room picker', async () => {
+          await openStarter(largeHouse({ rooms: true }));
+
+          expect(document.querySelector('#add-page-room').hidden).toBe(true);
+          expect(document.querySelector('label[for="add-page-room"]').hidden).toBe(true);
+          const list = document.querySelector('.starter-room-list');
+          expect(list.hidden).toBe(false);
+          expect(list.getAttribute('role')).toBe('group');
+          expect(document.getElementById(list.getAttribute('aria-labelledby')).textContent).toBe(
+            'Rooms'
+          );
+          expect(document.getElementById(list.getAttribute('aria-describedby')).textContent).toBe(
+            'Each room you select becomes a page.'
+          );
+          expect(roomRows()).toHaveLength(30);
+          expect(
+            roomRows()
+              .slice(0, 3)
+              .map((row) => row.textContent)
+          ).toEqual(['Attic 11 controls', 'Basement 9 controls', 'Bathroom 10 controls']);
+          // It starts on one room, the way it did, and that room's list is the page: of the rooms
+          // with the most to control, the one where a light is on.
+          expect([...list.querySelectorAll('input:checked')].map((input) => input.value)).toEqual([
+            'kitchen',
+          ]);
+          expect(document.querySelector('#add-page-name').value).toBe('Kitchen');
+          expect(ticked()).toHaveLength(8);
+          expect(document.querySelector('#add-page-save-btn').textContent).toBe('Add page');
+        });
+
+        it('makes a page for each room ticked, named after it, in one save', async () => {
+          await openStarter(largeHouse({ rooms: true }));
+          roomBox('living_room').click();
+
+          // Pages are named after their rooms and filled for them: no one name, no one list.
+          expect(document.querySelector('#add-page-name').closest('.form-group').hidden).toBe(true);
+          expect(document.querySelector('.qa-add-chips').closest('.form-group').hidden).toBe(true);
+          expect(document.querySelector('.room-entity-list').hidden).toBe(true);
+          expect(document.querySelector('.room-device-search').hidden).toBe(true);
+          expect(document.querySelector('#add-page-save-btn').textContent).toBe('Add 2 pages');
+          expect(document.querySelector('.room-dashboard-preview').textContent).toBe(
+            'Page preview: 2 pagesKitchen — 8 entitiesLiving room — 8 entities'
+          );
+
+          mockElectronAPI.updateConfig.mockClear();
+          await save();
+
+          expect(mockElectronAPI.updateConfig).toHaveBeenCalledTimes(1);
+          expect(state.CONFIG.customTabs.map((page) => page.name)).toEqual([
+            'Kitchen',
+            'Living room',
+          ]);
+          // The empty first page became the first room's, and is the one left showing.
+          expect(state.CONFIG.customTabs[0].id).toBe('default');
+          expect(state.CONFIG.activeTabId).toBe('default');
+          expect(state.CONFIG.customTabs[0].entityIds).toEqual([
+            // The light that is on, then three of the other four; one socket of the three-gang.
+            'light.kitchen_ceiling',
+            'light.kitchen_lamp',
+            'light.kitchen_strip',
+            'light.kitchen_wall_light',
+            'switch.kitchen_socket_1',
+            'climate.kitchen_radiator',
+            'cover.kitchen_blind',
+            'media_player.kitchen_speaker',
+          ]);
+          expect(state.CONFIG.customTabs[1].entityIds).toHaveLength(8);
+          expect(
+            state.CONFIG.customTabs[1].entityIds.every((id) => id.includes('living_room'))
+          ).toBe(true);
+          expect(dialogs.showToast).toHaveBeenCalledWith('2 pages added', 'success', 1600);
+          expect(document.querySelector('#add-page-modal')).toBeNull();
+        });
+
+        it('goes back to one page, with its name and its list, when one room is left ticked', async () => {
+          await openStarter(largeHouse({ rooms: true }));
+          roomBox('living_room').click();
+          expect(document.querySelector('#add-page-save-btn').textContent).toBe('Add 2 pages');
+
+          roomBox('kitchen').click();
+
+          expect(document.querySelector('#add-page-name').closest('.form-group').hidden).toBe(
+            false
+          );
+          expect(document.querySelector('#add-page-name').value).toBe('Living room');
+          expect(document.querySelector('.room-entity-list').hidden).toBe(false);
+          expect(document.querySelector('.room-device-search').hidden).toBe(false);
+          expect(document.querySelector('#add-page-save-btn').textContent).toBe('Add page');
+          expect(ticked()).toHaveLength(8);
+          expect(ticked()).toContain('light.living_room_ceiling');
+
+          // With none ticked it is the Starter's choice from the whole house.
+          roomBox('living_room').click();
+          expect(document.querySelector('#add-page-name').value).toBe('My entities');
+          expect(ticked()).toHaveLength(8);
+          expect(ticked().slice(0, 2)).toEqual([
+            'light.kitchen_ceiling',
+            'light.living_room_ceiling',
+          ]);
+        });
+
+        it('keeps the one-room picker when it fills an empty page beside pages that are there', async () => {
+          state.setConfig({
+            ...state.CONFIG,
+            customTabs: [
+              { id: 'spare', name: 'Spare', entityIds: [] },
+              { id: 'home', name: 'Home', entityIds: ['light.kitchen_ceiling'] },
+            ],
+            activeTabId: 'spare',
+          });
+          answerWith(largeHouse({ rooms: true }));
+          ui.showAddPageModal({ starter: true });
+          await flush();
+
+          expect(document.querySelector('.starter-room-list').hidden).toBe(true);
+          expect(document.querySelector('#add-page-room').hidden).toBe(false);
+          expect(document.querySelector('#add-page-room').value).toBe('kitchen');
+          expect(document.querySelector('#add-page-name').value).toBe('Spare');
+        });
+
+        it('keeps what the person chose for the room on screen when a second room is ticked', async () => {
+          await openStarter(largeHouse({ rooms: true }));
+          const entityBox = (id) =>
+            document.querySelector(`.room-entity-list input[value="${id}"]`);
+          entityBox('light.kitchen_ceiling').click();
+          entityBox('sensor.kitchen_temperature').click();
+          const name = document.querySelector('#add-page-name');
+          name.value = 'Downstairs';
+          name.dispatchEvent(new Event('input', { bubbles: true }));
+
+          roomBox('living_room').click();
+          expect(document.querySelector('.room-dashboard-preview').textContent).toBe(
+            'Page preview: 2 pagesDownstairs — 8 entitiesLiving room — 8 entities'
+          );
+
+          // Back to the kitchen alone, its list is as they left it.
+          roomBox('living_room').click();
+          expect(name.value).toBe('Downstairs');
+          expect(ticked()).not.toContain('light.kitchen_ceiling');
+          expect(ticked()).toContain('sensor.kitchen_temperature');
+
+          roomBox('living_room').click();
+          await save();
+          expect(state.CONFIG.customTabs.map((page) => page.name)).toEqual([
+            'Downstairs',
+            'Living room',
+          ]);
+          const [kitchen, livingRoom] = state.CONFIG.customTabs;
+          expect(kitchen.entityIds).not.toContain('light.kitchen_ceiling');
+          expect(kitchen.entityIds.at(-1)).toBe('sensor.kitchen_temperature');
+          // The other room is the Starter's choice.
+          expect(livingRoom.entityIds[0]).toBe('light.living_room_ceiling');
+        });
+
+        it('forgets those choices once that room is unticked', async () => {
+          await openStarter(largeHouse({ rooms: true }));
+          document.querySelector('.room-entity-list input[value="light.kitchen_ceiling"]').click();
+          roomBox('living_room').click();
+          roomBox('attic').click();
+          roomBox('kitchen').click();
+          roomBox('kitchen').click();
+
+          await save();
+          const kitchen = state.CONFIG.customTabs.find((page) => page.name === 'Kitchen');
+          expect(kitchen.entityIds).toContain('light.kitchen_ceiling');
+        });
+
+        it('ticks the one room a quick pick names', async () => {
+          await openStarter(largeHouse({ rooms: true }));
+
+          document.querySelector('.qa-add-chip[data-name="Office"]').click();
+
+          expect(
+            [...document.querySelectorAll('.starter-room-list input:checked')].map(
+              (input) => input.value
+            )
+          ).toEqual(['office']);
+          expect(document.querySelector('#add-page-name').value).toBe('Office');
+          expect(ticked().every((id) => id.includes('office'))).toBe(true);
+        });
+
+        it('takes only the name from a quick pick whose room has nothing to control', async () => {
+          const home = largeHouse({ rooms: true });
+          // The garage holds a temperature sensor and nothing else.
+          const inGarage = new Set(
+            home.devices.filter((device) => device.area_id === 'garage').map((device) => device.id)
+          );
+          const gone = new Set(
+            home.entities
+              .filter(
+                (entry) =>
+                  inGarage.has(entry.device_id) && entry.entity_id !== 'sensor.garage_temperature'
+              )
+              .map((entry) => entry.entity_id)
+          );
+          home.states = home.states.filter((entity) => !gone.has(entity.entity_id));
+          home.entities = home.entities.filter((entry) => !gone.has(entry.entity_id));
+          await openStarter(home);
+          expect(roomRows()).toHaveLength(29);
+          expect(roomBox('garage')).toBeNull();
+
+          document.querySelector('.qa-add-chip[data-name="Garage"]').click();
+
+          // Still the kitchen's list, under the name asked for: no list without a room box.
+          expect(document.querySelector('#add-page-name').value).toBe('Garage');
+          expect(roomBox('kitchen').checked).toBe(true);
+          expect(ticked()).toContain('light.kitchen_ceiling');
+        });
+
+        it('needs no page name for pages named after their rooms', async () => {
+          await openStarter(largeHouse({ rooms: true }));
+          const name = document.querySelector('#add-page-name');
+          name.value = '';
+          name.dispatchEvent(new Event('input', { bubbles: true }));
+          roomBox('living_room').click();
+
+          await save();
+
+          expect(state.CONFIG.customTabs.map((page) => page.name)).toEqual([
+            'Kitchen',
+            'Living room',
+          ]);
+        });
+
+        it('puts focus on the save button when saving several pages fails', async () => {
+          await openStarter(largeHouse({ rooms: true }));
+          roomBox('living_room').click();
+          mockElectronAPI.updateConfig.mockResolvedValueOnce({
+            success: false,
+            error: 'Disk full',
+          });
+
+          await save();
+
+          expect(document.querySelector('#add-page-modal')).not.toBeNull();
+          expect(document.activeElement).toBe(document.querySelector('#add-page-save-btn'));
+        });
+
+        it('moves focus to the first room when a Retry brings the rooms in', async () => {
+          const restoreDisable = blurFocusedControlsOnDisable();
+          try {
+            state.setConfig({
+              ...state.CONFIG,
+              customTabs: [{ id: 'default', name: 'All', entityIds: [] }],
+              activeTabId: 'default',
+            });
+            answerWith(largeHouse({ rooms: true }));
+            mockRequest.mockRejectedValueOnce(new Error('not connected'));
+            ui.showAddPageModal({ starter: true });
+            await flush();
+            const retry = document.querySelector('.room-dashboard button');
+            expect(retry.textContent).toBe('Retry');
+
+            retry.focus();
+            await retry.onclick();
+
+            expect(document.querySelector('#add-page-room').hidden).toBe(true);
+            expect(document.activeElement).toBe(roomBox('attic'));
+          } finally {
+            restoreDisable();
+          }
+        });
+      });
+    });
+
     describe('filling an empty page beside other pages', () => {
       const pagesWithEmpty = () => ({
         ...state.CONFIG,
@@ -1183,13 +1659,14 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
         expect(document.getElementById('add-page-title').textContent).toBe('Fill this page');
         expect(document.querySelector('#add-page-save-btn').textContent).toBe('Fill this page');
         // Choosing a room (the dialog picked one) does not rename the page.
-        expect(document.querySelector('#add-page-room').value).toBe('kitchen');
+        // (Both rooms have one light; the office's is on.)
+        expect(document.querySelector('#add-page-room').value).toBe('office');
         expect(document.querySelector('#add-page-name').value).toBe('Garage');
 
         document.querySelector('#add-page-save-btn').click();
         await flush();
         expect(state.CONFIG.customTabs).toEqual([
-          { id: 'garage', name: 'Garage', entityIds: ['light.stove'] },
+          { id: 'garage', name: 'Garage', entityIds: ['light.desk'] },
           { id: 'home', name: 'Home', entityIds: ['light.desk'] },
         ]);
       });
@@ -1206,7 +1683,7 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
         expect(state.CONFIG.customTabs).toHaveLength(2);
       });
 
-      it('keeps the first-run wording and room name for the only page', async () => {
+      it('keeps the first-run wording and name for the only page', async () => {
         state.setConfig({
           ...state.CONFIG,
           customTabs: [{ id: 'default', name: 'All', entityIds: [] }],
@@ -1216,7 +1693,7 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
         ui.showAddPageModal({ starter: true });
         await flush();
         expect(document.getElementById('add-page-title').textContent).toBe('Add page');
-        expect(document.querySelector('#add-page-name').value).toBe('Kitchen');
+        expect(document.querySelector('#add-page-name').value).toBe('My entities');
       });
     });
   });

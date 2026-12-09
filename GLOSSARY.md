@@ -20,6 +20,17 @@ the deep-module vocabulary: a **deep** module hides a lot of behaviour behind a 
 - **Tile**: an entity shown on a page (a Quick Access tile). Its size is its **tile span**; its
   per-tile settings are **tile options**.
 - **Primary card**: the weather, time or media card above the pages.
+- **Starter**: the dialog that makes a home's first page, offered on the wizard's last step and on
+  an empty dashboard (the Add page dialog as `showAddPageModal({ starter: true })`; its choices are
+  in `src/room-dashboard.js`). What it opens on follows the home: a **small home** (12 controls or
+  fewer) gets every control on one page; a bigger home with at least half of its controls in rooms
+  gets its rooms to tick, a page for each; any other bigger home gets the Starter's own choice of
+  eight. Filling an empty page beside pages that already exist, it starts from one room like Add
+  page.
+- **Control** (Starter): an entity a page can start with: a light, switch, climate, fan, cover or
+  media player, then a vacuum, humidifier or water heater, that is available and is not a device's
+  own setting. Sensors, buttons, locks, scenes and scripts are listed but never ticked for the
+  person.
 - **Desktop pin**: one entity in its own small window on the desktop.
 - **Right now page**: the page that builds itself from the live states, after the person's own
   pages (`src/right-now.js`, setting `ui.rightNowPage`). It is not stored, and is made of **Right
