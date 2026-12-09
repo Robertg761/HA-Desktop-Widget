@@ -2,7 +2,7 @@
   "locale": "zh",
   "displayName": "简体中文",
   "englishName": "Chinese (Simplified)",
-  "version": "1.2.110",
+  "version": "1.2.111",
   "minAppVersion": "3.4.1",
   "notes": "Simplified Chinese language pack for HA Desktop Widget.",
   "messages": {
@@ -2401,6 +2401,15 @@
     "{{count}} pages added": "已添加 {{count}} 个页面",
     "Each room you select becomes a page.": "勾选的每个房间都会成为一个页面。",
     "Pinned to the top-right of your screen": "已固定到屏幕右上角",
-    "Pinned. Your desktop environment chose the place: look for the highlighted tile.": "已固定。桌面环境决定了位置：请留意高亮显示的磁贴。"
+    "Pinned. Your desktop environment chose the place: look for the highlighted tile.": "已固定。桌面环境决定了位置：请留意高亮显示的磁贴。",
+    "Move HA Desktop Widget to your Applications folder?": "要将 HA Desktop Widget 移到“应用程序”文件夹吗？",
+    "Move to Applications": "移到“应用程序”",
+    "Applications already has a copy of HA Desktop Widget": "“应用程序”中已有一份 HA Desktop Widget",
+    "Replace": "替换",
+    "HA Desktop Widget could not be moved": "无法移动 HA Desktop Widget",
+    "Drag it into the Applications folder in Finder instead. ({{error}})": "请改为在“访达”中把它拖到“应用程序”文件夹。({{error}})",
+    "It is not in your Applications folder. There it keeps working after the disk image is ejected or the download is deleted, and Start at login can find it.": "它不在“应用程序”文件夹中。放在那里，推出磁盘映像或删除下载的文件后它仍能运行，“登录时启动”也能找到它。",
+    "Don't Move": "不移动",
+    "Replace it with this one? The copy in Applications is removed.": "要用这一份替换它吗？“应用程序”中的那一份会被移除。"
   }
 }

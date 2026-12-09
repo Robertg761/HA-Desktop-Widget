@@ -28,7 +28,7 @@ Run these first, in this order. They cover the problems most likely to affect th
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Windows 11   | ALL-1, ALL-3, ALL-4, ALL-5, ALL-14, WIN11-1, WIN11-2, WIN11-5, WIN11-6, WIN11-8, WIN11-12                                                                                                                          |
 | Windows 10   | ALL-1, ALL-3, ALL-4, ALL-5, WIN10-1, WIN11-1, WIN11-3, WIN11-5, WIN11-6, WIN11-8, WIN11-12                                                                                                                         |
-| macOS        | ALL-1, ALL-3, ALL-4, ALL-5, ALL-14, MAC-1, MAC-2, MAC-3, MAC-5, MAC-6, MAC-10                                                                                                                                      |
+| macOS        | ALL-1, ALL-3, ALL-4, ALL-5, ALL-14, MAC-1, MAC-2, MAC-3, MAC-5, MAC-6, MAC-10, MAC-11                                                                                                                              |
 | Linux        | ALL-1, ALL-3, ALL-4, ALL-5, ALL-14, LNX-1, LNX-2, LNX-3, LNX-6, LNX-9, then the first two checks in the section for your desktop (GNOME, KDE Plasma, Hyprland, Sway, niri or river); on stock GNOME, GNOME-2 first |
 
 On a GNOME without a tray extension, run GNOME-2 before anything else in this list. ALL-4 needs a tray icon, so run it only after you install an extension, or skip it (see "Check for a tray icon").
@@ -666,6 +666,24 @@ With Portuguese (Brazil) the app starts and works, in English, and the save pane
 Capture: A screenshot of the language line and of the right-click menu in each language, of the save panel in Portuguese (Brazil), and which kind of Mac you used. If a word is underlined or a menu offers spellings, a screenshot of it. If the hotkey does nothing, the log lines that mention uiohook-napi.
 
 Ref: MP-78
+
+### MAC-11 Opened from the disk image
+
+Run this on the `.dmg` from the Releases page, on a Mac where the app is not in Applications yet (drag an installed copy to the Trash first; your settings stay). Delete `~/Library/Application Support/home-assistant-widget/applications-folder-offer.json` if it is there: it is where an earlier "no" is kept. The app quits and reopens during this check. If you can, run steps 1 to 4 once more on a standard (non-admin) account.
+
+1. Open the `.dmg` and Control-click > Open the app inside its window, without dragging it to Applications. While the question is up, double-click the app in the `.dmg` window again.
+2. Choose Move to Applications, and enter your password if macOS asks for it.
+3. When the app is back, look in Finder for the disk image and in Applications for the app. Set up or sign in, and turn on Settings > General > Start at login.
+4. Eject the disk image if it is still mounted, log out and log in again.
+5. Quit the app, drag it from Applications to the Desktop and open it there. Choose Move to Applications again, then log out and log in once more.
+6. Quit the app, drag it to the Desktop again and open it there. Choose Don't Move. Quit and open it from the Desktop twice more.
+7. Quit the app. Option-drag the Desktop copy into Applications so there are two, and delete `applications-folder-offer.json` again so the app asks. Open the Desktop copy, choose Move to Applications, and press Return on the second question. Quit the app, delete the file once more, open the Desktop copy, and this time choose Replace.
+
+Expected: The question "Move HA Desktop Widget to your Applications folder?" comes up in front of other windows before the widget or its Welcome screen appears, in the app's language (English on a first run unless the Mac is in German). Opening the app again while it is up brings the question forward and nothing else: no error, no second window. After Move to Applications the app closes and reopens by itself from Applications, with no second "downloaded from the internet" warning. The disk image may stay mounted; eject it yourself. After logging in again the widget starts by itself, in step 4 and in step 5, where Start at login was already on before the move. Don't Move starts the app where it is, and it does not ask on the later launches. In step 7 a second question says Applications already has a copy; Return keeps that copy, starts the app from the Desktop and does not ask again, and Replace moves the app in its place. This holds on a standard account too, where macOS asks for an administrator's password.
+
+Capture: A screenshot of each question, and of Applications after step 7. If the app does not come back by itself, does not start at login, or macOS warns about it again, the log (Settings > Advanced > Show log file) and which step.
+
+Ref: onboarding review G7
 
 ## Linux, every desktop (LNX)
 

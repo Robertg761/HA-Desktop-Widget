@@ -2,7 +2,7 @@
   "locale": "hi",
   "displayName": "हिन्दी",
   "englishName": "Hindi",
-  "version": "1.2.111",
+  "version": "1.2.112",
   "minAppVersion": "3.4.1",
   "notes": "Hindi language pack for HA Desktop Widget.",
   "messages": {
@@ -2401,6 +2401,15 @@
     "{{count}} pages added": "{{count}} पेज जोड़े गए",
     "Each room you select becomes a page.": "आप जिस कमरे को चुनते हैं, वह एक पेज बन जाता है।",
     "Pinned to the top-right of your screen": "आपकी स्क्रीन के ऊपरी दाएँ कोने में पिन किया गया",
-    "Pinned. Your desktop environment chose the place: look for the highlighted tile.": "पिन किया गया। आपके डेस्कटॉप वातावरण ने जगह चुनी है: हाइलाइट की गई टाइल देखें।"
+    "Pinned. Your desktop environment chose the place: look for the highlighted tile.": "पिन किया गया। आपके डेस्कटॉप वातावरण ने जगह चुनी है: हाइलाइट की गई टाइल देखें।",
+    "Move HA Desktop Widget to your Applications folder?": "HA Desktop Widget को ऐप्लिकेशन फ़ोल्डर में ले जाएँ?",
+    "Move to Applications": "ऐप्लिकेशन में ले जाएँ",
+    "Applications already has a copy of HA Desktop Widget": "ऐप्लिकेशन फ़ोल्डर में HA Desktop Widget की एक कॉपी पहले से है",
+    "Replace": "बदलें",
+    "HA Desktop Widget could not be moved": "HA Desktop Widget को ले जाया नहीं जा सका",
+    "Drag it into the Applications folder in Finder instead. ({{error}})": "इसके बजाय इसे Finder में ऐप्लिकेशन फ़ोल्डर में खींचकर रखें। ({{error}})",
+    "It is not in your Applications folder. There it keeps working after the disk image is ejected or the download is deleted, and Start at login can find it.": "यह ऐप्लिकेशन फ़ोल्डर में नहीं है। वहाँ यह डिस्क इमेज निकालने या डाउनलोड हटाने के बाद भी चलता रहता है, और “लॉगिन पर शुरू करें” इसे ढूँढ सकता है।",
+    "Don't Move": "न ले जाएँ",
+    "Replace it with this one? The copy in Applications is removed.": "क्या इसे इस कॉपी से बदलें? ऐप्लिकेशन फ़ोल्डर वाली कॉपी हटा दी जाएगी।"
   }
 }

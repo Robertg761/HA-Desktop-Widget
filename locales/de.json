@@ -1894,5 +1894,14 @@
   "{{count}} pages added": "{{count}} Seiten hinzugefügt",
   "Each room you select becomes a page.": "Jeder angekreuzte Raum wird zu einer Seite.",
   "Pinned to the top-right of your screen": "Oben rechts auf dem Bildschirm angeheftet",
-  "Pinned. Your desktop environment chose the place: look for the highlighted tile.": "Angeheftet. Deine Desktop-Umgebung hat die Position bestimmt: Achte auf die hervorgehobene Kachel."
+  "Pinned. Your desktop environment chose the place: look for the highlighted tile.": "Angeheftet. Deine Desktop-Umgebung hat die Position bestimmt: Achte auf die hervorgehobene Kachel.",
+  "Move HA Desktop Widget to your Applications folder?": "HA Desktop Widget in den Ordner „Programme“ bewegen?",
+  "Move to Applications": "In „Programme“ bewegen",
+  "Applications already has a copy of HA Desktop Widget": "Im Ordner „Programme“ gibt es bereits eine Kopie von HA Desktop Widget",
+  "Replace": "Ersetzen",
+  "HA Desktop Widget could not be moved": "HA Desktop Widget konnte nicht bewegt werden",
+  "Drag it into the Applications folder in Finder instead. ({{error}})": "Ziehe die App stattdessen im Finder in den Ordner „Programme“. ({{error}})",
+  "It is not in your Applications folder. There it keeps working after the disk image is ejected or the download is deleted, and Start at login can find it.": "Die App liegt nicht im Ordner „Programme“. Dort funktioniert sie weiter, nachdem das Image ausgeworfen oder der Download gelöscht wurde, und „Beim Anmelden starten“ kann sie finden.",
+  "Don't Move": "Nicht bewegen",
+  "Replace it with this one? The copy in Applications is removed.": "Durch diese Kopie ersetzen? Die Kopie im Ordner „Programme“ wird entfernt."
 }
