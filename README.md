@@ -66,9 +66,9 @@ On a Mac the app belongs in **Applications**. Opened from anywhere else (the dis
 > encryption, in a file that only your user account can open but any program you run can read
 > (see [SECURITY.md](SECURITY.md)).
 
-> **AppImage on Ubuntu 23.10 and later:** These releases block the sandbox the AppImage needs, so
-> a double-clicked AppImage closes without opening a window. Install the `.deb` instead, or start
-> the AppImage once from a terminal with `--no-sandbox`. See
+> **AppImage on Ubuntu 23.10 and later:** These releases block the sandbox Chromium uses. The
+> AppImage still opens, because its start script then adds `--no-sandbox`, but it runs with that
+> protection off. Install the `.deb` to keep it on. See
 > [Running the AppImage on systems that block the Chromium sandbox](docs/linux-appimage.md).
 
 > **AppImage and FUSE:** The AppImage no longer needs `libfuse2`, which current Ubuntu does not
@@ -511,7 +511,7 @@ The widget only moves its own link: the one it made, or one that already led to 
 - **No tray icon on GNOME**: Stock GNOME shows no tray icons. Install an AppIndicator extension (such as "AppIndicator and KStatusNotifierItem Support") to get the widget's icon. Without one, Minimize leaves the widget in the dock and the window switcher, but the title-bar X, Ctrl+W and Alt+F4 hide it with no icon to bring it back. The first time, a notification says the widget is still running: open HA Desktop Widget from your app launcher again, which shows it.
 - **Black window, or black corners round the pins, on X11**: See-through windows need a compositing manager. On a window manager without one (i3 or Openbox without picom, for example) the widget and its desktop pins are drawn against black. Run a compositor such as picom, or set **Settings → Appearance → Window opacity** to 100%, which makes the windows solid and gives the pins their rounded corners back.
 - **The widget and its pins in the taskbar and Alt-Tab on Wayland**: GNOME and KDE on Wayland list every window, because Wayland has no way for an app to ask to be left out. On KDE a window rule hides them; see [Linux Wayland notes](docs/linux-wayland-notes.md#keeping-the-widget-and-its-pins-out-of-the-task-switcher).
-- **The AppImage closes without a window**: On Ubuntu 23.10 and later, install the `.deb`, or start the AppImage from a terminal with `--no-sandbox`. See [Running the AppImage on systems that block the Chromium sandbox](docs/linux-appimage.md).
+- **The AppImage on Ubuntu 23.10 and later**: It opens, but runs without Chromium's sandbox, which these releases block for AppImages. Install the `.deb` to keep the sandbox on. See [Running the AppImage on systems that block the Chromium sandbox](docs/linux-appimage.md).
 - **Hindi text shows as boxes**: Install a font with Devanagari, such as `fonts-noto-core` on Debian and Ubuntu or `noto-fonts` on Arch.
 
 ### Performance Issues

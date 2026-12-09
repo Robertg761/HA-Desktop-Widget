@@ -75,7 +75,7 @@ const KEYRING = 'Remembering your sign-in needs a running keyring, such as <b>GN
 /* Ubuntu 23.10 and later stop an AppImage from starting Chromium's sandbox, so a double-clicked one
    exits without a window. It goes with the double-click step, which is the one that fails, and the
    guide in docs/ has the ways around it. */
-const APPIMAGE_SANDBOX = 'On Ubuntu 23.10 and later it closes without opening a window, so use the .deb instead, or <a href="https://github.com/Robertg761/HA-Desktop-Widget/blob/main/docs/linux-appimage.md" target="_blank" rel="noopener">start it once with <code>--no-sandbox</code></a>.';
+const APPIMAGE_SANDBOX = 'On Ubuntu 23.10 and later it runs <a href="https://github.com/Robertg761/HA-Desktop-Widget/blob/main/docs/linux-appimage.md" target="_blank" rel="noopener">without Chromium\'s sandbox</a>, so the .deb is the safer choice there.';
 /* What the download page says under its button once it knows the system. */
 const REQUIREMENTS = {
   windows: 'Windows 10 or 11, 64-bit.',

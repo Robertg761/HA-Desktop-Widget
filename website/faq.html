@@ -130,10 +130,10 @@
       },
       {
         "@type": "Question",
-        "name": "The AppImage closes without opening a window on Ubuntu.",
+        "name": "Should I use the AppImage on Ubuntu 23.10 or later?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Ubuntu 23.10 and later block the sandbox the AppImage needs. Install the .deb instead, or start the AppImage with --no-sandbox. To remember your sign-in on Linux, the widget needs a running keyring such as GNOME Keyring or KWallet. An AppImage of version 4.2.1 or earlier also needs the FUSE 2 library, which current Ubuntu does not install: run sudo apt install libfuse2t64 on Ubuntu 24.04 and later, or sudo apt install libfuse2 on earlier ones. Later versions start without it."
+          "text": "Use the .deb there. Ubuntu 23.10 and later block the sandbox Chromium uses, and only the .deb can get round that. The AppImage still opens, because its start script then adds --no-sandbox, but it runs with that protection off. To remember your sign-in on Linux, the widget needs a running keyring such as GNOME Keyring or KWallet. An AppImage of version 4.2.1 or earlier also needs the FUSE 2 library, which current Ubuntu does not install: run sudo apt install libfuse2t64 on Ubuntu 24.04 and later, or sudo apt install libfuse2 on earlier ones. Later versions start without it."
         }
       },
       {
@@ -220,7 +220,7 @@
       <li><a href="#updates">How does it update?</a></li>
       <li><a href="#windows-blocked">Windows blocks the download or the first run. What do I do?</a></li>
       <li><a href="#macos-blocked">macOS says “Apple could not verify…” and will not open the app. What do I do?</a></li>
-      <li><a href="#linux-appimage">The AppImage closes without opening a window on Ubuntu.</a></li>
+      <li><a href="#linux-appimage">Should I use the AppImage on Ubuntu 23.10 or later?</a></li>
       <li><a href="#linux-packages">How do I install, update or remove it on Linux?</a></li>
       <li><a href="#verify">How do I check that my download is the real one?</a></li>
       <li><a href="#languages">Which languages does it support?</a></li>
@@ -275,8 +275,8 @@
     </ul>
     <p>Do not do this for a copy from anywhere else.</p>
 
-    <h2 id="linux-appimage">The AppImage closes without opening a window on Ubuntu.</h2>
-    <p>Ubuntu 23.10 and later block the sandbox the AppImage needs. Install the .deb instead, or <a href="https://github.com/Robertg761/HA-Desktop-Widget/blob/main/docs/linux-appimage.md" target="_blank" rel="noopener">start the AppImage with <code>--no-sandbox</code></a>. To remember your sign-in on Linux, the widget needs a running keyring such as GNOME Keyring or KWallet.</p>
+    <h2 id="linux-appimage">Should I use the AppImage on Ubuntu 23.10 or later?</h2>
+    <p>Use the .deb there. Ubuntu 23.10 and later block the sandbox Chromium uses, and only the .deb can get round that. The AppImage still opens, because its start script then adds <a href="https://github.com/Robertg761/HA-Desktop-Widget/blob/main/docs/linux-appimage.md" target="_blank" rel="noopener"><code>--no-sandbox</code></a>, but it runs with that protection off. To remember your sign-in on Linux, the widget needs a running keyring such as GNOME Keyring or KWallet.</p>
     <p>An AppImage of version 4.2.1 or earlier also needs the FUSE 2 library, which current Ubuntu does not install: run <code>sudo apt install libfuse2t64</code> on Ubuntu 24.04 and later, or <code>sudo apt install libfuse2</code> on earlier ones. Later versions start without it.</p>
 
     <h2 id="linux-packages">How do I install, update or remove it on Linux?</h2>
