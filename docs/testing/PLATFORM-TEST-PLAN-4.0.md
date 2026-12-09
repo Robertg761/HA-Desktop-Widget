@@ -14,7 +14,7 @@ The expected results describe how 4.0.0 is meant to behave. They were written ag
 | Windows 10                             | Shared checks, Windows 10 (it also points to a few Windows 11 checks)                                                                                                                                                                                  |
 | macOS, Apple silicon or Intel          | Shared checks, macOS                                                                                                                                                                                                                                   |
 | Any Linux desktop                      | Shared checks, Linux (every desktop), then the section for your desktop                                                                                                                                                                                |
-| GNOME, KDE Plasma                      | The matching section, plus Ubuntu 24.04 if you use an AppImage or .deb                                                                                                                                                                                 |
+| GNOME, KDE Plasma                      | The matching section, plus Ubuntu 24.04 if you use an AppImage or .deb, or Fedora and openSUSE if you use the .rpm                                                                                                                                     |
 | Hyprland or Omarchy, Sway, niri, river | The matching section                                                                                                                                                                                                                                   |
 | Any machine with the right hardware    | Whichever of the cross-cutting sections apply: contrast themes and screen readers, several monitors, large text, Chinese or Japanese input, language packs, profile sync, a real Home Assistant, cameras, a long-running session, updates, the website |
 
@@ -46,6 +46,7 @@ The call for testers names the exact version and tag. Builds are on the [Release
 | macOS   | The universal `.dmg` (or the `.zip`)                                                                          | No             | One build for Intel and Apple silicon, macOS 12 or later. It is not Developer ID signed: Control-click the app and choose Open the first time, or use System Settings > Privacy & Security > Open Anyway. |
 | Linux   | `HA Desktop Widget-<version>-linux-x86_64.AppImage`                                                           | Yes            | Make it executable (`chmod +x`). It needs no `libfuse2`; 4.2.1 and earlier did. See the Ubuntu section.                                                                                                   |
 | Linux   | `HA Desktop Widget-<version>-linux-amd64.deb`                                                                 | No             | Debian, Ubuntu and derivatives. The command is `home-assistant-widget`.                                                                                                                                   |
+| Linux   | `HA Desktop Widget-<version>-linux-x86_64.rpm`                                                                | No             | Fedora and openSUSE. The command is `home-assistant-widget`. See the Fedora and openSUSE section.                                                                                                         |
 | Arch    | Built from the tagged source with `npm run dist:arch` and `makepkg --nodeps` ([Omarchy guide](../omarchy.md)) | No (pacman)    | The Arch bundle is only published for stable releases. Omarchy testers can use the AppImage for a pre-release.                                                                                            |
 
 ### Note your machine
@@ -66,7 +67,7 @@ The app keeps its settings and credentials in one folder per user. Test with sep
 
 - Windows (Portable build, from a terminal): `"HA Desktop Widget-<version>-win-x64-Portable.exe" --user-data-dir=C:\hadw-test`
 - macOS: `open -n -a "HA Desktop Widget" --args --user-data-dir=/tmp/hadw-test`
-- Linux AppImage: `./"HA Desktop Widget-<version>-linux-x64.AppImage" --user-data-dir=$HOME/hadw-test`; installed `.deb`: `home-assistant-widget --user-data-dir=$HOME/hadw-test`; Arch: `ha-desktop-widget --user-data-dir=$HOME/hadw-test`
+- Linux AppImage: `./"HA Desktop Widget-<version>-linux-x64.AppImage" --user-data-dir=$HOME/hadw-test`; installed `.deb` or `.rpm`: `home-assistant-widget --user-data-dir=$HOME/hadw-test`; Arch: `ha-desktop-widget --user-data-dir=$HOME/hadw-test`
 
 Use one main test folder for most checks (`hadw-test` in the examples above). A few checks need a folder that earlier checks have not touched. Start each of those in a new empty folder and delete it afterwards:
 
@@ -789,9 +790,9 @@ Ref: MP-29
 
 ### LNX-9 Installed build: language, edit menu and hotkey
 
-Run this on the AppImage or the `.deb` from the Releases page, not a build from source. 4.0 leaves files out of the package that earlier versions shipped, and this check is how a missing one would show. Keep Settings > General > Language on Auto (system default).
+Run this on the AppImage, the `.deb` or the `.rpm` from the Releases page, not a build from source. 4.0 leaves files out of the package that earlier versions shipped, and this check is how a missing one would show. Keep Settings > General > Language on Auto (system default).
 
-1. Quit the app. Start it from a terminal with Mexican Spanish as the system language: `LANGUAGE=es_MX LANG=es_MX.UTF-8 ./"HA Desktop Widget-<version>-linux-x64.AppImage" --user-data-dir=$HOME/hadw-test`, or `LANGUAGE=es_MX LANG=es_MX.UTF-8 home-assistant-widget --user-data-dir=$HOME/hadw-test` for the `.deb`.
+1. Quit the app. Start it from a terminal with Mexican Spanish as the system language: `LANGUAGE=es_MX LANG=es_MX.UTF-8 ./"HA Desktop Widget-<version>-linux-x64.AppImage" --user-data-dir=$HOME/hadw-test`, or `LANGUAGE=es_MX LANG=es_MX.UTF-8 home-assistant-widget --user-data-dir=$HOME/hadw-test` for the `.deb` or the `.rpm`.
 2. Open Settings > General > Language & localization and read the line about the system language. Under Offline language packs, download Spanish.
 3. Right-click the Search settings field at the top of Settings, once while it is empty and once with a word typed in it.
 4. Close Settings and turn on Reorganize Quick Access. Click the pencil on a tile, add the words `Kitchn lihgt` at the end of Display name and right-click `lihgt`. Then press Cancel. In a terminal, run `ls $HOME/hadw-test/session/Dictionaries`.
@@ -945,6 +946,38 @@ Ref: MP-01
 On Ubuntu, also run GNOME-1, LNX-6, SYNC-2 and SYNC-3, and SYNC-8 in a session with no keyring. GNOME-2 does not apply, because Ubuntu turns on an AppIndicator extension by default. For updates see UPD-1 (the AppImage updates itself) and UPD-2 (the .deb does not).
 
 Ref: MP-24, MP-52
+
+## Fedora and openSUSE, .rpm (RPM)
+
+The `.rpm` is for Fedora and openSUSE. Test it on a clean install or virtual machine of each. It is not signed, which openSUSE asks about.
+
+### RPM-1 .rpm install and start
+
+1. Run `rpm -qpi <file>.rpm` before installing. Look at the Name, Summary and Packager lines.
+2. Install it. Fedora: `sudo dnf install ./<file>.rpm`, or open the file with Software. openSUSE: `sudo zypper install --allow-unsigned-rpm ./<file>.rpm`.
+3. Start the app from the app grid or menu. Then run `home-assistant-widget --toggle` twice in a terminal.
+4. Sign in to Home Assistant, quit the widget from the tray and start it again.
+
+Expected: The package is named `home-assistant-widget`, with a summary and a packager line that has an email address. Every dependency comes from the distribution's own repositories: nothing is reported missing. The app grid shows the app's icon and the widget starts from it. `home-assistant-widget --toggle` hides and shows the widget. After the restart the widget is still signed in; on a desktop without a keyring it explains that it cannot remember the sign-in (see SYNC-8).
+
+Capture: The `rpm -qpi` output, the terminal output of the install, and a screenshot of the app grid.
+
+### RPM-2 .rpm upgrade and removal
+
+Needs: The `.rpm` of two versions. The first release with an `.rpm` has no older one to upgrade from, so on that release do steps 3 and 4 only and come back for the upgrade at the next one.
+
+1. With an older `.rpm` installed and the widget running, install a newer one the same way as in RPM-1. Quit the widget and start it again.
+2. Run `home-assistant-widget --toggle` and `rpm -q home-assistant-widget`.
+3. Remove the package: `sudo dnf remove home-assistant-widget` on Fedora, `sudo zypper remove home-assistant-widget` on openSUSE.
+4. Run `ls "/opt/HA Desktop Widget" /usr/bin/home-assistant-widget` and `ls ~/.config/home-assistant-widget`.
+
+Expected: After the upgrade the new version runs, and the `home-assistant-widget` command still works (rpm runs the old version's removal script at the end of an upgrade, and that script must leave the command alone). After the removal the folder in `/opt` and the command are gone, the app is no longer in the app grid, and your settings are still in `~/.config/home-assistant-widget`.
+
+Capture: The terminal output of steps 2 and 4.
+
+### RPM-3 Other checks on Fedora and openSUSE
+
+Also run the section for your desktop (GNOME or KDE Plasma), LNX-6, SYNC-2 and SYNC-3. For updates see UPD-2: the `.rpm` does not update itself.
 
 ## Hyprland and Omarchy (HYP)
 
@@ -1670,7 +1703,7 @@ Capture: Screenshots of each state, the notification, and the log.
 
 Ref: UIC-13, MP-19, MP-47, MP-52, MP-51, MP-01, MP-77
 
-### UPD-2 macOS, .deb, Arch and Windows Portable (manual updates)
+### UPD-2 macOS, .deb, .rpm, Arch and Windows Portable (manual updates)
 
 1. Install the older build. Settings > Advanced > Application updates: press Check for updates.
 2. Read the status line and the button that appears.

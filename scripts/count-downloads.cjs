@@ -23,7 +23,7 @@ const PER_PAGE = 100;
 const MAX_PAGES = 20;
 // Update checks fetch the Windows installer and the AppImage too, so this counts updates as well
 // as first installs. Update metadata (latest.yml), blockmaps and checksums are not the app.
-const PACKAGE = /(Setup\.exe|Portable\.exe|\.dmg|-mac\.zip|\.AppImage|\.deb)$/;
+const PACKAGE = /(Setup\.exe|Portable\.exe|\.dmg|-mac\.zip|\.AppImage|\.deb|\.rpm)$/;
 
 /** Package downloads in one page of the releases list. Drafts are not public, so they do not count. */
 function countPackageDownloads(releases) {

@@ -51,6 +51,7 @@ function expectedReleaseFiles(version) {
     // Linux
     `${PRODUCT}-${version}-linux-x86_64.AppImage`,
     `${PRODUCT}-${version}-linux-amd64.deb`,
+    `${PRODUCT}-${version}-linux-x86_64.rpm`,
     'latest-linux.yml',
   ];
   if (!isPrerelease(version)) {
@@ -78,6 +79,7 @@ function expectedManifests(version) {
       files: [
         `${PRODUCT}-${version}-linux-x86_64.AppImage`,
         `${PRODUCT}-${version}-linux-amd64.deb`,
+        `${PRODUCT}-${version}-linux-x86_64.rpm`,
       ],
     },
   };

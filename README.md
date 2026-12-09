@@ -25,7 +25,7 @@ A free, open-source Home Assistant desktop app and frosted-glass widget for Wind
 The app runs on Windows 10 and 11 (x64), macOS 13 Ventura or later (Intel and Apple Silicon), and x64 Linux desktops.
 
 1. Go to the [Releases](https://github.com/Robertg761/HA-Desktop-Widget/releases) page and download the latest available build for your OS.
-2. Windows: run the `.exe` installer or portable build. macOS: open the universal `.dmg` or `.zip` (older releases may be Apple Silicon-only). Linux: use the `.AppImage` or install the `.deb` package.
+2. Windows: run the `.exe` installer or portable build. macOS: open the universal `.dmg` or `.zip` (older releases may be Apple Silicon-only). Linux: use the `.AppImage`, or install the `.deb` package (Debian, Ubuntu) or the `.rpm` package (Fedora, openSUSE; from version 4.2.2).
 3. Open the app and follow its setup to connect Home Assistant (see [First-Time Setup](#first-time-setup)).
 
 > **macOS Gatekeeper notice:** Current macOS artifacts are universal, but they are
@@ -42,10 +42,11 @@ On a Mac the app belongs in **Applications**. Opened from anywhere else (the dis
 > system keyring (a Secret Service such as GNOME Keyring or KWallet). Minimal desktops (i3, Sway,
 > XFCE) may not run one, and then nothing is remembered after you quit. Install and start
 > `gnome-keyring`, or another Secret Service, and restart the widget. The `.deb` recommends
-> `gnome-keyring`, and the Arch package lists it as optional. If you would rather not run one,
-> first-run setup and **Settings → General** offer **Stay signed in without a keyring**. It is off
-> until you accept its warning: the sign-in is then saved without encryption, in a file that only
-> your user account can open but any program you run can read (see [SECURITY.md](SECURITY.md)).
+> `gnome-keyring`, and the `.rpm` and the Arch package name it without installing it. If you
+> would rather not run one, first-run setup and **Settings → General** offer **Stay signed in
+> without a keyring**. It is off until you accept its warning: the sign-in is then saved without
+> encryption, in a file that only your user account can open but any program you run can read
+> (see [SECURITY.md](SECURITY.md)).
 
 > **AppImage on Ubuntu 23.10 and later:** These releases block the sandbox the AppImage needs, so
 > a double-clicked AppImage closes without opening a window. Install the `.deb` instead, or start
@@ -55,6 +56,16 @@ On a Mac the app belongs in **Applications**. Opened from anywhere else (the dis
 > **AppImage and FUSE:** The AppImage no longer needs `libfuse2`, which current Ubuntu does not
 > install. Version 4.2.1 and earlier need it (`sudo apt install libfuse2t64` on Ubuntu 24.04). See
 > [What the AppImage needs to start](docs/linux-appimage.md#what-the-appimage-needs-to-start).
+
+> **Linux packages:** Install the `.deb` with `sudo apt install ./<file>.deb`, and the `.rpm` with
+> `sudo dnf install ./<file>.rpm` on Fedora or
+> `sudo zypper install --allow-unsigned-rpm ./<file>.rpm` on openSUSE. The `.rpm` is not signed;
+> each release's signed `SHA256SUMS` lists it. Both install a package named
+> `home-assistant-widget` and a command of the same name. To remove it, run
+> `sudo apt remove home-assistant-widget`, `sudo dnf remove home-assistant-widget` or
+> `sudo zypper remove home-assistant-widget`. Your settings stay in
+> `~/.config/home-assistant-widget`. A package does not update itself: the widget tells you when
+> a new version is out, and you install the new file over the old one the same way.
 
 ### First-Time Setup
 
@@ -246,7 +257,7 @@ activating a tray value toggles the widget; on macOS, clicking opens its menu.
 
 - **Hide to Tray**: The minimize button, the title-bar X, Ctrl+W (Cmd+W on macOS) and Alt+F4 all hide the widget to the system tray, and it keeps running. The first time, on Windows and macOS, a notification says so and where the icon is (the notification area, or the menu bar); opening the app again also brings the widget back. Choose **Quit** from the tray menu (or the app menu on macOS) to exit
 - **Hide on Focus Loss**: Enable “Hide to tray when focus is lost” (“Hide to menu bar when focus is lost” on macOS) under General → Window & behavior to dismiss the widget when switching apps. This is off by default. Reopen it from the tray or with the popup hotkey. Desktop pins and Linux desktop-layer mode stay visible.
-- **Updates**: Windows installer and Linux AppImage builds download and install updates themselves. Portable, macOS, Linux deb, and Arch package builds are told once per new version and open the GitHub Releases download. The app checks 30 seconds after it starts and then every six hours, and **What's new** under the update buttons opens the release notes of the running version. Turn on **Receive beta updates** under Settings → Advanced to be offered prerelease builds
+- **Updates**: Windows installer and Linux AppImage builds download and install updates themselves. Portable, macOS, Linux deb and rpm, and Arch package builds are told once per new version and open the GitHub Releases download. The app checks 30 seconds after it starts and then every six hours, and **What's new** under the update buttons opens the release notes of the running version. Turn on **Receive beta updates** under Settings → Advanced to be offered prerelease builds
 - **Start at Login**: Enable or disable startup from Settings > General
 - **Start Hidden**: Add `--hide` to the launch command to start with the widget hidden in the tray. The [Omarchy guide](docs/omarchy.md) lists the related `--toggle` and `--show` actions
 - **Settings**: Access via the Settings button or right-click the tray icon
@@ -503,7 +514,7 @@ npm test      # Run Jest tests
 npm run dist        # Build Windows NSIS and portable artifacts
 npm run dist:win    # Build Windows NSIS installer artifacts
 npm run dist:mac    # Build macOS distribution artifacts
-npm run dist:linux  # Build Linux AppImage and deb artifacts
+npm run dist:linux  # Build Linux AppImage, deb and rpm artifacts (rpm needs rpmbuild)
 ```
 
 Building the Linux artifacts additionally requires a Rust toolchain, 1.80 or newer

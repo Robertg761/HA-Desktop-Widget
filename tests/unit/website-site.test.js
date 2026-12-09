@@ -399,6 +399,56 @@ describe('phones and keyboards', () => {
   });
 });
 
+describe('a download the latest release may not have yet', () => {
+  const RPM_LINK =
+    '<a data-asset="linux-rpm" data-asset-when-released hidden href="https://github.com/latest">.rpm<span data-size hidden></span></a>';
+  const html = DOWNLOAD.replace('</main>', `${RPM_LINK}</main>`);
+  const rpmLink = () => document.querySelector('[data-asset="linux-rpm"]');
+
+  // The site deploys from main, so the page knows about the .rpm before a release has one.
+  it('keeps the .rpm link out of sight while the latest release has no .rpm', async () => {
+    await loadPage(html, { answers: answersFor({ stable: release('v4.2.1') }) });
+    expect(rpmLink().hidden).toBe(true);
+    await loadPage(html);
+    expect(rpmLink().hidden).toBe(true);
+  });
+
+  it('shows it, pointing at the file, once the latest release carries one', async () => {
+    const rpm = { ...asset('HA-Desktop-Widget-4.3.0-linux-x86_64.rpm'), size: 89 * 1048576 };
+    const stable = release('v4.3.0', {
+      assets: [asset('HA-Desktop-Widget-4.3.0-linux-x86_64.AppImage'), rpm],
+    });
+    await loadPage(html, { answers: answersFor({ stable }) });
+    expect(rpmLink().hidden).toBe(false);
+    expect(rpmLink().href).toBe(rpm.browser_download_url);
+    expect(rpmLink().querySelector('[data-size]').textContent).toBe('89 MB');
+  });
+
+  it('gives the steps for Fedora and openSUSE when the .rpm is chosen', async () => {
+    const stable = release('v4.3.0', {
+      assets: [asset('HA-Desktop-Widget-4.3.0-linux-x86_64.rpm')],
+    });
+    await loadPage(html, { answers: answersFor({ stable }) });
+    rpmLink().addEventListener('click', (event) => event.preventDefault());
+    // jsdom has no layout, so nothing to scroll.
+    document.getElementById('install-help').scrollIntoView = () => {};
+    rpmLink().click();
+    const steps = document.getElementById('install-steps').textContent;
+    expect(steps).toMatch(/sudo dnf install \.\//);
+    expect(steps).toMatch(/openSUSE.*sudo zypper install --allow-unsigned-rpm \.\//);
+    expect(steps).toMatch(/keyring/i);
+  });
+
+  it('is on the download page, hidden, next to the .deb', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const page = fs.readFileSync(path.resolve(__dirname, '../../website/download.html'), 'utf8');
+    expect(page).toMatch(
+      /data-asset="linux-deb"[^\n]*\n\s*<a data-asset="linux-rpm" data-asset-when-released hidden /
+    );
+  });
+});
+
 describe('the download page for one system', () => {
   it('names that system’s requirement and the warning to expect, and the size of each file', async () => {
     const html = DOWNLOAD.replace(

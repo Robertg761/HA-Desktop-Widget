@@ -2,8 +2,8 @@
 
 /**
  * Finding a newer release on GitHub for the builds that cannot update themselves (the Windows
- * portable build, macOS, .deb and Arch), and the version arithmetic it needs. None of it needs
- * Electron: main.js supplies the fetch, the running version, the release channel and the
+ * portable build, macOS, .deb, .rpm and Arch), and the version arithmetic it needs. None of it
+ * needs Electron: main.js supplies the fetch, the running version, the release channel and the
  * translator.
  */
 

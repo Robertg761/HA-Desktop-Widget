@@ -352,6 +352,190 @@ describe('package metadata', () => {
     expect(known).toMatch(/readonly appimage\?: [^;]*"1\.0\.3"/);
   });
 
+  it('builds an AppImage, a .deb and an .rpm for 64-bit Intel and AMD', () => {
+    expect(config.linux.target).toEqual([
+      { target: 'AppImage', arch: ['x64'] },
+      { target: 'deb', arch: ['x64'] },
+      { target: 'rpm', arch: ['x64'] },
+    ]);
+  });
+
+  // The release workflow builds with this script, which names its targets itself.
+  it('builds every one of them with npm run dist:linux', () => {
+    const { scripts } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+    expect(scripts['dist:linux']).toMatch(/electron-builder --linux AppImage deb rpm$/);
+  });
+
+  describe('the .rpm', () => {
+    const afterRemove = () => fs.readFileSync(path.join(root, config.rpm.afterRemove), 'utf8');
+
+    /**
+     * Runs the after-remove script as rpm would, with stand-ins for the commands it calls.
+     * @param {string} argument - How many versions stay installed: '0' on removal, '1' on upgrade.
+     * @param {object} [options]
+     * @param {boolean} [options.withAlternatives] - Whether update-alternatives is installed. The
+     *   stand-in records its call and removes nothing, like the real one asked about a link it
+     *   has no record of.
+     * @param {boolean} [options.appRemoved] - Whether rpm has removed the app the command links to.
+     */
+    function runAfterRemove(
+      argument,
+      { withAlternatives = true, appRemoved = argument === '0' } = {}
+    ) {
+      const { spawnSync } = require('child_process');
+      const os = require('os');
+      const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'rpm-after-remove-'));
+      try {
+        const opt = path.join(sandbox, 'opt', 'HA Desktop Widget');
+        fs.mkdirSync(path.join(opt, 'resources', 'helpers'), { recursive: true });
+        if (!appRemoved) fs.writeFileSync(path.join(opt, 'home-assistant-widget'), '');
+        const command = path.join(sandbox, 'usr', 'bin', 'home-assistant-widget');
+        fs.mkdirSync(path.dirname(command), { recursive: true });
+        fs.symlinkSync(path.join(opt, 'home-assistant-widget'), command);
+        const calls = path.join(sandbox, 'calls.txt');
+        const bin = path.join(sandbox, 'bin');
+        fs.mkdirSync(bin);
+        if (withAlternatives) {
+          fs.writeFileSync(
+            path.join(bin, 'update-alternatives'),
+            `#!/bin/sh\necho "update-alternatives $*" >> '${calls}'\n`,
+            { mode: 0o755 }
+          );
+        }
+        // electron-builder fills in the two names; the paths are moved under the sandbox.
+        const script = afterRemove()
+          .replaceAll('${executable}', 'home-assistant-widget')
+          .replaceAll('${sanitizedProductName}', 'HA Desktop Widget')
+          .replaceAll("'/opt/", `'${sandbox}/opt/`)
+          .replaceAll("'/usr/bin/", `'${sandbox}/usr/bin/`)
+          .replaceAll("'/etc/apparmor.d/", `'${sandbox}/etc/apparmor.d/`);
+        const file = path.join(sandbox, 'after-remove.sh');
+        fs.writeFileSync(file, script, { mode: 0o755 });
+        // Only the commands the script may use, so the system's own update-alternatives is never
+        // the one that runs.
+        for (const tool of ['rm', 'find']) {
+          const real = ['/usr/bin', '/bin']
+            .map((folder) => path.join(folder, tool))
+            .find((candidate) => fs.existsSync(candidate));
+          fs.symlinkSync(real, path.join(bin, tool));
+        }
+        const result = spawnSync('/bin/bash', [file, argument], {
+          encoding: 'utf8',
+          env: { PATH: bin },
+        });
+        return {
+          status: result.status,
+          calls: fs.existsSync(calls) ? fs.readFileSync(calls, 'utf8').trim() : '',
+          folderLeft: fs.existsSync(opt),
+          commandLeft: fs.lstatSync(command, { throwIfNoEntry: false }) !== undefined,
+        };
+      } finally {
+        fs.rmSync(sandbox, { recursive: true, force: true });
+      }
+    }
+
+    // The script is a shell script for Linux, run here with bash and the system's rm and find.
+    // Jest also runs on Windows, in CI and before every release, where there is neither.
+    const itOnLinux = process.platform === 'linux' ? it : it.skip;
+
+    // rpm runs the old version's after-remove script at the end of an upgrade, with 1.
+    itOnLinux('keeps the home-assistant-widget command through an upgrade', () => {
+      expect(runAfterRemove('1')).toEqual({
+        status: 0,
+        calls: '',
+        folderLeft: true,
+        commandLeft: true,
+      });
+      expect(runAfterRemove('2').calls).toBe('');
+    });
+
+    itOnLinux('removes the command and the emptied folders when the package is removed', () => {
+      const result = runAfterRemove('0');
+      expect(result.status).toBe(0);
+      expect(result.calls).toMatch(
+        /^update-alternatives --remove home-assistant-widget \S+\/opt\/HA Desktop Widget\/home-assistant-widget$/
+      );
+      expect(result.folderLeft).toBe(false);
+    });
+
+    itOnLinux('removes the command itself where there is no update-alternatives', () => {
+      const result = runAfterRemove('0', { withAlternatives: false });
+      expect(result.commandLeft).toBe(false);
+      expect(result.folderLeft).toBe(false);
+    });
+
+    // openSUSE Tumbleweed: no update-alternatives at install time, so the command was a plain
+    // link, and update-alternatives, installed later, knows nothing of it.
+    itOnLinux(
+      'removes a command update-alternatives has no record of, once it points at nothing',
+      () => {
+        expect(runAfterRemove('0').commandLeft).toBe(false);
+      }
+    );
+
+    itOnLinux('leaves a command that still leads somewhere', () => {
+      const result = runAfterRemove('0', { appRemoved: false });
+      expect(result.commandLeft).toBe(true);
+      // The folder still holds a file, so it stays too.
+      expect(result.folderLeft).toBe(true);
+    });
+
+    it('leaves a folder that still holds a file someone put there', () => {
+      const script = afterRemove();
+      // Only empty folders go: no rm -r of the install folder.
+      expect(script).toMatch(
+        /find '\/opt\/\$\{sanitizedProductName\}' -depth -type d -empty -delete/
+      );
+      expect(script).not.toMatch(/rm -r/);
+    });
+
+    it('still removes the AppArmor profile electron-builder installs, as its own script does', () => {
+      const stock = fs.readFileSync(
+        path.join(root, 'node_modules/app-builder-lib/templates/linux/after-remove.tpl'),
+        'utf8'
+      );
+      // Everything from the stock script is still in ours, so an electron-builder update that
+      // changes its script shows up here.
+      const body = stock.slice(stock.indexOf('# Delete the link to the binary')).trim();
+      expect(afterRemove()).toContain(body);
+    });
+
+    it('names every package it needs, the keyring, sound and graphics libraries among them', () => {
+      // electron-builder's own list for rpm, which setting depends replaces.
+      const { default: FpmTarget } = require('app-builder-lib/out/targets/FpmTarget');
+      const stock = FpmTarget.prototype.getDefaultDepends.call({}, 'rpm');
+      expect(config.rpm.depends).toEqual([
+        ...stock,
+        // Fedora's name or openSUSE's.
+        '(libsecret or libsecret-1-0)',
+        // libasound.so.2 and libgbm.so.1, without which the app does not start.
+        '(alsa-lib or libasound2)',
+        '(mesa-libgbm or libgbm1)',
+        // What the after-remove script clears the emptied folders with.
+        'findutils',
+      ]);
+    });
+
+    it('requires a package for every command its after-remove script may not find', () => {
+      // rm comes with coreutils, which rpm itself needs; find does not.
+      expect(afterRemove()).toMatch(/^\s*find /m);
+      expect(config.rpm.depends).toContain('findutils');
+    });
+
+    it('ships no build-id links, which two Electron apps cannot both own', () => {
+      const at = config.rpm.fpm.indexOf('--rpm-rpmbuild-define');
+      expect(config.rpm.fpm[at + 1]).toBe('_build_id_links none');
+    });
+
+    // dnf and zypper install what a package recommends, which on KDE Plasma would add GNOME
+    // Keyring beside KWallet. A suggestion installs nothing.
+    it('suggests a keyring without having it installed', () => {
+      const at = config.rpm.fpm.indexOf('--rpm-tag');
+      expect(config.rpm.fpm[at + 1]).toBe('Suggests: gnome-keyring');
+      expect(config.rpm.fpm.join(' ')).not.toMatch(/Recommends/);
+    });
+  });
+
   // Debian and Ubuntu ship the Ayatana library; the old name is only a virtual package there.
   it('lets the .deb take the indicator library under either name, and still asks for a keyring', () => {
     expect(config.deb.recommends).toEqual([

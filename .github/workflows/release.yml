@@ -457,7 +457,8 @@ jobs:
       - name: Install Linux packaging dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libarchive-tools fakeroot dpkg libcrypt1
+          # rpm brings rpmbuild, which packs the .rpm.
+          sudo apt-get install -y libarchive-tools fakeroot dpkg libcrypt1 rpm
           # X11 dev headers required to compile the native uiohook-napi module
           # (electron-builder install-app-deps rebuilds it from source on Linux).
           # binding.gyp links -lX11 -lXrandr -lXtst -lXt.
@@ -488,7 +489,7 @@ jobs:
         with:
           workspaces: vendor/windowtolayer
 
-      - name: Build Linux artifacts (AppImage and deb)
+      - name: Build Linux artifacts (AppImage, deb and rpm)
         run: |
           npm run dist:linux -- --publish never
 
@@ -496,15 +497,16 @@ jobs:
         if: needs.validate.outputs.release_prerelease != 'true'
         run: node scripts/build-arch-package.cjs
 
-      # Launches the AppImage, installs and launches the .deb, and on a stable release unpacks and
-      # launches the Arch tarball, each with --smoke-test. The AppImage is mounted the way people
+      # Launches the AppImage, installs and launches the .deb, installs and launches the .rpm on
+      # Fedora in a container, and on a stable release unpacks and launches the Arch tarball, each
+      # with --smoke-test. The AppImage is mounted the way people
       # run it, with fusermount3 (the fuse3 package, which a desktop install has) and without the
       # old FUSE 2 library that Ubuntu no longer installs: its static runtime does not need it,
       # and the script refuses an AppImage whose runtime does. Lifting Ubuntu's AppArmor block on
       # unprivileged user namespaces lets it start with Chromium's sandbox on, as it does on
       # Fedora or Arch.
       - name: Smoke launch Linux release files
-        timeout-minutes: 10
+        timeout-minutes: 20
         env:
           RELEASE_VERSION: ${{ needs.validate.outputs.release_version }}
         run: |
@@ -526,6 +528,7 @@ jobs:
           path: |
             dist/*.AppImage
             dist/*.deb
+            dist/*.rpm
             dist/*-linux-x64.tar.gz
             dist/PKGBUILD
             dist/*.blockmap
