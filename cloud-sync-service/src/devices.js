@@ -17,8 +17,16 @@ export async function handleListDevices(request, env, deps) {
   await env.DB.prepare('DELETE FROM sessions WHERE user_id = ? AND last_used_at < ?')
     .bind(session.userId, idleSince)
     .run();
+  // A session made by the service as it was before sessions had ids (in the moments between the
+  // migration that added them and this code going live) has none, and could be neither listed
+  // nor signed out on its own. It gets one here, the way the migration gave the older ones theirs.
+  await env.DB.prepare(
+    'UPDATE sessions SET id = lower(hex(randomblob(16))) WHERE user_id = ? AND id IS NULL'
+  )
+    .bind(session.userId)
+    .run();
   const rows = await env.DB.prepare(
-    'SELECT id, device_name, created_at, last_used_at FROM sessions WHERE user_id = ? ORDER BY last_used_at DESC, created_at DESC'
+    'SELECT id, token_hash, device_name, created_at, last_used_at FROM sessions WHERE user_id = ? ORDER BY last_used_at DESC, created_at DESC'
   )
     .bind(session.userId)
     .all();
@@ -28,7 +36,8 @@ export async function handleListDevices(request, env, deps) {
       name: row.device_name || '',
       signedInAt: row.created_at,
       lastUsedAt: row.last_used_at,
-      current: row.id === session.sessionId,
+      // By the token, not the id: the asking session may be one that only just got its id.
+      current: row.token_hash === session.tokenHash,
     })),
   });
 }

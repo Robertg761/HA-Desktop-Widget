@@ -9,7 +9,7 @@
 
 ## Pages
 
-- [Download](https://hadesktopwidget.com/download): Windows installer or portable .exe, macOS .dmg or .zip, Linux AppImage or .deb
+- [Download](https://hadesktopwidget.com/download): Windows installer or portable .exe, macOS .dmg or .zip, Linux AppImage or .deb (.rpm and 64-bit ARM builds from version 4.2.2)
 - [Home Assistant app for Windows](https://hadesktopwidget.com/windows): what it does on Windows 10 and 11
 - [Home Assistant app for macOS](https://hadesktopwidget.com/mac): what it does on macOS 13 or later
 - [Home Assistant app for Linux](https://hadesktopwidget.com/linux): AppImage, .deb, Arch and Omarchy notes

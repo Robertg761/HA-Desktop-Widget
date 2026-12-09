@@ -320,6 +320,10 @@ function computeProfileHash(profile) {
   return nodeCrypto.createHash('sha256').update(serialized).digest('hex');
 }
 
+// Fields that joined a section after 4.2.1 (see computeSectionHash). A field added to a section
+// later belongs here too.
+const HASH_FIELDS_LEFT_OUT_WHEN_UNSET = ['rightNowPageAfter'];
+
 /**
  * Hashes only the fields this version knows, so fields a newer version adds to a
  * section never make the two sides look different.
@@ -338,6 +342,13 @@ function computeSectionHash(sectionKey, data) {
       )
     );
   }
+  // The same for a field added to a section after computers had already agreed on it: left
+  // unset, it must hash as it did before the field existed. Otherwise the baseline an older
+  // version stored matches neither side on the first sync after the update, and data nobody
+  // touched reads as edited on both.
+  HASH_FIELDS_LEFT_OUT_WHEN_UNSET.forEach((key) => {
+    if (projected[key] === null) delete projected[key];
+  });
   return computeProfileHash({ section: sectionKey, data: projected });
 }
 

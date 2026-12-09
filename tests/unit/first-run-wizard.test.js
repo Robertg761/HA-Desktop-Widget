@@ -447,6 +447,26 @@ describe('First-run wizard', () => {
       expect(button('Copy link')).toBeUndefined();
     });
 
+    it('keeps Open again and Copy link when a config broadcast draws the step again', async () => {
+      const { wizard } = await startWaiting({ waitNoticeDelayMs: 0 });
+      reportProgress({ stage: 'waiting-for-approval', authorizationUrl: AUTHORIZE_URL });
+      await flushAsync();
+      expect(button('Open again')).toBeTruthy();
+
+      // What the renderer does on every config broadcast (the system going dark, a new display).
+      wizard.sync();
+      await flushAsync();
+      expect(wizard.status.message).toContain('If it did not open');
+      expect(document.querySelectorAll('.first-run-browser-help')).toHaveLength(1);
+      await click('Copy link');
+      expect(window.electronAPI.writeClipboardText).toHaveBeenCalledWith(AUTHORIZE_URL);
+
+      // Once the browser is back there is nothing to open, however often the step is drawn.
+      reportProgress({ stage: 'finishing' });
+      wizard.sync();
+      expect(button('Open again')).toBeUndefined();
+    });
+
     it('offers the link straight away when no browser could be opened', async () => {
       const { wizard } = await startWaiting({ waitNoticeDelayMs: 60000 });
       reportProgress({

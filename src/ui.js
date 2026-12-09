@@ -1131,6 +1131,9 @@ function handleQuickAccessPageMoveKeydown(event) {
   if (!isReorganizeMode) return;
   if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
   if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+  // In the field a page is renamed in, Option and an arrow move the caret a word on a Mac; the
+  // field sits inside its tab, so without this the page moved and the rename ended.
+  if (event.target?.matches?.('input, textarea, [contenteditable="true"]')) return;
   const tabId = event.target?.closest?.('.quick-access-tab')?.dataset.tab;
   const order = getQuickAccessPageStripIds(ensureQuickAccessConfig());
   const index = order.indexOf(tabId);

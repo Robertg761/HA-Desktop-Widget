@@ -996,6 +996,16 @@ describe('Home Assistant OAuth', () => {
         expect(net.request).toHaveBeenCalledTimes(2);
       });
 
+      test('says it could not reach 8123 when only some other web server answers without it', async () => {
+        // The right address, typed while Home Assistant is down, on a host with a page on port 80.
+        const { net } = createNet({
+          'http://192.168.1.10/auth/providers': { status: 200, body: '<html>Router</html>' },
+        });
+        await expect(
+          checkHomeAssistantAddress(net, 'http://192.168.1.10:8123')
+        ).rejects.toMatchObject({ code: 'OAUTH_SERVER_UNREACHABLE' });
+      });
+
       test('keeps saying it is not Home Assistant when the other port has nothing', async () => {
         const { net } = createNet({
           'http://192.168.1.10/auth/providers': { status: 200, body: '<html>Router</html>' },
