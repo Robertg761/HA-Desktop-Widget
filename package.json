@@ -92,6 +92,9 @@
     "uiohook-napi": "^1.5.4"
   },
   "overrides": {
+    "@electron/rebuild": {
+      "node-gyp": "^13.2.0"
+    },
     "concurrently": {
       "shell-quote": "^1.12.0"
     },

@@ -5,7 +5,7 @@
       "package": "tar",
       "affectedUpTo": "7.5.24",
       "allowedVia": ["electron-builder"],
-      "reason": "Build tools only: node-gyp (via @electron/rebuild) and app-builder-lib extract Electron headers and builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8. app-builder-lib does not accept tar 8 yet; node-gyp 13.2 does, but the newest @electron/rebuild (4.2.1) still asks for node-gyp ^12.2.0, which uses tar 7.",
+      "reason": "Build tools only: app-builder-lib extracts builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8, which app-builder-lib does not accept yet. node-gyp, the other user of tar 7, is held at 13.2 (tar 8) by an override in package.json.",
       "added": "2026-12-02",
       "expires": "2027-01-06",
       "blockedBy": [
@@ -20,7 +20,7 @@
       "package": "tar",
       "affectedUpTo": "7.5.24",
       "allowedVia": ["electron-builder"],
-      "reason": "Build tools only: node-gyp (via @electron/rebuild) and app-builder-lib extract Electron headers and builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8. app-builder-lib does not accept tar 8 yet; node-gyp 13.2 does, but the newest @electron/rebuild (4.2.1) still asks for node-gyp ^12.2.0, which uses tar 7.",
+      "reason": "Build tools only: app-builder-lib extracts builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8, which app-builder-lib does not accept yet. node-gyp, the other user of tar 7, is held at 13.2 (tar 8) by an override in package.json.",
       "added": "2026-12-02",
       "expires": "2027-01-06",
       "blockedBy": [
@@ -35,7 +35,7 @@
       "package": "tar",
       "affectedUpTo": "7.5.24",
       "allowedVia": ["electron-builder"],
-      "reason": "Build tools only: node-gyp (via @electron/rebuild) and app-builder-lib extract Electron headers and builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8. app-builder-lib does not accept tar 8 yet; node-gyp 13.2 does, but the newest @electron/rebuild (4.2.1) still asks for node-gyp ^12.2.0, which uses tar 7.",
+      "reason": "Build tools only: app-builder-lib extracts builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8, which app-builder-lib does not accept yet. node-gyp, the other user of tar 7, is held at 13.2 (tar 8) by an override in package.json.",
       "added": "2026-12-02",
       "expires": "2027-01-06",
       "blockedBy": [
@@ -50,7 +50,7 @@
       "package": "tar",
       "affectedUpTo": "7.5.24",
       "allowedVia": ["electron-builder"],
-      "reason": "Build tools only: node-gyp (via @electron/rebuild) and app-builder-lib extract Electron headers and builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8. app-builder-lib does not accept tar 8 yet; node-gyp 13.2 does, but the newest @electron/rebuild (4.2.1) still asks for node-gyp ^12.2.0, which uses tar 7.",
+      "reason": "Build tools only: app-builder-lib extracts builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8, which app-builder-lib does not accept yet. node-gyp, the other user of tar 7, is held at 13.2 (tar 8) by an override in package.json.",
       "added": "2026-12-02",
       "expires": "2027-01-06",
       "blockedBy": [
@@ -65,7 +65,7 @@
       "package": "tar",
       "affectedUpTo": "7.5.24",
       "allowedVia": ["electron-builder"],
-      "reason": "Build tools only: node-gyp (via @electron/rebuild) and app-builder-lib extract Electron headers and builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8. app-builder-lib does not accept tar 8 yet; node-gyp 13.2 does, but the newest @electron/rebuild (4.2.1) still asks for node-gyp ^12.2.0, which uses tar 7.",
+      "reason": "Build tools only: app-builder-lib extracts builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8, which app-builder-lib does not accept yet. node-gyp, the other user of tar 7, is held at 13.2 (tar 8) by an override in package.json.",
       "added": "2026-12-02",
       "expires": "2027-01-06",
       "blockedBy": [
@@ -80,7 +80,7 @@
       "package": "tar",
       "affectedUpTo": "8.0.1",
       "allowedVia": ["electron-builder"],
-      "reason": "Build tools only: node-gyp (via @electron/rebuild) and app-builder-lib extract Electron headers and builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8. app-builder-lib does not accept tar 8 yet; node-gyp 13.2 does, but the newest @electron/rebuild (4.2.1) still asks for node-gyp ^12.2.0, which uses tar 7.",
+      "reason": "Build tools only: app-builder-lib extracts builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8, which app-builder-lib does not accept yet. node-gyp, the other user of tar 7, is held at 13.2 (tar 8) by an override in package.json.",
       "added": "2026-12-02",
       "expires": "2027-01-06",
       "blockedBy": [
@@ -95,7 +95,7 @@
       "package": "tar",
       "affectedUpTo": "7.5.24",
       "allowedVia": ["electron-builder"],
-      "reason": "Build tools only: node-gyp (via @electron/rebuild) and app-builder-lib extract Electron headers and builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8. app-builder-lib does not accept tar 8 yet; node-gyp 13.2 does, but the newest @electron/rebuild (4.2.1) still asks for node-gyp ^12.2.0, which uses tar 7.",
+      "reason": "Build tools only: app-builder-lib extracts builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8, which app-builder-lib does not accept yet. node-gyp, the other user of tar 7, is held at 13.2 (tar 8) by an override in package.json.",
       "added": "2026-12-02",
       "expires": "2027-01-06",
       "blockedBy": [
@@ -110,7 +110,7 @@
       "package": "tar",
       "affectedUpTo": "7.5.24",
       "allowedVia": ["electron-builder"],
-      "reason": "Build tools only: node-gyp (via @electron/rebuild) and app-builder-lib extract Electron headers and builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8. app-builder-lib does not accept tar 8 yet; node-gyp 13.2 does, but the newest @electron/rebuild (4.2.1) still asks for node-gyp ^12.2.0, which uses tar 7.",
+      "reason": "Build tools only: app-builder-lib extracts builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8, which app-builder-lib does not accept yet. node-gyp, the other user of tar 7, is held at 13.2 (tar 8) by an override in package.json.",
       "added": "2026-12-02",
       "expires": "2027-01-06",
       "blockedBy": [
@@ -125,7 +125,7 @@
       "package": "tar",
       "affectedUpTo": "7.5.24",
       "allowedVia": ["electron-builder"],
-      "reason": "Build tools only: node-gyp (via @electron/rebuild) and app-builder-lib extract Electron headers and builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8. app-builder-lib does not accept tar 8 yet; node-gyp 13.2 does, but the newest @electron/rebuild (4.2.1) still asks for node-gyp ^12.2.0, which uses tar 7.",
+      "reason": "Build tools only: app-builder-lib extracts builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8, which app-builder-lib does not accept yet. node-gyp, the other user of tar 7, is held at 13.2 (tar 8) by an override in package.json.",
       "added": "2026-12-02",
       "expires": "2027-01-06",
       "blockedBy": [
@@ -140,7 +140,7 @@
       "package": "tar",
       "affectedUpTo": "7.5.24",
       "allowedVia": ["electron-builder"],
-      "reason": "Build tools only: node-gyp (via @electron/rebuild) and app-builder-lib extract Electron headers and builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8. app-builder-lib does not accept tar 8 yet; node-gyp 13.2 does, but the newest @electron/rebuild (4.2.1) still asks for node-gyp ^12.2.0, which uses tar 7.",
+      "reason": "Build tools only: app-builder-lib extracts builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8, which app-builder-lib does not accept yet. node-gyp, the other user of tar 7, is held at 13.2 (tar 8) by an override in package.json.",
       "added": "2026-12-02",
       "expires": "2027-01-06",
       "blockedBy": [
@@ -155,7 +155,7 @@
       "package": "tar",
       "affectedUpTo": "7.5.24",
       "allowedVia": ["electron-builder"],
-      "reason": "Build tools only: node-gyp (via @electron/rebuild) and app-builder-lib extract Electron headers and builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8. app-builder-lib does not accept tar 8 yet; node-gyp 13.2 does, but the newest @electron/rebuild (4.2.1) still asks for node-gyp ^12.2.0, which uses tar 7.",
+      "reason": "Build tools only: app-builder-lib extracts builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8, which app-builder-lib does not accept yet. node-gyp, the other user of tar 7, is held at 13.2 (tar 8) by an override in package.json.",
       "added": "2026-12-02",
       "expires": "2027-01-06",
       "blockedBy": [
@@ -170,7 +170,7 @@
       "package": "tar",
       "affectedUpTo": "7.5.24",
       "allowedVia": ["electron-builder"],
-      "reason": "Build tools only: node-gyp (via @electron/rebuild) and app-builder-lib extract Electron headers and builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8. app-builder-lib does not accept tar 8 yet; node-gyp 13.2 does, but the newest @electron/rebuild (4.2.1) still asks for node-gyp ^12.2.0, which uses tar 7.",
+      "reason": "Build tools only: app-builder-lib extracts builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8, which app-builder-lib does not accept yet. node-gyp, the other user of tar 7, is held at 13.2 (tar 8) by an override in package.json.",
       "added": "2026-12-02",
       "expires": "2027-01-06",
       "blockedBy": [
@@ -185,7 +185,7 @@
       "package": "tar",
       "affectedUpTo": "7.5.24",
       "allowedVia": ["electron-builder"],
-      "reason": "Build tools only: node-gyp (via @electron/rebuild) and app-builder-lib extract Electron headers and builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8. app-builder-lib does not accept tar 8 yet; node-gyp 13.2 does, but the newest @electron/rebuild (4.2.1) still asks for node-gyp ^12.2.0, which uses tar 7.",
+      "reason": "Build tools only: app-builder-lib extracts builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8, which app-builder-lib does not accept yet. node-gyp, the other user of tar 7, is held at 13.2 (tar 8) by an override in package.json.",
       "added": "2026-12-02",
       "expires": "2027-01-06",
       "blockedBy": [
@@ -200,7 +200,7 @@
       "package": "tar",
       "affectedUpTo": "7.5.24",
       "allowedVia": ["electron-builder"],
-      "reason": "Build tools only: node-gyp (via @electron/rebuild) and app-builder-lib extract Electron headers and builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8. app-builder-lib does not accept tar 8 yet; node-gyp 13.2 does, but the newest @electron/rebuild (4.2.1) still asks for node-gyp ^12.2.0, which uses tar 7.",
+      "reason": "Build tools only: app-builder-lib extracts builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8, which app-builder-lib does not accept yet. node-gyp, the other user of tar 7, is held at 13.2 (tar 8) by an override in package.json.",
       "added": "2026-12-02",
       "expires": "2027-01-06",
       "blockedBy": [
@@ -215,7 +215,7 @@
       "package": "tar",
       "affectedUpTo": "7.5.24",
       "allowedVia": ["electron-builder"],
-      "reason": "Build tools only: node-gyp (via @electron/rebuild) and app-builder-lib extract Electron headers and builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8. app-builder-lib does not accept tar 8 yet; node-gyp 13.2 does, but the newest @electron/rebuild (4.2.1) still asks for node-gyp ^12.2.0, which uses tar 7.",
+      "reason": "Build tools only: app-builder-lib extracts builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8, which app-builder-lib does not accept yet. node-gyp, the other user of tar 7, is held at 13.2 (tar 8) by an override in package.json.",
       "added": "2026-12-02",
       "expires": "2027-01-06",
       "blockedBy": [
@@ -230,7 +230,7 @@
       "package": "tar",
       "affectedUpTo": "7.5.24",
       "allowedVia": ["electron-builder"],
-      "reason": "Build tools only: node-gyp (via @electron/rebuild) and app-builder-lib extract Electron headers and builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8. app-builder-lib does not accept tar 8 yet; node-gyp 13.2 does, but the newest @electron/rebuild (4.2.1) still asks for node-gyp ^12.2.0, which uses tar 7.",
+      "reason": "Build tools only: app-builder-lib extracts builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8, which app-builder-lib does not accept yet. node-gyp, the other user of tar 7, is held at 13.2 (tar 8) by an override in package.json.",
       "added": "2026-12-02",
       "expires": "2027-01-06",
       "blockedBy": [
@@ -245,7 +245,7 @@
       "package": "tar",
       "affectedUpTo": "7.5.24",
       "allowedVia": ["electron-builder"],
-      "reason": "Build tools only: node-gyp (via @electron/rebuild) and app-builder-lib extract Electron headers and builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8. app-builder-lib does not accept tar 8 yet; node-gyp 13.2 does, but the newest @electron/rebuild (4.2.1) still asks for node-gyp ^12.2.0, which uses tar 7.",
+      "reason": "Build tools only: app-builder-lib extracts builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8, which app-builder-lib does not accept yet. node-gyp, the other user of tar 7, is held at 13.2 (tar 8) by an override in package.json.",
       "added": "2026-12-02",
       "expires": "2027-01-06",
       "blockedBy": [
@@ -260,7 +260,7 @@
       "package": "tar",
       "affectedUpTo": "7.5.24",
       "allowedVia": ["electron-builder"],
-      "reason": "Build tools only: node-gyp (via @electron/rebuild) and app-builder-lib extract Electron headers and builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8. app-builder-lib does not accept tar 8 yet; node-gyp 13.2 does, but the newest @electron/rebuild (4.2.1) still asks for node-gyp ^12.2.0, which uses tar 7.",
+      "reason": "Build tools only: app-builder-lib extracts builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8, which app-builder-lib does not accept yet. node-gyp, the other user of tar 7, is held at 13.2 (tar 8) by an override in package.json.",
       "added": "2026-12-02",
       "expires": "2027-01-06",
       "blockedBy": [
@@ -275,7 +275,7 @@
       "package": "tar",
       "affectedUpTo": "7.5.24",
       "allowedVia": ["electron-builder"],
-      "reason": "Build tools only: node-gyp (via @electron/rebuild) and app-builder-lib extract Electron headers and builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8. app-builder-lib does not accept tar 8 yet; node-gyp 13.2 does, but the newest @electron/rebuild (4.2.1) still asks for node-gyp ^12.2.0, which uses tar 7.",
+      "reason": "Build tools only: app-builder-lib extracts builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8, which app-builder-lib does not accept yet. node-gyp, the other user of tar 7, is held at 13.2 (tar 8) by an override in package.json.",
       "added": "2026-12-05",
       "expires": "2027-01-06",
       "blockedBy": [
@@ -290,7 +290,7 @@
       "package": "tar",
       "affectedUpTo": "7.5.24",
       "allowedVia": ["electron-builder"],
-      "reason": "Build tools only: node-gyp (via @electron/rebuild) and app-builder-lib extract Electron headers and builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8. app-builder-lib does not accept tar 8 yet; node-gyp 13.2 does, but the newest @electron/rebuild (4.2.1) still asks for node-gyp ^12.2.0, which uses tar 7.",
+      "reason": "Build tools only: app-builder-lib extracts builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8, which app-builder-lib does not accept yet. node-gyp, the other user of tar 7, is held at 13.2 (tar 8) by an override in package.json.",
       "added": "2026-12-08",
       "expires": "2027-01-06",
       "blockedBy": [
@@ -305,7 +305,7 @@
       "package": "tar",
       "affectedUpTo": "7.5.24",
       "allowedVia": ["electron-builder"],
-      "reason": "Build tools only: node-gyp (via @electron/rebuild) and app-builder-lib extract Electron headers and builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8. app-builder-lib does not accept tar 8 yet; node-gyp 13.2 does, but the newest @electron/rebuild (4.2.1) still asks for node-gyp ^12.2.0, which uses tar 7.",
+      "reason": "Build tools only: app-builder-lib extracts builder tool archives with tar 7 during packaging; nothing of tar ships, and the fix is only in tar 8, which app-builder-lib does not accept yet. node-gyp, the other user of tar 7, is held at 13.2 (tar 8) by an override in package.json.",
       "added": "2026-12-08",
       "expires": "2027-01-06",
       "blockedBy": [
