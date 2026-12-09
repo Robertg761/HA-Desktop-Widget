@@ -46,13 +46,16 @@ describe('counting downloads for the home page', () => {
           pkg('HA-Desktop-Widget-4.3.0-linux-arm64.deb', 30),
           pkg('HA-Desktop-Widget-4.3.0-linux-aarch64.rpm', 40),
           pkg('latest-linux-arm64.yml', 1000),
+          // The installer for Windows on Arm, and its blockmap, which is not a download.
+          pkg('HA-Desktop-Widget-4.3.0-win-arm64-Setup.exe', 200),
+          pkg('HA-Desktop-Widget-4.3.0-win-arm64-Setup.exe.blockmap', 1000),
           pkg('latest.yml', 1000),
           pkg('HA Desktop Widget-4.2.1-win-x64-Setup.exe.blockmap', 1000),
           pkg('SHA256SUMS', 1000),
         ]),
         release([pkg('x-Setup.exe', 500)], { draft: true }),
       ])
-    ).toBe(127);
+    ).toBe(327);
     expect(countPackageDownloads(null)).toBe(0);
   });
 

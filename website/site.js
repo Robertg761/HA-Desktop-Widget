@@ -6,6 +6,8 @@ export const REPO = 'Robertg761/HA-Desktop-Widget';
 const ASSET_PATTERNS = {
   'win-setup': /win-x64-Setup\.exe$/,
   'win-portable': /win-x64-Portable\.exe$/,
+  /* Windows on Arm has an installer of its own; the portable build is x64 only. */
+  'win-arm64-setup': /win-arm64-Setup\.exe$/,
   'mac-dmg': /universal\.dmg$/,
   'mac-zip': /universal-mac\.zip$/,
   'linux-appimage': /x86_64\.AppImage$/,
@@ -24,7 +26,7 @@ const PLATFORMS = {
   linux: { label: 'Linux', primary: 'linux-appimage' },
 };
 /* The build for a 64-bit ARM computer, where a platform has one of its own. */
-const ARM_PRIMARY = { linux: 'linux-arm64-appimage' };
+const ARM_PRIMARY = { linux: 'linux-arm64-appimage', windows: 'win-arm64-setup' };
 
 /* What to do after downloading each file. The last step is the same everywhere. */
 const CONNECT = 'Enter your Home Assistant address and approve it in your browser.';
@@ -73,6 +75,7 @@ const INSTALL_STEPS = {
 };
 /* The files for 64-bit ARM install the same way as the ones for Intel and AMD. */
 for (const format of ['appimage', 'deb', 'rpm']) INSTALL_STEPS[`linux-arm64-${format}`] = INSTALL_STEPS[`linux-${format}`];
+INSTALL_STEPS['win-arm64-setup'] = INSTALL_STEPS['win-setup'];
 
 export function detectPlatform() {
   const ua = navigator.userAgent;
@@ -410,35 +413,53 @@ if (rec) {
   let primary = info?.primary;
   // The platform's file for a 64-bit ARM computer, once the visitor's turns out to be one.
   let armFile = null;
-  // Resolves true when there's no build for this CPU, so nothing is offered. Linux has files for
-  // ARM from the first release that carries them, so there the answer waits for the release.
+  // Resolves true when there's no build for this CPU, so nothing is offered. Linux and Windows have
+  // files for ARM from the first release that carries them, so there the answer waits for the
+  // release.
   const noBuild = info
-    ? Promise.all([detectArm(), platform.os === 'linux' ? getRelease() : null]).then(([arm, rel]) => {
+    ? Promise.all([detectArm(), ARM_PRIMARY[platform.os] ? getRelease() : null]).then(([arm, rel]) => {
       if (!arm) return false;
       const say = (text) => {
         const el = document.getElementById('rec-arch');
         el.textContent = text;
         el.hidden = false;
       };
-      if (platform.os === 'windows') say('Runs on Windows on Arm through emulation.');
-      if (platform.os !== 'linux') return false;
+      const armBuild = ARM_PRIMARY[platform.os];
+      if (!armBuild) return false;
       if (arm === 32) {
+        // Windows on a 32-bit ARM processor is long gone; this is a Linux computer.
+        if (platform.os !== 'linux') return false;
         say('There’s no build for 32-bit ARM. The files below are for 64-bit computers.');
         return true;
       }
-      armFile = ARM_PRIMARY.linux;
+      armFile = armBuild;
       const req = document.getElementById('rec-req');
+      const released = rel?.assets?.some((a) => ASSET_PATTERNS[armBuild].test(a.name));
+      if (platform.os === 'windows') {
+        // The x64 installer runs on Windows on Arm too, so there is always something to offer.
+        // Only on Windows 11, though: Windows 10 on Arm cannot run an x64 program.
+        if (released) {
+          primary = armBuild;
+          if (req) req.textContent = 'Windows 10 or 11 on Arm (arm64).';
+        } else if (rel) {
+          say('Runs on Windows 11 on Arm through emulation.');
+        } else {
+          // GitHub did not answer, so the page cannot tell which files the release has.
+          say('This computer has an ARM processor. On the release page, pick the installer with arm64 in its name. The x64 one also runs on Windows 11 on Arm, through emulation.');
+        }
+        return false;
+      }
       if (!rel) {
         // GitHub did not answer, so the page cannot tell which files the release has.
         say('This computer has an ARM processor. On the release page, pick a file with arm64 or aarch64 in its name.');
         if (req) req.textContent = '64-bit Linux.';
         return false;
       }
-      if (!rel.assets?.some((a) => ASSET_PATTERNS[ARM_PRIMARY.linux].test(a.name))) {
+      if (!released) {
         say('There’s no ARM build for Linux yet. The files below are for x86_64 PCs.');
         return true;
       }
-      primary = ARM_PRIMARY.linux;
+      primary = armBuild;
       if (req) req.textContent = '64-bit Linux on ARM (arm64).';
       return false;
     })
@@ -483,11 +504,12 @@ if (rec) {
   /* Offer a newer beta, quietly, for the visitor's own platform. */
   Promise.all([getBeta(), noBuild]).then(([rel, none]) => {
     if (!rel || !info) return;
-    // With no build in the stable release, the beta is only worth offering when it has the file
-    // for this computer: an ARM build that has not reached a stable release yet.
-    const key = none ? armFile : primary;
-    const asset = key && rel.assets?.find((a) => ASSET_PATTERNS[key].test(a.name));
-    if (none && !asset) return;
+    // An ARM computer gets the beta's ARM file when the beta has one, even if no stable release
+    // has yet. With no build in the stable release, the beta is only worth offering for that file.
+    const find = (key) => key && rel.assets?.find((a) => ASSET_PATTERNS[key].test(a.name));
+    const key = find(armFile) ? armFile : primary;
+    const asset = find(key);
+    if (none && key !== armFile) return;
     const link = document.getElementById('beta-link');
     link.textContent = `Try ${rel.tag_name.replace(/^v/, '')}`;
     link.href = asset?.browser_download_url || rel.html_url;

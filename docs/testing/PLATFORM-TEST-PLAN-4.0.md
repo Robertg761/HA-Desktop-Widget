@@ -12,6 +12,7 @@ The expected results describe how 4.0.0 is meant to behave. They were written ag
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Windows 11 (22H2 or later)             | Shared checks, Windows 11                                                                                                                                                                                                                              |
 | Windows 10                             | Shared checks, Windows 10 (it also points to a few Windows 11 checks)                                                                                                                                                                                  |
+| Windows 10 or 11 on Arm                | Shared checks, Windows 11 or Windows 10 as fits, with the arm64 installer, plus Windows on Arm                                                                                                                                                         |
 | macOS, Apple silicon or Intel          | Shared checks, macOS                                                                                                                                                                                                                                   |
 | Any Linux desktop                      | Shared checks, Linux (every desktop), then the section for your desktop                                                                                                                                                                                |
 | GNOME, KDE Plasma                      | The matching section, plus Ubuntu 24.04 if you use an AppImage or .deb, or Fedora and openSUSE if you use the .rpm                                                                                                                                     |
@@ -44,6 +45,7 @@ The call for testers names the exact version and tag. Builds are on the [Release
 | ------- | ------------------------------------------------------------------------------------------------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Windows | `HA Desktop Widget-<version>-win-x64-Setup.exe`                                                               | Yes            | Installs for your user and adds Desktop and Start menu shortcuts.                                                                                                                                         |
 | Windows | `HA Desktop Widget-<version>-win-x64-Portable.exe`                                                            | No             | Needs no install. The easiest way to run with a throwaway profile.                                                                                                                                        |
+| Windows | `HA Desktop Widget-<version>-win-arm64-Setup.exe`                                                             | Yes            | The installer for Windows on Arm (Snapdragon and other ARM PCs), from 4.2.2. There is no portable build for Arm. See the Windows on Arm section.                                                          |
 | macOS   | The universal `.dmg` (or the `.zip`)                                                                          | No             | One build for Intel and Apple silicon, macOS 12 or later. It is not Developer ID signed: Control-click the app and choose Open the first time, or use System Settings > Privacy & Security > Open Anyway. |
 | Linux   | `HA Desktop Widget-<version>-linux-x86_64.AppImage`                                                           | Yes            | Make it executable (`chmod +x`). It needs no `libfuse2`; 4.2.1 and earlier did. See the Ubuntu section.                                                                                                   |
 | Linux   | `HA Desktop Widget-<version>-linux-amd64.deb`                                                                 | No             | Debian, Ubuntu and derivatives. The command is `home-assistant-widget`.                                                                                                                                   |
@@ -534,6 +536,61 @@ Ref: RO3-02
 Run these on Windows 10 too: WIN11-12 (installed build, language and hotkey), WIN11-1 (names, shortcuts and icon), WIN11-3 (window edge: Windows 10 always draws the solid panel, whose square corners and lack of a border are intended for 4.0, so the question is where its edge is hard to see), WIN11-5 (tray icon at each scale), WIN11-6 (start at login), WIN11-8 (hotkey recorder), WIN11-9 (folder picker) and WIN11-10 (notifications). Also run ALL-13 (icons): Windows 10's emoji font is older than Windows 11's. For high contrast, see A11Y-1; Windows 10 has its own settings page for it.
 
 Ref: SM2-39
+
+## Windows on Arm (WOA)
+
+From 4.2.2 a release has an installer built for Windows on Arm, `…-win-arm64-Setup.exe`. Run these on a PC with an ARM processor (a Snapdragon X laptop, a Surface Pro X, or Windows 11 on Arm in a virtual machine on an Apple silicon Mac): Settings > System > About says "ARM-based processor" under System type. The release workflow installs and starts this installer on a Windows 11 on Arm runner, so what is left to see is real hardware, a real desktop and updates.
+
+### WOA-1 Install and start
+
+1. Download the `arm64` installer and run it.
+2. Start the widget and sign in to Home Assistant.
+3. Open Task Manager, go to Details, right-click a column header, choose Select columns and tick Architecture. Find the `HA Desktop Widget.exe` rows.
+4. Set a popup hotkey in Settings > Hotkeys (WIN11-8) and use it.
+
+Expected: The install finishes without a prompt about the processor, and the Desktop and Start menu shortcuts are named "HA Desktop Widget". Every `HA Desktop Widget.exe` row says ARM64, not x64. The popup hotkey works, held and toggled: it uses a keyboard hook that is built separately for each processor.
+
+Capture: A screenshot of the Task Manager rows with the Architecture column, and the Windows edition and build.
+
+### WOA-2 Update
+
+Needs: An older and a newer build that both have an arm64 installer.
+
+1. Install the older build with its `arm64` installer and start it.
+2. In Settings > Advanced, check for updates, let the update download, and restart to install it.
+3. Look at the Architecture column again as in WOA-1.
+
+Expected: The update is found, downloaded and installed, and the widget that starts afterwards is the newer version and still says ARM64. (Every Windows install reads the same `latest.yml`, which lists both installers; the widget takes the one with its own processor in the name.)
+
+Capture: The update line in Settings > Advanced before and after, and the Task Manager rows afterwards.
+
+### WOA-3 Moving from the x64 build
+
+A widget installed with the x64 installer keeps running on Windows 11 on Arm through emulation, and keeps updating to x64 builds. (Windows 10 on Arm cannot run an x64 program, so there only the arm64 installer works.)
+
+1. Install the `x64` installer of a build on the Arm PC, sign in, add a pin and turn on Start at login.
+2. Check for updates when a newer build exists, and install it.
+3. Run the `arm64` installer of the same or a newer build over it, without uninstalling first.
+
+Expected: After step 2 the widget is still x64 in Task Manager. After step 3 it is ARM64, there is one "HA Desktop Widget" entry in Settings > Apps > Installed apps and one shortcut on the Desktop and in the Start menu, and the sign-in, the pin and Start at login are as they were.
+
+Capture: The Task Manager rows after steps 2 and 3, and a screenshot of the Installed apps entry.
+
+### WOA-4 Other checks on Windows on Arm
+
+Also run the Windows 11 section (or Windows 10) with the arm64 build. WIN11-2 (frosted glass), WIN11-5 (tray icon), WIN11-6 (start at login) and WIN11-10 (notifications) are the ones that touch Windows itself. The Portable build is x64 only and runs through emulation, on Windows 11 on Arm.
+
+### WOA-5 The Arm installer on an Intel or AMD PC
+
+Run this on an ordinary x64 Windows PC, not on Windows on Arm. The arm64 installer holds no x64 build, so it has to refuse before it touches the copy that is installed.
+
+1. Install a build with its `x64` installer, start it, sign in and add a pin.
+2. Run the `arm64` installer of the same or a newer build.
+3. Start the widget again from its shortcut.
+
+Expected: The arm64 installer shows "This installer is for Windows on Arm, and this PC has an Intel or AMD processor. Nothing was changed. Download the x64 installer instead." and closes. The widget is still installed and starts, the same version as before, signed in and with its pin.
+
+Capture: A screenshot of the message, and the version in Settings > Advanced afterwards.
 
 ## macOS (MAC)
 

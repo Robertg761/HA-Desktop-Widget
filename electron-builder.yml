@@ -260,8 +260,10 @@ mac:
 win:
   icon: build/icon.ico
   # package.json and the dbus-next list of mac.files, then the uiohook-napi prebuilds of the other
-  # systems. The release is x64 only (target below), and Windows on Arm runs it under emulation
-  # with the win32-x64 build; win32-arm64 is for an arm64 package.
+  # systems. Both Windows builds stay in each package: unlike the Linux one, the build uiohook-napi
+  # labels win32-arm64 is built for ARM. The loader takes a hook compiled on the build machine
+  # first, though, so scripts/check-packaged-arch.cjs checks each release build for one compiled
+  # for another processor.
   files:
     - package.json
     - '!node_modules/dbus-next/**/*'
@@ -281,13 +283,24 @@ win:
     - '!node_modules/stream-combiner/**/*'
     - '!node_modules/uiohook-napi/prebuilds/darwin-*/**/*'
     - '!node_modules/uiohook-napi/prebuilds/linux-*/**/*'
+  # The installer is built for 64-bit Intel and AMD (x64) and for Windows on Arm (arm64), the
+  # portable build for x64 only; Windows 11 on Arm runs that one under emulation. Each installer is
+  # built on a computer with its own processor: `npm run dist` and `npm run dist:win` name their
+  # targets themselves and build for the computer they run on unless --x64 or --arm64 is added,
+  # which the release workflow does. The lists here say what a release carries; a plain
+  # `electron-builder --win` builds all three files.
   target:
     - target: nsis
-      arch: [x64]
+      arch: [x64, arm64]
     - target: portable
       arch: [x64]
 nsis:
   artifactName: '${productName}-${version}-win-${arch}-Setup.${ext}'
+  # One installer for each processor, never one that holds both: without this, a run that builds
+  # x64 and arm64 together would make a third, combined installer under one of the two names.
+  buildUniversalInstaller: false
+  # Stops the installer for Windows on Arm on an Intel or AMD PC, where it has nothing to install.
+  include: build/installer.nsh
   installerIcon: build/icon.ico
   uninstallerIcon: build/icon.ico
   installerHeaderIcon: build/icon.ico

@@ -747,7 +747,7 @@ describe('Linux on a 64-bit ARM computer', () => {
       expect(button().hidden).toBe(false);
       expect(button().href).toBe(windows.browser_download_url);
       expect(note().hidden).toBe(false);
-      expect(note().textContent).toBe('Runs on Windows on Arm through emulation.');
+      expect(note().textContent).toBe('Runs on Windows 11 on Arm through emulation.');
     });
   });
 
@@ -767,5 +767,216 @@ describe('Linux on a 64-bit ARM computer', () => {
     ]) {
       expect(armRow).toMatch(new RegExp(`<a data-asset="${key}" href="[^"]+">${label}<`));
     }
+  });
+});
+
+describe('Windows on Arm', () => {
+  // Chromium and Edge say "Win64; x64" on every Windows computer, and name the processor only
+  // when asked.
+  const WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/150.0.0.0';
+  const html = DOWNLOAD.replace(
+    '<p id="beta-line"',
+    '<p id="rec-req">all</p><p id="beta-line"'
+  ).replace(
+    '</main>',
+    `<li data-os="windows">
+      <a data-asset="win-setup" href="https://github.com/latest">Installer</a>
+      <a data-asset="win-portable" href="https://github.com/latest">Portable</a>
+      <a data-asset="win-arm64-setup" data-asset-when-released hidden href="https://github.com/latest">Installer for Arm<span data-size hidden></span></a>
+    </li></main>`
+  );
+  const file = (suffix) => asset(`HA-Desktop-Widget-4.3.0-win-${suffix}`);
+  const X64 = [file('x64-Setup.exe'), file('x64-Portable.exe')];
+  const ARM = { ...file('arm64-Setup.exe'), size: 110 * 1048576 };
+  const withArm = release('v4.3.0', { assets: [...X64, ARM] });
+  const withoutArm = release('v4.2.1', { assets: X64 });
+  const button = () => document.getElementById('rec-primary');
+  const note = () => document.getElementById('rec-arch');
+  const armLink = () => document.querySelector('main [data-asset="win-arm64-setup"]');
+  const onArm = () => {
+    window.navigator.userAgentData = {
+      getHighEntropyValues: () => Promise.resolve({ architecture: 'arm' }),
+    };
+  };
+
+  afterEach(() => {
+    delete window.navigator.userAgentData;
+  });
+
+  it('is offered the arm64 installer once the latest release has one', async () => {
+    onArm();
+    await loadPage(html, { userAgent: WINDOWS, answers: answersFor({ stable: withArm }) });
+    expect(button().hidden).toBe(false);
+    expect(button().href).toBe(ARM.browser_download_url);
+    expect(button().dataset.asset).toBe('win-arm64-setup');
+    expect(document.getElementById('rec-req').textContent).toBe('Windows 10 or 11 on Arm (arm64).');
+    // Nothing runs through emulation any more, so the page does not say so.
+    expect(note().hidden).toBe(true);
+    expect(document.getElementById('install-steps').textContent).toMatch(
+      /Run the installer.*SmartScreen/is
+    );
+  });
+
+  it('gets the x64 installer, which runs through emulation, while the release has no other', async () => {
+    onArm();
+    await loadPage(html, { userAgent: WINDOWS, answers: answersFor({ stable: withoutArm }) });
+    expect(button().hidden).toBe(false);
+    expect(button().href).toBe(X64[0].browser_download_url);
+    expect(button().dataset.asset).toBe('win-setup');
+    expect(note().hidden).toBe(false);
+    expect(note().textContent).toBe('Runs on Windows 11 on Arm through emulation.');
+    expect(document.getElementById('rec-req').textContent).toBe('Windows 10 or 11, 64-bit.');
+    expect(armLink().hidden).toBe(true);
+  });
+
+  it('is given the installer itself, not the block map that carries its name', async () => {
+    onArm();
+    // GitHub lists a release's files by name, so the block map comes before nothing here, but
+    // the page must not depend on that.
+    const stable = release('v4.3.0', {
+      assets: [file('arm64-Setup.exe.blockmap'), file('x64-Setup.exe.blockmap'), ...X64, ARM],
+    });
+    await loadPage(html, { userAgent: WINDOWS, answers: answersFor({ stable }) });
+    expect(button().href).toBe(ARM.browser_download_url);
+    expect(armLink().href).toBe(ARM.browser_download_url);
+    expect(document.querySelector('main [data-asset="win-setup"]').href).toBe(
+      X64[0].browser_download_url
+    );
+  });
+
+  it('keeps the x64 installer for a browser that says the processor is a 32-bit ARM', async () => {
+    // Windows on 32-bit ARM is long gone, so this is a browser giving an odd answer on a PC
+    // that can run the x64 installer: it is not told there is no build, as on Linux.
+    window.navigator.userAgentData = {
+      getHighEntropyValues: () => Promise.resolve({ architecture: 'arm', bitness: '32' }),
+    };
+    await loadPage(html, { userAgent: WINDOWS, answers: answersFor({ stable: withArm }) });
+    expect(button().hidden).toBe(false);
+    expect(button().href).toBe(X64[0].browser_download_url);
+    expect(button().dataset.asset).toBe('win-setup');
+    expect(note().hidden).toBe(true);
+    expect(document.getElementById('install-help').hidden).toBe(false);
+  });
+
+  it('is pointed at the installer marked arm64 when GitHub cannot say what the release has', async () => {
+    onArm();
+    await loadPage(html, { userAgent: WINDOWS });
+    expect(button().hidden).toBe(false);
+    expect(button().href).toBe('https://github.com/Robertg761/HA-Desktop-Widget/releases/latest');
+    expect(note().hidden).toBe(false);
+    expect(note().textContent).toBe(
+      'This computer has an ARM processor. On the release page, pick the installer with arm64 in its name. The x64 one also runs on Windows 11 on Arm, through emulation.'
+    );
+  });
+
+  it('gets the beta for Arm too, or the beta’s page when that beta has no Arm installer', async () => {
+    onArm();
+    const beta = release('v4.4.0-beta.1', {
+      prerelease: true,
+      assets: [
+        asset('HA-Desktop-Widget-4.4.0-beta.1-win-x64-Setup.exe'),
+        asset('HA-Desktop-Widget-4.4.0-beta.1-win-arm64-Setup.exe'),
+      ],
+    });
+    await loadPage(html, {
+      userAgent: WINDOWS,
+      answers: answersFor({ stable: withArm, list: [beta] }),
+    });
+    expect(document.getElementById('beta-link').href).toBe(beta.assets[1].browser_download_url);
+    expect(document.getElementById('beta-link').dataset.betaAsset).toBe('win-arm64-setup');
+  });
+
+  it('gets the Arm installer of a beta before any stable release has one', async () => {
+    onArm();
+    const beta = release('v4.3.0-beta.1', {
+      prerelease: true,
+      assets: [
+        asset('HA-Desktop-Widget-4.3.0-beta.1-win-x64-Setup.exe'),
+        asset('HA-Desktop-Widget-4.3.0-beta.1-win-arm64-Setup.exe'),
+      ],
+    });
+    await loadPage(html, {
+      userAgent: WINDOWS,
+      answers: answersFor({ stable: withoutArm, list: [beta] }),
+    });
+    // The stable download is still the x64 installer, through emulation.
+    expect(button().href).toBe(X64[0].browser_download_url);
+    expect(document.getElementById('beta-link').href).toBe(beta.assets[1].browser_download_url);
+    expect(document.getElementById('beta-link').dataset.betaAsset).toBe('win-arm64-setup');
+    // An Intel or AMD computer is offered the same beta's x64 installer.
+    delete window.navigator.userAgentData;
+    sessionStorage.clear();
+    await loadPage(html, {
+      userAgent: WINDOWS,
+      answers: answersFor({ stable: withoutArm, list: [beta] }),
+    });
+    expect(document.getElementById('beta-link').href).toBe(beta.assets[0].browser_download_url);
+  });
+
+  it('has no file behind its button until the processor is known', async () => {
+    let answer;
+    window.navigator.userAgentData = {
+      getHighEntropyValues: () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    };
+    await loadPage(html, { userAgent: WINDOWS, answers: answersFor({ stable: withArm }) });
+    expect(button().href).toBe('https://github.com/Robertg761/HA-Desktop-Widget/releases/latest');
+    answer({ architecture: 'arm', bitness: '64' });
+    await flush();
+    expect(button().href).toBe(ARM.browser_download_url);
+  });
+
+  it('leaves an Intel or AMD computer with the x64 installer and says nothing of Arm', async () => {
+    await loadPage(html, { userAgent: WINDOWS, answers: answersFor({ stable: withArm }) });
+    expect(button().href).toBe(X64[0].browser_download_url);
+    expect(button().dataset.asset).toBe('win-setup');
+    expect(document.getElementById('rec-req').textContent).toBe('Windows 10 or 11, 64-bit.');
+    expect(note().hidden).toBe(true);
+  });
+
+  it('lists the Arm installer for everyone once the latest release has it, and not before', async () => {
+    await loadPage(html, { userAgent: WINDOWS, answers: answersFor({ stable: withArm }) });
+    expect(armLink().hidden).toBe(false);
+    expect(armLink().href).toBe(ARM.browser_download_url);
+    expect(armLink().querySelector('[data-size]').textContent).toBe('110 MB');
+    // The x64 links are not taken for it, nor it for them.
+    expect(document.querySelector('main [data-asset="win-setup"]').href).toBe(
+      X64[0].browser_download_url
+    );
+    // A page keeps GitHub's answer for the session, so each of these starts a new one.
+    sessionStorage.clear();
+    await loadPage(html, { userAgent: WINDOWS, answers: answersFor({ stable: withoutArm }) });
+    expect(armLink().hidden).toBe(true);
+    sessionStorage.clear();
+    await loadPage(html, { userAgent: WINDOWS });
+    expect(armLink().hidden).toBe(true);
+  });
+
+  it('gives the Arm installer the installer’s steps', async () => {
+    // Picked from the list on another system, whose own steps are showing until then.
+    await loadPage(html, { answers: answersFor({ stable: withArm }) });
+    expect(document.getElementById('install-steps').textContent).not.toMatch(/Run the installer/);
+    document.getElementById('install-help').scrollIntoView = () => {};
+    armLink().addEventListener('click', (event) => event.preventDefault());
+    armLink().click();
+    expect(document.getElementById('install-steps').textContent).toMatch(/Run the installer/);
+  });
+
+  it('is on the download page in the Windows row, hidden until a release has it', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const page = fs.readFileSync(path.resolve(__dirname, '../../website/download.html'), 'utf8');
+    const row = page.slice(
+      page.indexOf('<li data-os="windows">'),
+      page.indexOf('<li data-os="mac">')
+    );
+    expect(row).toMatch(
+      /<a data-asset="win-arm64-setup" data-asset-when-released hidden href="[^"]+">Installer for Arm</
+    );
+    expect(row.indexOf('data-asset="win-arm64-setup"')).toBeGreaterThan(
+      row.indexOf('data-asset="win-portable"')
+    );
   });
 });

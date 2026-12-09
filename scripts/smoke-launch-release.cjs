@@ -7,12 +7,14 @@
  *
  *   node scripts/smoke-launch-release.cjs <dist dir> <version>
  *
- * The Linux files come in a set for each processor, 64-bit Intel and AMD (x64) and 64-bit ARM
- * (arm64), and each set is launched by the build job for it, on a runner with that processor: the
- * files of the other one would not start here, so they are not looked for.
+ * The Linux and the Windows files come in a set for each processor, 64-bit Intel and AMD (x64) and
+ * 64-bit ARM (arm64), and each set is launched by the build job for it, on a runner with that
+ * processor: only the files of that set are looked for. On Linux the other set would not start. On
+ * Windows on Arm the x64 files would, under emulation, which is why the installed app is also read
+ * to see that it is the build for the runner's processor.
  *
- * Windows: the Setup.exe is installed silently and the installed app launched, then the portable
- * .exe is launched. macOS: the app is launched from the mounted .dmg and from the update .zip.
+ * Windows: the Setup.exe is installed silently and the installed app launched, then, on x64, the
+ * portable .exe is launched (there is no portable build for arm64). macOS: the app is launched from the mounted .dmg and from the update .zip.
  * Linux: the AppImage is launched, the .deb installed with apt and launched, the .rpm installed
  * with dnf and launched on Fedora in a container, and on a stable release the Arch tarball unpacked
  * and launched. Each launch is the app's own --smoke-test, which opens it on a throwaway profile
@@ -36,23 +38,41 @@ const {
   SMOKE_TEST_PROFILE_PREFIX,
   SMOKE_TEST_RESULT_ENV,
 } = require('../src/smoke-test-profile.cjs');
+const { peMachine, WINDOWS_MACHINES } = require('./check-packaged-arch.cjs');
 
 const APP_NAME = 'HA Desktop Widget';
 const LINUX_EXECUTABLE = 'home-assistant-widget';
 const SMOKE_OK = 'HA_WIDGET_SMOKE_TEST_OK';
 const LAUNCH_TIMEOUT_MS = 120000;
 
+// `arch` is the processor a file is built for, as Node names it. A format without one is a single
+// file for every processor (the macOS builds are universal).
 const FORMATS = {
   win32: [
-    { kind: 'nsis-setup', label: 'Windows installer', pattern: /-win-x64-Setup\.exe$/ },
-    { kind: 'portable', label: 'Windows portable', pattern: /-win-x64-Portable\.exe$/ },
+    {
+      kind: 'nsis-setup',
+      label: 'Windows installer',
+      pattern: /-win-x64-Setup\.exe$/,
+      arch: 'x64',
+    },
+    {
+      kind: 'portable',
+      label: 'Windows portable',
+      pattern: /-win-x64-Portable\.exe$/,
+      arch: 'x64',
+    },
+    {
+      kind: 'nsis-setup',
+      label: 'Windows installer',
+      pattern: /-win-arm64-Setup\.exe$/,
+      arch: 'arm64',
+    },
   ],
   darwin: [
     { kind: 'dmg', label: 'macOS disk image', pattern: /-universal\.dmg$/ },
     { kind: 'mac-zip', label: 'macOS update zip', pattern: /-universal-mac\.zip$/ },
   ],
-  // `arch` is the processor a file is built for, as Node names it. Each package format has its own
-  // name for it in the file name.
+  // Each Linux package format has its own name for the processor in the file name.
   linux: [
     { kind: 'appimage', label: 'AppImage', pattern: /-linux-x86_64\.AppImage$/, arch: 'x64' },
     { kind: 'deb', label: 'Debian package', pattern: /-linux-amd64\.deb$/, arch: 'x64' },
@@ -352,10 +372,30 @@ function macAppExecutable(folder) {
   return path.join(folder, `${APP_NAME}.app`, 'Contents', 'MacOS', APP_NAME);
 }
 
+/**
+ * Fails unless the Windows program at `file` is built for `arch`. Windows on Arm also runs x64
+ * programs, so there a launch that passes does not say which build was installed.
+ */
+function assertWindowsProgramIsFor(file, arch) {
+  const machine = peMachine(file);
+  if (machine === null) throw new Error(`${file} is not a Windows program.`);
+  if (machine !== WINDOWS_MACHINES[arch]) {
+    const built =
+      Object.keys(WINDOWS_MACHINES).find((name) => WINDOWS_MACHINES[name] === machine) ||
+      `processor type 0x${machine.toString(16)}`;
+    throw new Error(
+      `The installer put a build for ${built} in place, not one for ${arch}: ${file}`
+    );
+  }
+}
+
+// Each takes the file to launch and the processor of the system it runs on.
 const LAUNCHERS = {
-  'nsis-setup'(file) {
+  'nsis-setup'(file, arch = process.arch) {
     run(file, ['/S']);
-    smokeLaunch(findInstalledWindowsApp(), 'win32');
+    const installed = findInstalledWindowsApp();
+    assertWindowsProgramIsFor(installed, arch);
+    smokeLaunch(installed, 'win32');
   },
   portable(file) {
     smokeLaunch(file, 'win32');
@@ -411,7 +451,7 @@ function smokeLaunchRelease(distDir, version, platform = process.platform, arch 
   for (const launch of plan) {
     console.log(`::group::Smoke launch ${launch.label}: ${launch.file}`);
     try {
-      LAUNCHERS[launch.kind](path.resolve(distDir, launch.file));
+      LAUNCHERS[launch.kind](path.resolve(distDir, launch.file), arch);
     } finally {
       console.log('::endgroup::');
     }
@@ -437,6 +477,7 @@ if (require.main === module) {
 module.exports = {
   LAUNCHERS,
   appImageRuntimeLength,
+  assertWindowsProgramIsFor,
   assertAppImageNeedsNoLibfuse2,
   planLaunches,
   removeRetainedWindowsProfiles,

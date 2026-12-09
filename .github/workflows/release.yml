@@ -19,6 +19,7 @@ on:
       - scripts/build-layer-shell-helper.cjs
       - scripts/check-packaged-arch.cjs
       - scripts/check-release-files.cjs
+      - scripts/merge-windows-update-manifests.cjs
       - scripts/smoke-launch-release.cjs
       - src/smoke-test-profile.cjs
   workflow_dispatch:
@@ -309,9 +310,25 @@ jobs:
         # unexpired entry for them (see SECURITY.md).
         run: node scripts/check-audit.cjs
 
+  # The installer is built for each processor on a runner that has it, so that the keyboard hook
+  # is compiled for it and the installed app is started there: x64 on windows-latest, and arm64,
+  # for Windows on Arm, on windows-11-arm. The portable build is x64 only.
   build:
     needs: validate
-    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: windows-latest
+            script: dist
+            unpacked: win-unpacked
+          - arch: arm64
+            runner: windows-11-arm
+            script: dist:win
+            unpacked: win-arm64-unpacked
+    name: build (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -335,23 +352,45 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # `dist` builds the installer and the portable build, `dist:win` the installer alone. The
+      # processor is named, so the files never depend on which runner the job landed on.
       - name: Build Windows artifacts (NSIS)
+        env:
+          BUILD_SCRIPT: ${{ matrix.script }}
+          BUILD_ARCH: ${{ matrix.arch }}
         run: |
-          npm run dist -- --publish never
+          npm run $env:BUILD_SCRIPT -- "--$env:BUILD_ARCH" --publish never
 
-      # Installs the Setup.exe silently and launches the installed app, then launches the portable
-      # build, each with --smoke-test (scripts/smoke-launch-release.cjs). CI only launches the
-      # unpacked app; this is the first time the files people download are started.
+      # Every program and library in the app is built for the job's processor, and the keyboard
+      # hook the app would load there is one that loads (scripts/check-packaged-arch.cjs). The
+      # launch below would pass without one: the app starts and only logs that the popup hotkey is off.
+      - name: Check the packaged app is built for its processor throughout
+        env:
+          BUILD_ARCH: ${{ matrix.arch }}
+          UNPACKED: ${{ matrix.unpacked }}
+        run: node scripts/check-packaged-arch.cjs "dist/$env:UNPACKED" "$env:BUILD_ARCH"
+
+      # Installs the Setup.exe silently and launches the installed app, then, on x64, launches the
+      # portable build, each with --smoke-test (scripts/smoke-launch-release.cjs). CI only launches
+      # the unpacked app; this is the first time the files people download are started.
       - name: Smoke launch Windows release files
         timeout-minutes: 10
         env:
           RELEASE_VERSION: ${{ needs.validate.outputs.release_version }}
         run: node scripts/smoke-launch-release.cjs dist "$env:RELEASE_VERSION"
 
+      # Both jobs write dist/latest.yml, each offering its own installer, and the release takes
+      # every job's files into one folder. The arm64 one goes under another name, and
+      # scripts/merge-windows-update-manifests.cjs adds its installer to latest.yml there.
+      - name: Set the arm64 update manifest aside for the merge
+        if: matrix.arch == 'arm64'
+        shell: pwsh
+        run: Rename-Item dist/latest.yml latest-win-arm64.yml
+
       - name: Upload Windows artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: release-windows
+          name: release-windows-${{ matrix.arch }}
           path: |
             dist/*.exe
             dist/*.blockmap
@@ -618,6 +657,11 @@ jobs:
             echo "No release artifacts were downloaded." >&2
             exit 1
           fi
+
+      # An installed copy on Windows reads latest.yml on every processor, so the one file has to
+      # offer both installers. Each Windows job wrote a manifest for its own.
+      - name: Merge the Windows update manifests
+        run: node scripts/merge-windows-update-manifests.cjs release-files
 
       # Nothing is signed until the files are exactly the release file set and every update
       # manifest describes the files beside it (scripts/check-release-files.cjs). A release without

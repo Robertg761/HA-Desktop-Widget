@@ -4,6 +4,7 @@ const os = require('os');
 const path = require('path');
 const {
   LAUNCHERS,
+  assertWindowsProgramIsFor,
   appImageRuntimeLength,
   assertAppImageNeedsNoLibfuse2,
   planLaunches,
@@ -18,6 +19,13 @@ const WINDOWS = [
   'HA Desktop Widget-4.3.0-win-x64-Setup.exe',
   'HA Desktop Widget-4.3.0-win-x64-Setup.exe.blockmap',
   'HA Desktop Widget-4.3.0-win-x64-Portable.exe',
+  'latest.yml',
+  'builder-debug.yml',
+];
+// What the build for Windows on Arm leaves there: the installer alone, with no portable build.
+const WINDOWS_ARM64 = [
+  'HA Desktop Widget-4.3.0-win-arm64-Setup.exe',
+  'HA Desktop Widget-4.3.0-win-arm64-Setup.exe.blockmap',
   'latest.yml',
   'builder-debug.yml',
 ];
@@ -46,10 +54,35 @@ const LINUX_ARM64 = [
 
 describe('release smoke launches', () => {
   test('launches the installer and the portable build on Windows', () => {
-    expect(planLaunches('win32', WINDOWS, '4.3.0')).toEqual([
+    expect(planLaunches('win32', WINDOWS, '4.3.0', 'x64')).toEqual([
       expect.objectContaining({ kind: 'nsis-setup', file: WINDOWS[0] }),
       expect.objectContaining({ kind: 'portable', file: WINDOWS[2] }),
     ]);
+  });
+
+  test('launches the arm64 installer, and nothing else, on a Windows on Arm runner', () => {
+    expect(planLaunches('win32', WINDOWS_ARM64, '4.3.0', 'arm64')).toEqual([
+      { kind: 'nsis-setup', label: 'Windows installer', file: WINDOWS_ARM64[0] },
+    ]);
+    // Windows on Arm would start the x64 files too, under emulation. They are another job's.
+    const both = [...WINDOWS, ...WINDOWS_ARM64.slice(0, 2)];
+    expect(planLaunches('win32', both, '4.3.0', 'arm64').map((launch) => launch.file)).toEqual([
+      WINDOWS_ARM64[0],
+    ]);
+    expect(planLaunches('win32', both, '4.3.0', 'x64').map((launch) => launch.file)).toEqual([
+      WINDOWS[0],
+      WINDOWS[2],
+    ]);
+    // An x64 build does not pass as the arm64 one, or the other way round.
+    expect(() => planLaunches('win32', WINDOWS, '4.3.0', 'arm64')).toThrow(
+      'Expected one Windows installer for 4.3.0, found 0: none'
+    );
+    expect(() => planLaunches('win32', WINDOWS_ARM64, '4.3.0', 'x64')).toThrow(
+      'Expected one Windows installer for 4.3.0, found 0: none'
+    );
+    expect(() => planLaunches('win32', both, '4.3.0', 'ia32')).toThrow(
+      'No release files for win32 are built for ia32'
+    );
   });
 
   test('launches the app from the disk image and from the update zip on macOS', () => {
@@ -102,13 +135,13 @@ describe('release smoke launches', () => {
     expect(() => planLaunches('linux', both, '4.3.0', 'riscv64')).toThrow(
       'No release files for linux are built for riscv64'
     );
-    // Windows and macOS have one set of files, launched whatever the runner's processor.
-    expect(planLaunches('win32', WINDOWS, '4.3.0', 'arm64')).toHaveLength(2);
+    // macOS has one set of files, launched whatever the runner's processor.
     expect(planLaunches('darwin', MAC, '4.3.0', 'arm64')).toHaveLength(2);
+    expect(planLaunches('darwin', MAC, '4.3.0', 'x64')).toHaveLength(2);
   });
 
   test('fails when a format is missing, doubled or for another version', () => {
-    expect(() => planLaunches('win32', WINDOWS.slice(1), '4.3.0')).toThrow(
+    expect(() => planLaunches('win32', WINDOWS.slice(1), '4.3.0', 'x64')).toThrow(
       'Expected one Windows installer for 4.3.0, found 0: none'
     );
     expect(() =>
@@ -120,7 +153,7 @@ describe('release smoke launches', () => {
     expect(() => planLaunches('linux', LINUX.slice(0, 2), '4.3.0', 'x64')).toThrow(
       'Expected one RPM package for 4.3.0'
     );
-    expect(() => planLaunches('win32', WINDOWS, '4.3.1')).toThrow('found 0');
+    expect(() => planLaunches('win32', WINDOWS, '4.3.1', 'x64')).toThrow('found 0');
     expect(() => planLaunches('freebsd', [], '4.3.0')).toThrow('No release formats');
   });
 
@@ -465,4 +498,89 @@ describe('the AppImage runtime a release ships', () => {
     // What the static runtime does need, and a desktop install has.
     expect(release).toMatch(/apt-get install -y fuse3 xvfb dbus/);
   });
+});
+
+/** The start of a Windows program built for `machine`. */
+function windowsProgram(machine) {
+  const file = Buffer.alloc(0x100);
+  file.write('MZ', 0, 'latin1');
+  file.writeUInt32LE(0x80, 0x3c);
+  file.write('PE\0\0', 0x80, 'latin1');
+  file.writeUInt16LE(machine, 0x84);
+  return file;
+}
+
+describe('the build a Windows installer puts in place', () => {
+  let folder;
+  beforeEach(() => {
+    folder = fs.mkdtempSync(path.join(os.tmpdir(), 'ha-widget-installed-'));
+  });
+  afterEach(() => {
+    fs.rmSync(folder, { recursive: true, force: true });
+  });
+  const program = (machine) => {
+    const file = path.join(folder, 'HA Desktop Widget.exe');
+    fs.writeFileSync(file, windowsProgram(machine));
+    return file;
+  };
+
+  test('passes when it is the one for the runner’s processor', () => {
+    expect(() => assertWindowsProgramIsFor(program(0xaa64), 'arm64')).not.toThrow();
+    expect(() => assertWindowsProgramIsFor(program(0x8664), 'x64')).not.toThrow();
+  });
+
+  // Windows on Arm starts an x64 app under emulation, so the launch alone would pass.
+  test('fails an x64 build installed on Windows on Arm, and the other way round', () => {
+    const x64 = program(0x8664);
+    expect(() => assertWindowsProgramIsFor(x64, 'arm64')).toThrow(
+      `The installer put a build for x64 in place, not one for arm64: ${x64}`
+    );
+    const arm64 = program(0xaa64);
+    expect(() => assertWindowsProgramIsFor(arm64, 'x64')).toThrow(
+      `The installer put a build for arm64 in place, not one for x64: ${arm64}`
+    );
+    expect(() => assertWindowsProgramIsFor(program(0x14c), 'x64')).toThrow(
+      'a build for processor type 0x14c in place, not one for x64'
+    );
+  });
+
+  test('fails a file that is not a program at all', () => {
+    const file = path.join(folder, 'HA Desktop Widget.exe');
+    fs.writeFileSync(file, 'not a program');
+    expect(() => assertWindowsProgramIsFor(file, 'x64')).toThrow(
+      `${file} is not a Windows program.`
+    );
+  });
+
+  // The installer here is a script, which only Linux and macOS start by its first line.
+  (process.platform === 'win32' ? test.skip : test)(
+    'is read after the install and before the app is started, on the release’s own run',
+    () => {
+      const dist = path.join(folder, 'dist');
+      const programs = path.join(folder, 'Programs', 'HA Desktop Widget');
+      fs.mkdirSync(dist);
+      // An x64 build behind the arm64 installer's name.
+      fs.writeFileSync(path.join(folder, 'built.exe'), windowsProgram(0x8664));
+      fs.writeFileSync(
+        path.join(dist, 'HA Desktop Widget-4.3.0-win-arm64-Setup.exe'),
+        `#!/bin/sh\n[ "$1" = /S ] || exit 9\nmkdir -p '${programs}'\ncp '${folder}/built.exe' '${programs}/HA Desktop Widget.exe'\n`,
+        { mode: 0o755 }
+      );
+      const saved = process.env.LOCALAPPDATA;
+      process.env.LOCALAPPDATA = folder;
+      const log = jest.spyOn(console, 'log').mockImplementation(() => {});
+      try {
+        // Told it runs on Windows on Arm, whatever processor the tests run on: the build is
+        // refused, and never started.
+        expect(() => smokeLaunchRelease(dist, '4.3.0', 'win32', 'arm64')).toThrow(
+          'The installer put a build for x64 in place, not one for arm64'
+        );
+        expect(fs.existsSync(path.join(programs, 'HA Desktop Widget.exe'))).toBe(true);
+      } finally {
+        log.mockRestore();
+        if (saved === undefined) delete process.env.LOCALAPPDATA;
+        else process.env.LOCALAPPDATA = saved;
+      }
+    }
+  );
 });

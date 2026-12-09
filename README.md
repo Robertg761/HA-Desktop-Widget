@@ -22,7 +22,7 @@ A free, open-source Home Assistant desktop app and frosted-glass widget for Wind
 
 ### Download & Install
 
-The app runs on Windows 10 and 11 (x64), macOS 13 Ventura or later (Intel and Apple Silicon), and Linux desktops on x64 or, from version 4.2.2, 64-bit ARM (arm64).
+The app runs on Windows 10 and 11 (x64 and, from version 4.2.2, Windows on Arm), macOS 13 Ventura or later (Intel and Apple Silicon), and Linux desktops on x64 or, from version 4.2.2, 64-bit ARM (arm64).
 
 1. Go to the [Releases](https://github.com/Robertg761/HA-Desktop-Widget/releases) page and download the latest available build for your OS.
 2. Windows: run the `.exe` installer or portable build. macOS: open the universal `.dmg` or `.zip` (older releases may be Apple Silicon-only). Linux: use the `.AppImage`, or install the `.deb` package (Debian, Ubuntu) or the `.rpm` package (Fedora, openSUSE; from version 4.2.2).
@@ -63,6 +63,14 @@ On a Mac the app belongs in **Applications**. Opened from anywhere else (the dis
 > are for Intel and AMD processors and do not start on ARM. Everything said here about a Linux
 > file holds for its ARM twin, and the arm64 AppImage updates itself to the arm64 build of each
 > new version.
+
+> **Windows on Arm:** From version 4.2.2 each release has an installer for PCs with an ARM
+> processor (Snapdragon and the like): the `Setup.exe` with `arm64` in its name. It installs a
+> widget built for that processor, which updates itself to the arm64 build of each new version.
+> On Windows 11 on Arm the `x64` installer and the portable build run too, through Windows'
+> emulation, and an install made with the x64 installer keeps updating to x64 builds; run the
+> arm64 installer over it to switch. The arm64 installer is for ARM PCs only and says so if it is
+> run on an Intel or AMD one.
 
 > **Linux packages:** Install the `.deb` with `sudo apt install ./<file>.deb`, and the `.rpm` with
 > `sudo dnf install ./<file>.rpm` on Fedora or
@@ -141,7 +149,7 @@ works.
 - **Tray Entity Icons (Beta only)**: Show any entity's live value (battery %, temperature, ON/OFF, timer countdown, …) as its own icon in the system tray, CPU-Z style (see [Live tray values](#live-tray-values-beta-only))
 - **Start at Login**: Optional OS login startup control
 - **Configuration**: Native Home Assistant browser authorization; a long-lived access token remains available where the browser cannot be used
-- **Cross-Platform**: Windows x64, universal macOS (Intel and Apple Silicon), and Linux x64 support with transparency effects where available
+- **Cross-Platform**: Windows on x64 and Arm, universal macOS (Intel and Apple Silicon), and Linux on x64 and 64-bit ARM, with transparency effects where available
 - **Line icons**: Entities are drawn with crisp line icons that take the accent color when on; your own emoji and Home Assistant icons still win
 - **Localization**: English, German, Spanish, French, Arabic, Hindi, and Chinese, with an Auto/system language mode and downloadable offline language packs
 - **Hotkeys**: Global entity hotkeys and popup hotkey to bring the window to front
@@ -533,6 +541,10 @@ helper from `vendor/windowtolayer` as a static binary before packaging
 it needs no newer glibc than 2.31 (`scripts/check-glibc-floor.cjs`, which uses `readelf` from
 binutils). The artifacts are for the processor of the computer that builds them; a release builds
 the x64 and the arm64 set on a runner of each kind.
+
+The Windows scripts build for the processor of the computer they run on as well. Add `-- --x64`
+or `-- --arm64` to name one; a release builds the x64 installer and portable build on an x64
+runner and the arm64 installer on a Windows on Arm runner.
 
 [CONTRIBUTING.md](CONTRIBUTING.md#climate-ui-demo) describes `npm run dev:climate-demo` and its
 `dev:climate-overlay` variant. [docs/RELEASING.md](docs/RELEASING.md) covers release channels,

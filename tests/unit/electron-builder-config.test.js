@@ -419,6 +419,102 @@ describe('package metadata', () => {
     );
   });
 
+  it('builds the Windows installer for x64 and for Windows on Arm, the portable build for x64', () => {
+    expect(config.win.target).toEqual([
+      { target: 'nsis', arch: ['x64', 'arm64'] },
+      { target: 'portable', arch: ['x64'] },
+    ]);
+  });
+
+  it('names each Windows file after its processor, as the release file set expects', () => {
+    expect(config.nsis.artifactName).toBe('${productName}-${version}-win-${arch}-Setup.${ext}');
+    expect(config.portable.artifactName).toBe(
+      '${productName}-${version}-win-${arch}-Portable.${ext}'
+    );
+    const { expectedReleaseFiles } = require('../../scripts/check-release-files.cjs');
+    const { Arch, getArtifactArchName } = require('builder-util');
+    const names = expectedReleaseFiles('4.3.0');
+    for (const { target, arch: archs } of config.win.target) {
+      const kind = target === 'nsis' ? 'Setup' : 'Portable';
+      for (const arch of archs) {
+        expect(names).toContain(
+          `HA-Desktop-Widget-4.3.0-win-${getArtifactArchName(Arch[arch], 'exe')}-${kind}.exe`
+        );
+      }
+    }
+    // And the release names no Windows program the configuration does not build.
+    expect(names.filter((name) => name.endsWith('.exe'))).toHaveLength(3);
+  });
+
+  it('never puts both processors in one installer', () => {
+    // With the two built in one run, electron-builder would otherwise add a third installer
+    // that holds both, under one of the two names.
+    expect(config.nsis.buildUniversalInstaller).toBe(false);
+  });
+
+  // The installer for Windows on Arm holds no x64 build. On an Intel or AMD PC electron-builder's
+  // own script would remove the installed copy and then find nothing to install.
+  it('stops the installer for Windows on Arm on a PC with another processor', () => {
+    expect(config.nsis.include).toBe('build/installer.nsh');
+    const script = fs.readFileSync(path.join(root, config.nsis.include), 'utf8');
+    const code = script
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line && !line.startsWith(';'));
+    // electron-builder runs `preInit` first thing when the installer starts, before the old
+    // version is looked for. Only the arm64-only installer has the check, and not the pass
+    // that makes the uninstaller, which runs on the build machine whatever its processor.
+    expect(code).toEqual([
+      '!macro preInit',
+      '!ifndef BUILD_UNINSTALLER',
+      '!ifdef APP_ARM64',
+      '!ifndef APP_64',
+      '${IfNot} ${IsNativeARM64}',
+      'MessageBox MB_OK|MB_ICONSTOP "This installer is for Windows on Arm, and this PC has an Intel or AMD processor. Nothing was changed. Download the x64 installer instead." /SD IDOK',
+      'SetErrorLevel 2',
+      'Quit',
+      '${EndIf}',
+      '!endif',
+      '!endif',
+      '!endif',
+      '!macroend',
+    ]);
+    // The names it relies on are electron-builder's own.
+    const templates = path.join(root, 'node_modules/app-builder-lib/templates/nsis');
+    const installer = fs.readFileSync(path.join(templates, 'installer.nsi'), 'utf8');
+    expect(installer).toMatch(
+      /Function \.onInit[\s\S]*?!ifmacrodef preInit\s+!insertmacro preInit/
+    );
+    const extract = fs.readFileSync(path.join(templates, 'include/extractAppPackage.nsh'), 'utf8');
+    expect(extract).toContain('!ifdef APP_ARM64\n    ${if} ${IsNativeARM64}');
+    expect(extract).toContain('!ifdef APP_64');
+    // A pull request that changes it rehearses a release, which builds both installers with it.
+    const release = fs.readFileSync(path.join(root, '.github/workflows/release.yml'), 'utf8');
+    expect(release).toContain('      - build/**\n');
+  });
+
+  // The release workflow builds with these scripts, which name their targets themselves, and adds
+  // the processor: each installer is built, checked and started on a runner that has it.
+  it('builds each Windows installer on a runner with its processor', () => {
+    const { scripts } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+    expect(scripts.dist).toMatch(/electron-builder --win nsis portable$/);
+    expect(scripts['dist:win']).toMatch(/electron-builder --win nsis$/);
+    const release = fs.readFileSync(path.join(root, '.github/workflows/release.yml'), 'utf8');
+    const job = release.split('\n  build:\n')[1].split('\n  build-mac:\n')[0];
+    expect(job).toMatch(/- arch: x64\n {12}runner: windows-latest\n {12}script: dist\n/);
+    expect(job).toMatch(/- arch: arm64\n {12}runner: windows-11-arm\n {12}script: dist:win\n/);
+    expect(job).toContain('runs-on: ${{ matrix.runner }}');
+    expect(job).toContain('BUILD_SCRIPT: ${{ matrix.script }}');
+    expect(job).toContain('BUILD_ARCH: ${{ matrix.arch }}');
+    expect(job).toContain('npm run $env:BUILD_SCRIPT -- "--$env:BUILD_ARCH" --publish never');
+    // One job's failure does not hide what the other would have shown.
+    expect(job).toContain('fail-fast: false');
+    // Each set of files is uploaded under its own name, and the release waits for both.
+    expect(job).toContain('name: release-windows-${{ matrix.arch }}');
+    expect(release).toContain('needs: [validate, build, build-mac, build-linux]');
+    expect(release).toMatch(/pattern: release-\*\n/);
+  });
+
   describe('the .rpm', () => {
     const afterRemove = () => fs.readFileSync(path.join(root, config.rpm.afterRemove), 'utf8');
 
