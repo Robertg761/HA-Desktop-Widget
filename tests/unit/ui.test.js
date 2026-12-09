@@ -1798,6 +1798,23 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
           expect(livingRoom.entityIds[0]).toBe('light.living_room_ceiling');
         });
 
+        it('keeps a room page the person emptied as empty when a second room is ticked', async () => {
+          await openStarter(largeHouse({ rooms: true }));
+          ticked().forEach((id) => {
+            document.querySelector(`.room-entity-list input[value="${id}"]`).click();
+          });
+
+          roomBox('living_room').click();
+          expect(document.querySelector('.room-dashboard-preview').textContent).toBe(
+            'Page preview: 2 pagesKitchen — 0 entitiesLiving room — 8 entities'
+          );
+
+          await save();
+          const [kitchen, livingRoom] = state.CONFIG.customTabs;
+          expect(kitchen.entityIds).toEqual([]);
+          expect(livingRoom.entityIds).toHaveLength(8);
+        });
+
         it('forgets those choices once that room is unticked', async () => {
           await openStarter(largeHouse({ rooms: true }));
           document.querySelector('.room-entity-list input[value="light.kitchen_ceiling"]').click();

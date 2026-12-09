@@ -1897,7 +1897,7 @@ function showAddPageModal({ starter = false } = {}) {
     const rooms = tickedRooms();
     if (rooms.length < 2) return [];
     return rooms.map((room) => {
-      if (keptPage?.areaId === room.areaId && keptPage.ids.length) {
+      if (keptPage?.areaId === room.areaId) {
         return { name: keptPage.name || room.name, entityIds: keptPage.ids };
       }
       const ids = entitiesForArea(room.areaId, registry.entities, registry.devices, availableStates)
