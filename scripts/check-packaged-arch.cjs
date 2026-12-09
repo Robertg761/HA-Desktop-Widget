@@ -111,8 +111,13 @@ function machineName(platform, machine) {
   return platform.machineNames[machine] || `processor type ${machine}`;
 }
 
+// In name order, so the findings come out the same on every system: Windows and Linux list a
+// folder in different orders.
 function* filesUnder(folder) {
-  for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
+  const entries = fs
+    .readdirSync(folder, { withFileTypes: true })
+    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  for (const entry of entries) {
     const full = path.join(folder, entry.name);
     if (entry.isDirectory()) yield* filesUnder(full);
     else if (entry.isFile()) yield full;
