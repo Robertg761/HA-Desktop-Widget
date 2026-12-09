@@ -222,7 +222,7 @@ A state change alert also tells you when the entity goes unavailable or unknown,
 
 ### Pop-up cards
 
-Turn on **Show a pop-up card** on an alert to get a small card instead of a system notification. It works with every kind of alert (a state change, an exact state or a numeric threshold, with or without a duration) and every kind of entity, and follows quiet hours and cooldowns like a notification. The card names the entity and what happened, can show a camera live, and offers up to two buttons.
+Turn on **Show a pop-up card** on an alert to get a small card instead of a system notification. It works with every kind of alert (a state change, an exact state or a numeric threshold, with or without a duration) and every kind of entity, and follows quiet hours and cooldowns like a notification. The card names the entity and what happened, can show a camera live, and offers up to two buttons. On Hyprland, Sway, niri and River, where the widget runs as a layer-shell surface, a card cannot be raised above other windows, so the alert comes as a system notification instead.
 
 The dialog suggests a start: a camera at the same place (`camera.front_door` for `binary_sensor.front_door_ding`), or the only camera in the home for a doorbell or motion sensor; the entity's own button; what is at the same place (the front door's lock for its doorbell, the garage light for the garage door); and the home's water valve for a leak sensor. Change any of them.
 

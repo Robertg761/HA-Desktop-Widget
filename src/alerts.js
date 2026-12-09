@@ -461,7 +461,10 @@ async function toggleAlerts(enabled) {
           { persist: false }
         );
       }
-      if (!enabled) suspendEntityAlerts();
+      // Only the rules stop. The quiet hours summary's timer is started when Home Assistant
+      // sends its states and by nothing else, so stopping it here would leave it stopped after
+      // the switch is turned back on; it does nothing while alerts are off anyway.
+      if (!enabled) evaluator.suspend();
       showToast(
         enabled ? t('Entity alerts enabled') : t('Entity alerts disabled'),
         'success',
