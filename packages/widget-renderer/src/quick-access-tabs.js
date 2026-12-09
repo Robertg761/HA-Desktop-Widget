@@ -4,7 +4,6 @@ import pageNames from '../../../src/page-names.cjs';
 const { defaultPageName, toStoredPages } = pageNames;
 
 const DEFAULT_QUICK_ACCESS_TAB_ID = 'default';
-const DEFAULT_QUICK_ACCESS_TAB_NAME = 'All';
 
 function isObject(value) {
   return !!value && typeof value === 'object' && !Array.isArray(value);
@@ -36,7 +35,7 @@ function getFavoriteEntityUnion(tabs) {
 }
 
 // Fallback names are only used for pages that have none, so they follow the active language.
-function normalizeTabName(name, fallback = t(DEFAULT_QUICK_ACCESS_TAB_NAME)) {
+function normalizeTabName(name, fallback = defaultPageName(0, t)) {
   if (typeof name !== 'string') return fallback;
   const trimmed = name.trim();
   return trimmed || fallback;
@@ -97,7 +96,7 @@ function normalizeQuickAccessConfig(config, options = {}) {
     tabs = [
       {
         id: DEFAULT_QUICK_ACCESS_TAB_ID,
-        name: t(DEFAULT_QUICK_ACCESS_TAB_NAME),
+        name: defaultPageName(0, t),
         nameIsDefault: true,
         entityIds: normalizeEntityIds(source.favoriteEntities),
       },
@@ -377,7 +376,6 @@ function reorderQuickAccessView(config, tabId, entityIds) {
 export {
   RIGHT_NOW_STRIP_ID,
   DEFAULT_QUICK_ACCESS_TAB_ID,
-  DEFAULT_QUICK_ACCESS_TAB_NAME,
   addEntityToQuickAccessView,
   addQuickAccessView,
   deleteQuickAccessView,

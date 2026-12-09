@@ -46,7 +46,7 @@ function dashboardSnapshot(config) {
 }
 
 // A layout as the main process keeps it. A page nobody named is shown with the name of the language
-// of the day ("Alle") in the layout on screen and kept without one by the main process, so layouts
+// of the day ("Zuhause") in the layout on screen and kept without one by the main process, so layouts
 // are compared as stored: that difference is not an edit and earns no restore point.
 function storedLayout(layout) {
   return JSON.stringify({ ...layout, customTabs: toStoredPages(layout.customTabs) });

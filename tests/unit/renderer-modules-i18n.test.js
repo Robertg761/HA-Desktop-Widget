@@ -35,7 +35,7 @@ const GERMAN = {
   'Saved custom color': 'Gespeicherte eigene Farbe',
   'Custom {{color}}': 'Eigene Farbe {{color}}',
   'Partly cloudy': 'Teilweise bewölkt',
-  All: 'Alle',
+  'Page: Home': 'Zuhause',
   'View {{index}}': 'Ansicht {{index}}',
   'New view': 'Neue Ansicht',
   'just now': 'gerade eben',
@@ -323,14 +323,14 @@ describe('other shared labels in the active language', () => {
 
   it('names pages without a name in the active language', () => {
     useGerman();
-    expect(normalizeQuickAccessConfig({}).customTabs[0].name).toBe('Alle');
+    expect(normalizeQuickAccessConfig({}).customTabs[0].name).toBe('Zuhause');
     const config = normalizeQuickAccessConfig({
       customTabs: [
         { id: 'a', name: '' },
         { id: 'b', name: '' },
       ],
     });
-    expect(config.customTabs.map((tab) => tab.name)).toEqual(['Alle', 'Ansicht 2']);
+    expect(config.customTabs.map((tab) => tab.name)).toEqual(['Zuhause', 'Ansicht 2']);
     const added = addQuickAccessView(config, '', { idFactory: () => 'c' });
     expect(added.customTabs[2].name).toBe('Neue Ansicht');
   });

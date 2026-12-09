@@ -1,6 +1,7 @@
 /**
- * The First-run wizard: the four steps a new install walks through (welcome, Home Assistant
- * address, browser authorization, first page) before it has a dashboard.
+ * The First-run wizard: the three steps a new install walks through (welcome, Home Assistant
+ * address, browser authorization) before it has a connection. Once it has one, the wizard hands
+ * over to the Starter (the dialog that makes the first page) with no step of its own in between.
  *
  * It owns its dialog, its step, its status line and the browser authorization it starts. The
  * renderer creates one and calls `sync()` whenever the configuration may have changed; the
@@ -46,6 +47,9 @@ export const WIZARD_WAIT_NOTICE_DELAY_MS = 4000;
  * @param {() => void} app.renderCurrentMode Redraws the window in the new language.
  * @param {() => void} app.putWindowAway Puts the window away the way its title bar's minimize
  *   button does: into the tray where there is one, and the taskbar where there is not.
+ * @param {() => (boolean | void)} [app.offerNextSteps] Called when the wizard shows for an
+ *   install with no pages: a new one, which is owed the Next card once its first page is made.
+ *   Returns false when the card will not show (it was dismissed here before).
  * @param {() => void} [app.onVisibilityChange] Called after the wizard shows or hides.
  * @param {number} [app.waitNoticeDelayMs] How long the browser gets to open before the status
  *   line adds what to do if none appeared.
@@ -60,10 +64,13 @@ export function createFirstRunWizard({
   refreshLocale,
   renderCurrentMode,
   putWindowAway,
+  offerNextSteps = () => {},
   onVisibilityChange = () => {},
   waitNoticeDelayMs = WIZARD_WAIT_NOTICE_DELAY_MS,
 }) {
   let wizard = null;
+  // Whether the Next card follows this setup: it is where Hyprland's hotkey help is.
+  let nextStepsOffered = false;
   let settingsObserver = null;
   // Watches Settings the person opened themselves, while the wizard waits for it to close.
   let ownSettingsObserver = null;
@@ -305,9 +312,15 @@ export function createFirstRunWizard({
       const note = createTextElement(
         'p',
         'first-run-copy',
-        t(
-          'On Hyprland the widget sits underneath normal windows, and the last step of setup helps you set a hotkey to bring it forward.'
-        )
+        // The help is on the Next card, which a setup that has pages, or put the card away, does
+        // not get: that one is pointed at Settings.
+        nextStepsOffered
+          ? t(
+              'On Hyprland the widget sits underneath normal windows. Once you are connected, it shows how to set a hotkey that brings it forward.'
+            )
+          : t(
+              'On Hyprland the widget sits underneath normal windows. A popup hotkey, set in Settings > Hotkeys, brings it forward.'
+            )
       );
       note.id = 'first-run-desktop-note';
       // A repeated render may finish its asynchronous lookup after a newer render.
@@ -315,67 +328,6 @@ export function createFirstRunWizard({
       content.appendChild(note);
     } catch (error) {
       log.warn('Could not load first-run desktop guidance:', error);
-    }
-  }
-
-  // The popup hotkey, offered on the last step on Hyprland's desktop layer, once the connection is
-  // saved: setting one up means a detour through Settings and the Hyprland configuration, which
-  // the first steps should not send anyone on. The check appears only once a popup hotkey is set,
-  // and counts only a press made after it appeared.
-  async function renderHotkeyHelp(content) {
-    try {
-      const info = await window.electronAPI.getDesktopInfo?.();
-      if (!info?.hyprland || !info.layerMode || wizard?.step !== 3 || !content.isConnected) return;
-      const shownAt = Date.now();
-      const help = document.createElement('div');
-      help.id = 'first-run-desktop-help';
-      help.appendChild(
-        createTextElement(
-          'p',
-          'first-run-copy',
-          t(
-            'On Hyprland the widget sits underneath normal windows. A popup hotkey brings it forward: set one in Settings, such as {{hotkey}}, then copy its binding into your Hyprland configuration.',
-            { hotkey: 'SUPER + SHIFT + H' }
-          )
-        )
-      );
-      if (getConfig()?.popupHotkey) {
-        help.appendChild(
-          createTextElement(
-            'p',
-            'first-run-copy',
-            t('Press your popup hotkey, then check that the widget received it.')
-          )
-        );
-        const status = createTextElement('p', 'first-run-copy', '');
-        status.setAttribute('role', 'status');
-        help.appendChild(
-          createActionButton(t('Check popup hotkey'), 'btn btn-secondary', async () => {
-            try {
-              // By now the connection is saved, so asking safe storage no longer comes first.
-              const current = await window.electronAPI.getDesktopIntegration();
-              const activation = current?.lastActivation;
-              const received =
-                activation?.id === 'popup-toggle' && Date.parse(activation.at) >= shownAt;
-              status.textContent = received
-                ? t('Popup hotkey received. You can use it to bring the widget forward.')
-                : t(
-                    'No popup hotkey received yet. Press your configured hotkey, then check again.'
-                  );
-            } catch {
-              status.textContent = t('Could not check the hotkey. Try again.');
-            }
-          })
-        );
-        help.appendChild(status);
-      }
-      help.appendChild(
-        createActionButton(t('Set up hotkeys'), 'btn btn-secondary', openHotkeySettings)
-      );
-      content.querySelector('#first-run-desktop-help')?.remove();
-      content.appendChild(help);
-    } catch (error) {
-      log.warn('Could not load first-run hotkey guidance:', error);
     }
   }
 
@@ -457,13 +409,13 @@ export function createFirstRunWizard({
     return element;
   }
 
-  // Back moves between steps, so the first step and the last have none to offer. While authorization
-  // waits in the browser the same button is the way out of it, and looks like every other Cancel.
+  // Back moves between steps, so the first step has none to offer. While authorization waits in
+  // the browser the same button is the way out of it, and looks like every other Cancel.
   function syncBackButton() {
     const backButton = wizard?.backButton;
     if (!backButton) return;
     const cancels = !!wizard.finishInProgress;
-    backButton.hidden = wizard.step === 0 || wizard.step === 3;
+    backButton.hidden = wizard.step === 0;
     backButton.textContent = cancels ? t('Cancel') : t('Back');
     backButton.classList.toggle('btn-neutral', cancels);
   }
@@ -486,7 +438,7 @@ export function createFirstRunWizard({
       'first-run-step-label',
       t('Step {{current}} of {{total}}', {
         current: formatNumber(stepIndex + 1),
-        total: formatNumber(4),
+        total: formatNumber(3),
       })
     );
     content.appendChild(stepLabel);
@@ -558,21 +510,6 @@ export function createFirstRunWizard({
       content.appendChild(label);
       content.appendChild(input);
       void renderKeyringNotice(content, 1);
-    } else if (stepIndex === 3) {
-      content.appendChild(
-        createStepText('h2', 'first-run-title', 'first-run-title', t('Choose rooms and entities'))
-      );
-      content.appendChild(
-        createStepText(
-          'p',
-          'first-run-copy',
-          'first-run-copy',
-          t(
-            'Your connection is saved. Preview a room or choose entities to create your first page. You can also do this later from the empty dashboard.'
-          )
-        )
-      );
-      void renderHotkeyHelp(content);
     } else {
       content.appendChild(
         createStepText('h2', 'first-run-title', 'first-run-title', t('Authorize in Home Assistant'))
@@ -609,14 +546,10 @@ export function createFirstRunWizard({
     }
 
     syncBackButton();
-    wizard.skipButton.textContent = stepIndex === 3 ? t('Skip for now') : t('Full settings');
+    // Set on every render: the welcome step can change the language under it.
+    wizard.skipButton.textContent = t('Full settings');
     if (wizard.nextButton) {
-      wizard.nextButton.textContent =
-        stepIndex === 3
-          ? t('Choose rooms and entities')
-          : stepIndex === 2
-            ? t('Connect')
-            : t('Next');
+      wizard.nextButton.textContent = stepIndex === 2 ? t('Connect') : t('Next');
       // Derived from the pairing rather than left wherever the last run put it, so a step change
       // can always recover the button instead of stranding it disabled.
       wizard.nextButton.disabled = !!wizard.finishInProgress;
@@ -718,18 +651,14 @@ export function createFirstRunWizard({
       const result = await startHomeAssistantPairing(window.electronAPI, normalizedUrl);
       if (!result?.config) throw new Error(t('Home Assistant did not return a saved connection.'));
       applyConfig(result.config);
-      if (hasDashboardEntities()) {
-        // Reconnecting an existing setup: its pages are already there, so there is nothing to choose.
-        setStatus('', '');
-        setVisible(false);
-        startConfiguredRuntime();
-        return;
-      }
-      wizard.step = 3;
+      // Reconnecting an existing setup: its pages are already there, so there is nothing to choose.
+      const firstPageToMake = !hasDashboardEntities();
       setStatus('', '');
-      renderStep();
-      setVisible(true);
+      setVisible(false);
       startConfiguredRuntime();
+      // A new install goes straight on to its first page: the Starter, with no step in between
+      // to press Next on. It waits for the connection that has just been started.
+      if (firstPageToMake) ui.showAddPageModal({ starter: true, firstRun: true });
     } catch (error) {
       // The user asked for this one by leaving the step, so reporting it back as a failure would
       // be reporting their own action to them.
@@ -772,17 +701,13 @@ export function createFirstRunWizard({
     settingsObserver.disconnect();
     settingsObserver = null;
     settingsDetour = false;
-    // Back from setting a hotkey on the last step: the step again, now with the hotkey check.
-    // Not when the connection went away in Settings, or pages were built there meanwhile.
-    if (wizard?.step === 3) {
-      if (!isConfigured(getConfig()) || hasDashboardEntities()) return;
-      renderStep();
+    if (!isConfigured(getConfig())) {
       setVisible(true);
       return;
     }
-    if (!isConfigured(getConfig())) {
-      setVisible(true);
-    }
+    // The connection was made in Settings (an access token, or Connect there): a new install
+    // goes on to its first page from there as it does from the browser.
+    if (!hasDashboardEntities()) ui.showAddPageModal({ starter: true, firstRun: true });
   }
 
   // Brings the wizard back once Settings closes (see showAgainAfterSettingsClose).
@@ -809,17 +734,9 @@ export function createFirstRunWizard({
     ownSettingsObserver.observe(modal, { attributes: true, attributeFilter: ['class'] });
   }
 
-  // Set up hotkeys, from the last step: Settings on its Hotkeys tab, then back to the step.
-  async function openHotkeySettings() {
-    setVisible(false);
-    // Settings fills its form before it opens; the tab is chosen once it has.
-    await openSettings();
-    document.querySelector('[data-tab="hotkeys"]')?.click();
-    watchSettingsClose();
-  }
-
   // Enter an access token, from the authorize step: Settings on the token field, with the address
-  // already typed here, then back to the wizard if Settings closes with no connection.
+  // already typed here, then back to the wizard if Settings closes with no connection, or on to
+  // the Starter if it closes with one.
   async function openAccessTokenSettings() {
     // A pairing left waiting in the browser would otherwise capture the next Connect in Settings.
     void cancelAuthorization();
@@ -834,13 +751,11 @@ export function createFirstRunWizard({
   }
 
   function skipToSettings() {
-    const finishedConnection = wizard?.step === 3;
     // A pairing left waiting in the browser would otherwise capture the next Connect in Settings.
     void cancelAuthorization();
     const wizardUrl = normalizeBaseUrl(getTypedUrl());
-    settingsDetour = !finishedConnection;
+    settingsDetour = true;
     setVisible(false);
-    if (finishedConnection) return;
     openSettings();
     const settingsUrl = document.getElementById('ha-url');
     if (settingsUrl && !settingsUrl.value && wizardUrl) settingsUrl.value = wizardUrl;
@@ -881,11 +796,6 @@ export function createFirstRunWizard({
       renderStep();
     });
     const nextButton = createActionButton(t('Next'), 'btn btn-primary', async () => {
-      if (wizard.step === 3) {
-        setVisible(false);
-        ui.showAddPageModal({ starter: true });
-        return;
-      }
       if (wizard.step === 2) {
         await finishConnecting();
         return;
@@ -948,7 +858,6 @@ export function createFirstRunWizard({
   function sync({ blocked = false } = {}) {
     lastSyncOptions = { blocked };
     const config = getConfig();
-    if (wizard?.visible && wizard.step === 3 && isConfigured(config)) return true;
     const oauthStatus = config?.homeAssistant?.oauthStatus;
     // An expired authorization belongs to an existing setup: the main window explains it and
     // offers to reconnect instead of starting onboarding over.
@@ -970,7 +879,10 @@ export function createFirstRunWizard({
     }
     ensureDom();
     // Every config broadcast re-checks onboarding; only a fresh showing starts at the first step.
-    if (!wizard.visible) wizard.step = 0;
+    if (!wizard.visible) {
+      wizard.step = 0;
+      nextStepsOffered = !hasDashboardEntities() && offerNextSteps() !== false;
+    }
     renderStep();
     setVisible(true);
     return true;
@@ -986,7 +898,7 @@ export function createFirstRunWizard({
     get inSettingsDetour() {
       return settingsDetour;
     },
-    /** The step showing, from 0 (welcome) to 3 (first page); 0 before it has ever shown. */
+    /** The step showing, from 0 (welcome) to 2 (authorize); 0 before it has ever shown. */
     get step() {
       return wizard?.step ?? 0;
     },

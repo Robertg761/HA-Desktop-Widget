@@ -676,6 +676,26 @@ describe('Settings + Config Integration', () => {
       await settings.saveSettings();
       expect(window.electronAPI.updateConfig.mock.calls.at(-1)[0].windowDisplayChoice).toBe('2');
     });
+    test('tells the renderer when Settings closes, however it was closed', async () => {
+      // A hotkey or start at login set here is in force at once and re-renders nothing: the
+      // renderer hears that Settings closed, and brings what shows them up to date.
+      const onClosed = jest.fn();
+      await settings.openSettings({ onClosed });
+      expect(onClosed).not.toHaveBeenCalled();
+
+      settings.closeSettings();
+
+      expect(onClosed).toHaveBeenCalledTimes(1);
+
+      // A hook that throws does not leave Settings half closed.
+      onClosed.mockImplementation(() => {
+        throw new Error('renderer');
+      });
+      await settings.openSettings({ onClosed });
+      expect(() => settings.closeSettings()).not.toThrow();
+      expect(onClosed).toHaveBeenCalledTimes(2);
+    });
+
     test('opening settings populates fields from config', async () => {
       const mockUiHooks = {
         exitReorganizeMode: jest.fn(),

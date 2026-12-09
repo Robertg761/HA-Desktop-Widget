@@ -2001,7 +2001,7 @@ async function openRestoreDashboard(ctx) {
     localStorage.setItem(key, JSON.stringify([
       { at: now - hour, layout: layout([home(4), { id: 'spare', name: 'Spare', entityIds: ['light.desk_lamp'] }]) },
       { at: now - 2 * hour, layout: layout([home(3), { id: 'spare', name: 'Spare', entityIds: ['light.desk_lamp'] }]) },
-      { at: now - 26 * hour, layout: layout([{ id: 'default', name: 'All', nameIsDefault: true, entityIds: ['light.desk_lamp', 'fan.office'] }]) },
+      { at: now - 26 * hour, layout: layout([{ id: 'default', name: 'Home', nameIsDefault: true, entityIds: ['light.desk_lamp', 'fan.office'] }]) },
     ]));
     document.getElementById('dashboard-history-btn').click();
     if (before === null) localStorage.removeItem(key);

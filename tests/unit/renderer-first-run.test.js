@@ -197,7 +197,7 @@ describe('Renderer first-run Home Assistant authorization', () => {
   it('uses a four-step browser authorization flow without asking for a token', async () => {
     await loadRenderer();
 
-    expect(document.querySelector('.first-run-step-label').textContent).toBe('Step 1 of 4');
+    expect(document.querySelector('.first-run-step-label').textContent).toBe('Step 1 of 3');
     expect(document.querySelector('input[type="password"]')).toBeNull();
     expect(document.getElementById('first-run-onboarding').textContent).not.toContain(
       'Long-Lived Access Token'
@@ -205,7 +205,7 @@ describe('Renderer first-run Home Assistant authorization', () => {
 
     await reachAuthorizationStep('http://ha-one.local:8123');
 
-    expect(document.querySelector('.first-run-step-label').textContent).toBe('Step 3 of 4');
+    expect(document.querySelector('.first-run-step-label').textContent).toBe('Step 3 of 3');
     expect(document.querySelector('input[type="password"]')).toBeNull();
     expect(document.getElementById('first-run-onboarding').textContent).toContain(
       'Authorize in Home Assistant'
@@ -528,7 +528,7 @@ describe('Renderer first-run Home Assistant authorization', () => {
     await clickButton('Next');
     enterInput('#first-run-ha-url', url);
     await clickButton('Next');
-    expect(document.querySelector('.first-run-step-label').textContent).toBe('Step 2 of 4');
+    expect(document.querySelector('.first-run-step-label').textContent).toBe('Step 2 of 3');
     expect(document.querySelector('.first-run-status').textContent).toContain(explanation);
     expect(document.activeElement).toBe(document.getElementById('first-run-ha-url'));
   });
@@ -550,7 +550,7 @@ describe('Renderer first-run Home Assistant authorization', () => {
     document.getElementById('first-run-ha-url').dispatchEvent(enter);
     await flushAsync();
     expect(enter.defaultPrevented).toBe(true);
-    expect(document.querySelector('.first-run-step-label').textContent).toBe('Step 3 of 4');
+    expect(document.querySelector('.first-run-step-label').textContent).toBe('Step 3 of 3');
   });
 
   it('does not quit on repeated close clicks during the Settings exit animation', async () => {
@@ -608,7 +608,7 @@ describe('Renderer first-run Home Assistant authorization', () => {
       ui: { ...unconfiguredConfig().ui, theme: 'dark' },
     });
     await flushAsync();
-    expect(document.querySelector('.first-run-step-label').textContent).toBe('Step 2 of 4');
+    expect(document.querySelector('.first-run-step-label').textContent).toBe('Step 2 of 3');
     expect(document.getElementById('first-run-ha-url').value).toBe('http://draft.local:8123');
 
     await clickButton('Next');
@@ -617,7 +617,7 @@ describe('Renderer first-run Home Assistant authorization', () => {
       homeAssistant: { ...unconfiguredConfig().homeAssistant, url: 'http://draft.local:8123' },
     });
     await flushAsync();
-    expect(document.querySelector('.first-run-step-label').textContent).toBe('Step 3 of 4');
+    expect(document.querySelector('.first-run-step-label').textContent).toBe('Step 3 of 3');
   });
 
   describe('visual snapshot first-run scenes', () => {
@@ -684,9 +684,9 @@ describe('Renderer first-run Home Assistant authorization', () => {
         alone[scene.name] = await playScene(scene);
       }
       expect(alone).toEqual({
-        'first-run': 'Step 1 of 4',
-        'first-run-url': 'Step 2 of 4',
-        'first-run-light': 'Step 1 of 4',
+        'first-run': 'Step 1 of 3',
+        'first-run-url': 'Step 2 of 3',
+        'first-run-light': 'Step 1 of 3',
       });
 
       // The full run plays them in the order of the list; a filtered run plays some of them, and
@@ -892,11 +892,9 @@ describe('Renderer first-run Home Assistant authorization', () => {
     expect(mockElectronAPI.startHomeAssistantOAuth).toHaveBeenCalledWith('http://ha.local:8123');
     expect(mockElectronAPI.testHaConnection).not.toHaveBeenCalled();
     expect(mockState.CONFIG.homeAssistant.authMethod).toBe('oauth');
-    expect(document.getElementById('first-run-onboarding').classList).not.toContain('hidden');
-    expect(document.querySelector('.first-run-step-label').textContent).toBe('Step 4 of 4');
-    expect(mockWebsocket.connect).toHaveBeenCalledTimes(1);
-    await clickButton('Skip for now');
+    // The wizard is done once the connection is saved: the Starter takes over from there.
     expect(document.getElementById('first-run-onboarding').classList).toContain('hidden');
+    expect(mockWebsocket.connect).toHaveBeenCalledTimes(1);
   });
 
   it('opens the shared starter builder after authorization', async () => {
@@ -907,8 +905,11 @@ describe('Renderer first-run Home Assistant authorization', () => {
     });
     await reachAuthorizationStep('ha.local:8123');
     await clickButton('Connect');
-    await clickButton('Choose rooms and entities');
-    expect(require('../../src/ui.js').showAddPageModal).toHaveBeenCalledWith({ starter: true });
+    // With no click in between: Connect is the last thing the wizard asks for.
+    expect(require('../../src/ui.js').showAddPageModal).toHaveBeenCalledWith({
+      starter: true,
+      firstRun: true,
+    });
     expect(document.getElementById('first-run-onboarding').classList).toContain('hidden');
   });
 
@@ -930,8 +931,188 @@ describe('Renderer first-run Home Assistant authorization', () => {
     mockWebsocket.emit('message', { type: 'auth_ok' });
     mockWebsocket.emit('message', { type: 'result', id: 123, success: true, result: [] });
     await flushAsync();
-    await clickButton('Choose rooms and entities');
+    await clickButton('Add page');
     expect(require('../../src/ui.js').showAddPageModal).toHaveBeenCalledWith({ starter: true });
+  });
+
+  describe('the Next card', () => {
+    const firstPage = { id: 'default', name: 'Kitchen', entityIds: ['light.kitchen'] };
+    const nextCard = () => document.getElementById('next-steps-card');
+    // Home Assistant answers: the dashboard is connected and has its states.
+    const connectHomeAssistant = async () => {
+      let nextRequestId = 124;
+      mockWebsocket.request.mockImplementation(({ type }) => {
+        // The snapshot is 123 whatever order the requests go out in.
+        const id = type === 'get_states' ? 123 : nextRequestId++;
+        const result =
+          type === 'get_states' || type === 'config/area_registry/list'
+            ? []
+            : type === 'get_services' || type === 'get_config'
+              ? {}
+              : null;
+        return Object.assign(Promise.resolve({ type: 'result', id, success: true, result }), {
+          id,
+        });
+      });
+      mockWebsocket.emit('message', { type: 'auth_ok' });
+      mockWebsocket.emit('message', { type: 'result', id: 123, success: true, result: [] });
+      await flushAsync();
+    };
+    const signInThroughTheWizard = async () => {
+      await loadRenderer({
+        configureApi(api) {
+          api.startHomeAssistantOAuth.mockResolvedValueOnce({ config: oauthConfig() });
+        },
+      });
+      await reachAuthorizationStep('ha.local:8123');
+      await clickButton('Connect');
+      await connectHomeAssistant();
+    };
+
+    it('shows under a new install\u2019s first page, and not before there is one', async () => {
+      await signInThroughTheWizard();
+      // The Starter is up and no page is made yet: nothing to try next on an empty dashboard.
+      expect(nextCard()).toBeNull();
+
+      triggerMockEvent('configUpdated', { ...oauthConfig(), customTabs: [firstPage] });
+      await flushAsync();
+
+      expect(nextCard()).toBeTruthy();
+      expect(nextCard().textContent).toContain('What to try next');
+      expect(document.querySelector('.widget-content').lastElementChild).toBe(nextCard());
+    });
+
+    it('changes no setting by being shown', async () => {
+      await signInThroughTheWizard();
+      triggerMockEvent('configUpdated', { ...oauthConfig(), customTabs: [firstPage] });
+      await flushAsync();
+
+      expect(document.getElementById('next-steps-start-at-login').checked).toBe(false);
+      expect(document.getElementById('next-steps-usage-ping').checked).toBe(false);
+      expect(mockElectronAPI.setLoginItemSettings).not.toHaveBeenCalled();
+      expect(mockElectronAPI.registerPopupHotkey).not.toHaveBeenCalled();
+      // The renderer saves the pages it tidied; nothing it saved switches either on.
+      for (const [saved] of mockElectronAPI.updateConfig.mock.calls) {
+        expect(saved.updates?.anonymousUsagePing).toBeFalsy();
+        expect(saved.popupHotkey).toBeFalsy();
+      }
+    });
+
+    it('goes for good when dismissed, through later changes to the dashboard', async () => {
+      await signInThroughTheWizard();
+      triggerMockEvent('configUpdated', { ...oauthConfig(), customTabs: [firstPage] });
+      await flushAsync();
+
+      await clickButton('Got it');
+      expect(nextCard()).toBeNull();
+
+      triggerMockEvent('configUpdated', {
+        ...oauthConfig(),
+        customTabs: [{ ...firstPage, entityIds: ['light.kitchen', 'light.desk'] }],
+      });
+      await flushAsync();
+      expect(nextCard()).toBeNull();
+    });
+
+    it('is not shown to a setup that never met the wizard', async () => {
+      await loadRenderer({ config: { ...oauthConfig(), customTabs: [firstPage] } });
+      await connectHomeAssistant();
+
+      expect(nextCard()).toBeNull();
+      // Nor is the system asked about login items on its account.
+      expect(mockElectronAPI.getLoginItemSettings).not.toHaveBeenCalled();
+    });
+
+    it('steps aside while Home Assistant is disconnected, and comes back with it', async () => {
+      await signInThroughTheWizard();
+      triggerMockEvent('configUpdated', { ...oauthConfig(), customTabs: [firstPage] });
+      await flushAsync();
+      expect(nextCard()).toBeTruthy();
+
+      mockWebsocket.emit('close', { code: 1006 });
+      await flushAsync();
+      expect(nextCard()).toBeNull();
+
+      await connectHomeAssistant();
+      expect(nextCard()).toBeTruthy();
+    });
+
+    it('goes to the card when it first shows, and not when it comes back', async () => {
+      const scrollIntoView = jest.fn();
+      Element.prototype.scrollIntoView = scrollIntoView;
+      try {
+        await signInThroughTheWizard();
+        triggerMockEvent('configUpdated', { ...oauthConfig(), customTabs: [firstPage] });
+        await flushAsync();
+        const toTheCard = () =>
+          scrollIntoView.mock.contexts.filter((element) => element.id === 'next-steps-card');
+        expect(toTheCard()).toHaveLength(1);
+
+        mockWebsocket.emit('close', { code: 1006 });
+        await flushAsync();
+        await connectHomeAssistant();
+
+        expect(nextCard()).toBeTruthy();
+        expect(toTheCard()).toHaveLength(1);
+      } finally {
+        delete Element.prototype.scrollIntoView;
+      }
+    });
+
+    it('names a popup hotkey that was set in Settings once Settings closes', async () => {
+      await signInThroughTheWizard();
+      triggerMockEvent('configUpdated', { ...oauthConfig(), customTabs: [firstPage] });
+      await flushAsync();
+      expect(nextCard().textContent).toContain('Use Ctrl+Shift+Space');
+
+      triggerMockEvent('openSettings');
+      const hooks = mockSettings.openSettings.mock.calls.at(-1)[0];
+      // As Settings sets one: main has it already, and the renderer's copy follows unsaved.
+      await require('../../src/config-store.js').default.update(
+        (config) => {
+          config.popupHotkey = 'Alt+Space';
+        },
+        { persist: false }
+      );
+      expect(nextCard().textContent).toContain('Use Ctrl+Shift+Space');
+      hooks.onClosed();
+      await flushAsync();
+
+      expect(nextCard().textContent).toContain('Your popup hotkey is Alt+Space');
+      expect(nextCard().textContent).not.toContain('Use Ctrl+Shift+Space');
+      expect(mockElectronAPI.registerPopupHotkey).not.toHaveBeenCalled();
+    });
+
+    it('follows start at login when the window comes back to the front', async () => {
+      await signInThroughTheWizard();
+      triggerMockEvent('configUpdated', { ...oauthConfig(), customTabs: [firstPage] });
+      await flushAsync();
+      expect(document.getElementById('next-steps-start-at-login').checked).toBe(false);
+
+      mockElectronAPI.getLoginItemSettings.mockResolvedValue({ openAtLogin: true });
+      window.dispatchEvent(new Event('focus'));
+      await flushAsync();
+
+      expect(document.getElementById('next-steps-start-at-login').checked).toBe(true);
+      expect(mockElectronAPI.setLoginItemSettings).not.toHaveBeenCalled();
+    });
+
+    it('saves the usage ping when its box is ticked, and nothing else', async () => {
+      await signInThroughTheWizard();
+      triggerMockEvent('configUpdated', { ...oauthConfig(), customTabs: [firstPage] });
+      await flushAsync();
+      mockElectronAPI.updateConfig.mockClear();
+
+      document.getElementById('next-steps-usage-ping').click();
+      await flushAsync();
+
+      expect(mockElectronAPI.updateConfig).toHaveBeenCalledTimes(1);
+      const [saved] = mockElectronAPI.updateConfig.mock.calls[0];
+      expect(Object.keys(saved)).toEqual(['updates']);
+      expect(saved.updates.anonymousUsagePing).toBe(true);
+      expect(mockState.CONFIG.updates.anonymousUsagePing).toBe(true);
+      expect(document.getElementById('next-steps-usage-ping').checked).toBe(true);
+    });
   });
 
   describe('the empty page card', () => {
@@ -968,7 +1149,9 @@ describe('Renderer first-run Home Assistant authorization', () => {
       expect(panel.textContent).toContain('This page is empty');
       expect(panel.textContent).toContain('Add entities to Garage for one-click control.');
       expect(panel.textContent).not.toContain('No Quick Access entities yet');
-      expect(panel.textContent).toContain('Choose rooms and entities');
+      // The button says what the dialog it opens says: this page is filled, not another added.
+      expect(panel.textContent).toContain('Fill this page');
+      expect(panel.textContent).not.toContain('Add page');
     });
 
     it('keeps the first-run wording when the empty page is the only one', async () => {
@@ -978,6 +1161,9 @@ describe('Renderer first-run Home Assistant authorization', () => {
       );
       expect(panel.textContent).toContain('No Quick Access entities yet');
       expect(panel.textContent).not.toContain('This page is empty');
+      // The home's first page: the wizard, this button and the dialog all call it adding a page.
+      expect(panel.textContent).toContain('Add page');
+      expect(panel.textContent).not.toContain('Fill this page');
     });
   });
 
@@ -1162,7 +1348,7 @@ describe('Renderer first-run Home Assistant authorization', () => {
       (candidate) => candidate.textContent === label
     );
 
-  it('offers no Back on the first step or the last, where there is nowhere to go back to', async () => {
+  it('offers no Back on the first step, where there is nowhere to go back to', async () => {
     await loadRenderer();
     expect(wizardButton('Back').hidden).toBe(true);
     expect(wizardButton('Back').disabled).toBe(false);
@@ -1178,10 +1364,7 @@ describe('Renderer first-run Home Assistant authorization', () => {
       config: oauthConfig(),
     });
     await clickButton('Connect');
-    expect(document.querySelector('.first-run-title').textContent).toBe(
-      'Choose rooms and entities'
-    );
-    expect(wizardButton('Back').hidden).toBe(true);
+    expect(document.getElementById('first-run-onboarding').classList).toContain('hidden');
   });
 
   // The three buttons wrap where they do not fit one row. In the smallest window in German that left
@@ -1592,7 +1775,7 @@ describe('Renderer first-run Home Assistant authorization', () => {
 
       expect(mockElectronAPI.downloadLocalePack).toHaveBeenCalledWith('ar');
       expect(mockElectronAPI.getLocaleBootstrap).toHaveBeenCalled();
-      expect(document.querySelector('.first-run-step-label').textContent).toBe('Step 1 of 4');
+      expect(document.querySelector('.first-run-step-label').textContent).toBe('Step 1 of 3');
     });
 
     it('says so when the download fails, and lets it be tried again', async () => {
@@ -1950,9 +2133,9 @@ describe('Renderer first-run Home Assistant authorization', () => {
       Array.isArray(patch?.customTabs)
     );
     expect(saveIndex).toBeGreaterThanOrEqual(0);
-    expect(mockElectronAPI.updateConfig.mock.calls[saveIndex][0].customTabs[0].name).toBe('All');
-    // The fresh profile's default page gets its name from t('All'), so the catalog must be in
-    // place first or a German profile would be saved with an English "All".
+    expect(mockElectronAPI.updateConfig.mock.calls[saveIndex][0].customTabs[0].name).toBe('Home');
+    // The fresh profile's default page gets its name from the catalog, which must be in place
+    // first or a German profile would be saved with an English "Home".
     expect(i18n.setLocaleBootstrap.mock.invocationCallOrder[0]).toBeLessThan(
       mockElectronAPI.updateConfig.mock.invocationCallOrder[saveIndex]
     );

@@ -26,7 +26,7 @@ describe('quick-access-tabs helpers', () => {
     expect(config.customTabs).toEqual([
       {
         id: 'default',
-        name: 'All',
+        name: 'Home',
         nameIsDefault: true,
         entityIds: ['light.kitchen', 'switch.fan'],
       },
@@ -60,14 +60,14 @@ describe('quick-access-tabs helpers', () => {
     const added = addQuickAccessView(base, 'Bedroom', { idFactory: () => 'bedroom' });
 
     expect(added.activeTabId).toBe('bedroom');
-    expect(added.customTabs.map((tab) => tab.name)).toEqual(['All', 'Bedroom']);
+    expect(added.customTabs.map((tab) => tab.name)).toEqual(['Home', 'Bedroom']);
 
     const renamed = renameQuickAccessView(added, 'bedroom', 'Guest Room');
     expect(renamed.customTabs[1].name).toBe('Guest Room');
 
     const deleted = deleteQuickAccessView(renamed, 'bedroom');
     expect(deleted.customTabs).toEqual([
-      { id: 'default', name: 'All', nameIsDefault: true, entityIds: ['light.kitchen'] },
+      { id: 'default', name: 'Home', nameIsDefault: true, entityIds: ['light.kitchen'] },
     ]);
     expect(deleted.activeTabId).toBe('default');
 

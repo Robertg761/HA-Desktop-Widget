@@ -13,15 +13,27 @@ function effectiveDeviceAreas(devices) {
   );
 }
 
-function entitiesForArea(areaId, entities, devices, states) {
+// The room each registry entity is in, by entity id: its own, or else its device's. An entity in
+// no room, and one the registry does not list, has no entry.
+function entityAreaIds(entities, devices) {
   const deviceAreas = effectiveDeviceAreas(devices);
+  const areas = new Map();
+  entities.forEach((entity) => {
+    const areaId = entity.area_id || deviceAreas.get(entity.device_id);
+    if (areaId) areas.set(entity.entity_id, areaId);
+  });
+  return areas;
+}
+
+function entitiesForArea(areaId, entities, devices, states) {
+  const areas = entityAreaIds(entities, devices);
   return entities
     .filter(
       (entity) =>
         !entity.disabled_by &&
         !entity.hidden_by &&
         states[entity.entity_id] &&
-        (entity.area_id || deviceAreas.get(entity.device_id)) === areaId
+        areas.get(entity.entity_id) === areaId
     )
     .map((entity) => entity.entity_id);
 }
@@ -320,6 +332,44 @@ function planStarter(
   };
 }
 
+// The Starter's quick picks hold this many rooms: a row or two of chips, not the whole house.
+const STARTER_QUICK_PICKS = 6;
+
+/**
+ * The rooms the Starter offers as quick picks: the home's own, never a list of likely names. Of
+ * `rooms` (a plan's, which leaves out rooms with nothing to control) the ones with the most to
+ * control, in the order they were given. Rooms that tie keep that order too.
+ */
+function starterQuickPicks(rooms, limit = STARTER_QUICK_PICKS) {
+  const kept = new Set(
+    rooms
+      .map((room, index) => ({ room, index }))
+      .sort((a, b) => b.room.count - a.room.count || a.index - b.index)
+      .slice(0, limit)
+      .map(({ room }) => room)
+  );
+  return rooms.filter((room) => kept.has(room));
+}
+
+/**
+ * What a picker row says under an entity's name, so that two rows with one name can be told
+ * apart: the room and the kind of entity ("Garage · Cover"). When another row of the list has the
+ * same name the entity id stands where the kind would ("Garage · cover.garage_door_2"): two of a
+ * name are usually of a kind, and often in one room. `roomOf` and `kindOf` answer for an entity
+ * id; a list of one room passes a `roomOf` that says nothing, since every row would say the same.
+ * The names are counted once, and a row is described when it is drawn: a list can name every
+ * entity of a large home and draws a hundred of them.
+ * @param {Array<{id: string, name: string}>} rows - The whole list, drawn or not.
+ * @returns {(row: {id: string, name: string}) => string}
+ */
+function pickerRowDescriber(rows, { roomOf = () => '', kindOf = () => '' } = {}) {
+  const sameName = (name) => String(name).trim().toLocaleLowerCase();
+  const counts = new Map();
+  rows.forEach(({ name }) => counts.set(sameName(name), (counts.get(sameName(name)) || 0) + 1));
+  return ({ id, name }) =>
+    [roomOf(id), counts.get(sameName(name)) > 1 ? id : kindOf(id)].filter(Boolean).join(' · ');
+}
+
 async function loadRoomRegistry(websocket) {
   const responses = await Promise.all(
     ['area', 'entity', 'device'].map((kind) =>
@@ -368,13 +418,17 @@ export {
   PAGE_CONTROL_DOMAINS,
   SMALL_HOME_CONTROLS,
   STARTER_PAGE_SIZE,
+  STARTER_QUICK_PICKS,
   defaultPageEntityIds,
   entitiesForArea,
+  entityAreaIds,
   loadRoomRegistry,
   orderForPage,
   pickStarterArea,
+  pickerRowDescriber,
   planStarter,
   selectableEntityIds,
   starterPageEntityIds,
+  starterQuickPicks,
   waitForRoomConnection,
 };
