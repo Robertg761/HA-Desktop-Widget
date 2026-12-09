@@ -2,7 +2,7 @@
   "locale": "hi",
   "displayName": "हिन्दी",
   "englishName": "Hindi",
-  "version": "1.2.107",
+  "version": "1.2.108",
   "minAppVersion": "3.4.1",
   "notes": "Hindi language pack for HA Desktop Widget.",
   "messages": {
@@ -2387,6 +2387,8 @@
     "No unlocked system keyring (Secret Service) was found, so this computer cannot remember your sync passphrase. Start gnome-keyring or KWallet, then restart the widget.": "कोई अनलॉक सिस्टम कीरिंग (Secret Service) नहीं मिली, इसलिए यह कंप्यूटर आपका सिंक पासफ़्रेज़ याद नहीं रख सकता। gnome-keyring या KWallet शुरू करें, फिर विजेट को पुनः आरंभ करें।",
     "Not set up yet": "अभी सेट अप नहीं हुआ है",
     "Search and commands": "खोज और कमांड",
-    "Search and commands ({{shortcut}})": "खोज और कमांड ({{shortcut}})"
+    "Search and commands ({{shortcut}})": "खोज और कमांड ({{shortcut}})",
+    "It is in the notification area, by the clock or under the ^ arrow there. Open the app again to bring it back.": "यह नोटिफ़िकेशन क्षेत्र में है, घड़ी के पास या वहाँ ^ तीर के नीचे। इसे वापस लाने के लिए ऐप फिर से खोलें।",
+    "It is in the menu bar. Open the app again to bring it back.": "यह मेनू बार में है। इसे वापस लाने के लिए ऐप फिर से खोलें।"
   }
 }

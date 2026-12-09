@@ -2,7 +2,7 @@
   "locale": "de",
   "displayName": "Deutsch",
   "englishName": "German",
-  "version": "1.2.106",
+  "version": "1.2.107",
   "minAppVersion": "3.4.1",
   "notes": "German language pack for HA Desktop Widget.",
   "messages": {
@@ -2387,6 +2387,8 @@
     "No unlocked system keyring (Secret Service) was found, so this computer cannot remember your sync passphrase. Start gnome-keyring or KWallet, then restart the widget.": "Es wurde kein entsperrter Systemschlüsselbund (Secret Service) gefunden, daher kann dieser Computer deine Sync-Passphrase nicht speichern. Starte gnome-keyring oder KWallet und starte das Widget dann neu.",
     "Not set up yet": "Noch nicht eingerichtet",
     "Search and commands": "Suche und Befehle",
-    "Search and commands ({{shortcut}})": "Suche und Befehle ({{shortcut}})"
+    "Search and commands ({{shortcut}})": "Suche und Befehle ({{shortcut}})",
+    "It is in the notification area, by the clock or under the ^ arrow there. Open the app again to bring it back.": "Es befindet sich im Infobereich, neben der Uhr oder dort unter dem Pfeil ^. Öffne die App erneut, um es zurückzuholen.",
+    "It is in the menu bar. Open the app again to bring it back.": "Es befindet sich in der Menüleiste. Öffne die App erneut, um es zurückzuholen."
   }
 }

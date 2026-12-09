@@ -2,7 +2,7 @@
   "locale": "zh",
   "displayName": "简体中文",
   "englishName": "Chinese (Simplified)",
-  "version": "1.2.106",
+  "version": "1.2.107",
   "minAppVersion": "3.4.1",
   "notes": "Simplified Chinese language pack for HA Desktop Widget.",
   "messages": {
@@ -2387,6 +2387,8 @@
     "No unlocked system keyring (Secret Service) was found, so this computer cannot remember your sync passphrase. Start gnome-keyring or KWallet, then restart the widget.": "未找到已解锁的系统密钥环（Secret Service），因此此电脑无法记住你的同步密码短语。请启动 gnome-keyring 或 KWallet，然后重新启动小组件。",
     "Not set up yet": "尚未设置",
     "Search and commands": "搜索和命令",
-    "Search and commands ({{shortcut}})": "搜索和命令（{{shortcut}}）"
+    "Search and commands ({{shortcut}})": "搜索和命令（{{shortcut}}）",
+    "It is in the notification area, by the clock or under the ^ arrow there. Open the app again to bring it back.": "它在通知区域中，位于时钟旁边或那里的 ^ 箭头下。再次打开应用即可恢复。",
+    "It is in the menu bar. Open the app again to bring it back.": "它在菜单栏中。再次打开应用即可恢复。"
   }
 }

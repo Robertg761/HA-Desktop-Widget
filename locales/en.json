@@ -1880,5 +1880,7 @@
   "No unlocked system keyring (Secret Service) was found, so this computer cannot remember your sync passphrase. Start gnome-keyring or KWallet, then restart the widget.": "No unlocked system keyring (Secret Service) was found, so this computer cannot remember your sync passphrase. Start gnome-keyring or KWallet, then restart the widget.",
   "Not set up yet": "Not set up yet",
   "Search and commands": "Search and commands",
-  "Search and commands ({{shortcut}})": "Search and commands ({{shortcut}})"
+  "Search and commands ({{shortcut}})": "Search and commands ({{shortcut}})",
+  "It is in the notification area, by the clock or under the ^ arrow there. Open the app again to bring it back.": "It is in the notification area, by the clock or under the ^ arrow there. Open the app again to bring it back.",
+  "It is in the menu bar. Open the app again to bring it back.": "It is in the menu bar. Open the app again to bring it back."
 }

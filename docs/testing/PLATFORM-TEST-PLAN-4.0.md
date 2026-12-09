@@ -407,10 +407,11 @@ Ref: CSSA1-44
 1. Make the icon always visible: Settings > Personalization > Taskbar > Other system tray icons.
 2. At 100%, 125%, 150% and 200% display scale, zoom in on the icon.
 3. With the widget hidden, double-click the icon quickly. Then single-click it once.
+4. Put the icon back in the overflow (turn it off in Other system tray icons, so it is under the ^ arrow). Quit the app, start it with a new empty profile folder (see "Use a throwaway profile") and press the widget's X. Bring the widget back, press its Minimize button, then quit, start it in the same folder and press the X once more.
 
-Expected: The icon is crisp at each scale and still recognizable. A single click toggles the widget. After a double-click from the hidden state the widget is visible and stays visible; it does not open and then hide again within a moment.
+Expected: The icon is crisp at each scale and still recognizable. A single click toggles the widget. After a double-click from the hidden state the widget is visible and stays visible; it does not open and then hide again within a moment. In the new profile, the first X shows one notification: "HA Desktop Widget is still running", that it is in the notification area by the clock or under the ^ arrow, and to open the app again to bring it back. Clicking the notification brings the widget back, even from the notification center a few minutes later, and so does starting the app again with the same profile folder. The Minimize after it, and the X after the restart, show no notification. With notifications turned off for the app in Windows Settings, nothing is shown and nothing is remembered: turn them on and the next X says it.
 
-Capture: A zoomed screenshot at each scale, and a recording of the double-click.
+Capture: A zoomed screenshot at each scale, a recording of the double-click, and a screenshot of the notification.
 
 Ref: MP-26, MP-45
 
@@ -577,9 +578,11 @@ Ref: MP-21
 2. Click the widget so it has focus and press Cmd+M. Look again, and bring it back.
 3. Click the widget and press Cmd+W. Look again, and bring it back.
 
-Expected: Each of the three puts the widget away without leaving a tile in the Dock or a window stuck in Mission Control, the app keeps running, and the menu-bar icon brings the widget back. The app shows no menu bar of its own: it lives in the menu bar, so its menus only supply these keys.
+4. Quit the app. Start it with a new empty profile folder (see "Use a throwaway profile") and press the widget's X. Bring the widget back, press the X again, then quit, start it in the same folder and press the X once more. On a MacBook with a notch, do this with enough menu-bar icons open that the widget's own is pushed behind the notch.
 
-Capture: A screenshot of the Dock and Mission Control after each.
+Expected: Each of the three puts the widget away without leaving a tile in the Dock or a window stuck in Mission Control, the app keeps running, and the menu-bar icon brings the widget back. The app shows no menu bar of its own: it lives in the menu bar, so its menus only supply these keys. In the new profile, the first X shows one notification: "HA Desktop Widget is still running", that it is in the menu bar, and to open the app again to bring it back. Clicking the notification brings the widget back, and so does opening the app again with the same profile folder, even with the icon behind the notch. The second X, and the X after the restart, show no notification. macOS asks whether the app may send notifications the first time it sends one, per user account and not per profile folder, so the real first-run case needs an account where the app has never asked: note whether the notice appears after you allow it, and whether a later X says it if you first refused and then allowed notifications in System Settings.
+
+Capture: A screenshot of the Dock and Mission Control after each, and of the notification.
 
 Ref: MP-76
 
