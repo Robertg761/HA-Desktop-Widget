@@ -292,7 +292,7 @@ describe('the download page', () => {
   // A double-clicked AppImage exits without a window on Ubuntu 23.10 and later. The steps a Linux
   // visitor sees first send Ubuntu to the .deb; the way around it is in the AppImage's own steps,
   // in the step that says to double-click and not in one of its own after it.
-  it('tells Ubuntu users what to do when the AppImage will not start', async () => {
+  it('tells Ubuntu users the AppImage runs without the sandbox there', async () => {
     await loadPage(DOWNLOAD, { answers: answersFor({ stable }) });
     const steps = () => [...document.querySelectorAll('#install-steps li')];
     expect(steps()[0].textContent).toMatch(/^The \.deb, for Ubuntu, Debian, Mint and Pop!_OS: /);
@@ -301,7 +301,9 @@ describe('the download page', () => {
     appImage.addEventListener('click', (event) => event.preventDefault());
     appImage.click();
     const start = steps().find((step) => /Double-click it to start/.test(step.textContent));
-    expect(start.textContent).toMatch(/Ubuntu 23\.10 and later.*\.deb.*--no-sandbox/);
+    expect(start.textContent).toMatch(
+      /Ubuntu 23\.10 and later it runs without Chromium's sandbox, so the \.deb is the safer choice/
+    );
     expect(start.querySelector('a').href).toBe(
       'https://github.com/Robertg761/HA-Desktop-Widget/blob/main/docs/linux-appimage.md'
     );
