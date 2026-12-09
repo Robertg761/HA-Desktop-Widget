@@ -555,6 +555,16 @@ export function createFirstRunWizard({
       wizard.nextButton.disabled = !!wizard.finishInProgress;
       wizard.nextButton.setAttribute('aria-busy', wizard.finishInProgress ? 'true' : 'false');
     }
+    // Every config broadcast draws the step again (the system switching to dark, a display
+    // change), which emptied it: the status went on pointing at "Open again" and "Copy link",
+    // and they were gone. They belong to the step with the access-token route.
+    if (
+      wizard.finishInProgress &&
+      wizard.browserHelpUrl &&
+      content.querySelector('#first-run-token-route')
+    ) {
+      showBrowserHelp(wizard.browserHelpUrl);
+    }
     focusStep();
   }
 
@@ -563,6 +573,9 @@ export function createFirstRunWizard({
   function showBrowserHelp(authorizationUrl) {
     if (!wizard?.content || !authorizationUrl) return;
     hideBrowserHelp();
+    // Kept, so that a step drawn again while the sign-in still waits gets the two buttons back
+    // (see renderStep).
+    wizard.browserHelpUrl = authorizationUrl;
     const help = document.createElement('div');
     help.className = 'first-run-browser-help';
     help.append(
@@ -595,6 +608,7 @@ export function createFirstRunWizard({
   }
 
   function hideBrowserHelp() {
+    if (wizard) wizard.browserHelpUrl = '';
     wizard?.content?.querySelector('.first-run-browser-help')?.remove();
   }
 

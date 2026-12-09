@@ -1739,3 +1739,7 @@ kbd {
 .legal-page th, .legal-page td { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; color: var(--muted); }
 .legal-page thead th { color: var(--text); font-weight: 650; }
 .legal-page tbody th { color: var(--text); font-weight: 600; width: 24%; }
+/* A table wider than a phone scrolls sideways inside itself; the page stays its own width. */
+@media (max-width: 720px) {
+  .legal-page table { display: block; max-width: 100%; overflow-x: auto; }
+}

@@ -348,6 +348,13 @@ function suggestAlertPopupActions(entityId, states = {}) {
   return suggested;
 }
 
+// The buttons a mis-aimed click must not run: see the confirm in sanitizeAlertPopupRequest.
+function needsSecondPress(action) {
+  if (action.action === 'unlock' || action.action === 'alarm_disarm') return true;
+  const domain = getDomain(action.entityId);
+  return action.action === 'open' && (domain === 'cover' || domain === 'valve');
+}
+
 /**
  * What the main window asks the main process to open, checked: the main process trusts the main
  * window, but the card is a separate window and is told only what passed here. Null when there is
@@ -372,9 +379,10 @@ function sanitizeAlertPopupRequest(request) {
       label: cleanText(action.label, ALERT_POPUP_LABEL_LIMIT) || action.action,
       name: cleanText(action.name, ALERT_POPUP_TITLE_LIMIT),
       // The card's own rule, kept here where main checks every request: a card appears unasked
-      // over whatever the user is clicking, so any Unlock on it asks first (a tile asks only for
-      // a locked lock; see describeEntity's confirm). The card says the question itself.
-      ...(action.action === 'unlock' ? { confirm: true } : {}),
+      // over whatever the user is clicking, so a button that lets someone in asks first: any
+      // Unlock (a tile asks only for a locked lock; see describeEntity's confirm), Disarm, and
+      // Open on a cover (a garage door, a gate) or a valve. The card says the question itself.
+      ...(needsSecondPress(action) ? { confirm: true } : {}),
       // The button takes its entity's tile colour, as its tile does.
       ...(cleanColor(action.color) ? { color: cleanColor(action.color) } : {}),
     }));

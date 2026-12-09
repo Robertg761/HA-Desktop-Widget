@@ -15,8 +15,7 @@ const doorbell = {
   actions: [
     {
       entityId: 'lock.front_door',
-      domain: 'lock',
-      service: 'unlock',
+      action: 'unlock',
       label: 'Unlock',
       confirm: true,
       name: 'Front Door',
@@ -136,6 +135,27 @@ describe('a pop-up alert card', () => {
     expect(button.textContent).toContain('Retry');
     expect(button.title).toBe('Lock is jammed');
     expect(button.disabled).toBe(false);
+  });
+
+  it('asks before it disarms or opens, naming the button', () => {
+    mount({
+      ...doorbell,
+      actions: [
+        {
+          entityId: 'alarm_control_panel.home',
+          action: 'alarm_disarm',
+          label: 'Disarm',
+          confirm: true,
+          name: 'Home',
+        },
+      ],
+    });
+    const button = container.querySelector('.alert-popup-action');
+    button.click();
+    expect(send).not.toHaveBeenCalled();
+    expect(button.querySelector('.alert-popup-action-label').textContent).toBe('Confirm: Disarm');
+    button.click();
+    expect(send).toHaveBeenCalledWith(0);
   });
 
   // The card appears unasked over whatever the user is clicking near the taskbar or tray.

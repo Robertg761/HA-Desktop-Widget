@@ -218,6 +218,24 @@ describe('profile-sync-core', () => {
       );
     });
 
+    test("hashes a section without Right now's place as 4.2.1 did", () => {
+      // 4.2.1 had no rightNowPageAfter. The baseline it stored must still match after the
+      // update, or the first sync reads untouched pages as edited on both sides.
+      const layout = {
+        favoriteEntities: ['light.a'],
+        customTabs: [{ id: 'default', name: '', entityIds: ['light.a'] }],
+      };
+      const hashIn421 = '896a38bf64dbe87aaf955b57abc19571e9d192c654e4635033bdcd06eb1bc31d';
+      expect(computeSectionHash('quickAccessLayout', layout)).toBe(hashIn421);
+      expect(computeSectionHash('quickAccessLayout', { ...layout, rightNowPageAfter: null })).toBe(
+        hashIn421
+      );
+      // A place that is set is a change, the first place ('') included.
+      expect(
+        computeSectionHash('quickAccessLayout', { ...layout, rightNowPageAfter: '' })
+      ).not.toBe(hashIn421);
+    });
+
     test('treats undefined values as absent, as they are once written', () => {
       const cleared = { selectedWeatherEntity: undefined, primaryMediaPlayer: 'media_player.tv' };
       const roundTripped = JSON.parse(JSON.stringify(cleared));

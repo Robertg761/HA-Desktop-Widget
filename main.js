@@ -7470,6 +7470,13 @@ function watchAlertPopupDisplays() {
 // Pop-up alert cards. The main window opens one when an alert rule asks for it; the card asks for
 // what it shows and tells what was pressed.
 ipcRoutes.handle('show-alert-popup', (_sender, request) => {
+  // Under the layer-shell helper every window of the app becomes a layer surface on the bottom
+  // layer, and only the main widget is ever raised: a card would open underneath every window,
+  // on top of the widget, where nobody sees it. Saying no makes the alert fall back to the
+  // system notification, which the compositor does show.
+  if (isLayerShellChildProcess) {
+    return { success: false, error: 'Pop-up cards cannot be shown above other windows here.' };
+  }
   return alertPopupManager.show(request);
 });
 

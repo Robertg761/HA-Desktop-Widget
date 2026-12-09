@@ -217,6 +217,34 @@ describe('quick-access-tabs helpers', () => {
       expect(moved.activeTabId).toBe('b');
     });
 
+    test('a page nobody named keeps the name it was showing when pages move', () => {
+      const unnamedFirst = () =>
+        normalizeQuickAccessConfig({
+          customTabs: [
+            { id: 'default', name: '', entityIds: ['light.a'] },
+            { id: 'bedroom', name: 'Bedroom', entityIds: ['light.b'] },
+            { id: 'spare', name: '', entityIds: ['light.c'] },
+          ],
+        });
+      const names = (config) => config.customTabs.map((tab) => `${tab.id}:${tab.name}`);
+      expect(names(unnamedFirst())).toEqual(['default:Home', 'bedroom:Bedroom', 'spare:View 3']);
+
+      // "Home" stays "Home" behind the page moved in front of it, and is now its own name.
+      const moved = moveQuickAccessView(unnamedFirst(), 'bedroom', 0);
+      expect(names(moved)).toEqual(['bedroom:Bedroom', 'default:Home', 'spare:View 3']);
+      expect(moved.customTabs[1].nameIsDefault).toBeUndefined();
+      // A page that stayed where it was is still unnamed, and still follows the language.
+      expect(moved.customTabs[2].nameIsDefault).toBe(true);
+
+      // Two unnamed pages take their names with them, on the strip with Right now too.
+      const swapped = moveQuickAccessStripItem(unnamedFirst(), 'spare', 0);
+      expect(names(swapped)).toEqual(['spare:View 3', 'default:Home', 'bedroom:Bedroom']);
+      // Moving Right now past pages moves no page, so nothing is named.
+      const rightNowFirst = moveQuickAccessStripItem(unnamedFirst(), 'right-now', 0);
+      expect(rightNowFirst.customTabs[0].nameIsDefault).toBe(true);
+      expect(names(rightNowFirst)).toEqual(names(unnamedFirst()));
+    });
+
     test('keeps each page whole and the favourites in the new page order', () => {
       const moved = moveQuickAccessView(pages(), 'c', 0);
       expect(moved.customTabs[0]).toEqual({ id: 'c', name: 'C', entityIds: ['light.c'] });

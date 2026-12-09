@@ -100,8 +100,21 @@ jobs:
         if: steps.changes.outputs.has_changes != 'true'
         run: echo "No unreleased changes were found; no beta will be created."
 
+      # The stable tag is pushed before its release is published, so for the length of that
+      # build the latest stable release is still the one before. A beta cut now would come out
+      # after the stable release it is a beta of. The next run, once the release is published,
+      # moves on to the next version. If the stable tag never gets a release, see "A stable tag
+      # without a release" in docs/RELEASING.md.
+      - name: Skip while the stable release of this version is being built
+        if: steps.version.outputs.stable_tag_exists == 'true'
+        env:
+          TARGET_VERSION: ${{ steps.version.outputs.target_version }}
+        run: echo "v$TARGET_VERSION is already tagged and its release is not published yet; no beta will be created."
+
       - name: Tag main and start the release workflow
-        if: steps.changes.outputs.has_changes == 'true'
+        if: >-
+          steps.changes.outputs.has_changes == 'true' &&
+          steps.version.outputs.stable_tag_exists != 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ steps.version.outputs.next_tag }}

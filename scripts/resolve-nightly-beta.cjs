@@ -3,7 +3,7 @@ const { execFileSync } = require('child_process');
 
 const CORE_VERSION_PATTERN = /^(\d+)\.(\d+)\.(\d+)$/;
 const RELEASE_VERSION_SYNC_PATTERN =
-  /^chore: bump version to \d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/;
+  /^chore: bump version to \d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?(?: \(#\d+\))?$/;
 // What the website shows of a release, refreshed by the same commit when GitHub can be read: the
 // download count and the download page's links to the release's files.
 const WEBSITE_RELEASE_FILES = ['website/downloads.json', 'website/download.html'];
@@ -13,14 +13,16 @@ const RELEASE_VERSION_FILES = new Set([
   ...WEBSITE_RELEASE_FILES,
 ]);
 // The release workflow's record of a promoted beta on main (scripts/record-promoted-release.cjs).
-const PROMOTED_RELEASE_SYNC_PATTERN = /^chore: release \d+\.\d+\.\d+$/;
+// When main refuses the workflow's push, the record arrives as a squashed pull request, and
+// GitHub adds the pull request's number to the subject.
+const PROMOTED_RELEASE_SYNC_PATTERN = /^chore: release \d+\.\d+\.\d+(?: \(#\d+\))?$/;
 const PROMOTED_RELEASE_FILES = new Set([
   ...RELEASE_VERSION_FILES,
   'CHANGELOG.md',
   'tests/fixtures/locale-pack-released-keys.json',
 ]);
 // A release whose version main already had (Tag Release requires it) leaves only those two.
-const WEBSITE_SYNC_PATTERN = /^chore: website files for \d+\.\d+\.\d+$/;
+const WEBSITE_SYNC_PATTERN = /^chore: website files for \d+\.\d+\.\d+(?: \(#\d+\))?$/;
 const WEBSITE_SYNC_FILES = new Set(WEBSITE_RELEASE_FILES);
 
 function parseCoreVersion(value, label = 'version') {
@@ -74,8 +76,14 @@ function resolveNightlyBeta({ configuredTarget, latestStableTag, tags = [] }) {
     }
   }
 
+  // The stable tag of the target is pushed before its release is published (a promotion, or
+  // Tag Release). Until then the latest stable release is still the one before, and a beta cut
+  // now would be a beta of a version that is already being released.
+  const stableTagExists = tags.includes(`v${target.version}`);
+
   const nextBetaNumber = highestBetaNumber + 1;
   return {
+    stableTagExists,
     latestStableTag: `v${latestStable.version}`,
     targetVersion: target.version,
     nextBetaNumber,
@@ -97,6 +105,14 @@ function isReleaseVersionSyncCommit(subject, files) {
   return false;
 }
 
+function isMergeCommit(commit, git) {
+  const parents = git('git', ['show', '-s', '--format=%P', commit], { encoding: 'utf8' })
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  return parents.length > 1;
+}
+
 function hasMeaningfulChanges(baseline, head = 'HEAD', git = execFileSync) {
   const commits = git('git', ['rev-list', '--reverse', `${baseline}..${head}`], {
     encoding: 'utf8',
@@ -114,6 +130,8 @@ function hasMeaningfulChanges(baseline, head = 'HEAD', git = execFileSync) {
       .split(/\r?\n/)
       .filter(Boolean);
 
+    // A merge commit that changes nothing itself: the commits it brings in are in the list.
+    if (files.length === 0 && isMergeCommit(commit, git)) return false;
     return !isReleaseVersionSyncCommit(subject, files);
   });
 }
@@ -155,6 +173,7 @@ function main() {
     target_version: resolved.targetVersion,
     next_beta_number: resolved.nextBetaNumber,
     next_tag: resolved.nextTag,
+    stable_tag_exists: resolved.stableTagExists ? 'true' : 'false',
   };
 
   if (baseline) {

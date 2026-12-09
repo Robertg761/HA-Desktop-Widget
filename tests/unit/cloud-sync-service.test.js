@@ -490,6 +490,28 @@ describe('cloud sync service', () => {
       expect(fromLaptop.body.devices.find((device) => device.current).id).toBe(body.devices[1].id);
     });
 
+    test('a session from before sessions had ids gets one, and can be signed out', async () => {
+      // Made by the service as it was, between the migration and the new code going live.
+      const world = createWorld();
+      const { laptop, desktop } = await signedInTwice(world);
+      world.env.DB.raw.prepare('UPDATE sessions SET id = NULL').run();
+
+      const { body } = await json(await world.authed(desktop, '/v1/devices'));
+      expect(body.devices.map((device) => device.current)).toEqual([true, false]);
+      for (const device of body.devices) expect(device.id).toMatch(/^[0-9a-f]{32}$/);
+      // The ids stay the same from then on.
+      const again = await json(await world.authed(laptop, '/v1/devices'));
+      expect(again.body.devices.map((device) => device.id)).toEqual(
+        body.devices.map((device) => device.id)
+      );
+      expect(again.body.devices.map((device) => device.current)).toEqual([false, true]);
+
+      const laptopId = body.devices.find((device) => !device.current).id;
+      const removed = await world.authed(desktop, `/v1/devices/${laptopId}`, { method: 'DELETE' });
+      expect(removed.status).toBe(200);
+      expect((await world.authed(laptop, '/v1/account')).status).toBe(401);
+    });
+
     test('a device left unused past the idle limit is no longer listed', async () => {
       const world = createWorld();
       const { desktop } = await signedInTwice(world);

@@ -1387,6 +1387,23 @@ describe('alerts module', () => {
       expect(showToast).toHaveBeenCalledWith('Entity alerts disabled', 'success', 2000);
     });
 
+    it('leaves the quiet hours summary running when alerts are switched off', async () => {
+      // Only Home Assistant's states start the summary's timer, so the switch must not stop it:
+      // off and on again would otherwise leave no summary until the next reconnect.
+      mockElectronAPI.toggleAlerts.mockResolvedValue({ success: true });
+      const clearSpy = jest.spyOn(global, 'clearInterval');
+      try {
+        alerts.startQuietHoursSummary();
+        clearSpy.mockClear();
+        await alerts.toggleAlerts(false);
+        await alerts.toggleAlerts(true);
+        expect(clearSpy).not.toHaveBeenCalled();
+      } finally {
+        alerts.suspendEntityAlerts();
+        clearSpy.mockRestore();
+      }
+    });
+
     it('should handle IPC failure', async () => {
       mockElectronAPI.toggleAlerts.mockResolvedValue({
         success: false,

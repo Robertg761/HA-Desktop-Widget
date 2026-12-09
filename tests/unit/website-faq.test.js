@@ -142,7 +142,7 @@ describe('the FAQ page', () => {
 
   it('names the .deb before the AppImage, as the download page does', () => {
     expect(entry('platforms').said).toContain(
-      'Linux: 64-bit desktops, as a .deb package or an AppImage. Arch and Omarchy users can build a pacman package.'
+      'Linux: 64-bit desktops, as a .deb package or an AppImage; from version 4.2.2 also as an .rpm, and for 64-bit ARM computers. Arch and Omarchy users can build a pacman package.'
     );
   });
 });

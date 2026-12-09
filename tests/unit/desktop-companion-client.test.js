@@ -1282,3 +1282,77 @@ describe('DesktopCompanionClient lost sessions', () => {
     client.stop();
   });
 });
+
+describe('reports while no companion session is set up', () => {
+  afterEach(() => jest.useRealTimers());
+
+  test('do not count as lost sessions or put off the pending retry', async () => {
+    jest.useFakeTimers();
+    let integrationLoaded = true;
+    let registered = false;
+    const sent = [];
+    const refuse = (code) => Promise.resolve({ success: false, error: { code, message: code } });
+    const websocket = {
+      on() {},
+      removeListener() {},
+      isConnected: () => true,
+      request(payload) {
+        sent.push(payload.type);
+        if (!integrationLoaded) return refuse('integration_not_loaded');
+        if (payload.type.endsWith('get_info')) {
+          return Promise.resolve({ success: true, result: { protocol_version: PROTOCOL_VERSION } });
+        }
+        if (payload.type.endsWith('register_device')) registered = true;
+        return registered
+          ? Promise.resolve({ success: true, result: {} })
+          : refuse('desktop_unavailable');
+      },
+      subscribeMessage(_payload, _onEvent, { onResult }) {
+        Promise.resolve().then(() =>
+          onResult(
+            integrationLoaded
+              ? { success: true }
+              : { success: false, error: { code: 'integration_not_loaded', message: 'x' } }
+          )
+        );
+        return () => {};
+      },
+    };
+    const client = new DesktopCompanionClient({
+      websocket,
+      logger: mockLogger,
+      getRegistration: async () => ({ desktop_id: 'd1' }),
+      getState: async () => ({ visible: true }),
+      getConfigDocument: () => ({ a: 1 }),
+      executeCommand: async () => ({}),
+    });
+    client.start();
+    await jest.advanceTimersByTimeAsync(10);
+    expect(client.hasSession()).toBe(true);
+
+    // The integration goes away. The heartbeat finds out, registers again at once, is refused,
+    // and waits to try again.
+    await jest.advanceTimersByTimeAsync(20 * 60 * 1000);
+    integrationLoaded = false;
+    registered = false;
+    await jest.advanceTimersByTimeAsync(61 * 1000);
+    expect(client.hasSession()).toBe(false);
+    const lossesAfterHeartbeat = client.quickSessionLosses;
+
+    // The window is shown and hidden, and pages are switched, during that wait.
+    sent.length = 0;
+    for (let i = 0; i < 6; i += 1) {
+      void client.reportState(null, { visible: i % 2 === 0 });
+      void client.reportConfigSnapshot();
+      await jest.advanceTimersByTimeAsync(500);
+    }
+    expect(sent.filter((type) => /report_state|put_config_snapshot/.test(type))).toEqual([]);
+    expect(client.quickSessionLosses).toBe(lossesAfterHeartbeat);
+
+    // The integration is back: the session returns on the ordinary retries, not 30 minutes on.
+    integrationLoaded = true;
+    await jest.advanceTimersByTimeAsync(2 * 60 * 1000);
+    expect(client.hasSession()).toBe(true);
+    client.stop();
+  });
+});

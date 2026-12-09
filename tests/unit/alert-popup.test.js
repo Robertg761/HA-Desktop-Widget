@@ -455,6 +455,21 @@ describe('a request to open a pop-up', () => {
     expect(actions[1]).not.toHaveProperty('confirm');
   });
 
+  it('makes Disarm, and Open on a cover or a valve, ask first too', () => {
+    const asks = (entityId, action) =>
+      sanitizeAlertPopupRequest({
+        ...request,
+        actions: [{ entityId, action, label: 'x' }],
+      }).actions[0].confirm === true;
+    expect(asks('alarm_control_panel.home', 'alarm_disarm')).toBe(true);
+    expect(asks('cover.garage_door', 'open')).toBe(true);
+    expect(asks('valve.water_main', 'open')).toBe(true);
+    // Closing, locking and arming make the home safer; they run on the first press.
+    expect(asks('cover.garage_door', 'close')).toBe(false);
+    expect(asks('lock.front_door', 'lock')).toBe(false);
+    expect(asks('alarm_control_panel.home', 'alarm_arm_away')).toBe(false);
+  });
+
   it('drops buttons with an action a card may not run on their entity', () => {
     const { actions } = sanitizeAlertPopupRequest({
       ...request,

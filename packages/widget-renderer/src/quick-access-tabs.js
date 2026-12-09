@@ -207,6 +207,20 @@ function deleteQuickAccessView(config, tabId) {
   });
 }
 
+// A page nobody named is shown with a name that comes from its place ("Home" first, "View 2"
+// after), so moving it would rename it: "Home" would turn into "View 2" behind the page dragged in
+// front of it, and two unnamed pages would swap contents under names that stay put. A page keeps
+// the name it was showing instead: an unnamed page that ends up at another place gets that name
+// as its own. `before` and `after` are normalized page lists.
+function keepShownNamesOfMovedPages(before, after) {
+  const placeBefore = new Map(before.map((tab, index) => [tab.id, index]));
+  return after.map((tab, index) => {
+    if (!tab.nameIsDefault || placeBefore.get(tab.id) === index) return tab;
+    const { nameIsDefault: _unnamed, ...named } = tab;
+    return named;
+  });
+}
+
 // Moves a page to another place in the page order. The page on screen stays the same one; a place
 // past either end is the end. Right now keeps its own place (see moveQuickAccessStripItem).
 function moveQuickAccessView(config, tabId, toIndex) {
@@ -220,7 +234,7 @@ function moveQuickAccessView(config, tabId, toIndex) {
   nextTabs.splice(targetIndex, 0, moved);
   return normalizeQuickAccessConfig({
     ...normalized,
-    customTabs: nextTabs,
+    customTabs: keepShownNamesOfMovedPages(normalized.customTabs, nextTabs),
   });
 }
 
@@ -265,7 +279,10 @@ function moveQuickAccessStripItem(config, itemId, toIndex) {
   order.splice(targetIndex, 0, itemId);
 
   const tabsById = new Map(normalized.customTabs.map((tab) => [tab.id, tab]));
-  const customTabs = order.filter((id) => id !== RIGHT_NOW_STRIP_ID).map((id) => tabsById.get(id));
+  const customTabs = keepShownNamesOfMovedPages(
+    normalized.customTabs,
+    order.filter((id) => id !== RIGHT_NOW_STRIP_ID).map((id) => tabsById.get(id))
+  );
   return normalizeQuickAccessConfig({
     ...normalized,
     customTabs,

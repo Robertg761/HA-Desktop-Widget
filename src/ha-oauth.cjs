@@ -605,6 +605,14 @@ function describeOutcome(outcome, address) {
   );
 }
 
+function hasHomeAssistantPort(baseUrl) {
+  try {
+    return new URL(baseUrl).port === String(HOME_ASSISTANT_PORT);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * The Address check, made before a browser is opened: is Home Assistant at this address? A wrong
  * address would otherwise leave the user waiting out the whole pairing in a browser that can never
@@ -651,6 +659,13 @@ async function checkHomeAssistantAddress(
           `Could not reach Home Assistant at that URL, with or without port ${HOME_ASSISTANT_PORT}`,
           ADDRESS_CHECK_CODES.unreachableOnBothPorts
         );
+      }
+      // Port 8123 was typed and nothing answered there, and what answers without it is some other
+      // web server (a router page, an ad blocker, a NAS). That is Home Assistant being down or
+      // still starting far more often than a wrong address: "it isn't Home Assistant, check the
+      // port" would send someone who typed the right port looking for another.
+      if (onPort.kind === 'not-home-assistant' && hasHomeAssistantPort(baseUrl)) {
+        throw describeOutcome(first, baseUrl);
       }
       // Nothing on the typed port, but something on the other: say what that is.
       await throwIfWrongScheme(electronNet, onPort, atOtherPort, options);

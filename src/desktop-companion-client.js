@@ -283,9 +283,9 @@ class DesktopCompanionClient {
       // and show, hide and apply_profile stayed dead until the socket dropped.
       await this.subscribeCommands(registration.desktop_id, generation);
       if (!this.isCurrentSession(generation)) return false;
-      await this.reportState(registration.desktop_id);
+      await this.reportState(registration.desktop_id, null, { settingUp: true });
       if (!this.isCurrentSession(generation)) return false;
-      await this.reportConfigSnapshot(registration.desktop_id);
+      await this.reportConfigSnapshot(registration.desktop_id, { settingUp: true });
       if (!this.isCurrentSession(generation)) return false;
       this.heartbeatTimer = setInterval(() => {
         // Home Assistant stopped knowing the commands mid-session (the integration was reloaded):
@@ -388,8 +388,18 @@ class DesktopCompanionClient {
     }, delay);
   }
 
-  async reportState(desktopId = null, explicitState = null) {
+  // A report from outside (the window was shown or hidden, a page was switched) is only sent once
+  // a session is set up. While one is being set up, or is waiting to be tried again, Home
+  // Assistant refuses such a report as having no session, and that refusal used to count as one
+  // more lost session: it cancelled the pending retry and lengthened the wait each time, up to
+  // 30 minutes after a few clicks. Setting a session up ends with both reports anyway.
+  hasSession() {
+    return this.sessionStartedAt !== 0;
+  }
+
+  async reportState(desktopId = null, explicitState = null, { settingUp = false } = {}) {
     if (!this.started || this.integrationMissing || !this.websocket.isConnected?.()) return false;
+    if (!settingUp && !this.hasSession()) return false;
     const generation = this.generation;
     const registration = desktopId ? null : await this.getRegistration();
     const resolvedDesktopId = boundedString(desktopId || registration?.desktop_id);
@@ -415,9 +425,10 @@ class DesktopCompanionClient {
     }
   }
 
-  async reportConfigSnapshot(desktopId = null) {
+  async reportConfigSnapshot(desktopId = null, { settingUp = false } = {}) {
     if (!this.started || this.integrationMissing || this.snapshotUnsupported) return false;
     if (!this.websocket.isConnected?.()) return false;
+    if (!settingUp && !this.hasSession()) return false;
     if (typeof this.getConfigDocument !== 'function') return false;
     const generation = this.generation;
     const registration = desktopId ? null : await this.getRegistration();

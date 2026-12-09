@@ -71,7 +71,7 @@ const TRAY = {
   linux: `The widget lives in the system tray, on desktops that have one. ${BRING_BACK}`,
 };
 /* Signing in is stored in the system keyring, and a minimal desktop (i3, Sway, Hyprland) may not run one. */
-const KEYRING = 'Remembering your sign-in needs a running keyring, such as <b>GNOME Keyring</b> or <b>KWallet</b>. Most desktops have one; on a minimal setup, install and start one first.';
+const KEYRING = 'Remembering your sign-in needs a running keyring, such as <b>GNOME Keyring</b> or <b>KWallet</b>. Most desktops have one; on a minimal setup, install and start one first, or from version 4.2.2 choose to stay signed in without one.';
 /* Ubuntu 23.10 and later stop an AppImage from starting Chromium's sandbox, so a double-clicked one
    exits without a window. It goes with the double-click step, which is the one that fails, and the
    guide in docs/ has the ways around it. */

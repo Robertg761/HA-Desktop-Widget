@@ -45,7 +45,7 @@
         "name": "Which computers does it run on?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Windows: Windows 10 and 11 (x64), as an installer or a portable .exe. macOS: macOS 13 Ventura or later, on Intel and Apple Silicon, as a .dmg or .zip. Linux: 64-bit desktops, as a .deb package or an AppImage. Arch and Omarchy users can build a pacman package. The download page picks the right build for your computer."
+          "text": "Windows: Windows 10 and 11 (x64), as an installer or a portable .exe. macOS: macOS 13 Ventura or later, on Intel and Apple Silicon, as a .dmg or .zip. Linux: 64-bit desktops, as a .deb package or an AppImage; from version 4.2.2 also as an .rpm, and for 64-bit ARM computers. Arch and Omarchy users can build a pacman package. The download page picks the right build for your computer."
         }
       },
       {
@@ -133,7 +133,7 @@
         "name": "Should I use the AppImage on Ubuntu 23.10 or later?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Use the .deb there. Ubuntu 23.10 and later block the sandbox Chromium uses, and only the .deb can get round that. The AppImage still opens, because its start script then adds --no-sandbox, but it runs with that protection off. To remember your sign-in on Linux, the widget needs a running keyring such as GNOME Keyring or KWallet. An AppImage of version 4.2.1 or earlier also needs the FUSE 2 library, which current Ubuntu does not install: run sudo apt install libfuse2t64 on Ubuntu 24.04 and later, or sudo apt install libfuse2 on earlier ones. Later versions start without it."
+          "text": "Use the .deb there. Ubuntu 23.10 and later block the sandbox Chromium uses, and only the .deb can get round that. The AppImage still opens, because its start script then adds --no-sandbox, but it runs with that protection off. To remember your sign-in on Linux, the widget needs a running keyring such as GNOME Keyring or KWallet. From version 4.2.2 it can also stay signed in without one, if you choose to. An AppImage of version 4.2.1 or earlier also needs the FUSE 2 library, which current Ubuntu does not install: run sudo apt install libfuse2t64 on Ubuntu 24.04 and later, or sudo apt install libfuse2 on earlier ones. Later versions start without it."
         }
       },
       {
@@ -235,7 +235,7 @@
     <ul>
       <li><b>Windows:</b> Windows 10 and 11 (x64), as an installer or a portable .exe.</li>
       <li><b>macOS:</b> macOS 13 Ventura or later, on Intel and Apple Silicon, as a .dmg or .zip.</li>
-      <li><b>Linux:</b> 64-bit desktops, as a .deb package or an AppImage. Arch and Omarchy users can build a pacman package.</li>
+      <li><b>Linux:</b> 64-bit desktops, as a .deb package or an AppImage; from version 4.2.2 also as an .rpm, and for 64-bit ARM computers. Arch and Omarchy users can build a pacman package.</li>
     </ul>
     <p>The <a href="/download">download page</a> picks the right build for your computer.</p>
 
@@ -276,7 +276,7 @@
     <p>Do not do this for a copy from anywhere else.</p>
 
     <h2 id="linux-appimage">Should I use the AppImage on Ubuntu 23.10 or later?</h2>
-    <p>Use the .deb there. Ubuntu 23.10 and later block the sandbox Chromium uses, and only the .deb can get round that. The AppImage still opens, because its start script then adds <a href="https://github.com/Robertg761/HA-Desktop-Widget/blob/main/docs/linux-appimage.md" target="_blank" rel="noopener"><code>--no-sandbox</code></a>, but it runs with that protection off. To remember your sign-in on Linux, the widget needs a running keyring such as GNOME Keyring or KWallet.</p>
+    <p>Use the .deb there. Ubuntu 23.10 and later block the sandbox Chromium uses, and only the .deb can get round that. The AppImage still opens, because its start script then adds <a href="https://github.com/Robertg761/HA-Desktop-Widget/blob/main/docs/linux-appimage.md" target="_blank" rel="noopener"><code>--no-sandbox</code></a>, but it runs with that protection off. To remember your sign-in on Linux, the widget needs a running keyring such as GNOME Keyring or KWallet. From version 4.2.2 it can also stay signed in without one, if you choose to.</p>
     <p>An AppImage of version 4.2.1 or earlier also needs the FUSE 2 library, which current Ubuntu does not install: run <code>sudo apt install libfuse2t64</code> on Ubuntu 24.04 and later, or <code>sudo apt install libfuse2</code> on earlier ones. Later versions start without it.</p>
 
     <h2 id="linux-packages">How do I install, update or remove it on Linux?</h2>

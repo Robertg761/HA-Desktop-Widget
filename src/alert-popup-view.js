@@ -313,14 +313,16 @@ function mountAlertPopup(container, popup, { send } = {}) {
   window.addEventListener('blur', onWindowBlur);
   window.addEventListener('focus', holdIfHeld);
 
-  // The card appears unasked over whatever the user is clicking, so an Unlock on it asks first,
-  // the way a desktop pin's does.
+  // The card appears unasked over whatever the user is clicking, so a button that lets someone
+  // in (Unlock, Disarm, Open on a door, gate or valve) asks first, the way a desktop pin's
+  // Unlock does. Which buttons ask is main's decision (sanitizeAlertPopupRequest).
   const unlockConfirmation = createPressConfirmation({
     ask(button) {
       const label = button.querySelector('.alert-popup-action-label');
       const text = label.textContent;
       const ariaLabel = button.getAttribute('aria-label') || '';
-      label.textContent = t('Confirm unlock?');
+      label.textContent =
+        button.dataset.action === 'unlock' ? t('Confirm unlock?') : `${t('Confirm')}: ${text}`;
       if (ariaLabel) button.setAttribute('aria-label', `${t('Confirm')}: ${ariaLabel}`);
       return () => {
         label.textContent = text;
@@ -402,6 +404,7 @@ function mountAlertPopup(container, popup, { send } = {}) {
         button.append(label, name);
         if (action.name) button.setAttribute('aria-label', `${action.label}: ${action.name}`);
         applyTileColor(button, action.color);
+        button.dataset.action = action.action;
         button.addEventListener('click', () => runAction(button, index, action));
         return button;
       })
