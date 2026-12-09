@@ -5,6 +5,7 @@
 const {
   boundsOverlapWorkArea,
   boundsVisibleOnAnyWorkArea,
+  centerPositionInWorkArea,
   clampPositionToWorkAreas,
 } = require('../../src/window-placement.cjs');
 
@@ -72,5 +73,25 @@ describe('window placement', () => {
         { x: 0, y: 0, width: 0, height: 0 },
       ])
     ).toEqual({ x: 0, y: 0 });
+  });
+
+  test('centres a window in a work area, wherever that work area starts', () => {
+    expect(
+      centerPositionInWorkArea(WINDOW_SIZE, { x: 0, y: 0, width: 1920, height: 1040 })
+    ).toEqual({ x: 710, y: 220 });
+    expect(centerPositionInWorkArea(WINDOW_SIZE, DISPLAYS[1])).toEqual({ x: 2254, y: 240 });
+  });
+
+  test('starts a window larger than the work area at its corner, so the header stays in reach', () => {
+    expect(
+      centerPositionInWorkArea(
+        { width: 900, height: 900 },
+        { x: 0, y: 25, width: 800, height: 575 }
+      )
+    ).toEqual({ x: 0, y: 25 });
+  });
+
+  test('centres on a stand-in screen when the work area is not usable', () => {
+    expect(centerPositionInWorkArea(WINDOW_SIZE, null)).toEqual({ x: 390, y: 60 });
   });
 });

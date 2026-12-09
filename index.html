@@ -140,6 +140,34 @@
           </span>
           <span id="persistent-notifications-count" class="notification-bell-count">0</span>
         </button>
+        <!-- Opens the command palette: the shortcut alone left it out of sight. -->
+        <button
+          type="button"
+          id="command-palette-btn"
+          class="control-btn"
+          data-i18n-title="Search and commands ({{shortcut}})"
+          title="Search and commands (Ctrl+K)"
+          data-i18n-aria-label="Search and commands"
+          aria-label="Search and commands"
+          data-i18n-vars='{"shortcut": "Ctrl+K"}'
+          aria-keyshortcuts="Control+K"
+        >
+          <svg
+            class="icon line-icon"
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.6-3.6" />
+          </svg>
+        </button>
         <button
           type="button"
           id="settings-btn"

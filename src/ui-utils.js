@@ -779,19 +779,35 @@ function ensureConnectionStatusTooltip() {
   return tooltip;
 }
 
-function getConnectionStatusSummary(connected) {
-  return connected ? t('Connected to Home Assistant') : t('Disconnected from Home Assistant');
+// What the dot stands for: connected, a connection that is down, or a widget with no server yet.
+// The last is not an error, and is drawn and worded apart from one.
+function getConnectionStatusKind(statusElement) {
+  const classes = statusElement?.classList;
+  if (classes?.contains('connected')) return 'connected';
+  return classes?.contains('not-set-up') ? 'not-set-up' : 'disconnected';
+}
+
+function getConnectionStatusSummary(kind) {
+  if (kind === 'connected') return t('Connected to Home Assistant');
+  if (kind === 'not-set-up') return t('Not set up yet');
+  return t('Disconnected from Home Assistant');
 }
 
 // The detail line under the summary. A detail that opens by repeating the summary ("Disconnected
 // from Home Assistant. Retrying automatically.") is cut to what it adds, so the tooltip and the
 // accessible name do not say it twice.
 function getConnectionStatusDetail(statusElement) {
-  const connected = !!statusElement?.classList?.contains('connected');
-  const summary = getConnectionStatusSummary(connected);
+  const kind = getConnectionStatusKind(statusElement);
+  const summary = getConnectionStatusSummary(kind);
   const explicitDetail = statusElement?.dataset?.statusDetail?.trim();
   if (explicitDetail) return stripSummaryPrefix(summary, explicitDetail);
-  if (connected) return t('Real-time updates active.');
+  if (kind === 'connected') return t('Real-time updates active.');
+  if (kind === 'not-set-up') {
+    return stripSummaryPrefix(
+      summary,
+      t('Not set up yet. Finish setup to connect to Home Assistant.')
+    );
+  }
   return stripSummaryPrefix(
     summary,
     t('Disconnected from Home Assistant. Retrying automatically.')
@@ -828,7 +844,7 @@ function showConnectionStatusTooltip(target, { pinned = false } = {}) {
   const detailEl = tooltip.querySelector('.connection-status-tooltip-detail');
   // Built from the connection state each time, so the tooltip follows a language change.
   const summary = target.dataset.statusSummary
-    ? getConnectionStatusSummary(target.classList.contains('connected'))
+    ? getConnectionStatusSummary(getConnectionStatusKind(target))
     : target.title || t('Disconnected from Home Assistant');
   const detail = getConnectionStatusDetail(target);
   if (titleEl) titleEl.textContent = summary;
@@ -991,13 +1007,31 @@ function initializeConnectionStatusTooltip() {
   }
 }
 
-function setStatus(connected, detailMessage = '') {
+// The window is frameless, so the header's title is its title bar. Until there is a Home Assistant
+// to show, it carries this app's name, not that of a product the person has yet to connect.
+const APP_TITLE = 'HA Desktop Widget';
+const CONNECTED_TITLE = 'Home Assistant';
+
+/**
+ * Sets the header's connection dot, its words and the window's title.
+ *
+ * @param {boolean} connected
+ * @param {string} [detailMessage] What the tooltip adds under the summary.
+ * @param {object} [options]
+ * @param {boolean} [options.notSetUp] No server has been set up yet: a neutral dot under this
+ *   app's name, where a lost connection is a red ring.
+ */
+function setStatus(connected, detailMessage = '', { notSetUp = false } = {}) {
   try {
+    const kind = connected ? 'connected' : notSetUp ? 'not-set-up' : 'disconnected';
+    const title = document.querySelector('.widget-title');
+    if (title) title.textContent = kind === 'not-set-up' ? APP_TITLE : CONNECTED_TITLE;
     const status = document.getElementById('connection-status');
     if (status) {
-      status.className = connected ? 'connection-indicator connected' : 'connection-indicator';
+      status.className =
+        kind === 'disconnected' ? 'connection-indicator' : `connection-indicator ${kind}`;
       status.innerHTML = '';
-      const summary = getConnectionStatusSummary(connected);
+      const summary = getConnectionStatusSummary(kind);
       const normalizedDetail = typeof detailMessage === 'string' ? detailMessage.trim() : '';
       status.dataset.statusSummary = summary;
       status.dataset.statusDetail = normalizedDetail;

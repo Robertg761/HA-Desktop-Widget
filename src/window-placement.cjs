@@ -87,8 +87,23 @@ function clampPositionToWorkAreas(bounds = {}, workAreas = []) {
   };
 }
 
+/**
+ * The position that puts a window of `size` in the middle of `workArea`. A window larger than the
+ * work area starts at its corner instead of hanging off the top and left, where its header is.
+ */
+function centerPositionInWorkArea(size = {}, workArea = FALLBACK_WORK_AREA) {
+  const area = isUsableWorkArea(workArea) ? workArea : FALLBACK_WORK_AREA;
+  const width = Math.max(1, toFiniteInteger(size?.width, 0));
+  const height = Math.max(1, toFiniteInteger(size?.height, 0));
+  return {
+    x: Math.round(Number(area.x) + Math.max(0, (Number(area.width) - width) / 2)),
+    y: Math.round(Number(area.y) + Math.max(0, (Number(area.height) - height) / 2)),
+  };
+}
+
 module.exports = {
   MIN_VISIBLE_OVERLAP_PX,
+  centerPositionInWorkArea,
   boundsOverlapWorkArea,
   boundsVisibleOnAnyWorkArea,
   clampPositionToWorkAreas,

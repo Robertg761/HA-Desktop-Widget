@@ -492,6 +492,60 @@ describe('UI Utilities', () => {
       expect(statusIndicator.hasAttribute('title')).toBe(false);
     });
 
+    describe('before the widget is set up', () => {
+      let title;
+      beforeEach(() => {
+        title = document.createElement('h1');
+        title.className = 'widget-title';
+        title.textContent = 'Home Assistant';
+        document.body.appendChild(title);
+      });
+      afterEach(() => title.remove());
+
+      it('is neither connected nor an error: its own state, and its own words', () => {
+        uiUtils.setStatus(false, 'Not set up yet. Finish setup to connect to Home Assistant.', {
+          notSetUp: true,
+        });
+
+        expect(statusIndicator.className).toBe('connection-indicator not-set-up');
+        expect(statusIndicator.dataset.statusSummary).toBe('Not set up yet');
+        // Read out once: the detail opens with the summary, which is cut from it.
+        expect(statusIndicator.getAttribute('aria-label')).toBe(
+          'Not set up yet. Finish setup to connect to Home Assistant.'
+        );
+      });
+
+      it('names the window after this app until there is a Home Assistant to name', () => {
+        uiUtils.setStatus(false, '', { notSetUp: true });
+        expect(title.textContent).toBe('HA Desktop Widget');
+
+        uiUtils.setStatus(false, 'Waiting for live Home Assistant data...');
+        expect(title.textContent).toBe('Home Assistant');
+        expect(statusIndicator.className).toBe('connection-indicator');
+
+        uiUtils.setStatus(true);
+        expect(title.textContent).toBe('Home Assistant');
+        expect(statusIndicator.className).toBe('connection-indicator connected');
+      });
+
+      it('says so in the tooltip, not that a connection was lost', () => {
+        uiUtils.initializeConnectionStatusTooltip();
+        uiUtils.setStatus(false, 'Not set up yet. Finish setup to connect to Home Assistant.', {
+          notSetUp: true,
+        });
+
+        statusIndicator.dispatchEvent(new Event('mouseenter'));
+
+        const tooltip = document.getElementById('connection-status-tooltip');
+        expect(tooltip.querySelector('.connection-status-tooltip-title').textContent).toBe(
+          'Not set up yet'
+        );
+        expect(tooltip.querySelector('.connection-status-tooltip-detail').textContent).toBe(
+          'Finish setup to connect to Home Assistant.'
+        );
+      });
+    });
+
     it('should clear innerHTML', () => {
       statusIndicator.innerHTML = '<span>Old content</span>';
 

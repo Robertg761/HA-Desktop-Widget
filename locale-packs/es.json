@@ -2,7 +2,7 @@
   "locale": "es",
   "displayName": "Español",
   "englishName": "Spanish",
-  "version": "1.2.105",
+  "version": "1.2.106",
   "minAppVersion": "3.4.1",
   "notes": "Spanish language pack for HA Desktop Widget.",
   "messages": {
@@ -2384,6 +2384,9 @@
     "Could not delete the saved sign-in file: {{error}}": "No se pudo eliminar el archivo de inicio de sesión guardado: {{error}}",
     "Your Home Assistant sign-in will be saved without encryption, in a file in the widget settings folder. Other users of this computer cannot open the file, but any program you run can read it and control your Home Assistant. A system keyring is safer.": "Tu inicio de sesión de Home Assistant se guardará sin cifrar en un archivo de la carpeta de configuración del widget. Los demás usuarios de este equipo no pueden abrir el archivo, pero cualquier programa que ejecutes puede leerlo y controlar tu Home Assistant. Un llavero del sistema es más seguro.",
     "No unlocked system keyring was found. Your Home Assistant sign-in is saved on this computer without one. You can turn this off in Settings.": "No se encontró ningún llavero del sistema desbloqueado. Tu inicio de sesión de Home Assistant está guardado en este equipo sin él. Puedes desactivarlo en Configuración.",
-    "No unlocked system keyring (Secret Service) was found, so this computer cannot remember your sync passphrase. Start gnome-keyring or KWallet, then restart the widget.": "No se encontró ningún llavero del sistema desbloqueado (Secret Service), así que este equipo no puede recordar tu frase de contraseña de sincronización. Inicia gnome-keyring o KWallet y reinicia el widget."
+    "No unlocked system keyring (Secret Service) was found, so this computer cannot remember your sync passphrase. Start gnome-keyring or KWallet, then restart the widget.": "No se encontró ningún llavero del sistema desbloqueado (Secret Service), así que este equipo no puede recordar tu frase de contraseña de sincronización. Inicia gnome-keyring o KWallet y reinicia el widget.",
+    "Not set up yet": "Aún no está configurado",
+    "Search and commands": "Búsqueda y comandos",
+    "Search and commands ({{shortcut}})": "Búsqueda y comandos ({{shortcut}})"
   }
 }

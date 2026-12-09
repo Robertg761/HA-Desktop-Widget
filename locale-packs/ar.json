@@ -2,7 +2,7 @@
   "locale": "ar",
   "displayName": "العربية",
   "englishName": "Arabic",
-  "version": "1.2.106",
+  "version": "1.2.107",
   "minAppVersion": "3.4.1",
   "notes": "Arabic language pack for HA Desktop Widget.",
   "messages": {
@@ -2384,6 +2384,9 @@
     "Could not delete the saved sign-in file: {{error}}": "تعذّر حذف ملف تسجيل الدخول المحفوظ: {{error}}",
     "Your Home Assistant sign-in will be saved without encryption, in a file in the widget settings folder. Other users of this computer cannot open the file, but any program you run can read it and control your Home Assistant. A system keyring is safer.": "سيُحفظ تسجيل دخولك إلى Home Assistant بدون تشفير في ملف داخل مجلد إعدادات الأداة. لا يستطيع المستخدمون الآخرون لهذا الكمبيوتر فتح الملف، لكن أي برنامج تشغّله يستطيع قراءته والتحكم في Home Assistant. سلسلة مفاتيح النظام أكثر أماناً.",
     "No unlocked system keyring was found. Your Home Assistant sign-in is saved on this computer without one. You can turn this off in Settings.": "لم يتم العثور على سلسلة مفاتيح نظام مفتوحة. تسجيل دخولك إلى Home Assistant محفوظ على هذا الكمبيوتر بدونها. يمكنك إيقاف ذلك من الإعدادات.",
-    "No unlocked system keyring (Secret Service) was found, so this computer cannot remember your sync passphrase. Start gnome-keyring or KWallet, then restart the widget.": "لم يتم العثور على سلسلة مفاتيح نظام مفتوحة (Secret Service)، لذا لا يستطيع هذا الكمبيوتر تذكّر عبارة مرور المزامنة. شغّل gnome-keyring أو KWallet، ثم أعد تشغيل الأداة."
+    "No unlocked system keyring (Secret Service) was found, so this computer cannot remember your sync passphrase. Start gnome-keyring or KWallet, then restart the widget.": "لم يتم العثور على سلسلة مفاتيح نظام مفتوحة (Secret Service)، لذا لا يستطيع هذا الكمبيوتر تذكّر عبارة مرور المزامنة. شغّل gnome-keyring أو KWallet، ثم أعد تشغيل الأداة.",
+    "Not set up yet": "لم يتم الإعداد بعد",
+    "Search and commands": "البحث والأوامر",
+    "Search and commands ({{shortcut}})": "البحث والأوامر ({{shortcut}})"
   }
 }

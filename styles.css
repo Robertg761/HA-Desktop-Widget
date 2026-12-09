@@ -3780,6 +3780,13 @@ body[data-pin-name-align='center'] .desktop-pin-panel-topline > :not(.desktop-pi
     0 0 10px color-mix(in srgb, var(--indicator-color) 50%, transparent);
 }
 
+/* No server set up yet: nothing has gone wrong, so the ring is the text's own grey and has no glow.
+   Red here read as an error before the first step of setup. */
+.connection-indicator.not-set-up {
+  --indicator-color: var(--text-tertiary);
+  box-shadow: inset 0 0 0 2px var(--indicator-color);
+}
+
 /* The dot is 8px, but it is a button (it opens the connection details), so its target reaches 24px. */
 .connection-indicator::before {
   content: '';
@@ -3965,9 +3972,11 @@ body.theme-light .notification-bell-count {
   transform: rotate(60deg);
 }
 
-/* The wizard leaves the header usable (move, minimize, hide), but Settings would open underneath
-   it, out of sight. "Full Settings" in the wizard is the way there. */
-body.first-run-active #settings-btn {
+/* The wizard leaves the header usable (move, minimize, hide), but Settings and the command palette
+   would open underneath it, out of sight. "Full Settings" in the wizard is the way to the first,
+   and there is nothing to search before a server is set up. */
+body.first-run-active #settings-btn,
+body.first-run-active #command-palette-btn {
   visibility: hidden;
 }
 

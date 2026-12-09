@@ -766,17 +766,25 @@ function handleGlobalKeydown(event) {
   ) {
     return;
   }
-  // Behind the first-run wizard or the connecting screen the palette would open out of sight and
-  // take the keyboard from the controls that are showing.
-  if (
-    document.body.classList.contains('first-run-active') ||
-    document.querySelector('#loading-overlay:not(.hidden)')
-  ) {
-    return;
-  }
+  if (isPaletteOutOfSight()) return;
 
   event.preventDefault();
   event.stopPropagation();
+  openCommandPalette();
+}
+
+// Behind the first-run wizard or the connecting screen the palette would open out of sight and
+// take the keyboard from the controls that are showing.
+function isPaletteOutOfSight() {
+  return (
+    document.body.classList.contains('first-run-active') ||
+    !!document.querySelector('#loading-overlay:not(.hidden)')
+  );
+}
+
+// The header's search button: the same palette as the shortcut it names, under the same rule.
+function openCommandPaletteFromButton() {
+  if (isPaletteOutOfSight()) return;
   openCommandPalette();
 }
 
@@ -847,6 +855,7 @@ export {
   buildPaletteCommands,
   initializeCommandPalette,
   openCommandPalette,
+  openCommandPaletteFromButton,
   closeCommandPalette,
   rankCommandPaletteEntities,
   scoreCommandPaletteMatch,

@@ -645,6 +645,40 @@ describe('command palette recents', () => {
     });
   });
 
+  describe("the header's search button", () => {
+    const isOpen = () =>
+      !!document.querySelector('.command-palette-overlay:not(.hidden)') &&
+      document.querySelector('.command-palette-overlay').getAttribute('aria-hidden') === 'false';
+
+    it('opens the palette the shortcut opens, with the search field ready', () => {
+      const { palette } = load();
+      palette.initializeCommandPalette();
+
+      palette.openCommandPaletteFromButton();
+
+      expect(isOpen()).toBe(true);
+      expect(document.activeElement).toBe(document.querySelector('.command-palette-input'));
+    });
+
+    it('stays shut behind the first-run wizard and the connecting screen, as the shortcut does', () => {
+      const { palette } = load();
+      palette.initializeCommandPalette();
+
+      document.body.classList.add('first-run-active');
+      palette.openCommandPaletteFromButton();
+      expect(document.querySelector('.command-palette-overlay')).toBeNull();
+      document.body.classList.remove('first-run-active');
+
+      document.body.insertAdjacentHTML('beforeend', '<div id="loading-overlay"></div>');
+      palette.openCommandPaletteFromButton();
+      expect(document.querySelector('.command-palette-overlay')).toBeNull();
+
+      document.getElementById('loading-overlay').classList.add('hidden');
+      palette.openCommandPaletteFromButton();
+      expect(isOpen()).toBe(true);
+    });
+  });
+
   describe('locks and alarm panels', () => {
     const frontDoor = (lockState) => ({
       entity_id: 'lock.front_door',

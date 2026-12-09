@@ -76,6 +76,8 @@ function loadCreateWindow({
   launchAction = 'show',
   platform = 'linux',
   wasOpenedAtLogin = false,
+  firstRun = false,
+  alwaysOnTopSuspended = false,
 } = {}) {
   const windows = [];
   const created = [];
@@ -83,6 +85,7 @@ function loadCreateWindow({
     process: { platform, env: {}, argv: [] },
     app: {
       getLoginItemSettings: () => ({ wasOpenedAtLogin }),
+      focus: jest.fn(),
     },
     BrowserWindow: function (options) {
       const window = new FakeWindow(options);
@@ -125,6 +128,11 @@ function loadCreateWindow({
       getAllDisplays: () => [{ workArea: { x: 0, y: 0, width: 1920, height: 1080 } }],
     },
     clampPositionToWorkAreas: (bounds) => ({ x: bounds.x, y: bounds.y }),
+    centerPositionInWorkArea: require('../../src/window-placement.cjs').centerPositionInWorkArea,
+    getPrimaryWorkArea: () => context.electronScreen.getAllDisplays()[0].workArea,
+    firstRunPlacementPending: firstRun,
+    wantsAlwaysOnTop: () => !!context.config.alwaysOnTop && !alwaysOnTopSuspended,
+    configStore: { save: jest.fn() },
     getAppIconPath: () => 'icon.png',
     getWindowTransparencyOptions: () => ({ transparent: true, backgroundColor: '#00000000' }),
     getMainWindowVisualOptions: () => ({ transparent: true, backgroundColor: '#00000000' }),
@@ -262,6 +270,67 @@ describe('main window creation', () => {
     }
   );
 
+  it('opens the very first window in the middle of the main screen, and keeps that place', () => {
+    const { context, windows } = loadCreateWindow({ firstRun: true });
+
+    context.createWindow();
+
+    // A 500 x 600 window on a 1920 x 1080 work area.
+    expect(windows[0].options).toMatchObject({ x: 710, y: 240 });
+    expect(context.config.windowPosition).toEqual({ x: 710, y: 240 });
+    expect(context.configStore.save).toHaveBeenCalledWith({ origin: 'startup' });
+  });
+
+  // loadConfig is not run here: this holds in place which of its branches counts as a first run.
+  it('counts as the first run only when there was no config to read, not even an older one to bring over', () => {
+    const load = sliceMain('function loadConfig(', '\nfunction backupConfig(');
+
+    expect(load.match(/firstRunPlacementPending = true;/g)).toHaveLength(1);
+    expect(load).toMatch(
+      /migrated = true;[\s\S]*?\} else \{\s*adoptConfig\(defaultConfig\);\s*\/\/[^\n]*\n\s*firstRunPlacementPending = true;\s*\}/
+    );
+  });
+
+  it('centres only once: a window made again later opens where the first one was left', () => {
+    const { context, windows } = loadCreateWindow({ firstRun: true });
+    context.createWindow();
+    context.config.windowPosition = { x: 40, y: 60 };
+
+    context.createWindow();
+
+    expect(windows[1].options).toMatchObject({ x: 40, y: 60 });
+    expect(context.configStore.save).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens where it was left on every run after the first', () => {
+    const { context, windows } = loadCreateWindow();
+
+    context.createWindow();
+
+    expect(windows[0].options).toMatchObject({ x: 100, y: 100 });
+    expect(context.configStore.save).not.toHaveBeenCalled();
+  });
+
+  it('leaves the first window to the compositor where the compositor places windows', () => {
+    const { context, windows } = loadCreateWindow({ firstRun: true });
+    context.usesCompositorOwnedPlacement = true;
+
+    context.createWindow();
+
+    expect(windows[0].options.x).toBeUndefined();
+    expect(context.config.windowPosition).toEqual({ x: 100, y: 100 });
+  });
+
+  it('opens above other windows when "Always on top" is on, but not while a browser sign-in is pending', () => {
+    const resting = loadCreateWindow();
+    resting.context.createWindow();
+    expect(resting.windows[0].options.alwaysOnTop).toBe(true);
+
+    const signingIn = loadCreateWindow({ alwaysOnTopSuspended: true });
+    signingIn.context.createWindow();
+    expect(signingIn.windows[0].options.alwaysOnTop).toBe(false);
+  });
+
   it('opens hidden and waits for the first real frame', () => {
     const { context, windows, holdSpy } = loadCreateWindow();
     context.createWindow();
@@ -336,11 +405,56 @@ describe('showing the main window once it is ready', () => {
   });
 
   it('shows it without taking focus when macOS started the app at login', () => {
-    const { windows, reveal } = revealWith({ platform: 'darwin', wasOpenedAtLogin: true });
+    const { context, windows, reveal } = revealWith({ platform: 'darwin', wasOpenedAtLogin: true });
     reveal.release();
 
     expect(windows[0].showInactive).toHaveBeenCalledTimes(1);
     expect(windows[0].show).not.toHaveBeenCalled();
+    expect(context.app.focus).not.toHaveBeenCalled();
+  });
+
+  it('brings the app to the front first on macOS, where an app with no Dock icon opens behind Finder', () => {
+    const { context, windows, reveal } = revealWith({ platform: 'darwin' });
+    const order = [];
+    context.app.focus.mockImplementation(() => order.push('app to the front'));
+    windows[0].show.mockImplementation(() => order.push('window shown'));
+
+    reveal.release();
+
+    expect(context.app.focus).toHaveBeenCalledWith({ steal: true });
+    expect(order).toEqual(['app to the front', 'window shown']);
+  });
+
+  it('still shows the window when macOS refuses to bring the app to the front', () => {
+    const { context, windows, reveal } = revealWith({ platform: 'darwin' });
+    context.app.focus.mockImplementation(() => {
+      throw new Error('not allowed');
+    });
+
+    reveal.release();
+
+    expect(windows[0].show).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not take the keyboard for a page that never reported in, seconds after the launch', () => {
+    jest.useFakeTimers();
+    try {
+      const { context, windows } = revealWith({ platform: 'darwin' });
+
+      jest.advanceTimersByTime(60000);
+
+      expect(windows[0].show).toHaveBeenCalledTimes(1);
+      expect(context.app.focus).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('does not ask other platforms for the front, which show a new window there already', () => {
+    const { context, reveal } = revealWith({ platform: 'linux' });
+    reveal.release();
+
+    expect(context.app.focus).not.toHaveBeenCalled();
   });
 
   it('leaves a window alone that the user already brought up from the tray', () => {

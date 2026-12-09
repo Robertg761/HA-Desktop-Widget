@@ -2,7 +2,7 @@
   "locale": "hi",
   "displayName": "हिन्दी",
   "englishName": "Hindi",
-  "version": "1.2.106",
+  "version": "1.2.107",
   "minAppVersion": "3.4.1",
   "notes": "Hindi language pack for HA Desktop Widget.",
   "messages": {
@@ -2384,6 +2384,9 @@
     "Could not delete the saved sign-in file: {{error}}": "सहेजी गई साइन-इन फ़ाइल हटाई नहीं जा सकी: {{error}}",
     "Your Home Assistant sign-in will be saved without encryption, in a file in the widget settings folder. Other users of this computer cannot open the file, but any program you run can read it and control your Home Assistant. A system keyring is safer.": "आपका Home Assistant साइन-इन बिना एन्क्रिप्शन के विजेट के सेटिंग फ़ोल्डर की एक फ़ाइल में सहेजा जाएगा। इस कंप्यूटर के दूसरे उपयोगकर्ता फ़ाइल नहीं खोल सकते, लेकिन आपका चलाया कोई भी प्रोग्राम उसे पढ़ सकता है और आपके Home Assistant को नियंत्रित कर सकता है। सिस्टम कीरिंग ज़्यादा सुरक्षित है।",
     "No unlocked system keyring was found. Your Home Assistant sign-in is saved on this computer without one. You can turn this off in Settings.": "कोई अनलॉक सिस्टम कीरिंग नहीं मिली। आपका Home Assistant साइन-इन इस कंप्यूटर पर उसके बिना सहेजा गया है। आप इसे सेटिंग्स में बंद कर सकते हैं।",
-    "No unlocked system keyring (Secret Service) was found, so this computer cannot remember your sync passphrase. Start gnome-keyring or KWallet, then restart the widget.": "कोई अनलॉक सिस्टम कीरिंग (Secret Service) नहीं मिली, इसलिए यह कंप्यूटर आपका सिंक पासफ़्रेज़ याद नहीं रख सकता। gnome-keyring या KWallet शुरू करें, फिर विजेट को पुनः आरंभ करें।"
+    "No unlocked system keyring (Secret Service) was found, so this computer cannot remember your sync passphrase. Start gnome-keyring or KWallet, then restart the widget.": "कोई अनलॉक सिस्टम कीरिंग (Secret Service) नहीं मिली, इसलिए यह कंप्यूटर आपका सिंक पासफ़्रेज़ याद नहीं रख सकता। gnome-keyring या KWallet शुरू करें, फिर विजेट को पुनः आरंभ करें।",
+    "Not set up yet": "अभी सेट अप नहीं हुआ है",
+    "Search and commands": "खोज और कमांड",
+    "Search and commands ({{shortcut}})": "खोज और कमांड ({{shortcut}})"
   }
 }
