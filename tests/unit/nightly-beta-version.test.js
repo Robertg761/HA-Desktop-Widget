@@ -15,10 +15,26 @@ describe('nightly beta version resolution', () => {
       })
     ).toEqual({
       latestStableTag: 'v3.6.0',
+      stableTagExists: false,
       targetVersion: '3.7.0',
       nextBetaNumber: 4,
       nextTag: 'v3.7.0-beta.4',
     });
+  });
+
+  test('says when the stable tag of the target exists before its release is published', () => {
+    const tags = ['v4.2.1', 'v4.2.2-beta.8', 'v4.2.2-beta.9', 'v4.2.2'];
+    expect(
+      resolveNightlyBeta({ configuredTarget: '4.2.0', latestStableTag: 'v4.2.1', tags })
+    ).toMatchObject({ targetVersion: '4.2.2', stableTagExists: true });
+    // Once that release is published, the target moves on and nothing is in the way.
+    expect(
+      resolveNightlyBeta({ configuredTarget: '4.2.0', latestStableTag: 'v4.2.2', tags })
+    ).toMatchObject({ targetVersion: '4.2.3', stableTagExists: false, nextTag: 'v4.2.3-beta.1' });
+    // A stable tag that never got a release is left behind by raising the target.
+    expect(
+      resolveNightlyBeta({ configuredTarget: '4.2.3', latestStableTag: 'v4.2.1', tags })
+    ).toMatchObject({ targetVersion: '4.2.3', stableTagExists: false, nextTag: 'v4.2.3-beta.1' });
   });
 
   test('automatically advances to the next patch after the target becomes stable', () => {
@@ -122,6 +138,35 @@ describe('nightly beta change detection', () => {
     const git = (_command, args) => calls.get(args.join(' '));
 
     expect(hasMeaningfulChanges('v3.7.0', 'HEAD', git)).toBe(false);
+  });
+
+  test('ignores the release record when it arrives as a pull request', () => {
+    const promoted = [
+      'package.json',
+      'package-lock.json',
+      'CHANGELOG.md',
+      'tests/fixtures/locale-pack-released-keys.json',
+      'website/download.html',
+    ];
+    // Squashed: GitHub adds the pull request's number to the subject.
+    expect(isReleaseVersionSyncCommit('chore: release 4.2.2 (#375)', promoted)).toBe(true);
+    expect(
+      isReleaseVersionSyncCommit('chore: website files for 4.2.2 (#375)', ['website/download.html'])
+    ).toBe(true);
+    expect(isReleaseVersionSyncCommit('chore: release 4.2.2 (#375)', ['src/ui.js'])).toBe(false);
+
+    // Merged with a merge commit: the commit it brings in is the record, and the merge itself
+    // changes nothing.
+    const calls = new Map([
+      ['rev-list --reverse v4.2.2..HEAD', 'record-sha\nmerge-sha\n'],
+      ['show -s --format=%s record-sha', 'chore: release 4.2.2\n'],
+      ['diff-tree --no-commit-id --name-only -r record-sha', `${promoted.join('\n')}\n`],
+      ['show -s --format=%s merge-sha', 'Merge pull request #375 from release-record/4.2.2\n'],
+      ['diff-tree --no-commit-id --name-only -r merge-sha', ''],
+      ['show -s --format=%P merge-sha', 'parent-one parent-two\n'],
+    ]);
+    const git = (_command, args) => calls.get(args.join(' '));
+    expect(hasMeaningfulChanges('v4.2.2', 'HEAD', git)).toBe(false);
   });
 
   test('detects any normal commit after the baseline', () => {

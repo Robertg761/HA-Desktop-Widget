@@ -137,6 +137,19 @@ jobs:
             exit 1
           fi
 
+          # The release workflow audits the tagged commit's own lockfile against the tagged
+          # commit's own exceptions file, and a release tag can be neither moved nor deleted.
+          # An advisory published since the beta's CI passed would therefore fail the release
+          # with the stable tag already pushed, and nothing could move it. Run that same audit
+          # here, on the beta commit's tree, so a promotion that cannot pass leaves no tag.
+          audit_tree="$RUNNER_TEMP/beta-audit-tree"
+          git worktree add --detach "$audit_tree" "$beta_sha" >/dev/null
+          if ! node "$audit_tree/scripts/check-audit.cjs"; then
+            echo "$BETA_TAG ($beta_sha) does not pass the dependency audit today, so the release workflow would refuse it." >&2
+            echo "Fix or excuse the advisory on main (SECURITY.md), let the next beta carry it, and promote that beta instead." >&2
+            exit 1
+          fi
+
           # A stable release needs notes. The beta commit's own section for the version wins,
           # as it would for a manual release; otherwise its [Unreleased] section is what ships.
           beta_tree="$RUNNER_TEMP/beta-changelog"

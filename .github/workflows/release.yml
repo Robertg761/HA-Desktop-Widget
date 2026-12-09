@@ -901,8 +901,10 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      # To start CI on the commit this job pushes (see the last step).
+      # To start CI on the commit this job pushes (see the last steps).
       actions: write
+      # To open the pull request that carries the record when main refuses a direct push.
+      pull-requests: write
     steps:
       # Main, not the tag: a promoted beta's commit is days old by the time it is released, and
       # main may have moved on since a manual tag too. Pushing the tag commit would not fast-forward.
@@ -987,16 +989,55 @@ jobs:
               tests/fixtures/locale-pack-released-keys.json website/downloads.json \
               website/download.html
             git commit -m "$subject"
-            if git push origin HEAD:main; then
+            push_log="$RUNNER_TEMP/push-main.log"
+            if git push origin HEAD:main 2> "$push_log"; then
+              cat "$push_log" >&2
               echo "Recorded $RELEASE_TAG on main (attempt $attempt)."
               echo "pushed=true" >> "$GITHUB_OUTPUT"
               exit 0
+            fi
+            cat "$push_log" >&2
+            # A branch rule (pull request and status checks required) refuses this push every
+            # time, so retrying is pointless: the record goes up as a pull request instead.
+            if grep -Eqi 'GH006|GH013|protected branch|rule violations' "$push_log"; then
+              echo "main only takes changes through a pull request." >&2
+              break
             fi
             echo "Push to main was refused; retrying from the latest main." >&2
             sleep $((attempt * 10))
           done
 
-          echo "Could not record $RELEASE_TAG on main. Land the version bump and CHANGELOG section by hand." >&2
+          # The release is already published, so what is left is main's record of it. Put the
+          # commit on a branch of its own and open a pull request for it. The branch name is
+          # fixed per release, so running this job again updates the same pull request.
+          record_branch="release-record/$RELEASE_VERSION"
+          if ! git push --force origin "HEAD:refs/heads/$record_branch"; then
+            echo "Could not record $RELEASE_TAG on main or on $record_branch. Land the version bump and CHANGELOG section by hand." >&2
+            exit 1
+          fi
+          echo "record_branch=$record_branch" >> "$GITHUB_OUTPUT"
+
+          pr_body="$RUNNER_TEMP/record-pr.md"
+          {
+            echo "The release workflow's record of $RELEASE_TAG, which main does not take as a direct push."
+            echo
+            echo "It holds the version bump, the dated CHANGELOG section, the release's keys in the"
+            echo "language pack fixture, and the website's download count and links. Merge it as it"
+            echo "is and keep the commit title, so the nightly beta does not count it as a change."
+          } > "$pr_body"
+          existing_pr="$(gh pr list --head "$record_branch" --base main --state open --json url --jq '.[0].url // empty' || true)"
+          if [[ -n "$existing_pr" ]]; then
+            echo "::warning::main refused the direct push. $existing_pr now carries the record of $RELEASE_TAG; merge it."
+            exit 0
+          fi
+          if pr_url="$(gh pr create --base main --head "$record_branch" --title "$subject" --body-file "$pr_body")"; then
+            echo "::warning::main refused the direct push. $pr_url carries the record of $RELEASE_TAG; merge it."
+            exit 0
+          fi
+
+          echo "main refused the direct push and the pull request could not be opened." >&2
+          echo "The commit is on the branch $record_branch: open a pull request from it into main by hand." >&2
+          echo "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/main...$record_branch?expand=1" >&2
           exit 1
 
       # A push made with GITHUB_TOKEN starts no on-push workflow, so CI would never run on the
@@ -1010,3 +1051,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main
+
+      # The same for the pull request: one opened with GITHUB_TOKEN starts no checks, and main's
+      # required checks are matched by commit, so a dispatched run on the branch satisfies them.
+      # always(): the branch is worth checking even when opening the pull request failed.
+      - name: Run CI on the release record's branch
+        if: always() && steps.record.outputs.record_branch != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RECORD_BRANCH: ${{ steps.record.outputs.record_branch }}
+        run: gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$RECORD_BRANCH"

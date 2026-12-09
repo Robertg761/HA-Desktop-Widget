@@ -137,6 +137,37 @@ describe('release workflow hardening', () => {
     expect(ci).toMatch(/^on:\n(\s+.*\n)*?\s+workflow_dispatch:/m);
   });
 
+  test('records the release by pull request when main refuses the direct push', () => {
+    // main takes changes only through a pull request, and the workflow's token cannot bypass
+    // that, so the record of a release must not depend on the direct push going through.
+    const syncVersion = release.split('sync-version:')[1];
+    expect(syncVersion).toMatch(/permissions:\s*\n(\s+.*\n)*?\s+pull-requests: write/);
+    expect(syncVersion).toContain('record_branch="release-record/$RELEASE_VERSION"');
+    expect(syncVersion).toContain('git push --force origin "HEAD:refs/heads/$record_branch"');
+    expect(syncVersion).toContain('gh pr create --base main --head "$record_branch"');
+    // The fallback comes after the direct push, and its branch gets a CI run of its own.
+    expect(syncVersion.indexOf('git push origin HEAD:main')).toBeLessThan(
+      syncVersion.indexOf('gh pr create')
+    );
+    expect(syncVersion).toContain(
+      'gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$RECORD_BRANCH"'
+    );
+  });
+
+  test('audits the beta commit before a promotion pushes the stable tag', () => {
+    // The release workflow audits the tag's own tree, and a release tag cannot be moved or
+    // deleted, so an audit that fails after the tag is pushed strands the version.
+    const promote = readWorkflow('promote-beta.yml');
+    const audit = promote.indexOf('node "$audit_tree/scripts/check-audit.cjs"');
+    expect(audit).toBeGreaterThan(-1);
+    expect(promote).toContain('git worktree add --detach "$audit_tree" "$beta_sha"');
+    expect(audit).toBeLessThan(promote.indexOf('git push origin "refs/tags/$STABLE_TAG'));
+  });
+
+  test('makes no beta of a version whose stable tag is already pushed', () => {
+    expect(nightlyBeta).toContain("steps.version.outputs.stable_tag_exists != 'true'");
+  });
+
   test('requires exact-SHA CI before either manual or nightly tag creation', () => {
     for (const workflow of [tagRelease, nightlyBeta]) {
       expect(workflow).toContain('--workflow ci.yml');
