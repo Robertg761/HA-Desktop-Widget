@@ -2,7 +2,7 @@
   "locale": "zh",
   "displayName": "简体中文",
   "englishName": "Chinese (Simplified)",
-  "version": "1.2.109",
+  "version": "1.2.110",
   "minAppVersion": "3.4.1",
   "notes": "Simplified Chinese language pack for HA Desktop Widget.",
   "messages": {
@@ -2399,6 +2399,8 @@
     "Page preview: {{count}} pages": "预览：{{count}} 个页面",
     "Add {{count}} pages": "添加 {{count}} 个页面",
     "{{count}} pages added": "已添加 {{count}} 个页面",
-    "Each room you select becomes a page.": "勾选的每个房间都会成为一个页面。"
+    "Each room you select becomes a page.": "勾选的每个房间都会成为一个页面。",
+    "Pinned to the top-right of your screen": "已固定到屏幕右上角",
+    "Pinned. Your desktop environment chose the place: look for the highlighted tile.": "已固定。桌面环境决定了位置：请留意高亮显示的磁贴。"
   }
 }

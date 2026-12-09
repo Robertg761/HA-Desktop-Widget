@@ -239,6 +239,7 @@ describe('preload Electron API', () => {
       ['onTrayEntitiesRefreshNeeded', 'tray-entities-refresh-needed'],
       ['onDesktopPinActionRequested', 'desktop-pin-action-requested'],
       ['onDesktopPinEditModeEnded', 'desktop-pin-edit-mode-ended'],
+      ['onDesktopPinOpened', 'desktop-pin-opened'],
       ['onAlertPopupUpdate', 'alert-popup-update'],
       ['onEntityTileHotkeyRequested', 'entity-tile-hotkey-requested'],
       ['onEntityTileActionRequested', 'entity-tile-action-requested'],

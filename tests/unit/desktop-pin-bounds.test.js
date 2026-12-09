@@ -5,6 +5,7 @@ const {
   clampDesktopPinBounds,
   resizeDesktopPinBounds,
   findFreeDesktopPinOrigin,
+  findDesktopPinOriginBeside,
   getDesktopPinWindowBounds,
 } = require('../../src/desktop-pin-bounds.js');
 
@@ -378,5 +379,86 @@ describe('opening a new pin in a free spot', () => {
     const full = [{ x: 0, y: 0, width: 1000, height: 600 }];
     expect(findFreeDesktopPinOrigin({ size, workArea, occupied: full })).toBeNull();
     expect(findFreeDesktopPinOrigin({ size, workArea: null })).toBeNull();
+  });
+});
+
+describe('opening the first pin beside the widget', () => {
+  const size = { width: 168, height: 148 };
+  // An ultrawide screen: the top-right corner is 2,900 px from a widget on the left.
+  const wide = { x: 0, y: 0, width: 3440, height: 1400 };
+
+  test('opens next to the widget, level with its top, on the side with more room', () => {
+    const widget = { x: 200, y: 300, width: 500, height: 620 };
+    expect(findDesktopPinOriginBeside({ size, workArea: wide, beside: widget })).toEqual({
+      x: 716,
+      y: 300,
+    });
+    // The corner it used to open in is the width of the screen away.
+    expect(findFreeDesktopPinOrigin({ size, workArea: wide }).x).toBeGreaterThan(3000);
+  });
+
+  test('opens on the left of a widget that sits on the right of the screen', () => {
+    const widget = { x: 2900, y: 40, width: 500, height: 620 };
+    expect(findDesktopPinOriginBeside({ size, workArea: wide, beside: widget })).toEqual({
+      x: 2716,
+      y: 40,
+    });
+  });
+
+  test('fits a narrow pin into a gap that is only just wide enough', () => {
+    // 150 px on the left, 140 on the right: a pin 120 wide fits on the left, 8 px from the edge
+    // at the least.
+    const narrow = { x: 0, y: 0, width: 790, height: 700 };
+    const widget = { x: 150, y: 40, width: 500, height: 620 };
+    expect(
+      findDesktopPinOriginBeside({
+        size: { width: 120, height: 100 },
+        workArea: narrow,
+        beside: widget,
+      })
+    ).toEqual({ x: 14, y: 40 });
+  });
+
+  test('stays on the screen beside a widget whose top is off it or near its foot', () => {
+    const area = { x: 0, y: 32, width: 1920, height: 1048 };
+    expect(
+      findDesktopPinOriginBeside({
+        size,
+        workArea: area,
+        beside: { x: 100, y: -20, width: 500, height: 400 },
+      })
+    ).toEqual({ x: 616, y: 40 });
+    expect(
+      findDesktopPinOriginBeside({
+        size,
+        workArea: area,
+        beside: { x: 100, y: 1000, width: 500, height: 60 },
+      })
+    ).toEqual({ x: 616, y: 924 });
+  });
+
+  test('stays on the monitor the widget is on', () => {
+    const second = { x: 1920, y: 0, width: 1920, height: 1080 };
+    const widget = { x: 3300, y: 100, width: 500, height: 620 };
+    expect(findDesktopPinOriginBeside({ size, workArea: second, beside: widget })).toEqual({
+      x: 3116,
+      y: 100,
+    });
+  });
+
+  test('gives up when there is no room on either side, so the caller can use the corner', () => {
+    const small = { x: 0, y: 0, width: 800, height: 600 };
+    const widget = { x: 100, y: 20, width: 600, height: 560 };
+    expect(findDesktopPinOriginBeside({ size, workArea: small, beside: widget })).toBeNull();
+    expect(findDesktopPinOriginBeside({ size, workArea: wide, beside: null })).toBeNull();
+    expect(findDesktopPinOriginBeside({ size, workArea: null, beside: widget })).toBeNull();
+    // A widget whose place is not known is not a widget at the top-left corner.
+    expect(
+      findDesktopPinOriginBeside({
+        size,
+        workArea: wide,
+        beside: { x: null, y: null, width: 500, height: 620 },
+      })
+    ).toBeNull();
   });
 });

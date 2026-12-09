@@ -1462,6 +1462,31 @@ body.desktop-pin-mode .desktop-pin-shell::after {
   content: none;
 }
 
+/* A pin that was just made wears a ring for a moment, so the eye finds it wherever it opened.
+   renderer.js takes the class off again; with reduced motion the ring holds still meanwhile. */
+body.desktop-pin-mode.desktop-pin-new .desktop-pin-shell::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  /* A border and not a shadow, which forced colours would drop. */
+  border: 3px solid var(--accent);
+  border-radius: inherit;
+  pointer-events: none;
+  animation: desktop-pin-new-ring 0.85s ease-in-out 5;
+}
+
+@keyframes desktop-pin-new-ring {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.3;
+  }
+}
+
 body.desktop-pin-mode.desktop-pin-edit-mode .desktop-pin-shell,
 body.desktop-pin-mode.desktop-pin-edit-mode .desktop-pin-content,
 body.desktop-pin-mode.desktop-pin-edit-mode .desktop-pin-empty,

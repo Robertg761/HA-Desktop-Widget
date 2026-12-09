@@ -236,6 +236,48 @@ function findFreeDesktopPinOrigin({ size, workArea, occupied = [], gap = 16 } = 
 }
 
 /**
+ * Where a home's first pin opens: beside the main widget, level with its top, so the person sees
+ * it appear. It goes on the side with more room. Null when the pin fits on neither side (the
+ * widget fills a small screen), so the caller can use the corner instead.
+ *
+ * @param {{size: {width: number, height: number}, workArea: Object, beside: Object, gap?: number}} options
+ *   `beside` is the widget's rectangle on screen; like `size`, in window pixels.
+ */
+function findDesktopPinOriginBeside({ size, workArea, beside, gap = 16 } = {}) {
+  const rectangle = (rect) =>
+    rect && ['x', 'y', 'width', 'height'].every((key) => Number.isFinite(rect[key]))
+      ? {
+          x: Math.round(rect.x),
+          y: Math.round(rect.y),
+          width: Math.round(rect.width),
+          height: Math.round(rect.height),
+        }
+      : null;
+  const width = roundFinite(size?.width, NaN);
+  const height = roundFinite(size?.height, NaN);
+  const area = rectangle(workArea);
+  const widget = rectangle(beside);
+  if (!area || !widget || !Number.isFinite(width) || !Number.isFinite(height)) return null;
+
+  // Closer to the screen's edge than the corner spots sit: a widget parked near an edge still
+  // gets its pin on the other side, and a pin is never cut off by the edge.
+  const edge = 8;
+  const right = area.x + area.width;
+  const bottom = area.y + area.height;
+  const y = Math.min(Math.max(widget.y, area.y + edge), bottom - edge - height);
+  if (y < area.y + edge) return null;
+
+  const onRight = widget.x + widget.width + gap;
+  const onLeft = widget.x - gap - width;
+  const roomOnRight = right - (widget.x + widget.width);
+  const roomOnLeft = widget.x - area.x;
+  for (const x of roomOnRight >= roomOnLeft ? [onRight, onLeft] : [onLeft, onRight]) {
+    if (x >= area.x + edge && x + width <= right - edge) return { x, y };
+  }
+  return null;
+}
+
+/**
  * Saved bounds after a corner handle asks for a new size.
  *
  * The edge opposite the handle stays where it is on screen, whatever the interface scale or the
@@ -348,5 +390,6 @@ module.exports = {
   clampDesktopPinBounds,
   resizeDesktopPinBounds,
   findFreeDesktopPinOrigin,
+  findDesktopPinOriginBeside,
   getDesktopPinWindowBounds,
 };

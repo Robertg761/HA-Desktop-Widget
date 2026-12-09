@@ -3450,6 +3450,17 @@ const scenes = [
   // strain it in German, French, Spanish and Arabic, at an enlarged interface, and in the light
   // theme, where pins stay dark glass.
   pinScene('pin-light-off', 'light.shelf_leds'),
+  // A pin that was just made: the ring it wears for a moment so the eye finds it.
+  pinScene('pin-new-ring', 'light.shelf_leds', {
+    setup: async (ctx) => {
+      const pin = await ctx.openPin('light.shelf_leds', { newPinRing: true });
+      const ring = await pin.evaluate(
+        `getComputedStyle(document.querySelector('.desktop-pin-shell'), '::after').borderTopWidth`
+      );
+      if (ring !== '3px') throw new Error(`The new pin has no ring (border ${ring}).`);
+      return { capture: pin };
+    },
+  }),
   pinScene('pin-light-long', 'light.upstairs_hallway_ceiling'),
   pinScene('pin-light-onoff', 'light.porch', {
     config: pinPage('light.porch'),

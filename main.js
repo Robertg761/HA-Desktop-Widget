@@ -373,6 +373,7 @@ const {
   clampDesktopPinBounds: clampDesktopPinBoundsWithWorkArea,
   resizeDesktopPinBounds: resizeDesktopPinBoundsInWorkArea,
   findFreeDesktopPinOrigin,
+  findDesktopPinOriginBeside,
   getDesktopPinWindowBounds: getDesktopPinWindowBoundsInWorkArea,
 } = require('./src/desktop-pin-bounds.js');
 const {
@@ -2246,25 +2247,32 @@ function resolveDesktopPinSupportDecision(entityId, supportInfo = null) {
   };
 }
 
-// Where a newly pinned tile opens: on the monitor the widget is on, in the first free spot from the
-// top-right corner, clear of the other pins and the widget. Null leaves it to the cascade.
-function getDesktopPinOpenOrigin(entityId) {
+// Pins made a moment ago whose windows have not said so yet: each wears a ring for a moment once
+// its window is up, so the eye finds it wherever it opened.
+const desktopPinsToHighlight = new Set();
+
+// Where a newly pinned tile opens, and what to call the place (`where`):
+// - 'beside-widget': the first pin a person makes opens next to the widget, where they are
+//   looking. On a wide screen the corner is a long way off.
+// - 'top-right': the top-right quarter of the widget's monitor. Later pins collect there, in the
+//   first free spot from the corner clear of the other pins and the widget, and so does a first
+//   pin with no room beside the widget.
+// - 'desktop': the desktop decides (a native Wayland window cannot be placed); the origin is
+//   only what is saved.
+// - 'elsewhere': anywhere else, and wherever this cannot be sure of the place: a full screen (a
+//   null origin, so the pin cascades from the top-left), and the layer surfaces of Sway, niri and
+//   river, which land on an output the app cannot ask about.
+function getDesktopPinOpenPlacement(entityId) {
+  const decidedByDesktop = usesCompositorOwnedPlacement && !isLayerShellChildProcess;
   try {
+    const layerMonitor = isLayerShellChildProcess ? getLayerPlacementMonitor() : null;
     // Under Wayland a window does not know where it is, so only a normal window's position says
-    // where the widget sits; a layer widget keeps its own record.
+    // where the widget sits; a layer widget keeps its own record, on Hyprland only.
     const mainBounds = isLayerShellChildProcess
       ? getMainLayerRect()
-      : !usesCompositorOwnedPlacement &&
-          mainWindow &&
-          !mainWindow.isDestroyed() &&
-          mainWindow.isVisible()
+      : !decidedByDesktop && mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible()
         ? mainWindow.getBounds()
         : null;
-    const layerMonitor = isLayerShellChildProcess
-      ? isHyprland()
-        ? layerActualMonitor
-        : getElectronLayerMonitor()
-      : null;
     const workArea = layerMonitor
       ? {
           x: layerMonitor.x + layerMonitor.workArea.x,
@@ -2276,18 +2284,43 @@ function getDesktopPinOpenOrigin(entityId) {
           ? electronScreen.getDisplayMatching(mainBounds)
           : electronScreen.getDisplayNearestPoint(electronScreen.getCursorScreenPoint())
         )?.workArea;
-    const occupied = Object.entries(config.desktopPins || {})
-      .filter(([otherId, bounds]) => otherId !== entityId && isPlainObject(bounds))
-      .map(([otherId, bounds]) => getDesktopPinWindowBounds(otherId, bounds));
-    if (mainBounds) occupied.push(mainBounds);
-    return findFreeDesktopPinOrigin({
-      size: getDesktopPinBaseBounds(entityId, config?.ui?.scale),
-      workArea,
-      occupied,
-    });
+    const savedPins = Object.entries(config.desktopPins || {}).filter(
+      ([otherId, bounds]) => otherId !== entityId && isPlainObject(bounds)
+    );
+    // A layer pin sits where it was last placed or dragged to (layerPositions, in its monitor's
+    // own coordinates), which its saved x and y do not follow.
+    const pins = layerMonitor
+      ? [...desktopPinWindows.entries()]
+          .filter(([otherId]) => otherId !== entityId && layerPositions.has(otherId))
+          .map(([otherId, pinWindow]) => {
+            const position = layerPositions.get(otherId);
+            return {
+              ...pinWindow.getBounds(),
+              x: layerMonitor.x + position.x,
+              y: layerMonitor.y + position.y,
+            };
+          })
+      : savedPins.map(([otherId, bounds]) => getDesktopPinWindowBounds(otherId, bounds));
+    const size = getDesktopPinBaseBounds(entityId, config?.ui?.scale);
+    if (mainBounds && !savedPins.length) {
+      const origin = findDesktopPinOriginBeside({ size, workArea, beside: mainBounds });
+      if (origin) return { origin, where: 'beside-widget' };
+    }
+    const occupied = mainBounds ? [...pins, mainBounds] : pins;
+    const origin = findFreeDesktopPinOrigin({ size, workArea, occupied });
+    if (decidedByDesktop) return { origin, where: 'desktop' };
+    // Off Hyprland a layer pin lands on whichever output the compositor chose, and the layout
+    // used here is only Electron's guess at it.
+    if (!origin || (isLayerShellChildProcess && !isHyprland())) {
+      return { origin, where: 'elsewhere' };
+    }
+    const inTopRight =
+      origin.x + size.width / 2 >= workArea.x + workArea.width / 2 &&
+      origin.y + size.height / 2 <= workArea.y + workArea.height / 2;
+    return { origin, where: inTopRight ? 'top-right' : 'elsewhere' };
   } catch (error) {
     log.warn('Could not find a free spot for the desktop pin:', error.message);
-    return null;
+    return { origin: null, where: decidedByDesktop ? 'desktop' : 'elsewhere' };
   }
 }
 
@@ -2318,12 +2351,21 @@ async function pinEntityToDesktopInternal(entityId, supportInfo = null) {
   const existed = !!config?.desktopPins?.[normalizedEntityId];
   // A new pin would otherwise open hidden; pinning shows every pin again.
   trayQuickActions.setPinsHidden(false, 'entity pinned');
+  // After the pins are showing: a free spot is one their windows are not in.
+  const opening = existed ? null : getDesktopPinOpenPlacement(normalizedEntityId);
+  if (opening) desktopPinsToHighlight.add(normalizedEntityId);
   const persistence = await configStore.apply(
     (current) => {
       current.desktopPins = current.desktopPins || {};
+      // A new pin opens where this says, not where a pin of the same entity was once dragged to
+      // as a layer surface.
+      if (opening && current.layerPositions?.[normalizedEntityId]) {
+        current.layerPositions = { ...current.layerPositions };
+        delete current.layerPositions[normalizedEntityId];
+      }
       current.desktopPins[normalizedEntityId] = getDesktopPinBounds(
         normalizedEntityId,
-        current.desktopPins[normalizedEntityId] || getDesktopPinOpenOrigin(normalizedEntityId)
+        current.desktopPins[normalizedEntityId] || opening?.origin
       );
       normalizeDesktopPinsConfig(current);
       normalizeTrayEntitiesConfigInPlace(current);
@@ -2331,6 +2373,7 @@ async function pinEntityToDesktopInternal(entityId, supportInfo = null) {
     { origin: 'desktop-pins', focusEntityId: normalizedEntityId }
   );
   if (!persistence.success) {
+    desktopPinsToHighlight.delete(normalizedEntityId);
     return {
       success: false,
       error: mainT('Failed to save desktop pin: {{error}}', { error: persistence.error }),
@@ -2344,6 +2387,8 @@ async function pinEntityToDesktopInternal(entityId, supportInfo = null) {
     existed,
     supportProfile,
     pinBounds: config.desktopPins[normalizedEntityId],
+    // Where a new pin opened, for the renderer to say (see getDesktopPinOpenPlacement).
+    ...(opening ? { placement: opening.where } : {}),
     ...(runtimeWarnings.length ? { runtimeWarnings } : {}),
   };
 }
@@ -2356,6 +2401,7 @@ async function unpinEntityFromDesktopInternal(entityId) {
 
   const previousMinBounds = desktopPinContentMinBounds.get(normalizedEntityId);
   desktopPinContentMinBounds.delete(normalizedEntityId);
+  desktopPinsToHighlight.delete(normalizedEntityId);
   const persistence = await configStore.apply(
     (current) => {
       if (current.desktopPins?.[normalizedEntityId]) {
@@ -3308,7 +3354,12 @@ function createDesktopPinWindow(entityId, options = {}) {
     query: { mode: 'desktop-pin', entityId: normalizedEntityId },
   });
   pinWindow.webContents.on('did-finish-load', () => {
-    sendDesktopPinUpdate(normalizedEntityId, { type: 'bootstrap' });
+    // A pin made just now is told so, once: a reload after a crash is not a new pin.
+    const highlight = desktopPinsToHighlight.delete(normalizedEntityId);
+    sendDesktopPinUpdate(normalizedEntityId, {
+      type: 'bootstrap',
+      ...(highlight && { highlight }),
+    });
     applyDesktopPinDesktopBehavior(pinWindow);
     applyDesktopPinEditModeToWindow(pinWindow);
     if (options.focus) {
@@ -7799,6 +7850,15 @@ ipcRoutes.handle('show-entity-tile-menu', (sender, entityId, supportInfo = null,
           .then((result) => {
             if (result?.success === false) {
               log.warn(`Desktop pin menu action failed: ${result.error}`);
+              return;
+            }
+            // The pin button's own path gets this as its answer; the menu has nobody to answer,
+            // so the widget is told and says where the new pin opened.
+            if (result?.placement && mainWindow && !mainWindow.isDestroyed()) {
+              mainWindow.webContents.send('desktop-pin-opened', {
+                entityId: normalizedEntityId,
+                placement: result.placement,
+              });
             }
           })
           .catch((error) => {

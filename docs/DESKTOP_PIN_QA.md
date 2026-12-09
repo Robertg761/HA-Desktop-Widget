@@ -109,8 +109,19 @@ These checks need a packaged Electron build and a real close/relaunch cycle:
       and is not pulled beside the next column. Click a pin and press the arrow keys, with and
       without Shift, then restart: the pin comes back where the keys left it. Repeat with
       Snap desktop pins into line off: a dropped pin stays exactly where it was dropped.
-- [ ] Pin several tiles in a row, unpin one, and pin another: new pins open in the first free
-      spot from the top-right corner of the widget's monitor and never on top of each other.
+- [ ] With no pins yet, pin a tile on a wide screen: the pin opens beside the widget (on the side
+      with more room, level with its top) and wears a ring for about five seconds. With the
+      widget filling a small screen it opens in the top-right corner instead and the toast says
+      "Pinned to the top-right of your screen". On GNOME or KDE Wayland, where the desktop
+      places windows, the toast says to look for the highlighted tile. Pinning from a tile's
+      right-click menu says the same as the pin button.
+- [ ] Pin several more tiles in a row, unpin one, and pin another: these open in the first free
+      spot from the top-right corner of the widget's monitor and never on top of each other,
+      each wears the ring, and the toast says "Pinned to the top-right of your screen" while
+      they are in that quarter of it.
+- [ ] Hyprland (desktop layer): drag the first pin into the top-right corner, then pin another:
+      it opens next to the dragged pin, not under it. Unpin a pin that was dragged and pin the
+      same tile again: it opens in a free spot, not where it was dragged to.
 
 Remaining risk: automated tests cover the renderer, bounds, and config paths, but
 they do not prove the native packaged window lifecycle end to end.
