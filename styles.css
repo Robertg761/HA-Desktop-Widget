@@ -4645,6 +4645,13 @@ body.first-run-active .widget-content > * {
 .quick-access-header .section-buttons {
   flex: 0 0 auto;
   margin-inline-start: auto; /* keep the reorganize/manage buttons pinned to the end */
+  order: 2;
+}
+
+/* With one page there are no tabs for Add page to sit beside, and the heading takes their place:
+   Add page follows the heading as it follows the tabs. */
+.quick-access-tabs.hidden + .qa-tab-add {
+  order: 1;
 }
 
 .quick-access-header .quick-access-tabs {

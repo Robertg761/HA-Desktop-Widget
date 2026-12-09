@@ -211,10 +211,10 @@ describe('First-run wizard', () => {
     expect(window.electronAPI.startHomeAssistantOAuth).toHaveBeenCalledWith('http://ha.local:8123');
     expect(app.applyConfig).toHaveBeenCalledWith(connected('http://ha.local:8123'));
     expect(app.startConfiguredRuntime).toHaveBeenCalledTimes(1);
-    expect(heading()).toBe('Choose rooms and entities');
+    expect(heading()).toBe('Add page');
     expect(wizard.sync()).toBe(true);
 
-    await click('Choose rooms and entities');
+    await click('Add page');
 
     expect(wizard.visible).toBe(false);
     expect(ui.showAddPageModal).toHaveBeenCalledWith({ starter: true });
@@ -549,7 +549,7 @@ describe('First-run wizard', () => {
       typeUrl('ha.local:8123');
       await click('Next');
       await click('Connect');
-      expect(heading()).toBe('Choose rooms and entities');
+      expect(heading()).toBe('Add page');
     }
 
     it.each([
@@ -622,7 +622,7 @@ describe('First-run wizard', () => {
 
       expect(wizard.visible).toBe(true);
       expect(wizard.step).toBe(3);
-      expect(heading()).toBe('Choose rooms and entities');
+      expect(heading()).toBe('Add page');
       expect(button('Check popup hotkey')).toBeTruthy();
     });
 

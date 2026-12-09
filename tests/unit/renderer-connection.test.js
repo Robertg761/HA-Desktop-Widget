@@ -559,7 +559,7 @@ describe('Renderer Home Assistant connection lifecycle', () => {
 
       expect(mockElectronAPI.startHomeAssistantOAuth).toHaveBeenCalledWith('http://ha.local:8123');
       expect(document.getElementById('first-run-onboarding').classList).toContain('hidden');
-      expect(findButton('Choose rooms and entities')).toBeUndefined();
+      expect(findButton('Add page')).toBeUndefined();
       expect(mockWebsocket.connect).toHaveBeenCalledTimes(1);
     });
   });

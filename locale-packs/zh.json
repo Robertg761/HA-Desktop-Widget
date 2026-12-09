@@ -2,7 +2,7 @@
   "locale": "zh",
   "displayName": "简体中文",
   "englishName": "Chinese (Simplified)",
-  "version": "1.2.111",
+  "version": "1.2.112",
   "minAppVersion": "3.4.1",
   "notes": "Simplified Chinese language pack for HA Desktop Widget.",
   "messages": {
@@ -2410,6 +2410,7 @@
     "Drag it into the Applications folder in Finder instead. ({{error}})": "请改为在“访达”中把它拖到“应用程序”文件夹。({{error}})",
     "It is not in your Applications folder. There it keeps working after the disk image is ejected or the download is deleted, and Start at login can find it.": "它不在“应用程序”文件夹中。放在那里，推出磁盘映像或删除下载的文件后它仍能运行，“登录时启动”也能找到它。",
     "Don't Move": "不移动",
-    "Replace it with this one? The copy in Applications is removed.": "要用这一份替换它吗？“应用程序”中的那一份会被移除。"
+    "Replace it with this one? The copy in Applications is removed.": "要用这一份替换它吗？“应用程序”中的那一份会被移除。",
+    "Page: Home": "首页"
   }
 }

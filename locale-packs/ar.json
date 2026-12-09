@@ -2,7 +2,7 @@
   "locale": "ar",
   "displayName": "العربية",
   "englishName": "Arabic",
-  "version": "1.2.112",
+  "version": "1.2.113",
   "minAppVersion": "3.4.1",
   "notes": "Arabic language pack for HA Desktop Widget.",
   "messages": {
@@ -2410,6 +2410,7 @@
     "Drag it into the Applications folder in Finder instead. ({{error}})": "اسحبه إلى مجلد التطبيقات في فايندر بدلاً من ذلك. ({{error}})",
     "It is not in your Applications folder. There it keeps working after the disk image is ejected or the download is deleted, and Start at login can find it.": "ليس في مجلد التطبيقات. هناك يستمر في العمل بعد إخراج صورة القرص أو حذف الملف الذي تم تنزيله، ويستطيع خيار «التشغيل عند تسجيل الدخول» العثور عليه.",
     "Don't Move": "عدم النقل",
-    "Replace it with this one? The copy in Applications is removed.": "هل تريد استبدالها بهذه النسخة؟ ستُزال النسخة الموجودة في مجلد التطبيقات."
+    "Replace it with this one? The copy in Applications is removed.": "هل تريد استبدالها بهذه النسخة؟ ستُزال النسخة الموجودة في مجلد التطبيقات.",
+    "Page: Home": "الرئيسية"
   }
 }

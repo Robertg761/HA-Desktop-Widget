@@ -2,7 +2,7 @@
   "locale": "es",
   "displayName": "Español",
   "englishName": "Spanish",
-  "version": "1.2.111",
+  "version": "1.2.112",
   "minAppVersion": "3.4.1",
   "notes": "Spanish language pack for HA Desktop Widget.",
   "messages": {
@@ -2410,6 +2410,7 @@
     "Drag it into the Applications folder in Finder instead. ({{error}})": "Arrástrala a la carpeta Aplicaciones en el Finder. ({{error}})",
     "It is not in your Applications folder. There it keeps working after the disk image is ejected or the download is deleted, and Start at login can find it.": "No está en la carpeta Aplicaciones. Allí sigue funcionando después de expulsar la imagen de disco o de borrar la descarga, y «Iniciar al iniciar sesión» puede encontrarla.",
     "Don't Move": "No mover",
-    "Replace it with this one? The copy in Applications is removed.": "¿Sustituirla por esta? La copia de Aplicaciones se elimina."
+    "Replace it with this one? The copy in Applications is removed.": "¿Sustituirla por esta? La copia de Aplicaciones se elimina.",
+    "Page: Home": "Inicio"
   }
 }

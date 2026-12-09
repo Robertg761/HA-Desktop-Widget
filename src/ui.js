@@ -7,11 +7,14 @@ import {
   PAGE_CONTROL_DOMAINS,
   STARTER_PAGE_SIZE,
   entitiesForArea,
+  entityAreaIds,
   loadRoomRegistry,
   orderForPage,
+  pickerRowDescriber,
   planStarter,
   selectableEntityIds,
   starterPageEntityIds,
+  starterQuickPicks,
   waitForRoomConnection,
 } from './room-dashboard.js';
 import * as utils from './utils.js';
@@ -1001,7 +1004,8 @@ function isDevelopmentClimateOverlayEntity(entityId) {
   return entityId === DEV_CLIMATE_DEMO_ENTITY_ID && isClimateDemoOverlayConfig(state.CONFIG);
 }
 
-// Preset page names offered when adding a Quick Access page in reorganize mode.
+// Likely page names, offered as quick picks when adding a Quick Access page. The Starter offers the
+// home's own rooms instead (starterQuickPicks).
 const QUICK_ACCESS_PAGE_PRESETS = [
   'Living Room',
   'Bedroom',
@@ -1230,15 +1234,12 @@ function restoreQuickAccessTabFocus(scroller, control) {
 }
 
 // Add page lives beside the strip rather than in it, so it stays in reach however many pages
-// scroll. One element is kept between renders, so it keeps focus too.
-function syncQuickAccessAddPageButton(tabBar, show) {
+// scroll, and it is there in and out of reorganize mode: the "+" among the section buttons adds
+// entities, not pages. One element is kept between renders, so it keeps focus too.
+function syncQuickAccessAddPageButton(tabBar) {
   let addBtn = tabBar.nextElementSibling?.classList.contains('qa-tab-add')
     ? tabBar.nextElementSibling
     : null;
-  if (!show) {
-    addBtn?.remove();
-    return;
-  }
 
   if (!addBtn) {
     addBtn = document.createElement('button');
@@ -1249,7 +1250,18 @@ function syncQuickAccessAddPageButton(tabBar, show) {
     addBtn.addEventListener('click', (event) => {
       event.preventDefault();
       event.stopPropagation();
-      showAddPageModal();
+      // A home whose one page is still empty has its first page to make: the Starter fills that
+      // page, as the empty dashboard's own button does, where a page added beside it would leave
+      // the empty one in front. While reorganizing, Add page adds a page and no more. Nor without
+      // a connection: the Starter waits for Home Assistant before it lets anything be saved, and
+      // the empty dashboard offers it only once connected.
+      const pages = state.CONFIG?.customTabs || [];
+      const firstPageToMake =
+        !isReorganizeMode &&
+        pages.length === 1 &&
+        !pages[0].entityIds?.length &&
+        !!websocket.isConnected?.();
+      showAddPageModal({ starter: firstPageToMake });
     });
     tabBar.after(addBtn);
   }
@@ -1278,13 +1290,14 @@ function renderQuickAccessTabs(config = ensureQuickAccessConfig()) {
   syncQuickAccessPageSorting(scroller, reorganizing);
 
   // In normal mode, only surface tabs once there is more than one page, or the Right now page
-  // beside the one. In reorganize mode, always show the bar so pages can be created, renamed and
-  // moved; the Right now page is among them there too, to be moved like a page.
+  // beside the one. In reorganize mode, always show the bar so pages can be renamed and moved; the
+  // Right now page is among them there too, to be moved like a page. Add page is beside the bar
+  // either way.
   const withRightNow = isRightNowPageEnabled(config);
   const rightNowShowing = isRightNowPageShowing(config);
   const shouldShow = reorganizing || tabs.length > 1 || withRightNow;
   tabBar.classList.toggle('hidden', !shouldShow);
-  syncQuickAccessAddPageButton(tabBar, reorganizing);
+  syncQuickAccessAddPageButton(tabBar);
 
   // The pages are tabs for the grid below only outside reorganize mode. While reorganizing the
   // bar also holds the rename, duplicate and delete buttons, which a tab list may not contain.
@@ -1604,6 +1617,9 @@ function createQuickAccessPages(pages, { fillEmptyPage = false } = {}) {
   // empty beside the new one, still inviting the user to set up a page.
   const activePage = fillEmptyPage ? getActiveQuickAccessTab(state.CONFIG) : null;
   const fillsActivePage = !!activePage && !activePage.entityIds.length;
+  // Filling the home's only page makes its first page, which to the person is a page added. An
+  // empty page beside others is one they made and named: that one is updated.
+  const fillsOnePageOfMany = fillsActivePage && (state.CONFIG.customTabs?.length ?? 0) > 1;
   let nextConfig = state.CONFIG;
   let firstPageId = null;
   pages.forEach(({ name, entityIds }, index) => {
@@ -1618,15 +1634,16 @@ function createQuickAccessPages(pages, { fillEmptyPage = false } = {}) {
   nextConfig.activeTabId = firstPageId;
   return setQuickAccessConfig(nextConfig).then((result) => {
     if (result.success) {
-      let message = fillsActivePage ? t('Page updated') : t('Page added');
+      let message = fillsOnePageOfMany ? t('Page updated') : t('Page added');
       if (pages.length > 1) {
         message = t('{{count}} pages added', { count: formatNumber(pages.length) });
       }
       dialogs.showToast(message, 'success', 1600);
-      // Adding a page switches to it; filling the empty active page keeps the same page.
-      if (!fillsActivePage) {
-        window.dispatchEvent(new CustomEvent('desktop-companion-page-changed'));
-      }
+      // Adding a page switches to it; filling the empty active page keeps the same page. Made
+      // from the Right now page (Add page is offered there too), the page that was filled is
+      // still the one to look at.
+      if (fillsActivePage) leaveRightNowPage();
+      else window.dispatchEvent(new CustomEvent('desktop-companion-page-changed'));
     }
     return result;
   });
@@ -1640,13 +1657,15 @@ const ROOM_LIST_MAX_ROWS = 100;
 const ROOM_SEARCH_DELAY_MS = 150;
 
 // The rows a search keeps, in their order, matched as every entity picker and the command
-// palette match: by name, loosely, and by id, which is not a word to abbreviate.
-function filterEntityRows(rows, query, getName, getEntityId) {
+// palette match: by name, loosely, and by id, which is not a word to abbreviate. A list whose rows
+// say more under the name (a room, a kind) is searched by that too, as it is written.
+function filterEntityRows(rows, query, getName, getEntityId, getDetail = null) {
   return utils.filterSearchMatches(
     rows,
     (row) =>
       utils.getSearchScore(getName(row), query) +
-      utils.getSearchScore(getEntityId(row), query, { fuzzy: false })
+      utils.getSearchScore(getEntityId(row), query, { fuzzy: false }) +
+      (getDetail ? utils.getSearchScore(getDetail(row), query, { fuzzy: false }) : 0)
   );
 }
 
@@ -1668,11 +1687,6 @@ function showAddPageModal({ starter = false } = {}) {
     !!activePage && !activePage.entityIds.length && (state.CONFIG.customTabs?.length ?? 0) > 1;
   const dialogTitle = fillsNamedPage ? t('Fill this page') : t('Add page');
 
-  const chipsMarkup = QUICK_ACCESS_PAGE_PRESETS.map(
-    (preset) => `
-              <button type="button" class="qa-add-chip" data-name="${escapeHtmlAttribute(t(preset))}" data-preset="${escapeHtmlAttribute(preset)}">${utils.escapeHtml(t(preset))}</button>`
-  ).join('');
-
   const modal = document.createElement('div');
   modal.id = 'add-page-modal';
   modal.className = 'modal add-page-modal';
@@ -1689,9 +1703,9 @@ function showAddPageModal({ starter = false } = {}) {
           <input type="text" id="add-page-name" class="form-control" maxlength="40" value="${escapeHtmlAttribute(fillsNamedPage ? activePage.name : '')}" placeholder="${escapeHtmlAttribute(t('Enter page name'))}">
           <p id="add-page-name-error" class="form-help add-page-name-error" role="alert" hidden>${utils.escapeHtml(t('Enter page name'))}</p>
         </div>
-        <div class="form-group">
+        <div class="form-group" hidden>
           <span id="add-page-chips-label" class="form-label">${utils.escapeHtml(t('Quick picks'))}</span>
-          <div class="qa-add-chips" role="group" aria-labelledby="add-page-chips-label">${chipsMarkup}</div>
+          <div class="qa-add-chips" role="group" aria-labelledby="add-page-chips-label"></div>
         </div>
       </div>
       <div class="modal-footer">
@@ -1765,6 +1779,8 @@ function showAddPageModal({ starter = false } = {}) {
   // and a long list that does not draw it.
   let listRows = [];
   let ticked = new Set();
+  // What a row says under its name (pickerRowDescriber), for the list on screen.
+  let describeRow = () => '';
   let statusBeforeNoMatches = null;
   const renderRoomRows = () => {
     const query = deviceSearch.value.trim();
@@ -1773,17 +1789,33 @@ function showAddPageModal({ starter = false } = {}) {
           listRows,
           query,
           (row) => row.name,
-          (row) => row.id
+          (row) => row.id,
+          // "Kitchen" finds the kitchen's rows in a list of the whole home.
+          (row) => describeRow(row)
         )
       : listRows;
     roomEntities.replaceChildren(
-      ...matches.slice(0, ROOM_LIST_MAX_ROWS).map(({ id, name }) => {
+      ...matches.slice(0, ROOM_LIST_MAX_ROWS).map((row) => {
         const label = document.createElement('label');
         const checkbox = document.createElement('input');
         checkbox.type = 'checkbox';
-        checkbox.value = id;
-        checkbox.checked = ticked.has(id);
-        label.append(checkbox, document.createTextNode(name));
+        checkbox.value = row.id;
+        checkbox.checked = ticked.has(row.id);
+        const text = document.createElement('span');
+        text.className = 'room-entity-text';
+        const name = document.createElement('span');
+        name.className = 'room-entity-name';
+        name.textContent = row.name;
+        text.appendChild(name);
+        const detail = describeRow(row);
+        if (detail) {
+          const line = document.createElement('span');
+          line.className = 'room-entity-detail';
+          line.textContent = detail;
+          // The space is for the row read as one name ("Garage door Garage · Cover").
+          text.append(' ', line);
+        }
+        label.append(checkbox, text);
         return label;
       })
     );
@@ -1865,7 +1897,7 @@ function showAddPageModal({ starter = false } = {}) {
     const rooms = tickedRooms();
     if (rooms.length < 2) return [];
     return rooms.map((room) => {
-      if (keptPage?.areaId === room.areaId && keptPage.ids.length) {
+      if (keptPage?.areaId === room.areaId) {
         return { name: keptPage.name || room.name, entityIds: keptPage.ids };
       }
       const ids = entitiesForArea(room.areaId, registry.entities, registry.devices, availableStates)
@@ -1995,6 +2027,16 @@ function showAddPageModal({ starter = false } = {}) {
           starterPlan = { ...starterPlan, mode: 'room', startAreaId: starterPlan.busiestAreaId };
         }
         showRoomChecks(starterPlan.mode === 'rooms');
+        // The quick picks are this home's rooms, the ones with the most to control. The list of
+        // rooms to tick already is every one of them, so there they are left out.
+        showQuickPicks(
+          starterPlan.mode === 'rooms'
+            ? []
+            : starterQuickPicks(starterPlan.rooms).map((room) => ({
+                name: room.name,
+                areaId: room.areaId,
+              }))
+        );
         // A small home opens on all of it and a home with no rooms on a choice from all of it;
         // both are the list with no room chosen.
         roomSelect.value = starterPlan.startAreaId;
@@ -2007,6 +2049,29 @@ function showAddPageModal({ starter = false } = {}) {
           );
         }
         saveBtn.disabled = false;
+      } else if (registry.areas.length) {
+        // Add page in a home with rooms: its quick picks are those rooms too, once they are in.
+        // A likely name that is no room of this home ("Office") would name the page and leave
+        // the room that was chosen, and its entities, as they were. Any room can start a page
+        // here, so the ones with nothing to control are picks too, after the ones with something.
+        const controls = new Map(
+          planStarter(
+            registry.areas,
+            registry.entities,
+            registry.devices,
+            availableStates,
+            compareNames
+          ).rooms.map((room) => [room.areaId, room.count])
+        );
+        showQuickPicks(
+          starterQuickPicks(
+            registry.areas.map((area) => ({
+              areaId: area.area_id,
+              name: area.name,
+              count: controls.get(area.area_id) || 0,
+            }))
+          ).map((room) => ({ name: room.name, areaId: room.areaId }))
+        );
       }
     } catch (error) {
       if (!modal.isConnected) return;
@@ -2045,6 +2110,7 @@ function showAddPageModal({ starter = false } = {}) {
     // A different room is a different list; ticks from the last one do not follow it.
     listRows = [];
     ticked = new Set();
+    describeRow = () => '';
     suggestedIds = [];
     if ((!roomSelect.value && !starter) || !registry) {
       roomStatus.textContent = '';
@@ -2075,6 +2141,14 @@ function showAddPageModal({ starter = false } = {}) {
         return { id, name };
       })
       .sort((a, b) => compareNames(a.name, b.name));
+    // Under each name: its room and what kind of entity it is. One room's list leaves the room
+    // out, which every row of it would repeat.
+    const areaNames = new Map(registry.areas.map((entry) => [entry.area_id, entry.name]));
+    const areaIds = unscoped ? entityAreaIds(registry.entities, registry.devices) : new Map();
+    describeRow = pickerRowDescriber(listRows, {
+      roomOf: (id) => areaNames.get(areaIds.get(id)),
+      kindOf: (id) => utils.getEntityTypeDescription(availableStates[id]),
+    });
     // Suggest available devices you can control; sensors, buttons and a device's own settings
     // stay optional. A small home's Starter suggests all of them, and everything else a page of
     // eight (starterPageEntityIds says which eight).
@@ -2120,7 +2194,6 @@ function showAddPageModal({ starter = false } = {}) {
   // its name, and its entities to choose from. Two or more are a page each, named after the room
   // and filled for it, so the name field and the one list give way to the list of pages.
   const nameGroup = input.closest('.form-group');
-  const chipsGroup = modal.querySelector('.qa-add-chips').closest('.form-group');
   function showRoomChecks(show) {
     roomChecks.hidden = !show;
     roomsLabel.hidden = !show;
@@ -2167,7 +2240,7 @@ function showAddPageModal({ starter = false } = {}) {
         : null;
     }
     if (keptPage && !rooms.some((room) => room.areaId === keptPage.areaId)) keptPage = null;
-    [nameGroup, chipsGroup, roomEntities, roomListNote, roomStatus].forEach((element) => {
+    [nameGroup, roomEntities, roomListNote, roomStatus].forEach((element) => {
       element.hidden = several;
     });
     saveBtn.textContent = several
@@ -2200,14 +2273,16 @@ function showAddPageModal({ starter = false } = {}) {
       if (control) control.disabled = inFlight;
     });
   };
-  // The tab bar can re-render while this dialog is open, detaching the launcher the focus trap
-  // remembered. Fall back to the current Add page control so keyboard focus is not dropped.
+  // The launcher the focus trap remembered can be gone by the time the dialog closes: the empty
+  // dashboard's button goes with the page it filled, and leaving reorganize mode redraws the
+  // header. Fall back so keyboard focus is not dropped.
   const restoreLauncherFocus = () => {
     setTimeout(() => {
       if (document.activeElement && document.activeElement !== document.body) return;
       const addPage = document.querySelector('.qa-tab-add');
-      // Outside reorganize mode (the first-run starter) there is no Add page control.
-      if (addPage) addPage.focus();
+      // Outside reorganize mode the launcher that went away was the empty dashboard's button, and
+      // the page it filled is where the person is now.
+      if (isReorganizeMode && addPage) addPage.focus();
       else focusActiveQuickAccessPage();
     }, 0);
   };
@@ -2250,36 +2325,48 @@ function showAddPageModal({ starter = false } = {}) {
     }
   };
 
-  modal.querySelectorAll('.qa-add-chip').forEach((chip) => {
-    chip.addEventListener('click', () => {
-      if (!input) return;
-      setPageName(chip.dataset.name || chip.textContent || '');
-      // A "Kitchen" page should hold the Kitchen room's devices when Home Assistant has that room,
-      // whether the room is named in English or in the interface language ("Küche", "kuche").
-      const names = [input.value, chip.dataset.preset].filter(Boolean).map((name) => name.trim());
-      const named = registry?.areas.find((entry) =>
-        names.some((name) => compareNames(entry.name.trim(), name) === 0)
-      );
-      // The Starter's room list leaves out a room with nothing to control, and a quick pick must
-      // not land on a room no box stands for: there it is the page's name and no more.
-      const listed =
-        roomChecks.hidden || starterPlan?.rooms.some((room) => room.areaId === named?.area_id);
-      const area = listed ? named : null;
-      if (area && roomSelect.value !== area.area_id) {
-        const chipName = input.value;
-        autoFilledName = chipName;
-        // In the Starter's room list a quick pick is that room ticked, and only that one.
-        roomChecks.querySelectorAll('input').forEach((box) => {
-          box.checked = box.value === area.area_id;
-        });
+  // Quick picks: a name for the page and, where the home has a room for it, that room's entities,
+  // in one click. They are the home's own rooms once those have loaded: "Office" in a home with
+  // no office only renamed the page and left another room's entities ticked. Until then, and in
+  // a home with no rooms, Add page offers likely names, which name the page and no more; the
+  // Starter is a newcomer's first dialog and offers nothing until the rooms are in.
+  const chipsRow = modal.querySelector('.qa-add-chips');
+  function showQuickPicks(picks) {
+    chipsRow.replaceChildren(
+      ...picks.map(({ name, areaId }) => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'qa-add-chip';
+        chip.dataset.name = name;
+        if (areaId) chip.dataset.area = areaId;
+        chip.textContent = name;
+        return chip;
+      })
+    );
+    chipsRow.closest('.form-group').hidden = !picks.length;
+  }
+  showQuickPicks(starter ? [] : QUICK_ACCESS_PAGE_PRESETS.map((preset) => ({ name: t(preset) })));
+  chipsRow.addEventListener('click', (event) => {
+    const chip = event.target.closest?.('.qa-add-chip');
+    if (!chip || !input) return;
+    setPageName(chip.dataset.name || chip.textContent || '');
+    // One of the home's rooms is that room, by its id: two rooms can share a name. A likely name
+    // (shown only while no rooms are known) names the page and no more.
+    const area =
+      chip.dataset.area && registry?.areas.find((entry) => entry.area_id === chip.dataset.area);
+    if (area) {
+      // The name came from a room, whether or not the room was already the one chosen: a room
+      // chosen after this renames the page, as it does after any name the dialog filled in.
+      const chipName = input.value;
+      autoFilledName = chipName;
+      if (roomSelect.value !== area.area_id) {
         roomSelect.value = area.area_id;
         roomSelect.onchange();
-        // The page keeps the chip's name ("Küche") when the room is named "Kitchen".
         setPageName(chipName);
         autoFilledName = chipName;
       }
-      input.focus();
-    });
+    }
+    input.focus();
   });
 
   if (saveBtn) saveBtn.onclick = submit;

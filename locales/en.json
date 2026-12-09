@@ -944,7 +944,6 @@
   "Calm and refined": "Calm and refined",
   "Light and airy": "Light and airy",
   "Neutral and understated": "Neutral and understated",
-  "All": "All",
   "Passphrase is required for encryption": "Passphrase is required for encryption",
   "Unsupported encrypted payload format": "Unsupported encrypted payload format",
   "Decrypted profile payload is invalid": "Decrypted profile payload is invalid",
@@ -1519,7 +1518,6 @@
   "Home Assistant is slow to send its states. Retrying automatically.": "Home Assistant is slow to send its states. Retrying automatically.",
   "Using English until the {{language}} language pack is downloaded.": "Using English until the {{language}} language pack is downloaded.",
   "HA Desktop Widget is available in {{language}}.": "HA Desktop Widget is available in {{language}}.",
-  "Choose rooms and entities": "Choose rooms and entities",
   "My entities": "My entities",
   "Your connection is saved. Preview a room or choose entities to create your first page. You can also do this later from the empty dashboard.": "Your connection is saved. Preview a room or choose entities to create your first page. You can also do this later from the empty dashboard.",
   "Resize only": "Resize only",
@@ -1903,5 +1901,6 @@
   "Drag it into the Applications folder in Finder instead. ({{error}})": "Drag it into the Applications folder in Finder instead. ({{error}})",
   "It is not in your Applications folder. There it keeps working after the disk image is ejected or the download is deleted, and Start at login can find it.": "It is not in your Applications folder. There it keeps working after the disk image is ejected or the download is deleted, and Start at login can find it.",
   "Don't Move": "Don't Move",
-  "Replace it with this one? The copy in Applications is removed.": "Replace it with this one? The copy in Applications is removed."
+  "Replace it with this one? The copy in Applications is removed.": "Replace it with this one? The copy in Applications is removed.",
+  "Page: Home": "Home"
 }
