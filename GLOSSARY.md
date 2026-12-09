@@ -14,19 +14,25 @@ the deep-module vocabulary: a **deep** module hides a lot of behaviour behind a 
   the page strip like a page but is not one of the person's pages: it cannot be renamed,
   duplicated or deleted, and holds no tiles of its own. _Avoid_: Right now tab (for the page).
 - **Reorganize mode**: the state in which tiles and pages are arranged (dragged, moved with Alt and
-  the arrow keys), added, renamed, duplicated and deleted. _Avoid_: edit mode.
+  the arrow keys), renamed, duplicated and deleted. Pages are added in it and outside it (Add
+  page, beside the page tabs). _Avoid_: edit mode.
 - **Move** (a tile to another page): the tile leaves the page it was on and joins the end of the
   other page; the same entity on any third page stays. Unlike **duplicate page**, it never copies.
 - **Tile**: an entity shown on a page (a Quick Access tile). Its size is its **tile span**; its
   per-tile settings are **tile options**.
 - **Primary card**: the weather, time or media card above the pages.
-- **Starter**: the dialog that makes a home's first page, offered on the wizard's last step and on
-  an empty dashboard (the Add page dialog as `showAddPageModal({ starter: true })`; its choices are
+- **Starter**: the dialog that makes a home's first page, opened by the wizard straight after
+  sign-in, in the browser or with a token saved in Settings (`firstRun: true`, which adds a line of
+  welcome and Skip for now), offered on an
+  empty dashboard, and by Add page while the home's one page is still empty and Home
+  Assistant is connected (the Add page dialog as `showAddPageModal({ starter: true })`; its choices are
   in `src/room-dashboard.js`). What it opens on follows the home: a **small home** (12 controls or
   fewer) gets every control on one page; a bigger home with at least half of its controls in rooms
   gets its rooms to tick, a page for each; any other bigger home gets the Starter's own choice of
   eight. Filling an empty page beside pages that already exist, it starts from one room like Add
-  page.
+  page. **Quick picks**, in it and in Add page, are rooms of the home (the six with the most
+  controls); beside the rooms to tick the Starter has none, and Add page offers likely names
+  until the rooms have loaded and in a home with no rooms.
 - **Control** (Starter): an entity a page can start with: a light, switch, climate, fan, cover or
   media player, then a vacuum, humidifier or water heater, that is available and is not a device's
   own setting. Sensors, buttons, locks, scenes and scripts are listed but never ticked for the
@@ -120,9 +126,17 @@ the deep-module vocabulary: a **deep** module hides a lot of behaviour behind a 
   role.
 - **Login item** (`src/login-item.cjs`): start at login, with one adapter per platform.
 - **First-run wizard** (`src/first-run-wizard.js`): the steps a new install walks through before
-  it has a dashboard (welcome, Home Assistant address, browser authorization, first page). The
-  renderer calls `sync()` whenever the config may have changed, with its own reasons to stay
-  hidden; the wizard decides whether to show and on which step.
+  it has a connection (welcome, Home Assistant address, browser authorization); it then opens the
+  Starter. The renderer calls `sync()` whenever the config may have changed, with its own reasons
+  to stay hidden; the wizard decides whether to show and on which step.
+- **Next card** (`src/next-steps-card.js`): the dismissible "What to try next" card under a new
+  install's first page: pins, a one-click popup hotkey, the search, the Right now page, where the
+  app goes when closed, and two switches that are off until ticked (Login item, usage ping). The
+  wizard **offers** it when it shows for an install with no pages; that it was offered, seen
+  (the page goes to it once) and dismissed is kept in this computer's localStorage, not in the
+  config. It asks main again for what it is drawn from when Settings closes and when the window
+  comes back to the front. On Hyprland's desktop layer it carries the popup hotkey help and shows
+  before any page is made.
 - **Address check** (`src/address-check.cjs`, run by `src/ha-oauth.cjs`): what the app learns about a
   Home Assistant address before the browser opens to sign in. It asks `/auth/providers`, which
   Home Assistant answers with JSON, follows redirects to the address sign-in will use, and tells

@@ -323,7 +323,7 @@ describe('tool dialogs and the keyboard', () => {
     tools.showDashboardHistory();
     await tick();
 
-    expect(document.querySelector('.dashboard-restore-pages').textContent).toBe('All, Küche');
+    expect(document.querySelector('.dashboard-restore-pages').textContent).toBe('Home, Küche');
   });
 
   test('names a restore point’s stored unnamed pages too, which the server keeps with an empty name', async () => {
@@ -341,7 +341,7 @@ describe('tool dialogs and the keyboard', () => {
     await tick();
 
     expect(document.querySelector('.dashboard-restore-pages').textContent).toBe(
-      'All, View 2, Küche'
+      'Home, View 2, Küche'
     );
   });
 
@@ -595,20 +595,20 @@ test('Restore dashboard does not list the layout on screen, which becomes a rest
     const pagesOf = (entry) => entry.layout.customTabs.length;
     currentState.setConfig(onScreen('Kitchen'));
     edit(['Kitchen', 'Bedroom']);
-    expect(listed()).toEqual(['All, Kitchen']);
+    expect(listed()).toEqual(['Home, Kitchen']);
 
     // Thirty seconds later the layout the edit left is kept as the newest restore point. It is the
     // layout on screen, so its row would restore nothing; only the one before it is listed.
     jest.advanceTimersByTime(30 * 1000);
     expect(readRestorePoints(currentState.CONFIG).map(pagesOf)).toEqual([3, 2]);
-    expect(listed()).toEqual(['All, Kitchen']);
+    expect(listed()).toEqual(['Home, Kitchen']);
 
     // Edited back, the layout on screen is the newest restore point and an older one as well.
     // Neither is listed; the layout in between still is.
     edit(['Kitchen']);
     jest.advanceTimersByTime(30 * 1000);
     expect(readRestorePoints(currentState.CONFIG).map(pagesOf)).toEqual([2, 3, 2]);
-    expect(listed()).toEqual(['All, Kitchen, Bedroom']);
+    expect(listed()).toEqual(['Home, Kitchen, Bedroom']);
   } finally {
     currentSocket.removeAllListeners();
     localStorage.clear();

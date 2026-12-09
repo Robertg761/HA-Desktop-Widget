@@ -79,6 +79,7 @@ import {
 import oauthAccessToken from './src/oauth-access-token.cjs';
 import { initializeAlertPopup } from './src/alert-popup-view.js';
 import { createFirstRunWizard } from './src/first-run-wizard.js';
+import { createNextStepsCard } from './src/next-steps-card.js';
 import { createActionButton, createTextElement } from './src/dom-elements.js';
 
 // Shared renderer modules reach the desktop surface only through this host. The panel preview
@@ -264,6 +265,7 @@ function updateMainConnectionState(nextState) {
   if (!IS_DESKTOP_PIN_MODE && nextState !== 'connected') setTrayEntityConnectionState(false);
 }
 let firstRunWizard = null;
+let nextStepsCard = null;
 let configuredRuntimeStarted = false;
 let climateDemoController = null;
 let desktopCompanionClient = null;
@@ -813,6 +815,8 @@ function getSettingsUiHooks() {
     updateMediaTile: ui.updateMediaTile,
     renderPrimaryCards: ui.renderPrimaryCards,
     updateWeatherEffects: ui.updateWeatherEffects,
+    // A hotkey or start at login set in Settings is in force at once and re-renders nothing.
+    onClosed: refreshNextStepsCard,
     // What the red connection panel is saying, so Settings does not look healthy beside it.
     getConnectionState: () => ({
       status: mainConnectionState,
@@ -1208,6 +1212,50 @@ function describeDisconnectUnderTitle(title) {
 }
 
 function renderMainWidgetState() {
+  renderMainStatePanel();
+  syncNextStepsCard();
+}
+
+// The Next card (src/next-steps-card.js) sits under a dashboard that is up and connected: never
+// beside the wizard, a credential or connection panel, or in a desktop pin's window.
+function syncNextStepsCard() {
+  getNextStepsCard().sync({
+    blocked:
+      IS_DESKTOP_PIN_MODE ||
+      !!firstRunWizard?.visible ||
+      mainConnectionState !== 'connected' ||
+      !!(getOAuthStatePanel() || getTokenRecoveryPanel()),
+  });
+}
+
+// What the card says can change where nothing re-renders: a hotkey or start at login set in
+// Settings, Accessibility allowed in the Mac's own settings, a tray host that started late. So
+// the card asks again when Settings closes and when the window comes back to the front.
+async function refreshNextStepsCard() {
+  if (IS_DESKTOP_PIN_MODE || !nextStepsCard) return;
+  try {
+    await nextStepsCard.refresh();
+  } catch (error) {
+    log.warn('Could not refresh the Next card:', error);
+  }
+  syncNextStepsCard();
+}
+
+function getNextStepsCard() {
+  nextStepsCard ||= createNextStepsCard({
+    getConfig: () => state.CONFIG,
+    hasDashboardEntities,
+    updateConfig: (change, options) => configStore.update(change, options),
+    openHotkeySettings: async () => {
+      // Settings fills its form before it opens; the tab is chosen once it has.
+      await openSettingsModal();
+      document.querySelector('[data-tab="hotkeys"]')?.click();
+    },
+  });
+  return nextStepsCard;
+}
+
+function renderMainStatePanel() {
   // An open Settings page shows the same connection problem as the panel, so it follows it.
   settings.refreshHomeAssistantAuthStatus?.();
   // Tiles keep showing what Home Assistant last said while it cannot be reached; the page dims
@@ -1318,7 +1366,8 @@ function renderMainWidgetState() {
         : t('Add your favorite Home Assistant entities for one-click control.'),
       actions: [
         {
-          label: t('Choose rooms and entities'),
+          // The dialog's own name for what it does: its title and its button say the same.
+          label: onePageOfMany ? t('Fill this page') : t('Add page'),
           className: 'btn btn-primary',
           onClick: () => ui.showAddPageModal({ starter: true }),
         },
@@ -1353,6 +1402,7 @@ function getFirstRunWizard() {
     refreshLocale: refreshLocaleBootstrap,
     renderCurrentMode,
     putWindowAway: () => window.electronAPI.minimizeWindow(),
+    offerNextSteps: () => getNextStepsCard().offer(),
     onVisibilityChange: () => {
       refreshSeasonalTheme();
       renderMainWidgetState();
@@ -2110,6 +2160,8 @@ function startUiTickScheduler() {
   document.addEventListener('click', nudgeUiTickScheduler, true);
   window.addEventListener('focus', runUiTick);
 }
+
+window.addEventListener('focus', () => void refreshNextStepsCard());
 
 window.addEventListener('online', () => {
   resetConnectionToastTracking();

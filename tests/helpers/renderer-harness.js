@@ -274,6 +274,8 @@ function createRendererHarness() {
         toggleHotkeys: jest.fn(),
         captureHotkey: jest.fn(),
         cleanupHotkeyEventListeners: jest.fn(),
+        formatHotkey: (accelerator) => accelerator,
+        describeHotkeyFailure: (result, fallback) => result?.error || fallback,
       };
       jest.doMock('../../src/hotkeys.js', () => mockHotkeys);
       const mockAlerts = {
@@ -438,6 +440,13 @@ function createRendererHarness() {
       jest.resetModules();
       delete window.electronAPI;
       document.body.innerHTML = '';
+      // The wizard offers the Next card on this computer (src/next-steps-card.js); one test's
+      // first run is not the next test's.
+      try {
+        window.localStorage.removeItem('ha-widget:next-steps');
+      } catch {
+        // A test that replaced the storage with one that throws.
+      }
     },
   };
   return harness;

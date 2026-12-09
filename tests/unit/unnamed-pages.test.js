@@ -13,7 +13,7 @@ const { toStoredPage, toStoredPages } = require('../../src/page-names.cjs');
 const { duplicateQuickAccessView } = require('../../src/page-duplication.js');
 
 const GERMAN = {
-  All: 'Alle',
+  'Page: Home': 'Zuhause',
   'View {{index}}': 'Ansicht {{index}}',
   '{{name}} copy': '{{name}} Kopie',
 };
@@ -36,21 +36,25 @@ describe('pages nobody named', () => {
       ],
     });
 
-    expect(config.customTabs.map(({ name }) => name)).toEqual(['Alle', 'Ansicht 2', 'Ansicht 3']);
+    expect(config.customTabs.map(({ name }) => name)).toEqual([
+      'Zuhause',
+      'Ansicht 2',
+      'Ansicht 3',
+    ]);
     expect(config.customTabs.every((tab) => tab.nameIsDefault === true)).toBe(true);
   });
 
   it('follow a change of language, because the name is not what is kept', () => {
     speak('de');
     const german = normalizeQuickAccessConfig({ favoriteEntities: ['light.a'] });
-    expect(german.customTabs[0]).toMatchObject({ name: 'Alle', nameIsDefault: true });
+    expect(german.customTabs[0]).toMatchObject({ name: 'Zuhause', nameIsDefault: true });
 
     speak('en');
     // The same state, normalized again after the language changed.
     const english = normalizeQuickAccessConfig(german);
 
-    expect(english.customTabs[0]).toMatchObject({ name: 'All', nameIsDefault: true });
-    expect(getActiveQuickAccessTab(german).name).toBe('All');
+    expect(english.customTabs[0]).toMatchObject({ name: 'Home', nameIsDefault: true });
+    expect(getActiveQuickAccessTab(german).name).toBe('Home');
   });
 
   it('are stored without a name, so a profile carries no language to other computers', () => {
@@ -87,12 +91,12 @@ describe('pages nobody named', () => {
 
     const config = normalizeQuickAccessConfig({
       customTabs: [
-        { id: 'a', name: 'All', entityIds: [] },
-        { id: 'b', name: 'Alle', entityIds: [] },
+        { id: 'a', name: 'Home', entityIds: [] },
+        { id: 'b', name: 'Zuhause', entityIds: [] },
       ],
     });
 
-    expect(config.customTabs.map(({ name }) => name)).toEqual(['All', 'Alle']);
+    expect(config.customTabs.map(({ name }) => name)).toEqual(['Home', 'Zuhause']);
     expect(config.customTabs.some((tab) => tab.nameIsDefault)).toBe(false);
     expect(toStoredPages(config.customTabs)).toEqual(config.customTabs);
   });
@@ -101,7 +105,7 @@ describe('pages nobody named', () => {
     speak('de');
     const base = normalizeQuickAccessConfig({ favoriteEntities: ['light.a'] });
 
-    const same = renameQuickAccessView(base, 'default', 'Alle');
+    const same = renameQuickAccessView(base, 'default', 'Zuhause');
     expect(same.customTabs[0].nameIsDefault).toBe(true);
 
     const renamed = renameQuickAccessView(base, 'default', 'Wohnzimmer');
@@ -121,7 +125,7 @@ describe('pages nobody named', () => {
     const duplicated = duplicateQuickAccessView(base, 'default', { idFactory: () => 'copy' });
     const added = addQuickAccessView(base, 'Küche', { idFactory: () => 'kitchen' });
 
-    expect(duplicated.customTabs.map(({ name }) => name)).toEqual(['Alle', 'Alle Kopie']);
+    expect(duplicated.customTabs.map(({ name }) => name)).toEqual(['Zuhause', 'Zuhause Kopie']);
     expect(duplicated.customTabs[1].nameIsDefault).toBeUndefined();
     expect(added.customTabs[1]).toMatchObject({ name: 'Küche' });
     expect(added.customTabs[1].nameIsDefault).toBeUndefined();
@@ -179,6 +183,6 @@ describe('the profile document sent to Home Assistant', () => {
       {}
     );
 
-    expect(patch.customTabs[0]).toMatchObject({ name: 'All', nameIsDefault: true });
+    expect(patch.customTabs[0]).toMatchObject({ name: 'Home', nameIsDefault: true });
   });
 });

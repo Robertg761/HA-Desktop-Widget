@@ -169,8 +169,8 @@ describe('settings file controls', () => {
     });
     document.getElementById('import-settings-file').click();
     await flush();
-    // The same names the widget gives them: "All" for the first, "View 3" by position.
-    expect(facts()['Page names']).toBe('All, Office, View 3');
+    // The same names the widget gives them: "Home" for the first, "View 3" by position.
+    expect(facts()['Page names']).toBe('Home, Office, View 3');
   });
   test('names the setting a refused file holds an unreadable value in', async () => {
     api.previewSettingsImport.mockResolvedValue({

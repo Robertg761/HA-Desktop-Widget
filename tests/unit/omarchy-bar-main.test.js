@@ -261,7 +261,7 @@ describe('Omarchy bar requests in the main process', () => {
         ],
       },
       mainT: (key, vars = {}) =>
-        ({ All: 'Alle', 'View {{index}}': 'Ansicht {{index}}' })[key].replace(
+        ({ 'Page: Home': 'Zuhause', 'View {{index}}': 'Ansicht {{index}}' })[key].replace(
           '{{index}}',
           vars.index
         ),
@@ -269,7 +269,7 @@ describe('Omarchy bar requests in the main process', () => {
     };
     vm.runInNewContext(block('function getOmarchyBarEntities'), context);
     expect(context.getOmarchyBarEntities().sections).toEqual([
-      { name: 'Alle', ids: ['light.a'] },
+      { name: 'Zuhause', ids: ['light.a'] },
       { name: 'Ansicht 2', ids: ['switch.b'] },
     ]);
   });

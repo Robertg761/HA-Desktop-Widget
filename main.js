@@ -8101,6 +8101,11 @@ ipcRoutes.handle('set-desktop-blur', async (_sender, enabled) => {
 ipcRoutes.handle('get-desktop-info', () => ({
   hyprland: isHyprland(),
   layerMode: isLayerShellChildProcess,
+  // Linux with no tray host (stock GNOME): a closed window has no icon to come back from.
+  trayMissing: trayHostMissing,
+  // macOS: whether the popup hotkey may listen to the keyboard yet. Asked without the system's
+  // prompt, and true everywhere else.
+  accessibilityGranted: isAccessibilityGranted({ systemPreferences }),
 }));
 
 ipcRoutes.handle('get-desktop-integration', () => {

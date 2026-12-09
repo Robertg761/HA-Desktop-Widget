@@ -2,7 +2,7 @@
   "locale": "ar",
   "displayName": "العربية",
   "englishName": "Arabic",
-  "version": "1.2.112",
+  "version": "1.2.114",
   "minAppVersion": "3.4.1",
   "notes": "Arabic language pack for HA Desktop Widget.",
   "messages": {
@@ -2410,6 +2410,28 @@
     "Drag it into the Applications folder in Finder instead. ({{error}})": "اسحبه إلى مجلد التطبيقات في فايندر بدلاً من ذلك. ({{error}})",
     "It is not in your Applications folder. There it keeps working after the disk image is ejected or the download is deleted, and Start at login can find it.": "ليس في مجلد التطبيقات. هناك يستمر في العمل بعد إخراج صورة القرص أو حذف الملف الذي تم تنزيله، ويستطيع خيار «التشغيل عند تسجيل الدخول» العثور عليه.",
     "Don't Move": "عدم النقل",
-    "Replace it with this one? The copy in Applications is removed.": "هل تريد استبدالها بهذه النسخة؟ ستُزال النسخة الموجودة في مجلد التطبيقات."
+    "Replace it with this one? The copy in Applications is removed.": "هل تريد استبدالها بهذه النسخة؟ ستُزال النسخة الموجودة في مجلد التطبيقات.",
+    "Page: Home": "الرئيسية",
+    "Your connection is saved. Choose what goes on your first page. You can change it later.": "تم حفظ اتصالك. اختر ما يوضع في صفحتك الأولى. يمكنك تغييره لاحقاً.",
+    "On Hyprland the widget sits underneath normal windows. Once you are connected, it shows how to set a hotkey that brings it forward.": "على Hyprland توجد الأداة أسفل النوافذ العادية. بعد الاتصال، تعرض لك كيفية تعيين اختصار يحضرها إلى الأمام.",
+    "What to try next": "ما يمكنك تجربته بعد ذلك",
+    "Right-click a tile to pin it to your desktop.": "انقر بزر الفأرة الأيمن على بطاقة لتثبيتها على سطح المكتب.",
+    "Your popup hotkey is {{hotkey}}: it brings the widget in front of other windows.": "اختصار النافذة المنبثقة لديك هو {{hotkey}}: يحضر الأداة أمام النوافذ الأخرى.",
+    "A popup hotkey brings the widget in front of other windows from anywhere.": "اختصار النافذة المنبثقة يحضر الأداة أمام النوافذ الأخرى من أي مكان.",
+    "macOS will ask you to allow HA Desktop Widget under Accessibility so the hotkey works.": "سيطلب منك macOS السماح لـ HA Desktop Widget ضمن «إمكانية الوصول» ليعمل الاختصار.",
+    "Use {{hotkey}}": "استخدام {{hotkey}}",
+    "Press {{shortcut}} to search entities, run commands and switch pages.": "اضغط {{shortcut}} للبحث عن الكيانات وتنفيذ الأوامر والتبديل بين الصفحات.",
+    "The Right now page gathers what is on and what needs you, from every page.": "صفحة «الآن» تجمع ما هو قيد التشغيل وما يحتاج إليك، من كل الصفحات.",
+    "Closing the window leaves the widget running in the menu bar.": "إغلاق النافذة يبقي الأداة تعمل في شريط القوائم.",
+    "Closing the window leaves the widget running in the tray.": "إغلاق النافذة يبقي الأداة تعمل في شريط النظام.",
+    "Closing the window leaves the widget running. Open it from your app launcher to bring it back.": "إغلاق النافذة يبقي الأداة تعمل. افتحها من مشغّل التطبيقات لإعادتها.",
+    "Start with my computer": "التشغيل مع بدء تشغيل الكمبيوتر",
+    "Count this install (anonymous, once a day)": "احتساب هذا التثبيت (بشكل مجهول، مرة في اليوم)",
+    "Got it": "فهمت",
+    "A popup hotkey brings the widget in front of other windows: set one in Settings, such as {{hotkey}}, then copy its binding into your Hyprland configuration.": "اختصار النافذة المنبثقة يحضر الأداة أمام النوافذ الأخرى: عيّن واحدًا في الإعدادات، مثل {{hotkey}}، ثم انسخ ارتباطه إلى إعدادات Hyprland لديك.",
+    "Your popup hotkey is {{hotkey}}: hold it down to bring the widget in front of other windows.": "اختصار النافذة المنبثقة لديك هو {{hotkey}}: اضغط عليه باستمرار لإحضار الأداة أمام النوافذ الأخرى.",
+    "A popup hotkey brings the widget in front of other windows from anywhere, for as long as you hold it down.": "اختصار النافذة المنبثقة يحضر الأداة أمام النوافذ الأخرى من أي مكان، ما دمت تضغط عليه.",
+    "Closing the window leaves the widget running in the notification area, by the clock or under the ^ arrow there.": "إغلاق النافذة يبقي الأداة تعمل في منطقة الإشعارات، بجوار الساعة أو تحت السهم ^ هناك.",
+    "On Hyprland the widget sits underneath normal windows. A popup hotkey, set in Settings > Hotkeys, brings it forward.": "على Hyprland توجد الأداة أسفل النوافذ العادية. اختصار النافذة المنبثقة، الذي تعيّنه من الإعدادات > الاختصارات، يحضرها إلى الأمام."
   }
 }
