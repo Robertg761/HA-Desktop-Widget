@@ -363,6 +363,55 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
       expect(values()).toEqual(['light.desk', 'switch.offline']);
     });
 
+    describe('opened by the wizard, straight after sign-in', () => {
+      beforeEach(() => {
+        mockRequest.mockImplementation(({ type }) =>
+          Promise.resolve(
+            type === 'get_states'
+              ? { success: true, result: entities }
+              : { success: false, error: { code: 'unauthorized' } }
+          )
+        );
+      });
+
+      it('says the connection is saved and what the dialog is for', async () => {
+        ui.showAddPageModal({ starter: true, firstRun: true });
+        await flush();
+
+        const modal = document.getElementById('add-page-modal');
+        const intro = modal.querySelector('#add-page-intro');
+        expect(intro.textContent).toBe(
+          'Your connection is saved. Choose what goes on your first page. You can change it later.'
+        );
+        // Read after the dialog's name, and above the first field.
+        expect(modal.getAttribute('aria-describedby')).toContain('add-page-intro');
+        expect(modal.querySelector('.modal-body').firstElementChild).toBe(intro);
+      });
+
+      it('offers Skip for now where another dialog says Cancel, and it closes like Cancel', async () => {
+        ui.showAddPageModal({ starter: true, firstRun: true });
+        await flush();
+
+        const skip = document.getElementById('add-page-cancel-btn');
+        expect(skip.textContent).toBe('Skip for now');
+        skip.click();
+        await flush();
+
+        expect(document.getElementById('add-page-modal')).toBeNull();
+        expect(mockElectronAPI.updateConfig).not.toHaveBeenCalled();
+      });
+
+      it('says neither when it is opened from the dashboard', async () => {
+        ui.showAddPageModal({ starter: true });
+        await flush();
+
+        const modal = document.getElementById('add-page-modal');
+        expect(modal.querySelector('#add-page-intro')).toBeNull();
+        expect(modal.hasAttribute('aria-describedby')).toBe(false);
+        expect(document.getElementById('add-page-cancel-btn').textContent).toBe('Cancel');
+      });
+    });
+
     it('keeps the ticks on entities the list stops showing, for when it shows them again', async () => {
       mockRequest.mockImplementation(({ type }) =>
         Promise.resolve(

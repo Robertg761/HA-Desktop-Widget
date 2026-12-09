@@ -10721,6 +10721,75 @@ body.first-run-active .modal {
   text-wrap: balance;
 }
 
+/* The Next card: under a newcomer's first page, what else the app does, until it is dismissed.
+   It reads as a note beside the tiles, not as one of them: no fill, a quiet border. */
+.next-steps-card {
+  margin: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--tile-border);
+  border-radius: var(--radius-tile);
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+}
+
+.next-steps-title {
+  margin: 0 0 var(--space-3);
+  color: var(--text-primary);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+}
+
+.next-steps-tips {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-4);
+  padding-inline-start: 1.2em;
+}
+
+.next-steps-tip p {
+  margin: 0;
+}
+
+.next-steps-tip p + p,
+.next-steps-tip .next-steps-actions {
+  margin-top: var(--space-1);
+}
+
+/* The line that takes the keyboard once its button is gone is not a control: no ring around it. */
+.next-steps-hotkey:focus {
+  outline: none;
+}
+
+.next-steps-note {
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs-plus);
+}
+
+.next-steps-note:empty {
+  display: none;
+}
+
+.next-steps-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.next-steps-card .next-steps-switch {
+  margin: 0 0 var(--space-3);
+}
+
+/* A switch here is a line of the note, not a row of Settings: the note's own size, so a long label
+   does not outweigh the title above it in a narrow window. */
+.next-steps-card .next-steps-switch label:has(input[type='checkbox']) {
+  font-size: var(--font-size-sm);
+}
+
+.next-steps-footer {
+  justify-content: flex-end;
+}
+
 /* The Right now page: its tab carries an icon, as it is not a page the person made. Above its
    tiles a line counts what is on it; with nothing on it, that line says so in their place. */
 .quick-access-tabs .right-now-tab-link {

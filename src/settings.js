@@ -6269,6 +6269,7 @@ function observeSettingsLocale() {
  * @param {Function} [uiHooks.renderActiveTab] - Called after save to fully re-render the active UI tab when available.
  * @param {Function} [uiHooks.updateMediaTile] - Fallback hook called after save to refresh media tile state.
  * @param {Function} [uiHooks.renderPrimaryCards] - Fallback hook called after save to refresh primary cards.
+ * @param {Function} [uiHooks.onClosed] - Called when Settings closes, saved or not: some settings (a hotkey, start at login) are in force as soon as they are set, and re-render nothing.
  */
 // Settings profile sync can change on another computer while this form is open.
 const PROFILE_SYNCED_SETTINGS = Object.values(settingsFields.SYNC_SECTION_FIELDS)
@@ -6734,6 +6735,11 @@ function closeSettings() {
     }
   } catch (error) {
     log.error('Error closing settings:', error);
+  }
+  try {
+    settingsUiHooks?.onClosed?.();
+  } catch (error) {
+    log.error('Error after closing settings:', error);
   }
 }
 

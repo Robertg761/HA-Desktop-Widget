@@ -2,7 +2,7 @@
   "locale": "zh",
   "displayName": "简体中文",
   "englishName": "Chinese (Simplified)",
-  "version": "1.2.112",
+  "version": "1.2.113",
   "minAppVersion": "3.4.1",
   "notes": "Simplified Chinese language pack for HA Desktop Widget.",
   "messages": {
@@ -2411,6 +2411,27 @@
     "It is not in your Applications folder. There it keeps working after the disk image is ejected or the download is deleted, and Start at login can find it.": "它不在“应用程序”文件夹中。放在那里，推出磁盘映像或删除下载的文件后它仍能运行，“登录时启动”也能找到它。",
     "Don't Move": "不移动",
     "Replace it with this one? The copy in Applications is removed.": "要用这一份替换它吗？“应用程序”中的那一份会被移除。",
-    "Page: Home": "首页"
+    "Page: Home": "首页",
+    "Your connection is saved. Choose what goes on your first page. You can change it later.": "连接已保存。选择第一个页面上要放的内容，之后可以更改。",
+    "On Hyprland the widget sits underneath normal windows. Once you are connected, it shows how to set a hotkey that brings it forward.": "在 Hyprland 上，小组件位于普通窗口下方。连接后，它会说明如何设定一个将其置于前台的快捷键。",
+    "What to try next": "接下来可以试试",
+    "Right-click a tile to pin it to your desktop.": "右键点击磁贴即可将其固定到桌面。",
+    "Your popup hotkey is {{hotkey}}: it brings the widget in front of other windows.": "你的弹出快捷键是 {{hotkey}}：它会把小组件带到其他窗口前面。",
+    "A popup hotkey brings the widget in front of other windows from anywhere.": "弹出快捷键可在任意位置把小组件带到其他窗口前面。",
+    "macOS will ask you to allow HA Desktop Widget under Accessibility so the hotkey works.": "macOS 会请你在“辅助功能”中允许 HA Desktop Widget，这样快捷键才能生效。",
+    "Use {{hotkey}}": "使用 {{hotkey}}",
+    "Press {{shortcut}} to search entities, run commands and switch pages.": "按 {{shortcut}} 可搜索实体、运行命令和切换页面。",
+    "The Right now page gathers what is on and what needs you, from every page.": "“此刻”页面汇集所有页面中正在运行和需要你处理的内容。",
+    "Closing the window leaves the widget running in the menu bar.": "关闭窗口后，小组件会继续在菜单栏中运行。",
+    "Closing the window leaves the widget running in the tray.": "关闭窗口后，小组件会继续在系统托盘中运行。",
+    "Closing the window leaves the widget running. Open it from your app launcher to bring it back.": "关闭窗口后，小组件会继续运行。从应用启动器打开它即可恢复。",
+    "Start with my computer": "随电脑启动",
+    "Count this install (anonymous, once a day)": "统计此安装（匿名，每天一次）",
+    "Got it": "知道了",
+    "A popup hotkey brings the widget in front of other windows: set one in Settings, such as {{hotkey}}, then copy its binding into your Hyprland configuration.": "弹出快捷键会把小组件带到其他窗口前面：在设置中设定一个，例如 {{hotkey}}，然后把它的绑定复制到你的 Hyprland 配置中。",
+    "Your popup hotkey is {{hotkey}}: hold it down to bring the widget in front of other windows.": "你的弹出快捷键是 {{hotkey}}：按住它即可把小组件带到其他窗口前面。",
+    "A popup hotkey brings the widget in front of other windows from anywhere, for as long as you hold it down.": "弹出快捷键可在任意位置把小组件带到其他窗口前面，按住期间一直显示。",
+    "Closing the window leaves the widget running in the notification area, by the clock or under the ^ arrow there.": "关闭窗口后，小组件会继续在通知区域中运行，位于时钟旁边或那里的 ^ 箭头下。",
+    "On Hyprland the widget sits underneath normal windows. A popup hotkey, set in Settings > Hotkeys, brings it forward.": "在 Hyprland 上，小组件位于普通窗口下方。在“设置 > 快捷键”中设定的弹出快捷键可将其置于前台。"
   }
 }
