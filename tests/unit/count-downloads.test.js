@@ -41,13 +41,18 @@ describe('counting downloads for the home page', () => {
           pkg('HA Desktop Widget-4.2.1-linux-x86_64.AppImage', 5),
           pkg('home-assistant-widget_4.2.1_amd64.deb', 6),
           pkg('HA-Desktop-Widget-4.3.0-linux-x86_64.rpm', 7),
+          // The Linux files for 64-bit ARM, and their update manifest, which is not a download.
+          pkg('HA-Desktop-Widget-4.3.0-linux-arm64.AppImage', 20),
+          pkg('HA-Desktop-Widget-4.3.0-linux-arm64.deb', 30),
+          pkg('HA-Desktop-Widget-4.3.0-linux-aarch64.rpm', 40),
+          pkg('latest-linux-arm64.yml', 1000),
           pkg('latest.yml', 1000),
           pkg('HA Desktop Widget-4.2.1-win-x64-Setup.exe.blockmap', 1000),
           pkg('SHA256SUMS', 1000),
         ]),
         release([pkg('x-Setup.exe', 500)], { draft: true }),
       ])
-    ).toBe(37);
+    ).toBe(127);
     expect(countPackageDownloads(null)).toBe(0);
   });
 

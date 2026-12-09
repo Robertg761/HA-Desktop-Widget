@@ -312,8 +312,10 @@ linux:
   # vendor/windowtolayer (GPL-3.0-or-later, spawned as a separate process; the
   # COPYING file ships next to the binary). `npm run dist:linux` builds it as a static musl
   # binary (build:windowtolayer:static) so it starts on any glibc, not just the build machine's.
+  # scripts/build-layer-shell-helper.cjs leaves it in a folder named for the processor it was built
+  # for, and ${arch} here is the processor of the package being made (x64 or arm64).
   extraResources:
-    - from: vendor/windowtolayer/target/x86_64-unknown-linux-musl/release/windowtolayer
+    - from: vendor/windowtolayer/target/static/linux-${arch}/windowtolayer
       to: helpers/windowtolayer
     - from: vendor/windowtolayer/COPYING
       to: helpers/windowtolayer-COPYING
@@ -325,7 +327,10 @@ linux:
   # and linux-loong64. main.js does not load uiohook on Linux, where the popup hotkey goes through
   # globalShortcut or the desktop portal (src/linux-popup-hotkey.cjs,
   # src/portal-global-shortcuts.cjs), so the two Linux builds that stay, 70 KB each, only keep the
-  # package whole should that change.
+  # package whole should that change. The one uiohook-napi labels linux-arm64 is in fact an x86-64
+  # build, so an arm64 package has a hook that loads only because the release compiles one on an
+  # arm64 runner (build/Release, which the loader takes first); scripts/check-packaged-arch.cjs
+  # fails a package where that did not happen.
   files:
     - package.json
     - '!node_modules/uiohook-napi/prebuilds/darwin-*/**/*'
@@ -334,14 +339,19 @@ linux:
   # Match Electron's runtime app id, the installed launcher, and the app's
   # existing XDG autostart file so desktop environments associate its windows.
   syncDesktopName: true
+  # ${arch} is each format's own name for the processor: x86_64 or arm64 in an AppImage's name,
+  # amd64 or arm64 in a .deb's, x86_64 or aarch64 in an .rpm's.
   artifactName: '${productName}-${version}-linux-${arch}.${ext}'
+  # A release carries every target for both processors. `npm run dist:linux` names the targets
+  # itself and builds them for the processor of the computer it runs on, which is how the release
+  # workflow builds each set, on a runner of its own.
   target:
     - target: AppImage
-      arch: [x64]
+      arch: [x64, arm64]
     - target: deb
-      arch: [x64]
+      arch: [x64, arm64]
     - target: rpm
-      arch: [x64]
+      arch: [x64, arm64]
 deb:
   # Setting recommends replaces electron-builder's default (libappindicator3-1), so that default
   # is listed again, under both of its names. Debian and Ubuntu now ship the Ayatana library, which

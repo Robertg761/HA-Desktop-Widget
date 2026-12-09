@@ -466,3 +466,306 @@ describe('the download page for one system', () => {
     expect(size.textContent).toBe('131 MB');
   });
 });
+
+describe('Linux on a 64-bit ARM computer', () => {
+  // Firefox says the processor in its user agent; Chromium says x86_64 there and answers a question.
+  const FIREFOX_ON_ARM_LINUX =
+    'Mozilla/5.0 (X11; Linux aarch64; rv:140.0) Gecko/20100101 Firefox/140.0';
+  const ARM_ROW = `
+    <li data-os="linux-arm" data-asset-when-released hidden>
+      <a data-asset="linux-arm64-appimage" href="https://github.com/latest">AppImage<span data-size hidden></span></a>
+      <a data-asset="linux-arm64-deb" href="https://github.com/latest">.deb</a>
+      <a data-asset="linux-arm64-rpm" href="https://github.com/latest">.rpm</a>
+    </li>`;
+  const html = DOWNLOAD.replace(
+    '<p id="beta-line"',
+    '<p id="rec-req">all</p><p id="beta-line"'
+  ).replace('</main>', `${ARM_ROW}</main>`);
+  const file = (suffix) => asset(`HA-Desktop-Widget-4.3.0-linux-${suffix}`);
+  const X64 = [file('x86_64.AppImage'), file('amd64.deb'), file('x86_64.rpm')];
+  const ARM = [
+    { ...file('arm64.AppImage'), size: 116 * 1048576 },
+    file('arm64.deb'),
+    file('aarch64.rpm'),
+  ];
+  const withArm = release('v4.3.0', { assets: [...X64, ...ARM] });
+  const withoutArm = release('v4.2.1', { assets: X64 });
+  const button = () => document.getElementById('rec-primary');
+  const note = () => document.getElementById('rec-arch');
+  const row = () => document.querySelector('[data-os="linux-arm"]');
+
+  afterEach(() => {
+    delete window.navigator.userAgentData;
+  });
+
+  it('is offered the arm64 AppImage once the latest release has one', async () => {
+    await loadPage(html, {
+      userAgent: FIREFOX_ON_ARM_LINUX,
+      answers: answersFor({ stable: withArm }),
+    });
+    expect(button().hidden).toBe(false);
+    expect(button().href).toBe(ARM[0].browser_download_url);
+    expect(button().dataset.asset).toBe('linux-arm64-appimage');
+    expect(document.getElementById('rec-req').textContent).toBe('64-bit Linux on ARM (arm64).');
+    expect(note().hidden).toBe(true);
+    expect(document.getElementById('install-steps').textContent).toMatch(
+      /allow it to run as a program.*keyring/is
+    );
+  });
+
+  it('is told there is no build yet while the latest release has none, as before', async () => {
+    await loadPage(html, {
+      userAgent: FIREFOX_ON_ARM_LINUX,
+      answers: answersFor({ stable: withoutArm }),
+    });
+    expect(button().hidden).toBe(true);
+    expect(note().hidden).toBe(false);
+    expect(note().textContent).toBe(
+      'There’s no ARM build for Linux yet. The files below are for x86_64 PCs.'
+    );
+    expect(row().hidden).toBe(true);
+  });
+
+  it('is pointed at the files marked arm64 when GitHub cannot say what the release has', async () => {
+    await loadPage(html, { userAgent: FIREFOX_ON_ARM_LINUX });
+    // Neither "no build" nor a link to the x86_64 file: the page does not know.
+    expect(button().hidden).toBe(false);
+    expect(button().href).toBe('https://github.com/Robertg761/HA-Desktop-Widget/releases/latest');
+    expect(note().hidden).toBe(false);
+    expect(note().textContent).toBe(
+      'This computer has an ARM processor. On the release page, pick a file with arm64 or aarch64 in its name.'
+    );
+    expect(document.getElementById('rec-req').textContent).toBe('64-bit Linux.');
+  });
+
+  it('is recognised in Chromium, which only says so when asked', async () => {
+    window.navigator.userAgentData = {
+      getHighEntropyValues: () => Promise.resolve({ architecture: 'arm' }),
+    };
+    await loadPage(html, { answers: answersFor({ stable: withArm }) });
+    expect(button().href).toBe(ARM[0].browser_download_url);
+  });
+
+  it('gets the beta for ARM too', async () => {
+    const beta = release('v4.4.0-beta.1', {
+      prerelease: true,
+      assets: [
+        asset('HA-Desktop-Widget-4.4.0-beta.1-linux-x86_64.AppImage'),
+        asset('HA-Desktop-Widget-4.4.0-beta.1-linux-arm64.AppImage'),
+      ],
+    });
+    await loadPage(html, {
+      userAgent: FIREFOX_ON_ARM_LINUX,
+      answers: answersFor({ stable: withArm, list: [beta] }),
+    });
+    expect(document.getElementById('beta-link').href).toBe(beta.assets[1].browser_download_url);
+    expect(document.getElementById('beta-link').dataset.betaAsset).toBe('linux-arm64-appimage');
+  });
+
+  it('leaves an Intel or AMD computer with the x86_64 AppImage', async () => {
+    await loadPage(html, { answers: answersFor({ stable: withArm }) });
+    expect(button().href).toBe(X64[0].browser_download_url);
+    expect(button().dataset.asset).toBe('linux-appimage');
+    expect(document.getElementById('rec-req').textContent).toBe('64-bit Linux (x86_64).');
+    expect(note().hidden).toBe(true);
+    // Each link under All downloads leads to the file for its own processor.
+    expect(document.querySelector('main [data-asset="linux-appimage"]').href).toBe(
+      X64[0].browser_download_url
+    );
+  });
+
+  it('lists the three ARM files for everyone once the latest release has them', async () => {
+    await loadPage(html, { answers: answersFor({ stable: withArm }) });
+    expect(row().hidden).toBe(false);
+    const links = [...row().querySelectorAll('[data-asset]')];
+    expect(links.map((link) => link.href)).toEqual(ARM.map((a) => a.browser_download_url));
+    expect(links[0].querySelector('[data-size]').textContent).toBe('116 MB');
+  });
+
+  it('keeps that row out of sight until then', async () => {
+    await loadPage(html, { answers: answersFor({ stable: withoutArm }) });
+    expect(row().hidden).toBe(true);
+    await loadPage(html);
+    expect(row().hidden).toBe(true);
+  });
+
+  it('gives each ARM file the steps of its format', async () => {
+    await loadPage(html, { answers: answersFor({ stable: withArm }) });
+    document.getElementById('install-help').scrollIntoView = () => {};
+    const steps = () => document.getElementById('install-steps').textContent;
+    const pick = (key) => {
+      const link = row().querySelector(`[data-asset="${key}"]`);
+      link.addEventListener('click', (event) => event.preventDefault());
+      link.click();
+    };
+    pick('linux-arm64-deb');
+    expect(steps()).toMatch(/sudo apt install \.\//);
+    pick('linux-arm64-rpm');
+    expect(steps()).toMatch(/sudo dnf install \.\//);
+    pick('linux-arm64-appimage');
+    expect(steps()).toMatch(/allow it to run as a program/);
+  });
+
+  it('never has the x86_64 AppImage behind its button while the processor is being asked', async () => {
+    let answer;
+    window.navigator.userAgentData = {
+      getHighEntropyValues: () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    };
+    // GitHub has answered and every link under All downloads is in place; the browser has not
+    // yet said which processor this is.
+    await loadPage(html, { answers: answersFor({ stable: withArm }) });
+    expect(document.querySelector('main [data-asset="linux-appimage"]').href).toBe(
+      X64[0].browser_download_url
+    );
+    expect(button().href).toBe('https://github.com/Robertg761/HA-Desktop-Widget/releases/latest');
+    expect(button().dataset.asset).toBeUndefined();
+    answer({ architecture: 'arm', bitness: '64' });
+    await flush();
+    expect(button().href).toBe(ARM[0].browser_download_url);
+    expect(button().dataset.asset).toBe('linux-arm64-appimage');
+  });
+
+  it('opens the next steps from its button, which names its file late', async () => {
+    await loadPage(html, {
+      userAgent: FIREFOX_ON_ARM_LINUX,
+      answers: answersFor({ stable: withArm }),
+    });
+    button().addEventListener('click', (event) => event.preventDefault());
+    button().click();
+    expect(document.getElementById('install-started').hidden).toBe(false);
+    expect(document.getElementById('install-retry').href).toBe(ARM[0].browser_download_url);
+    expect(document.getElementById('install-steps').textContent).toMatch(
+      /allow it to run as a program/
+    );
+  });
+
+  describe('with a beta that has the ARM files before any stable release does', () => {
+    const beta = (assets) => release('v4.3.0-beta.1', { prerelease: true, assets });
+    const armBeta = beta([
+      asset('HA-Desktop-Widget-4.3.0-beta.1-linux-x86_64.AppImage'),
+      asset('HA-Desktop-Widget-4.3.0-beta.1-linux-arm64.AppImage'),
+    ]);
+
+    it('is offered that beta, though the stable release has nothing for it', async () => {
+      await loadPage(html, {
+        userAgent: FIREFOX_ON_ARM_LINUX,
+        answers: answersFor({ stable: withoutArm, list: [armBeta] }),
+      });
+      expect(button().hidden).toBe(true);
+      expect(note().textContent).toBe(
+        'There’s no ARM build for Linux yet. The files below are for x86_64 PCs.'
+      );
+      expect(document.getElementById('beta-line').hidden).toBe(false);
+      const link = document.getElementById('beta-link');
+      expect(link.href).toBe(armBeta.assets[1].browser_download_url);
+      expect(link.dataset.betaAsset).toBe('linux-arm64-appimage');
+      // Its steps open from the link, though the button and its help are out of sight.
+      document.getElementById('install-help').scrollIntoView = () => {};
+      link.addEventListener('click', (event) => event.preventDefault());
+      link.click();
+      expect(document.getElementById('install-help').hidden).toBe(false);
+      expect(document.getElementById('install-steps').textContent).toMatch(
+        /allow it to run as a program/
+      );
+    });
+
+    it('is offered nothing when the beta has no ARM file either', async () => {
+      const x64Beta = beta([asset('HA-Desktop-Widget-4.3.0-beta.1-linux-x86_64.AppImage')]);
+      await loadPage(html, {
+        userAgent: FIREFOX_ON_ARM_LINUX,
+        answers: answersFor({ stable: withoutArm, list: [x64Beta] }),
+      });
+      expect(button().hidden).toBe(true);
+      expect(document.getElementById('beta-line').hidden).toBe(true);
+    });
+  });
+
+  describe('a 32-bit ARM computer, which has no build', () => {
+    const expectNoBuild = () => {
+      expect(button().hidden).toBe(true);
+      expect(note().hidden).toBe(false);
+      expect(note().textContent).toBe(
+        'There’s no build for 32-bit ARM. The files below are for 64-bit computers.'
+      );
+    };
+
+    it('is told so in Chromium, which calls both kinds of ARM "arm"', async () => {
+      window.navigator.userAgentData = {
+        getHighEntropyValues: (hints) =>
+          Promise.resolve(
+            hints.includes('bitness')
+              ? { architecture: 'arm', bitness: '32' }
+              : { architecture: 'arm' }
+          ),
+      };
+      await loadPage(html, { answers: answersFor({ stable: withArm }) });
+      expectNoBuild();
+    });
+
+    it('is told so in Firefox, which names the processor in its user agent', async () => {
+      await loadPage(html, {
+        userAgent: 'Mozilla/5.0 (X11; Linux armv7l; rv:140.0) Gecko/20100101 Firefox/140.0',
+        answers: answersFor({ stable: withArm }),
+      });
+      expectNoBuild();
+      // And is not offered the beta for 64-bit ARM.
+      expect(document.getElementById('beta-line').hidden).toBe(true);
+    });
+  });
+
+  describe('an ARM computer running another system', () => {
+    const onArm = () => {
+      window.navigator.userAgentData = {
+        getHighEntropyValues: () => Promise.resolve({ architecture: 'arm', bitness: '64' }),
+      };
+    };
+    const mac = asset('HA-Desktop-Widget-4.3.0-universal.dmg');
+    const windows = asset('HA-Desktop-Widget-4.3.0-win-x64-Setup.exe');
+    const all = release('v4.3.0', { assets: [...X64, ...ARM, mac, windows] });
+
+    it('keeps its download on an Apple silicon Mac, whose build is universal', async () => {
+      onArm();
+      await loadPage(html, {
+        userAgent:
+          'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/150.0.0.0',
+        answers: answersFor({ stable: all }),
+      });
+      expect(button().hidden).toBe(false);
+      expect(button().href).toBe(mac.browser_download_url);
+      expect(note().hidden).toBe(true);
+    });
+
+    it('keeps its download on Windows on Arm, and is told it runs through emulation', async () => {
+      onArm();
+      await loadPage(html, {
+        userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/150.0.0.0',
+        answers: answersFor({ stable: all }),
+      });
+      expect(button().hidden).toBe(false);
+      expect(button().href).toBe(windows.browser_download_url);
+      expect(note().hidden).toBe(false);
+      expect(note().textContent).toBe('Runs on Windows on Arm through emulation.');
+    });
+  });
+
+  it('is on the download page as a row of its own, hidden, after the Linux row', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const page = fs.readFileSync(path.resolve(__dirname, '../../website/download.html'), 'utf8');
+    const list = page.slice(page.indexOf('<ul class="dl-list">'), page.indexOf('</ul>'));
+    expect(list.indexOf('data-os="linux-arm"')).toBeGreaterThan(list.indexOf('data-os="linux"'));
+    const armRow = list.slice(list.indexOf('<li data-os="linux-arm"'));
+    expect(armRow).toMatch(/^<li data-os="linux-arm" data-asset-when-released hidden>/);
+    // Each link leads to the file its label names.
+    for (const [key, label] of [
+      ['linux-arm64-appimage', 'AppImage'],
+      ['linux-arm64-deb', '.deb'],
+      ['linux-arm64-rpm', '.rpm'],
+    ]) {
+      expect(armRow).toMatch(new RegExp(`<a data-asset="${key}" href="[^"]+">${label}<`));
+    }
+  });
+});

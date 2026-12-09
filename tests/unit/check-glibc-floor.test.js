@@ -81,21 +81,14 @@ describe('glibc floor check for shipped Linux binaries', () => {
 
   test('every Linux build ships the checked static helper', () => {
     const read = (file) => fs.readFileSync(path.resolve(__dirname, '../..', file), 'utf8');
-    const pkg = JSON.parse(read('package.json'));
-    const helper = 'vendor/windowtolayer/target/x86_64-unknown-linux-musl/release/windowtolayer';
-    expect(pkg.scripts['build:windowtolayer:static']).toContain(
-      '--target x86_64-unknown-linux-musl'
-    );
-    expect(pkg.scripts['build:windowtolayer:static']).toContain(
-      `node scripts/check-glibc-floor.cjs ${helper}`
-    );
-    expect(pkg.scripts['dist:linux']).toContain('npm run build:windowtolayer:static');
-    expect(pkg.scripts['dist:arch']).toContain('npm run build:windowtolayer:static');
-    expect(read('electron-builder.yml')).toContain(`- from: ${helper}`);
-    for (const workflow of ['ci.yml', 'release.yml']) {
-      const text = read(`.github/workflows/${workflow}`);
-      expect(text).toContain('targets: x86_64-unknown-linux-musl');
-    }
-    expect(read('.github/workflows/ci.yml')).toContain('npm run build:windowtolayer:static');
+    // The helper build runs this check on what it built, before it hands the helper to a package
+    // (tests/unit/build-layer-shell-helper.test.js covers the build itself).
+    expect(read('scripts/build-layer-shell-helper.cjs')).toContain("'check-glibc-floor.cjs'");
+    // Each workflow installs the Rust target of every processor it builds the helper for.
+    expect(read('.github/workflows/ci.yml')).toContain('targets: x86_64-unknown-linux-musl');
+    const release = read('.github/workflows/release.yml');
+    expect(release).toContain('rust_target: x86_64-unknown-linux-musl');
+    expect(release).toContain('rust_target: aarch64-unknown-linux-musl');
+    expect(release).toContain('targets: ${{ matrix.rust_target }}');
   });
 });

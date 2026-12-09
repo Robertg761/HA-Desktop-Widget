@@ -27,6 +27,15 @@ The same restriction applies to the start-at-login entry of an AppImage. Turning
 launcher without the flag, so on an affected system either use the `.deb` or add `--no-sandbox` to
 the `Exec=` line of `~/.config/autostart/com.github.robertg761.hadesktopwidget.desktop` yourself.
 
+## The AppImage for 64-bit ARM
+
+From version 4.2.2 each release has two AppImages: `…-linux-x86_64.AppImage` for Intel and AMD
+processors and `…-linux-arm64.AppImage` for 64-bit ARM ones (`uname -m` prints `aarch64`). Each
+is built for its own kind of processor. Started on the other kind, it says "Exec format error",
+unless the system has an emulator set up for it (FEX on Fedora Asahi Remix, for one), which runs
+it far more slowly. Everything on this page holds for both, with `arm64` in place of `x86_64` in the file names, and each updates
+itself to the build for its own processor.
+
 ## What the AppImage needs to start
 
 From version 4.2.2 the AppImage is built on the static AppImage runtime. It carries its own FUSE

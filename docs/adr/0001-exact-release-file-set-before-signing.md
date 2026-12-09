@@ -2,8 +2,8 @@
 
 A release is signed and published only when its files are exactly the **release file set** in
 `scripts/check-release-files.cjs`, and every **update manifest** (`latest.yml`, `latest-mac.yml`,
-`latest-linux.yml`) and the Arch `PKGBUILD` name files in the release with matching hashes and
-sizes. Before this, the publish job signed whatever the build jobs uploaded, so a release missing
+`latest-linux.yml` and, since the Linux files for 64-bit ARM, `latest-linux-arm64.yml`) and the
+Arch `PKGBUILD` name files in the release with matching hashes and sizes. Before this, the publish job signed whatever the build jobs uploaded, so a release missing
 `latest.yml`, or with a manifest naming a file by the name it had before the publish job renamed
 it, would have shipped and stopped every installed copy from updating, with nothing to undo it
 once people had downloaded it.

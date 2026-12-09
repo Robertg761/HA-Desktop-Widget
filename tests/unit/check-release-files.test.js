@@ -5,6 +5,7 @@ const os = require('os');
 const path = require('path');
 const {
   checkReleaseFiles,
+  expectedManifests,
   expectedReleaseFiles,
   parseUpdateManifest,
 } = require('../../scripts/check-release-files.cjs');
@@ -48,6 +49,13 @@ function writeRelease(directory, version) {
       pick(file('linux-x86_64.AppImage'), file('linux-amd64.deb'), file('linux-x86_64.rpm'))
     )
   );
+  contents['latest-linux-arm64.yml'] = Buffer.from(
+    manifest(
+      version,
+      file('linux-arm64.AppImage'),
+      pick(file('linux-arm64.AppImage'), file('linux-arm64.deb'), file('linux-aarch64.rpm'))
+    )
+  );
   const archive = `ha-desktop-widget-${version}-linux-x64.tar.gz`;
   if (contents.PKGBUILD) {
     contents.PKGBUILD = Buffer.from(
@@ -72,10 +80,13 @@ describe('release file set check', () => {
 
   test('names every file a stable release publishes', () => {
     // The files of the v4.2.1 release on GitHub, less SHA256SUMS(.sig), which signing adds, plus
-    // the .rpm, which releases carry from 4.2.2.
+    // the .rpm and the Linux files for 64-bit ARM, which releases carry from 4.2.2.
     expect(expectedReleaseFiles('4.2.1')).toEqual(
       [
+        'HA-Desktop-Widget-4.2.1-linux-aarch64.rpm',
         'HA-Desktop-Widget-4.2.1-linux-amd64.deb',
+        'HA-Desktop-Widget-4.2.1-linux-arm64.AppImage',
+        'HA-Desktop-Widget-4.2.1-linux-arm64.deb',
         'ha-desktop-widget-4.2.1-linux-x64.tar.gz',
         'HA-Desktop-Widget-4.2.1-linux-x86_64.AppImage',
         'HA-Desktop-Widget-4.2.1-linux-x86_64.rpm',
@@ -86,6 +97,7 @@ describe('release file set check', () => {
         'HA-Desktop-Widget-4.2.1-win-x64-Portable.exe',
         'HA-Desktop-Widget-4.2.1-win-x64-Setup.exe',
         'HA-Desktop-Widget-4.2.1-win-x64-Setup.exe.blockmap',
+        'latest-linux-arm64.yml',
         'latest-linux.yml',
         'latest-mac.yml',
         'latest.yml',
@@ -96,7 +108,7 @@ describe('release file set check', () => {
 
   test('leaves the Arch files out of a beta', () => {
     const beta = expectedReleaseFiles('4.2.2-beta.5');
-    expect(beta).toHaveLength(13);
+    expect(beta).toHaveLength(17);
     expect(beta).toContain('HA-Desktop-Widget-4.2.2-beta.5-linux-x86_64.rpm');
     expect(beta).not.toContain('PKGBUILD');
     expect(beta.some((name) => name.endsWith('.tar.gz'))).toBe(false);
@@ -121,7 +133,7 @@ describe('release file set check', () => {
     }
   });
 
-  test.each(['latest.yml', 'latest-mac.yml', 'latest-linux.yml'])(
+  test.each(['latest.yml', 'latest-mac.yml', 'latest-linux.yml', 'latest-linux-arm64.yml'])(
     'fails a release without %s',
     (name) => {
       writeRelease(directory, '4.3.0');
@@ -129,6 +141,118 @@ describe('release file set check', () => {
       expect(checkReleaseFiles(directory, '4.3.0')).toEqual([`Missing ${name}.`]);
     }
   );
+
+  describe('Linux on 64-bit ARM', () => {
+    const arm = (suffix) => `HA-Desktop-Widget-4.3.0-linux-${suffix}`;
+
+    test.each([arm('arm64.AppImage'), arm('arm64.deb'), arm('aarch64.rpm')])(
+      'fails a release without %s',
+      (name) => {
+        writeRelease(directory, '4.3.0');
+        fs.rmSync(path.join(directory, name));
+        expect(checkReleaseFiles(directory, '4.3.0')).toEqual([
+          `Missing ${name}.`,
+          `latest-linux-arm64.yml names ${name}, which is not in the release.`,
+        ]);
+      }
+    );
+
+    test('has its own update manifest, which updates to the arm64 AppImage', () => {
+      const contents = writeRelease(directory, '4.3.0');
+      const parsed = parseUpdateManifest(contents['latest-linux-arm64.yml'].toString());
+      expect(parsed.path).toBe(arm('arm64.AppImage'));
+      expect(parsed.files.map((file) => file.url)).toEqual([
+        arm('arm64.AppImage'),
+        arm('arm64.deb'),
+        arm('aarch64.rpm'),
+      ]);
+    });
+
+    // The app's updater, electron-updater, names the manifest it asks for after the processor it
+    // runs on. A version of it that named them another way would leave every installed copy on
+    // that processor asking for a file no release has.
+    test.each([
+      ['x64', 'latest-linux.yml'],
+      ['arm64', 'latest-linux-arm64.yml'],
+    ])('is the manifest an installed copy on %s asks for', (arch, name) => {
+      const { Provider } = require('electron-updater/out/providers/Provider');
+      const { getChannelFilename } = require('electron-updater/out/util');
+      const saved = process.env.TEST_UPDATER_ARCH;
+      process.env.TEST_UPDATER_ARCH = arch;
+      try {
+        const provider = new Provider({ platform: 'linux', executor: null });
+        expect(getChannelFilename(provider.getDefaultChannelName())).toBe(name);
+        // With betas allowed it asks for beta-linux*.yml first, which no release carries, and
+        // then for this name.
+        expect(Object.keys(expectedManifests('4.3.0'))).toContain(name);
+      } finally {
+        if (saved === undefined) delete process.env.TEST_UPDATER_ARCH;
+        else process.env.TEST_UPDATER_ARCH = saved;
+      }
+    });
+
+    test('fails a manifest that would update an ARM computer to the Intel and AMD build', () => {
+      const contents = writeRelease(directory, '4.3.0');
+      // The x64 manifest under the ARM manifest's name: every hash and size in it is right.
+      fs.writeFileSync(
+        path.join(directory, 'latest-linux-arm64.yml'),
+        contents['latest-linux.yml']
+      );
+      expect(checkReleaseFiles(directory, '4.3.0')).toEqual([
+        `latest-linux-arm64.yml updates to ${arm('x86_64.AppImage')}, not ${arm('arm64.AppImage')}.`,
+        `latest-linux-arm64.yml does not list ${arm('arm64.AppImage')}.`,
+        `latest-linux-arm64.yml does not list ${arm('arm64.deb')}.`,
+        `latest-linux-arm64.yml does not list ${arm('aarch64.rpm')}.`,
+        `latest-linux-arm64.yml offers ${arm('x86_64.AppImage')}, which is not one of its files.`,
+        `latest-linux-arm64.yml offers ${arm('amd64.deb')}, which is not one of its files.`,
+        `latest-linux-arm64.yml offers ${arm('x86_64.rpm')}, which is not one of its files.`,
+      ]);
+    });
+
+    test('fails an Intel and AMD manifest that also offers an ARM file', () => {
+      const contents = writeRelease(directory, '4.3.0');
+      const x64 = ['x86_64.AppImage', 'amd64.deb', 'x86_64.rpm', 'arm64.AppImage'].map(arm);
+      fs.writeFileSync(
+        path.join(directory, 'latest-linux.yml'),
+        manifest(
+          '4.3.0',
+          x64[0],
+          x64.map((name) => [name, contents[name]])
+        )
+      );
+      expect(checkReleaseFiles(directory, '4.3.0')).toEqual([
+        `latest-linux.yml offers ${arm('arm64.AppImage')}, which is not one of its files.`,
+      ]);
+    });
+
+    test('accepts the manifest electron-builder writes for an arm64 build', () => {
+      // dist/latest-linux-arm64.yml of `electron-builder --linux AppImage deb rpm --arm64`.
+      const parsed = parseUpdateManifest(
+        [
+          'version: 4.2.1',
+          'files:',
+          '  - url: HA-Desktop-Widget-4.2.1-linux-arm64.AppImage',
+          '    sha512: cYu4O+/+WoBTkljaPGCByWhTKHLn8eCS0yQKbsl+k3XA9Yocb30t/ugsOXom915oT3P7lKs+Gvkcx1ymD/Txaw==',
+          '    size: 121381749',
+          '    blockMapSize: 129385',
+          '  - url: HA-Desktop-Widget-4.2.1-linux-arm64.deb',
+          '    sha512: Z9m2dg3wqo6ymrUbzRz/37ATx7SFMPaLX7XnmaEhuRsUTnZetRSdfi7hEWQsBhzS9I2Q3YKa6dU/uQkuVp4OUw==',
+          '    size: 99165996',
+          '  - url: HA-Desktop-Widget-4.2.1-linux-aarch64.rpm',
+          '    sha512: 4Qzlv3onEPb3gcuu13Kb+tbnZOAmb+rragtdsR30zmmqQTqfMT8+u9ERo+FDOSmk1v/j68H3QzIsoW+u8Qajag==',
+          '    size: 88162965',
+          'path: HA-Desktop-Widget-4.2.1-linux-arm64.AppImage',
+          'sha512: cYu4O+/+WoBTkljaPGCByWhTKHLn8eCS0yQKbsl+k3XA9Yocb30t/ugsOXom915oT3P7lKs+Gvkcx1ymD/Txaw==',
+          "releaseDate: '2026-12-07T00:16:18.843Z'",
+          '',
+        ].join('\n')
+      );
+      expect(parsed.path).toBe(expectedManifests('4.2.1')['latest-linux-arm64.yml'].path);
+      expect(parsed.files.map((file) => file.url)).toEqual(
+        expectedManifests('4.2.1')['latest-linux-arm64.yml'].files
+      );
+    });
+  });
 
   test('fails a release without its .rpm, or whose Linux manifest leaves it out', () => {
     const contents = writeRelease(directory, '4.3.0');

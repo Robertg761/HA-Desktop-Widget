@@ -7,6 +7,10 @@
  *
  *   node scripts/smoke-launch-release.cjs <dist dir> <version>
  *
+ * The Linux files come in a set for each processor, 64-bit Intel and AMD (x64) and 64-bit ARM
+ * (arm64), and each set is launched by the build job for it, on a runner with that processor: the
+ * files of the other one would not start here, so they are not looked for.
+ *
  * Windows: the Setup.exe is installed silently and the installed app launched, then the portable
  * .exe is launched. macOS: the app is launched from the mounted .dmg and from the update .zip.
  * Linux: the AppImage is launched, the .deb installed with apt and launched, the .rpm installed
@@ -47,23 +51,40 @@ const FORMATS = {
     { kind: 'dmg', label: 'macOS disk image', pattern: /-universal\.dmg$/ },
     { kind: 'mac-zip', label: 'macOS update zip', pattern: /-universal-mac\.zip$/ },
   ],
+  // `arch` is the processor a file is built for, as Node names it. Each package format has its own
+  // name for it in the file name.
   linux: [
-    { kind: 'appimage', label: 'AppImage', pattern: /-linux-x86_64\.AppImage$/ },
-    { kind: 'deb', label: 'Debian package', pattern: /-linux-amd64\.deb$/ },
-    { kind: 'rpm', label: 'RPM package', pattern: /-linux-x86_64\.rpm$/ },
+    { kind: 'appimage', label: 'AppImage', pattern: /-linux-x86_64\.AppImage$/, arch: 'x64' },
+    { kind: 'deb', label: 'Debian package', pattern: /-linux-amd64\.deb$/, arch: 'x64' },
+    { kind: 'rpm', label: 'RPM package', pattern: /-linux-x86_64\.rpm$/, arch: 'x64' },
     {
       kind: 'arch-tarball',
       label: 'Arch tarball',
       pattern: /-linux-x64\.tar\.gz$/,
+      arch: 'x64',
       stableOnly: true,
     },
+    { kind: 'appimage', label: 'AppImage', pattern: /-linux-arm64\.AppImage$/, arch: 'arm64' },
+    { kind: 'deb', label: 'Debian package', pattern: /-linux-arm64\.deb$/, arch: 'arm64' },
+    { kind: 'rpm', label: 'RPM package', pattern: /-linux-aarch64\.rpm$/, arch: 'arm64' },
   ],
 };
 
-/** Which files to launch: one per downloadable format of `platform`, found by name in `names`. */
-function planLaunches(platform, names, version) {
-  const formats = FORMATS[platform];
-  if (!formats) throw new Error(`No release formats are known for ${platform}`);
+/**
+ * Which files to launch: one per downloadable format of `platform` that is built for this
+ * processor, found by name in `names`.
+ * @param {string} platform - process.platform of the system the launches run on.
+ * @param {string[]} names - The file names in the build's output folder.
+ * @param {string} version
+ * @param {string} [arch] - process.arch of that system.
+ */
+function planLaunches(platform, names, version, arch = process.arch) {
+  const all = FORMATS[platform];
+  if (!all) throw new Error(`No release formats are known for ${platform}`);
+  const formats = all.filter((format) => !format.arch || format.arch === arch);
+  if (formats.length === 0) {
+    throw new Error(`No release files for ${platform} are built for ${arch}`);
+  }
   const stable = !version.includes('-');
   return formats
     .filter((format) => stable || !format.stableOnly)
@@ -381,12 +402,12 @@ const LAUNCHERS = {
   },
 };
 
-function smokeLaunchRelease(distDir, version, platform = process.platform) {
+function smokeLaunchRelease(distDir, version, platform = process.platform, arch = process.arch) {
   const names = fs
     .readdirSync(distDir, { withFileTypes: true })
     .filter((entry) => entry.isFile())
     .map((entry) => entry.name);
-  const plan = planLaunches(platform, names, version);
+  const plan = planLaunches(platform, names, version, arch);
   for (const launch of plan) {
     console.log(`::group::Smoke launch ${launch.label}: ${launch.file}`);
     try {

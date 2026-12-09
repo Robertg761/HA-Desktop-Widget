@@ -166,6 +166,11 @@ jobs:
       - name: Package Linux app
         run: npx electron-builder --dir --linux --x64 --publish never
 
+      # Every program in the package is built for this processor, the layer-shell helper is in it
+      # and starts, and the keyboard hook the app would load there does load.
+      - name: Check the packaged app is built for x64 throughout
+        run: xvfb-run -a node scripts/check-packaged-arch.cjs dist/linux-unpacked x64
+
       - name: Smoke launch packaged Linux app
         timeout-minutes: 2
         run: |

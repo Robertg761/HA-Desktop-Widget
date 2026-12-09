@@ -16,6 +16,7 @@ The expected results describe how 4.0.0 is meant to behave. They were written ag
 | Any Linux desktop                      | Shared checks, Linux (every desktop), then the section for your desktop                                                                                                                                                                                |
 | GNOME, KDE Plasma                      | The matching section, plus Ubuntu 24.04 if you use an AppImage or .deb, or Fedora and openSUSE if you use the .rpm                                                                                                                                     |
 | Hyprland or Omarchy, Sway, niri, river | The matching section                                                                                                                                                                                                                                   |
+| Linux on a 64-bit ARM computer         | The Linux sections that fit your desktop, with the arm64 files, plus Linux on 64-bit ARM                                                                                                                                                               |
 | Any machine with the right hardware    | Whichever of the cross-cutting sections apply: contrast themes and screen readers, several monitors, large text, Chinese or Japanese input, language packs, profile sync, a real Home Assistant, cameras, a long-running session, updates, the website |
 
 Do the shared checks first. Later checks assume the Quick Access tiles from "Set up Home Assistant" and the pins from ALL-5. ALL-1 is the exception: it needs a profile folder that has never been started, so it does not use the one you set up (see "Use a throwaway profile"). On a Linux desktop with no tray icon, read "Check for a tray icon" before you start.
@@ -47,6 +48,7 @@ The call for testers names the exact version and tag. Builds are on the [Release
 | Linux   | `HA Desktop Widget-<version>-linux-x86_64.AppImage`                                                           | Yes            | Make it executable (`chmod +x`). It needs no `libfuse2`; 4.2.1 and earlier did. See the Ubuntu section.                                                                                                   |
 | Linux   | `HA Desktop Widget-<version>-linux-amd64.deb`                                                                 | No             | Debian, Ubuntu and derivatives. The command is `home-assistant-widget`.                                                                                                                                   |
 | Linux   | `HA Desktop Widget-<version>-linux-x86_64.rpm`                                                                | No             | Fedora and openSUSE. The command is `home-assistant-widget`. See the Fedora and openSUSE section.                                                                                                         |
+| Linux   | `HA Desktop Widget-<version>-linux-arm64.AppImage`, `…-linux-arm64.deb`, `…-linux-aarch64.rpm`                | As above       | The same three files for 64-bit ARM computers (`uname -m` prints `aarch64`), from 4.2.2. See the Linux on 64-bit ARM section.                                                                             |
 | Arch    | Built from the tagged source with `npm run dist:arch` and `makepkg --nodeps` ([Omarchy guide](../omarchy.md)) | No (pacman)    | The Arch bundle is only published for stable releases. Omarchy testers can use the AppImage for a pre-release.                                                                                            |
 
 ### Note your machine
@@ -978,6 +980,45 @@ Capture: The terminal output of steps 2 and 4.
 ### RPM-3 Other checks on Fedora and openSUSE
 
 Also run the section for your desktop (GNOME or KDE Plasma), LNX-6, SYNC-2 and SYNC-3. For updates see UPD-2: the `.rpm` does not update itself.
+
+## Linux on 64-bit ARM (ARM)
+
+From 4.2.2 a release has the AppImage, the `.deb` and the `.rpm` for 64-bit ARM too. Run these on a computer whose `uname -m` prints `aarch64`: an Apple silicon Mac running Asahi Linux (Fedora Asahi Remix, or Omarchy on Asahi), a Raspberry Pi 4 or 5 with a 64-bit desktop system, or an ARM laptop. The release workflow starts every one of these files on an ARM runner with Ubuntu 24.04, so what is left to see is real hardware and other distributions.
+
+### ARM-1 AppImage start
+
+1. Run `uname -m` and `getconf PAGESIZE`.
+2. Download the `arm64` AppImage, run `chmod +x` on it, and start it from a terminal.
+3. Sign in to Home Assistant. Open Settings > Advanced and read the version.
+4. Download the `x86_64` AppImage as well and start it from the terminal.
+
+Expected: The arm64 AppImage starts and the widget window appears, also where `getconf PAGESIZE` prints 16384 (Asahi Linux), which is where a program built for 4 KB pages fails to start. If it says "Cannot mount AppImage", [What the AppImage needs to start](../linux-appimage.md#what-the-appimage-needs-to-start) applies as on any other computer. The x86_64 AppImage does not start, and the shell says "Exec format error"; where the system has an x86_64 emulator set up (FEX on Fedora Asahi Remix, for one), it may start instead, which is not a failure: note which happened.
+
+Capture: The terminal output of all four steps.
+
+### ARM-2 AppImage update
+
+Needs: An older and a newer build that both have an arm64 AppImage.
+
+1. Run UPD-1 with the arm64 AppImage of the older build.
+2. After the restart, run `file` on the AppImage, or `uname -m` and look at the widget's file name.
+
+Expected: The update is found, downloaded and installed as in UPD-1, and the file the widget now runs from is the newer `arm64` AppImage, not the `x86_64` one. (The widget asks GitHub for `latest-linux-arm64.yml`, which lists only the ARM files.)
+
+Capture: The update line in Settings > Advanced before and after, and the name of the AppImage afterwards.
+
+### ARM-3 .deb and .rpm
+
+1. On Debian, Ubuntu or Raspberry Pi OS (64-bit): run UBU-2 with the `arm64` `.deb`.
+2. On Fedora Asahi Remix or another ARM Fedora or openSUSE: run RPM-1 with the `aarch64` `.rpm`.
+
+Expected: As in UBU-2 and RPM-1. The package manager accepts the package as one for this computer, every dependency is found, and `home-assistant-widget --toggle` works.
+
+Capture: As in UBU-2 and RPM-1.
+
+### ARM-4 Other checks on ARM
+
+Also run the section for your desktop. On Hyprland, Sway, niri or river, the first check of that section shows whether the layer-shell helper the package carries runs on this processor: the widget sits on the desktop under your windows, not in a window of its own.
 
 ## Hyprland and Omarchy (HYP)
 

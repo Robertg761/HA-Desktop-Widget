@@ -36,6 +36,13 @@ const LINUX = [
   'PKGBUILD',
   'latest-linux.yml',
 ];
+// What the build for 64-bit ARM leaves there. No Arch files: the Arch recipe is for x86_64.
+const LINUX_ARM64 = [
+  'HA Desktop Widget-4.3.0-linux-arm64.AppImage',
+  'HA Desktop Widget-4.3.0-linux-arm64.deb',
+  'HA Desktop Widget-4.3.0-linux-aarch64.rpm',
+  'latest-linux-arm64.yml',
+];
 
 describe('release smoke launches', () => {
   test('launches the installer and the portable build on Windows', () => {
@@ -53,18 +60,51 @@ describe('release smoke launches', () => {
   });
 
   test('launches the AppImage, the .deb, the .rpm and, for a stable release, the Arch tarball on Linux', () => {
-    expect(planLaunches('linux', LINUX, '4.3.0').map((launch) => launch.kind)).toEqual([
+    expect(planLaunches('linux', LINUX, '4.3.0', 'x64').map((launch) => launch.kind)).toEqual([
       'appimage',
       'deb',
       'rpm',
       'arch-tarball',
     ]);
     const beta = LINUX.slice(0, 3).map((name) => name.replace('4.3.0', '4.3.0-beta.1'));
-    expect(planLaunches('linux', beta, '4.3.0-beta.1').map((launch) => launch.kind)).toEqual([
-      'appimage',
-      'deb',
-      'rpm',
+    expect(planLaunches('linux', beta, '4.3.0-beta.1', 'x64').map((launch) => launch.kind)).toEqual(
+      ['appimage', 'deb', 'rpm']
+    );
+  });
+
+  test('launches the arm64 AppImage, .deb and .rpm on a 64-bit ARM runner, stable or beta', () => {
+    expect(planLaunches('linux', LINUX_ARM64, '4.3.0', 'arm64')).toEqual([
+      { kind: 'appimage', label: 'AppImage', file: LINUX_ARM64[0] },
+      { kind: 'deb', label: 'Debian package', file: LINUX_ARM64[1] },
+      { kind: 'rpm', label: 'RPM package', file: LINUX_ARM64[2] },
     ]);
+    const beta = LINUX_ARM64.map((name) => name.replace('4.3.0', '4.3.0-beta.1'));
+    expect(
+      planLaunches('linux', beta, '4.3.0-beta.1', 'arm64').map((launch) => launch.file)
+    ).toEqual(beta.slice(0, 3));
+  });
+
+  test('launches only the files built for the processor it runs on', () => {
+    const both = [...LINUX, ...LINUX_ARM64];
+    expect(planLaunches('linux', both, '4.3.0', 'x64').map((launch) => launch.file)).toEqual(
+      LINUX.slice(0, 4)
+    );
+    expect(planLaunches('linux', both, '4.3.0', 'arm64').map((launch) => launch.file)).toEqual(
+      LINUX_ARM64.slice(0, 3)
+    );
+    // A build for one processor does not pass as the other's.
+    expect(() => planLaunches('linux', LINUX, '4.3.0', 'arm64')).toThrow(
+      'Expected one AppImage for 4.3.0, found 0: none'
+    );
+    expect(() => planLaunches('linux', LINUX_ARM64, '4.3.0', 'x64')).toThrow(
+      'Expected one AppImage for 4.3.0, found 0: none'
+    );
+    expect(() => planLaunches('linux', both, '4.3.0', 'riscv64')).toThrow(
+      'No release files for linux are built for riscv64'
+    );
+    // Windows and macOS have one set of files, launched whatever the runner's processor.
+    expect(planLaunches('win32', WINDOWS, '4.3.0', 'arm64')).toHaveLength(2);
+    expect(planLaunches('darwin', MAC, '4.3.0', 'arm64')).toHaveLength(2);
   });
 
   test('fails when a format is missing, doubled or for another version', () => {
@@ -74,10 +114,10 @@ describe('release smoke launches', () => {
     expect(() =>
       planLaunches('darwin', [...MAC, 'HA Desktop Widget-4.3.0-arm64-universal.dmg'], '4.3.0')
     ).toThrow('found 2');
-    expect(() => planLaunches('linux', LINUX.slice(0, 3), '4.3.0')).toThrow(
+    expect(() => planLaunches('linux', LINUX.slice(0, 3), '4.3.0', 'x64')).toThrow(
       'Expected one Arch tarball for 4.3.0'
     );
-    expect(() => planLaunches('linux', LINUX.slice(0, 2), '4.3.0')).toThrow(
+    expect(() => planLaunches('linux', LINUX.slice(0, 2), '4.3.0', 'x64')).toThrow(
       'Expected one RPM package for 4.3.0'
     );
     expect(() => planLaunches('win32', WINDOWS, '4.3.1')).toThrow('found 0');
@@ -366,12 +406,25 @@ describe('the AppImage runtime a release ships', () => {
     fs.writeFileSync(path.join(folder, 'HA Desktop Widget-4.3.0-beta.1-linux-x86_64.rpm'), '');
     const log = jest.spyOn(console, 'log').mockImplementation(() => {});
     try {
-      expect(() => smokeLaunchRelease(folder, '4.3.0-beta.1', 'linux')).toThrow('needs libfuse2');
+      expect(() => smokeLaunchRelease(folder, '4.3.0-beta.1', 'linux', 'x64')).toThrow(
+        'needs libfuse2'
+      );
     } finally {
       log.mockRestore();
     }
     // Launching it comes after making it executable, and neither happened.
     expect(fs.statSync(beta).mode & 0o111).toBe(0);
+  });
+
+  test('a release is looked through for the files of the processor it is told', () => {
+    appImage('dlopen(): error loading libfuse.so.2');
+    // Whatever processor the tests run on, these are x64 files and no others.
+    expect(() => smokeLaunchRelease(folder, '4.3.0', 'linux', 'arm64')).toThrow(
+      'Expected one AppImage for 4.3.0, found 0: none'
+    );
+    expect(() => smokeLaunchRelease(folder, '4.3.0', 'linux', 'riscv64')).toThrow(
+      'No release files for linux are built for riscv64'
+    );
   });
 
   test('judges the runtime only: the app inside may name the library', () => {
