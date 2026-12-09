@@ -10,18 +10,32 @@
  * the vercel.json rules for its path, so a deployment that skipped the configuration shows up as
  * well.
  *
+ * The download page carries the address of each file of the latest stable release
+ * (scripts/write-download-links.cjs writes them in when a release is recorded on main). They are
+ * checked against the release GitHub calls the latest, so a release whose links never reached the
+ * page shows up here too, and not as visitors sent to last month's installer.
+ *
  * Usage: node scripts/check-website-deploy.cjs [--url https://hadesktopwidget.com] [--wait 600]
  *   --url   the site to check (default: the production site)
  *   --wait  keep checking every 15 seconds for up to this many seconds, for a deploy that is still
  *           finishing (default: check once)
+ *   GH_TOKEN or GITHUB_TOKEN, when set, is sent to the GitHub API (higher rate limit).
  * Needs Node 18+ (global fetch). Exits 1 when anything differs.
  */
 
 const fs = require('fs');
 const path = require('path');
+const {
+  fetchLatestRelease,
+  writeDownloadLinks,
+  writtenDownloadLinks,
+} = require('./write-download-links.cjs');
 
 const DEFAULT_URL = 'https://hadesktopwidget.com';
 const POLL_MS = 15 * 1000;
+// How often GitHub is asked for the latest release before the links count as unchecked.
+const LATEST_TRIES = 3;
+const LATEST_RETRY_MS = 5 * 1000;
 // A stalled request must not hold up the whole comparison.
 const REQUEST_TIMEOUT_MS = 30 * 1000;
 const request = () => ({ cache: 'no-store', signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
@@ -135,6 +149,55 @@ async function compareDeployment({ baseUrl, siteDir, fetchImpl = fetch }) {
   return problems;
 }
 
+/**
+ * Whether website/download.html carries the files of the latest stable release. The deployed page
+ * is compared with that file byte for byte above, so this holds for the live page as well.
+ * @param {object} options
+ * @param {string} options.siteDir
+ * @param {typeof fetch} [options.fetchImpl]
+ * @param {string} [options.token]
+ * @param {string} [options.repo]
+ * @param {(ms: number) => Promise<void>} [options.wait] Waits before asking GitHub again.
+ * @returns {Promise<string[]>} What is wrong, one line each; empty when the links are current.
+ */
+async function checkDownloadLinks({
+  siteDir,
+  fetchImpl = fetch,
+  token = '',
+  repo,
+  wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+}) {
+  const page = fs.readFileSync(path.join(siteDir, 'download.html'), 'utf8');
+  const fix = 'Run `node scripts/write-download-links.cjs`, merge the change and deploy.';
+  let release;
+  // One answer that fails is not a page that is behind: asked a few times before saying so.
+  for (let tries = 1; !release; tries += 1) {
+    try {
+      release = await fetchLatestRelease({ fetchImpl, token, repo });
+    } catch (error) {
+      if (tries === LATEST_TRIES) {
+        return [`website/download.html: could not check its download links: ${error.message}`];
+      }
+      await wait(LATEST_RETRY_MS);
+    }
+  }
+  try {
+    const written = writtenDownloadLinks(page, repo);
+    if (writeDownloadLinks(page, release, repo) === page) return [];
+    if (written.tag !== release.tag) {
+      const has = written.tag ? `the download links of ${written.tag}` : 'no download links';
+      return [
+        `website/download.html has ${has}, and the latest stable release is ${release.tag}. ${fix}`,
+      ];
+    }
+    return [
+      `website/download.html: its download links are not what ${release.tag} has (a file, a size, or a link kept out of sight differs). ${fix}`,
+    ];
+  } catch (error) {
+    return [`website/download.html: ${error.message}`];
+  }
+}
+
 function parseArguments(argv) {
   const options = { baseUrl: DEFAULT_URL, waitSeconds: 0 };
   for (let i = 0; i < argv.length; i += 1) {
@@ -148,32 +211,80 @@ function parseArguments(argv) {
   return options;
 }
 
-async function main() {
-  const { baseUrl, waitSeconds } = parseArguments(process.argv.slice(2));
-  const siteDir = path.resolve(__dirname, '..', 'website');
-  const deadline = Date.now() + waitSeconds * 1000;
+/**
+ * Runs the check and prints what it found.
+ * @param {string[]} [argv]
+ * @param {NodeJS.ProcessEnv} [env]
+ * @param {object} [seams] For tests.
+ * @param {typeof fetch} [seams.fetchImpl]
+ * @param {string} [seams.siteDir]
+ * @param {(ms: number) => Promise<void>} [seams.wait] Waits between two looks at the site.
+ * @param {(line: string) => void} [seams.log]
+ * @param {(line: string) => void} [seams.fail]
+ * @returns {Promise<number>} The exit code: 0 when the site and its download links are current.
+ */
+async function main(
+  argv = process.argv.slice(2),
+  env = process.env,
+  {
+    fetchImpl = fetch,
+    siteDir = path.resolve(__dirname, '..', 'website'),
+    wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    log = console.log,
+    fail = console.error,
+  } = {}
+) {
+  const { baseUrl, waitSeconds } = parseArguments(argv);
+  // The links are checked against this checkout, which no deploy changes: once, before any wait.
+  // Links that are behind are not worth waiting half an hour for a deploy to report.
+  const links = await checkDownloadLinks({
+    siteDir,
+    fetchImpl,
+    token: env.GH_TOKEN || env.GITHUB_TOKEN || '',
+    repo: env.GITHUB_REPOSITORY || undefined,
+  });
+  const deadline = links.length ? 0 : Date.now() + waitSeconds * 1000;
   for (;;) {
-    const problems = await compareDeployment({ baseUrl, siteDir });
-    if (!problems.length) {
-      console.log(`${baseUrl} matches website/.`);
-      return;
+    const site = await compareDeployment({ baseUrl, siteDir, fetchImpl });
+    if (!site.length && !links.length) {
+      log(`${baseUrl} matches website/, and its download links are the latest release's.`);
+      return 0;
     }
-    if (Date.now() + POLL_MS > deadline) {
-      console.error(`${baseUrl} does not match website/:`);
-      problems.forEach((problem) => console.error(`- ${problem}`));
-      process.exitCode = 1;
-      return;
+    if (!site.length || Date.now() + POLL_MS > deadline) {
+      if (site.length) {
+        fail(`${baseUrl} does not match website/:`);
+        site.forEach((problem) => fail(`- ${problem}`));
+      } else {
+        log(`${baseUrl} matches website/.`);
+      }
+      if (links.length) {
+        fail('The download links of website/download.html are not current:');
+        links.forEach((problem) => fail(`- ${problem}`));
+      }
+      return 1;
     }
-    console.log(`${problems.length} difference(s); checking again in ${POLL_MS / 1000} s.`);
-    await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+    log(`${site.length} difference(s); checking again in ${POLL_MS / 1000} s.`);
+    await wait(POLL_MS);
   }
 }
 
 if (require.main === module) {
-  main().catch((error) => {
-    console.error(error.message);
-    process.exit(1);
-  });
+  main()
+    .then((code) => {
+      process.exitCode = code;
+    })
+    .catch((error) => {
+      console.error(error.message);
+      process.exit(1);
+    });
 }
 
-module.exports = { compareDeployment, expectedHeaders, listFiles, servedPath, sourcePattern };
+module.exports = {
+  checkDownloadLinks,
+  main,
+  compareDeployment,
+  expectedHeaders,
+  listFiles,
+  servedPath,
+  sourcePattern,
+};

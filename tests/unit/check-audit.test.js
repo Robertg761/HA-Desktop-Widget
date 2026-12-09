@@ -1769,6 +1769,33 @@ describe('an advisory held back by the packages that depend on it', () => {
     ]);
   });
 
+  it('leaves out a dependent that loads its own fixed copy', () => {
+    // node-gyp 13.2 takes tar 8 and gets its own copy; app-builder-lib still loads tar 7.
+    const lock = tarLock();
+    lock.packages['node_modules/node-gyp'] = { dependencies: { tar: '^8.0.2' } };
+    lock.packages['node_modules/node-gyp/node_modules/tar'] = { version: '8.1.5' };
+
+    const [advisory] = collectAdvisories(tarReport(), lock);
+    expect(advisory.dependents).toEqual(['app-builder-lib']);
+
+    const result = runTarCheck({
+      lock,
+      exception: tarException({ blockedBy: [{ package: 'app-builder-lib', requires: '^7.5.7' }] }),
+    });
+    expect(result.stderr).toEqual([]);
+    expect(result.ok).toBe(true);
+  });
+
+  it('counts a dependent whose copy is inside a two-sided range', () => {
+    const report = tarReport();
+    report.vulnerabilities.tar.via[0].range = '>=7.5.5 <8.0.0';
+    const lock = tarLock();
+    lock.packages['node_modules/node-gyp/node_modules/tar'] = { version: '7.4.0' };
+
+    const [advisory] = collectAdvisories(report, lock);
+    expect(advisory.dependents).toEqual(['app-builder-lib']);
+  });
+
   it('keeps the report path when the report names dependents', () => {
     const report = auditReport();
     const withLock = collectAdvisories(report, { packages: { '': {} } });

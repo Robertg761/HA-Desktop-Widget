@@ -4,7 +4,14 @@ const { execFileSync } = require('child_process');
 const CORE_VERSION_PATTERN = /^(\d+)\.(\d+)\.(\d+)$/;
 const RELEASE_VERSION_SYNC_PATTERN =
   /^chore: bump version to \d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/;
-const RELEASE_VERSION_FILES = new Set(['package.json', 'package-lock.json']);
+// What the website shows of a release, refreshed by the same commit when GitHub can be read: the
+// download count and the download page's links to the release's files.
+const WEBSITE_RELEASE_FILES = ['website/downloads.json', 'website/download.html'];
+const RELEASE_VERSION_FILES = new Set([
+  'package.json',
+  'package-lock.json',
+  ...WEBSITE_RELEASE_FILES,
+]);
 // The release workflow's record of a promoted beta on main (scripts/record-promoted-release.cjs).
 const PROMOTED_RELEASE_SYNC_PATTERN = /^chore: release \d+\.\d+\.\d+$/;
 const PROMOTED_RELEASE_FILES = new Set([
@@ -12,6 +19,9 @@ const PROMOTED_RELEASE_FILES = new Set([
   'CHANGELOG.md',
   'tests/fixtures/locale-pack-released-keys.json',
 ]);
+// A release whose version main already had (Tag Release requires it) leaves only those two.
+const WEBSITE_SYNC_PATTERN = /^chore: website files for \d+\.\d+\.\d+$/;
+const WEBSITE_SYNC_FILES = new Set(WEBSITE_RELEASE_FILES);
 
 function parseCoreVersion(value, label = 'version') {
   const normalized = String(value || '')
@@ -80,6 +90,9 @@ function isReleaseVersionSyncCommit(subject, files) {
   }
   if (PROMOTED_RELEASE_SYNC_PATTERN.test(subject)) {
     return files.every((file) => PROMOTED_RELEASE_FILES.has(file));
+  }
+  if (WEBSITE_SYNC_PATTERN.test(subject)) {
+    return files.every((file) => WEBSITE_SYNC_FILES.has(file));
   }
   return false;
 }

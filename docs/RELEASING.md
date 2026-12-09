@@ -21,8 +21,9 @@ Release builds align their package version from the tag. Manually prepared betas
 prerelease metadata before tagging; automated nightly betas align it only inside the build.
 If a stable tag's version is not yet in `package.json` and `package-lock.json` on `main`, the
 release workflow commits it there after publishing and starts CI on that commit, which a push from
-the workflow would not start on its own. With the bump landed first, as above, it has nothing to
-commit.
+the workflow would not start on its own. With the bump landed first, as above, it has nothing of
+the version to commit, and commits only the website's two files for the release (see
+[Publishing the website](#publishing-the-website)).
 
 ## Release safety net
 
@@ -124,8 +125,30 @@ The download count on the home page comes from `website/downloads.json`, which t
 refreshes (with `scripts/count-downloads.cjs`) in the commit that records each stable release on
 `main`; deploy after a stable release to put the new count live.
 
+The same commit writes the release's files into the download page
+(`scripts/write-download-links.cjs`): each link under **All downloads** in `website/download.html`
+gets the address and size of its file. A link for a kind of file the release does not have leads to
+GitHub's page of the latest release, and the links and rows that wait for a release to have their
+files (the .rpm, Linux on ARM, the Windows installer for Arm) stay hidden until one does. When
+`main` already has the version, which is the case after **Tag Release**, the commit holds these two
+files alone and is named `chore: website files for X.Y.Z`; the nightly beta passes over it as it
+does the version bump.
+
+The page asks GitHub for the latest release as before, but only to refresh those links, so a
+visitor GitHub will not answer (it allows an address 60 requests an hour) is still led straight to
+a file. The price is that the page is one release behind from the day a stable release is published
+until the site is next deployed: in that time such a visitor is given the installers of the release
+before, where the page used to send them to GitHub's page of the latest. So deploy soon after a
+stable release. If the workflow could not write the links (it warns, and still records the
+release), run the `sync-version` job again, or run `node scripts/write-download-links.cjs`, merge
+the change and deploy.
+
 The Website deploy check workflow checks out `main` and compares every live page, asset and
-response header with it. It runs by itself after a push to `main` that changes `website/` (waiting
-up to 30 minutes for the deploy) and once a day, so a deploy that was forgotten shows up as a failed
-run; run it by hand after a deploy to confirm it at once. (`node scripts/check-website-deploy.cjs`
-does the same against your own checkout, so it only proves anything on a clean, up-to-date `main`.)
+response header with it, and the download page's links with the latest stable release. It runs by
+itself after a push to `main` that changes `website/` (waiting up to 30 minutes for the deploy) and
+once a day, so a deploy that was forgotten shows up as a failed run; run it by hand after a deploy
+to confirm it at once. Links that are behind the latest release fail the run at once, under a
+heading of their own: no deploy fixes them. The commit the release workflow pushes starts no run
+(a push made by a workflow starts none), so after a stable release it is the daily run, or one
+started by hand, that reports the site as behind. (`node scripts/check-website-deploy.cjs` does the
+same against your own checkout, so it only proves anything on a clean, up-to-date `main`.)

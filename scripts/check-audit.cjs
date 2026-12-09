@@ -345,8 +345,8 @@ function collectAdvisories(report, lock = null) {
           : findTopLevelPackages(vulnerabilities, dependents, entryName);
       const pathPackages = [...new Set([packageName, ...onPath])].sort();
       const directDependents = [
-        ...(lockGraph
-          ? lockGraph.dependents.get(packageName) || []
+        ...(lock
+          ? affectedDependentsInLock(lock, packageName, via.range)
           : dependents.get(entryName) || []),
       ].sort();
       const existing = advisories.get(key);
@@ -620,6 +620,59 @@ function resolveInstalled(packages, location, dependency) {
     const enclosing = base.lastIndexOf(`/${NODE_MODULES}`);
     base = enclosing === -1 ? '' : base.slice(0, enclosing);
   }
+}
+
+// Whether `version` is inside an npm audit range such as "<8.0.0" or
+// ">=7.5.5 <8.0.0" (alternatives joined by "||"). A range or version this cannot
+// read counts as inside, so a check that uses it only grows stricter.
+function rangeIncludes(range, version) {
+  if (!parseVersion(version)) return true;
+  const alternatives = String(range || '').split('||');
+  return alternatives.some((alternative) => {
+    const comparators = alternative.trim().split(/\s+/).filter(Boolean);
+    if (comparators.length === 0) return true;
+    return comparators.every((comparator) => {
+      const match = /^(>=|<=|>|<|=)?\s*v?(\S+)$/.exec(comparator);
+      if (!match || !parseVersion(match[2])) return true;
+      const order = compareVersions(version, match[2]);
+      switch (match[1]) {
+        case '>=':
+          return order >= 0;
+        case '<=':
+          return order <= 0;
+        case '>':
+          return order > 0;
+        case '<':
+          return order < 0;
+        default:
+          return order === 0;
+      }
+    });
+  });
+}
+
+// The packages in the lock file that depend on `dependency` and would load an
+// affected copy of it: the copy Node finds from where each one is installed, with
+// a version inside `range`. A package that depends on the name but gets a fixed
+// copy (node-gyp 13.2 with its own tar 8, beside app-builder-lib's tar 7) is not
+// one, and does not have to be named in an exception's "blockedBy".
+function affectedDependentsInLock(lock, dependency, range) {
+  const packages = (lock && lock.packages) || {};
+  const found = new Set();
+  for (const [location, entry] of Object.entries(packages)) {
+    if (!location || !entry || typeof entry !== 'object') continue;
+    const listed = DEPENDENCY_FIELDS.some((field) => {
+      const value = entry[field];
+      return value && typeof value === 'object' && Object.hasOwn(value, dependency);
+    });
+    if (!listed) continue;
+    const resolved = resolveInstalled(packages, location, dependency);
+    if (!resolved) continue;
+    if (!rangeIncludes(range, packages[resolved].version)) continue;
+    const cut = location.lastIndexOf(NODE_MODULES);
+    found.add(cut === -1 ? entry.name || location : location.slice(cut + NODE_MODULES.length));
+  }
+  return [...found];
 }
 
 // Adds to `shipped` every package the lock file installs for the ones already in

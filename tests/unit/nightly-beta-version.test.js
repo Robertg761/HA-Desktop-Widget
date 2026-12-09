@@ -81,6 +81,38 @@ describe('nightly beta change detection', () => {
     expect(isReleaseVersionSyncCommit('chore: bump version to 4.2.1', files)).toBe(false);
   });
 
+  // The same commit refreshes what the website shows of the release. A nightly beta cut for that
+  // alone would carry nothing new.
+  test('recognizes a release record that also refreshed the website', () => {
+    const website = ['website/download.html', 'website/downloads.json'];
+    expect(
+      isReleaseVersionSyncCommit('chore: bump version to 4.3.0', [
+        'package-lock.json',
+        'package.json',
+        ...website,
+      ])
+    ).toBe(true);
+    expect(
+      isReleaseVersionSyncCommit('chore: release 4.3.0', [
+        'CHANGELOG.md',
+        'package.json',
+        ...website,
+      ])
+    ).toBe(true);
+    // Tag Release has the version on main already, which leaves only the website's files.
+    expect(isReleaseVersionSyncCommit('chore: website files for 4.3.0', website)).toBe(true);
+    expect(
+      isReleaseVersionSyncCommit('chore: website files for 4.3.0', ['website/downloads.json'])
+    ).toBe(true);
+    expect(
+      isReleaseVersionSyncCommit('chore: website files for 4.3.0', [...website, 'package.json'])
+    ).toBe(false);
+    expect(
+      isReleaseVersionSyncCommit('chore: website files for 4.3.0', [...website, 'website/site.js'])
+    ).toBe(false);
+    expect(isReleaseVersionSyncCommit('docs: tidy the download page', website)).toBe(false);
+  });
+
   test('ignores only package-only release sync commits since the baseline', () => {
     const calls = new Map([
       ['rev-list --reverse v3.7.0..HEAD', 'sync-sha\n'],

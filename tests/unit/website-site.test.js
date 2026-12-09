@@ -70,6 +70,55 @@ const DOWNLOAD = `
   <main><a data-asset="linux-appimage" href="https://github.com/latest">AppImage</a></main>
   ${FOOTER}`;
 
+// What the tests below hold of the download page as it is shipped. The release workflow rewrites
+// that page's links with every stable release (scripts/write-download-links.cjs) and commits the
+// result to main, so each of these has to hold whatever the latest release has: a link that waits
+// for a release (`data-asset-when-released`) is out of sight exactly while the page's own links
+// have no file for it. "The download page when GitHub gives no answer" runs them on the page as
+// written for a release with every file, and for one from before the newer ones.
+const SHIPPED_PAGE_CHECKS = {
+  'the .rpm, after the .deb and the AppImage': (page) => {
+    expect(page).toMatch(
+      /data-asset="linux-deb"[^\n]*\n\s*<a data-asset="linux-appimage"[^\n]*\n\s*<a data-asset="linux-rpm" data-asset-when-released( hidden)? href="/
+    );
+  },
+  'the Linux ARM row, after the Linux row': (page) => {
+    const list = page.slice(page.indexOf('<ul class="dl-list">'), page.indexOf('</ul>'));
+    expect(list.indexOf('data-os="linux-arm"')).toBeGreaterThan(list.indexOf('data-os="linux"'));
+    const armRow = list.slice(list.indexOf('<li data-os="linux-arm"'));
+    expect(armRow).toMatch(/^<li data-os="linux-arm" data-asset-when-released( hidden)?>/);
+  },
+  'the Windows installer for Arm, after the portable build': (page) => {
+    const row = page.slice(
+      page.indexOf('<li data-os="windows">'),
+      page.indexOf('<li data-os="mac">')
+    );
+    expect(row).toMatch(
+      /<a data-asset="win-arm64-setup" data-asset-when-released( hidden)? href="[^"]+">Installer for Arm</
+    );
+    expect(row.indexOf('data-asset="win-arm64-setup"')).toBeGreaterThan(
+      row.indexOf('data-asset="win-portable"')
+    );
+  },
+  'what waits for a release, out of sight while the page has no file for it': (page) => {
+    const { writtenDownloadLinks } = require('../../scripts/write-download-links.cjs');
+    const has = new Set(writtenDownloadLinks(page).links.map((link) => link.key));
+    const hidden = (tag) => / hidden[ >]/.test(tag);
+    for (const key of ['linux-rpm', 'win-arm64-setup']) {
+      const tag = page.match(new RegExp(`<a data-asset="${key}"[^>]*>`))[0];
+      expect([key, hidden(tag)]).toEqual([key, !has.has(key)]);
+    }
+    const row = page.match(/<li data-os="linux-arm"[^>]*>/)[0];
+    const arm = ['linux-arm64-deb', 'linux-arm64-appimage', 'linux-arm64-rpm'];
+    expect(hidden(row)).toBe(!arm.some((key) => has.has(key)));
+  },
+};
+const shippedDownloadPage = () =>
+  require('fs').readFileSync(
+    require('path').resolve(__dirname, '../../website/download.html'),
+    'utf8'
+  );
+
 const LATEST = '/releases/latest';
 const LIST = '/releases?per_page=10';
 const answersFor =
@@ -169,7 +218,12 @@ describe('the version label', () => {
     const path = require('path');
     const site = path.resolve(__dirname, '../../website');
     for (const file of ['site.js', 'index.html', 'download.html', 'companion.html']) {
-      expect(fs.readFileSync(path.join(site, file), 'utf8')).not.toMatch(/\bv\d+\.\d+\.\d+\b/);
+      // The download page's links carry the latest stable release's files, written in when that
+      // release is recorded (scripts/write-download-links.cjs). Nothing a visitor reads does.
+      const source = fs
+        .readFileSync(path.join(site, file), 'utf8')
+        .replace(/ href="https:\/\/github\.com\/[^"]+\/releases\/download\/[^"]+"/g, '');
+      expect(source).not.toMatch(/\bv\d+\.\d+\.\d+\b/);
     }
   });
 });
@@ -788,13 +842,8 @@ describe('a download the latest release may not have yet', () => {
     expect(steps).toMatch(/keyring/i);
   });
 
-  it('is on the download page, hidden, after the .deb and the AppImage', () => {
-    const fs = require('fs');
-    const path = require('path');
-    const page = fs.readFileSync(path.resolve(__dirname, '../../website/download.html'), 'utf8');
-    expect(page).toMatch(
-      /data-asset="linux-deb"[^\n]*\n\s*<a data-asset="linux-appimage"[^\n]*\n\s*<a data-asset="linux-rpm" data-asset-when-released hidden /
-    );
+  it('is on the download page after the .deb and the AppImage', () => {
+    SHIPPED_PAGE_CHECKS['the .rpm, after the .deb and the AppImage'](shippedDownloadPage());
   });
 });
 
@@ -1135,14 +1184,11 @@ describe('Linux on a 64-bit ARM computer', () => {
     });
   });
 
-  it('is on the download page as a row of its own, hidden, after the Linux row', () => {
-    const fs = require('fs');
-    const path = require('path');
-    const page = fs.readFileSync(path.resolve(__dirname, '../../website/download.html'), 'utf8');
+  it('is on the download page as a row of its own, after the Linux row', () => {
+    const page = shippedDownloadPage();
+    SHIPPED_PAGE_CHECKS['the Linux ARM row, after the Linux row'](page);
     const list = page.slice(page.indexOf('<ul class="dl-list">'), page.indexOf('</ul>'));
-    expect(list.indexOf('data-os="linux-arm"')).toBeGreaterThan(list.indexOf('data-os="linux"'));
     const armRow = list.slice(list.indexOf('<li data-os="linux-arm"'));
-    expect(armRow).toMatch(/^<li data-os="linux-arm" data-asset-when-released hidden>/);
     // Each link leads to the file its label names.
     for (const [key, label] of [
       ['linux-arm64-appimage', 'AppImage'],
@@ -1349,19 +1395,342 @@ describe('Windows on Arm', () => {
     expect(document.getElementById('install-steps').textContent).toMatch(/Run the installer/);
   });
 
-  it('is on the download page in the Windows row, hidden until a release has it', () => {
-    const fs = require('fs');
-    const path = require('path');
-    const page = fs.readFileSync(path.resolve(__dirname, '../../website/download.html'), 'utf8');
-    const row = page.slice(
-      page.indexOf('<li data-os="windows">'),
-      page.indexOf('<li data-os="mac">')
+  it('is on the download page in the Windows row, out of sight until a release has it', () => {
+    const page = shippedDownloadPage();
+    SHIPPED_PAGE_CHECKS['the Windows installer for Arm, after the portable build'](page);
+    SHIPPED_PAGE_CHECKS['what waits for a release, out of sight while the page has no file for it'](
+      page
     );
-    expect(row).toMatch(
-      /<a data-asset="win-arm64-setup" data-asset-when-released hidden href="[^"]+">Installer for Arm</
+  });
+});
+
+describe('the download page when GitHub gives no answer', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const {
+    LINK_KINDS,
+    writeDownloadLinks,
+    writtenDownloadLinks,
+  } = require('../../scripts/write-download-links.cjs');
+  const { expectedReleaseFiles } = require('../../scripts/check-release-files.cjs');
+  const shipped = fs.readFileSync(path.resolve(__dirname, '../../website/download.html'), 'utf8');
+  const body = (page) => page.slice(page.indexOf('<body'), page.indexOf('</body>'));
+  const DOWNLOAD_URL = 'https://github.com/Robertg761/HA-Desktop-Widget/releases/download';
+  const fileOf = (version, suffix) =>
+    `${DOWNLOAD_URL}/v${version}/HA-Desktop-Widget-${version}-${suffix}`;
+  /** The page as the release workflow leaves it after a release with these files. */
+  const pageFor = (version, names) =>
+    body(
+      writeDownloadLinks(shipped, {
+        tag: `v${version}`,
+        assets: names.map((name) => ({
+          name,
+          size: 110 * 1048576,
+          url: `${DOWNLOAD_URL}/v${version}/${name}`,
+        })),
+      })
     );
-    expect(row.indexOf('data-asset="win-arm64-setup"')).toBeGreaterThan(
-      row.indexOf('data-asset="win-portable"')
+  /** The whole page, not only its body, as the workflow commits it. */
+  const fullPage = (version, pick) =>
+    writeDownloadLinks(shipped, {
+      tag: `v${version}`,
+      assets: pick(expectedReleaseFiles(version)).map((name) => ({
+        name,
+        size: 110 * 1048576,
+        url: `${DOWNLOAD_URL}/v${version}/${name}`,
+      })),
+    });
+  const NEW = pageFor('4.3.0', expectedReleaseFiles('4.3.0'));
+  // Before the .rpm, the Linux ARM builds and the Windows installer for Arm.
+  const OLD = pageFor(
+    '4.2.1',
+    expectedReleaseFiles('4.2.1').filter((name) => !/\.rpm$|arm64|aarch64/.test(name))
+  );
+  const WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/150.0.0.0';
+  const FIREFOX_ON_ARM_LINUX =
+    'Mozilla/5.0 (X11; Linux aarch64; rv:140.0) Gecko/20100101 Firefox/140.0';
+  const RELEASE_PAGE = 'https://github.com/Robertg761/HA-Desktop-Widget/releases/latest';
+  const button = () => document.getElementById('rec-primary');
+  const second = () => document.getElementById('rec-secondary');
+  const note = () => document.getElementById('rec-arch');
+  const onArm = () => {
+    window.navigator.userAgentData = {
+      getHighEntropyValues: () => Promise.resolve({ architecture: 'arm', bitness: '64' }),
+    };
+  };
+
+  afterEach(() => {
+    delete window.navigator.userAgentData;
+  });
+
+  // loadPage answers every request with a refusal unless told otherwise: GitHub's rate limit.
+  it('leads a Windows visitor straight to the installer written into the page', async () => {
+    const { requests } = await loadPage(NEW, { userAgent: WINDOWS });
+    expect(requests.some((address) => address.endsWith(LATEST))).toBe(true);
+    expect(button().href).toBe(fileOf('4.3.0', 'win-x64-Setup.exe'));
+    expect(button().dataset.asset).toBe('win-setup');
+    // The version the links lead to, and no other.
+    const label = document.querySelector('#recommend [data-version]');
+    expect([label.textContent, label.hidden]).toEqual(['v4.3.0', false]);
+    // There is no knowing of a beta without GitHub.
+    expect(document.getElementById('beta-line').hidden).toBe(true);
+  });
+
+  it('leads a Mac visitor to the disk image', async () => {
+    await loadPage(NEW, { userAgent: MAC });
+    expect(button().href).toBe(fileOf('4.3.0', 'universal.dmg'));
+  });
+
+  it('leads a Linux visitor to the .deb and the AppImage, and offers the .rpm', async () => {
+    await loadPage(NEW);
+    expect(button().href).toBe(fileOf('4.3.0', 'linux-amd64.deb'));
+    expect(second().href).toBe(fileOf('4.3.0', 'linux-x86_64.AppImage'));
+    expect(document.getElementById('rec-rpm').hidden).toBe(false);
+    expect(document.getElementById('rec-rpm-link').href).toBe(fileOf('4.3.0', 'linux-x86_64.rpm'));
+  });
+
+  it('picks the files for ARM where the browser says the processor is one', async () => {
+    await loadPage(NEW, { userAgent: FIREFOX_ON_ARM_LINUX });
+    expect(button().href).toBe(fileOf('4.3.0', 'linux-arm64.deb'));
+    expect(second().href).toBe(fileOf('4.3.0', 'linux-arm64.AppImage'));
+    expect(document.getElementById('rec-rpm-link').href).toBe(fileOf('4.3.0', 'linux-aarch64.rpm'));
+    expect(document.getElementById('rec-req').textContent).toBe('64-bit Linux on ARM (arm64).');
+    expect(note().hidden).toBe(true);
+
+    sessionStorage.clear();
+    onArm();
+    await loadPage(NEW, { userAgent: WINDOWS });
+    expect(button().href).toBe(fileOf('4.3.0', 'win-arm64-Setup.exe'));
+    expect(button().dataset.asset).toBe('win-arm64-setup');
+    expect(note().hidden).toBe(true);
+  });
+
+  // The page's links may be a release behind, so it does not say "no ARM build yet" on their
+  // word alone, as it does on GitHub's. It says what it knows and sends the visitor to look.
+  it('does not claim to know that there is nothing for ARM when only the page says so', async () => {
+    await loadPage(OLD, { userAgent: FIREFOX_ON_ARM_LINUX });
+    expect(note().textContent).toBe(
+      'This computer has an ARM processor, and v4.2.1 has no build for it. A newer release may: on the release page, look for a file with arm64 or aarch64 in its name.'
     );
+    // The buttons lead to the release page, never to the x86_64 files written into the page.
+    expect([button().hidden, button().href]).toEqual([false, RELEASE_PAGE]);
+    expect([second().hidden, second().href]).toEqual([false, RELEASE_PAGE]);
+    expect(document.getElementById('rec-rpm').hidden).toBe(true);
+    expect(document.getElementById('rec-req').textContent).toBe('64-bit Linux.');
+
+    sessionStorage.clear();
+    onArm();
+    await loadPage(OLD, { userAgent: WINDOWS });
+    expect(button().href).toBe(fileOf('4.2.1', 'win-x64-Setup.exe'));
+    expect(note().textContent).toBe('Runs on Windows 11 on Arm through emulation.');
+
+    sessionStorage.clear();
+    delete window.navigator.userAgentData;
+    await loadPage(OLD);
+    expect(button().href).toBe(fileOf('4.2.1', 'linux-amd64.deb'));
+    expect(document.getElementById('rec-rpm').hidden).toBe(true);
+  });
+
+  it('shows the list of every file as it was written: links, sizes, and what is out of sight', async () => {
+    await loadPage(OLD);
+    const link = (key) => document.querySelector(`.dl-list [data-asset="${key}"]`);
+    expect(link('mac-dmg').href).toBe(fileOf('4.2.1', 'universal.dmg'));
+    expect(link('mac-dmg').querySelector('[data-size]').textContent).toBe('110 MB');
+    expect(link('linux-rpm').hidden).toBe(true);
+    expect(link('win-arm64-setup').hidden).toBe(true);
+    expect(document.querySelector('[data-os="linux-arm"]').hidden).toBe(true);
+  });
+
+  // The release workflow commits the rewritten page to main, and CI on that commit gates the next
+  // nightly beta and the next release. A test of the shipped page that only holds for the release
+  // of the day it was written would turn main red at the first release with a new kind of file.
+  describe.each([
+    ['a release with every file', () => fullPage('4.3.0', (names) => names)],
+    [
+      'a release from before the .rpm and the ARM files',
+      () => fullPage('4.2.1', (names) => names.filter((n) => !/\.rpm$|arm64|aarch64/.test(n))),
+    ],
+    ['the page as it is shipped', () => shipped],
+  ])('the page written for %s', (_name, page) => {
+    it.each(Object.keys(SHIPPED_PAGE_CHECKS))('still has %s', (check) => {
+      SHIPPED_PAGE_CHECKS[check](page());
+    });
+  });
+
+  it('works on the page as it is shipped', async () => {
+    const written = writtenDownloadLinks(shipped);
+    await loadPage(body(shipped), { userAgent: WINDOWS });
+    expect(button().href).toBe(written.links.find((link) => link.key === 'win-setup').url);
+    expect(document.querySelector('#recommend [data-version]').textContent).toBe(written.tag);
+  });
+
+  it('goes by GitHub’s answer when there is one: a newer release replaces every link', async () => {
+    const newer = release('v4.4.0', {
+      assets: expectedReleaseFiles('4.4.0').map((name) => ({
+        ...asset(name),
+        size: 120 * 1048576,
+      })),
+    });
+    await loadPage(OLD, { answers: answersFor({ stable: newer }) });
+    const at = (suffix) => asset(`HA-Desktop-Widget-4.4.0-${suffix}`).browser_download_url;
+    expect(button().href).toBe(at('linux-amd64.deb'));
+    expect(second().href).toBe(at('linux-x86_64.AppImage'));
+    expect(document.querySelector('#recommend [data-version]').textContent).toBe('v4.4.0');
+    const link = (key) => document.querySelector(`.dl-list [data-asset="${key}"]`);
+    expect(link('mac-dmg').href).toBe(at('universal.dmg'));
+    expect(link('mac-dmg').querySelector('[data-size]').textContent).toBe('120 MB');
+    // What the older release did not have comes into sight.
+    expect(link('linux-rpm').hidden).toBe(false);
+    expect(document.querySelector('[data-os="linux-arm"]').hidden).toBe(false);
+  });
+
+  // The list would otherwise offer one version's installer next to another's portable build.
+  it('takes a written link back to the release page when GitHub’s release has no such file', async () => {
+    const newer = release('v4.4.0', {
+      assets: expectedReleaseFiles('4.4.0')
+        .filter((name) => !/Portable\.exe$|\.zip$/.test(name))
+        .map((name) => asset(name)),
+    });
+    await loadPage(OLD, { userAgent: WINDOWS, answers: answersFor({ stable: newer }) });
+    const link = (key) => document.querySelector(`.dl-list [data-asset="${key}"]`);
+    for (const key of ['win-portable', 'mac-zip']) {
+      expect([key, link(key).href]).toEqual([key, RELEASE_PAGE]);
+      expect(link(key).querySelector('[data-size]').hidden).toBe(true);
+    }
+    expect(link('win-setup').href).toBe(
+      asset('HA-Desktop-Widget-4.4.0-win-x64-Setup.exe').browser_download_url
+    );
+    expect(document.body.innerHTML).not.toContain('/releases/download/v4.2.1/');
+  });
+
+  // The page is a release behind from the day a release is published until the next deploy.
+  it('measures a beta against the newest stable release GitHub lists, not the one written', async () => {
+    const list = [
+      release('v4.3.1-beta.1', { prerelease: true }),
+      release('v4.3.0'),
+      release('v4.3.0-beta.4', { prerelease: true }),
+    ];
+    // The latest release is refused; the list is answered.
+    await loadPage(OLD, { answers: (url) => (url.endsWith(LIST) ? list : null) });
+    // 4.3.1-beta.1 is the next fix after 4.3.0, not news, though the page is written for 4.2.1.
+    expect(document.getElementById('beta-line').hidden).toBe(true);
+
+    sessionStorage.clear();
+    const news = [release('v4.4.0-beta.1', { prerelease: true }), ...list];
+    await loadPage(OLD, { answers: (url) => (url.endsWith(LIST) ? news : null) });
+    expect(document.getElementById('beta-link').textContent).toBe('Try 4.4.0-beta.1');
+  });
+
+  it('stops waiting for an answer that does not come', async () => {
+    const realSetTimeout = window.setTimeout;
+    const waits = [];
+    // The page's own wait is held here and let go by hand; every other timer runs as usual.
+    const spy = jest.spyOn(window, 'setTimeout').mockImplementation((callback, ms, ...args) => {
+      if (ms >= 1000) {
+        waits.push({ ms, run: () => callback(...args) });
+        return 0;
+      }
+      return realSetTimeout(callback, ms, ...args);
+    });
+    try {
+      document.body.innerHTML = NEW;
+      setUserAgent(WINDOWS);
+      global.fetch = jest.fn(() => new Promise(() => {}));
+      jest.isolateModules(() => {
+        require('../../website/site.js');
+      });
+      await flush();
+      // The button leads to the written file already: an Intel or AMD computer needs no other.
+      expect(button().href).toBe(fileOf('4.3.0', 'win-x64-Setup.exe'));
+      // The version and the beta wait for GitHub, for the four seconds it is given.
+      const label = document.querySelector('#recommend [data-version]');
+      expect(label.hidden).toBe(true);
+      expect(waits.map((wait) => wait.ms)).toEqual([4000]);
+      waits[0].run();
+      await flush();
+      expect(button().href).toBe(fileOf('4.3.0', 'win-x64-Setup.exe'));
+      expect([label.textContent, label.hidden]).toEqual(['v4.3.0', false]);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('keeps an ARM computer’s button off the written files until it knows which are its own', async () => {
+    const realSetTimeout = window.setTimeout;
+    const waits = [];
+    const spy = jest.spyOn(window, 'setTimeout').mockImplementation((callback, ms, ...args) => {
+      if (ms >= 1000) {
+        waits.push(() => callback(...args));
+        return 0;
+      }
+      return realSetTimeout(callback, ms, ...args);
+    });
+    try {
+      document.body.innerHTML = NEW;
+      setUserAgent(FIREFOX_ON_ARM_LINUX);
+      global.fetch = jest.fn(() => new Promise(() => {}));
+      jest.isolateModules(() => {
+        require('../../website/site.js');
+      });
+      await flush();
+      // Never the x86_64 file in the meantime.
+      expect([button().href, second().href]).toEqual([RELEASE_PAGE, RELEASE_PAGE]);
+      waits[0]();
+      await flush();
+      expect(button().href).toBe(fileOf('4.3.0', 'linux-arm64.deb'));
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('asks GitHub as before, with no wait of its own, on a page with no written links', async () => {
+    const spy = jest.spyOn(window, 'setTimeout');
+    try {
+      const { requests } = await loadPage(`<main><a href="/download">Download</a></main>${FOOTER}`);
+      expect(requests.some((address) => address.endsWith(LATEST))).toBe(true);
+      expect(spy.mock.calls.filter(([, ms]) => ms >= 1000)).toEqual([]);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('reads only the links of the list, of one release, and passes over one it cannot read', async () => {
+    const odd = NEW.replace(
+      '</main>',
+      `<a data-asset="win-setup" href="${DOWNLOAD_URL}/v4.2.1/old-Setup.exe">old</a>` +
+        `<a data-asset="mac-zip" href="${DOWNLOAD_URL}/v4.3.0/%E0%A4%A.zip">odd</a></main>` +
+        `<a data-asset="mac-dmg" href="${DOWNLOAD_URL}/v9.9.9/outside-main.dmg">outside</a>`
+    );
+    await loadPage(odd, { userAgent: MAC });
+    // The first release read is the page's; a link of another, or outside the page's main part,
+    // or with an address that does not decode, changes nothing.
+    expect(document.querySelector('#recommend [data-version]').textContent).toBe('v4.3.0');
+    expect(button().href).toBe(fileOf('4.3.0', 'universal.dmg'));
+  });
+
+  it('still says it does not know on a page with nothing written into it', async () => {
+    const bare = body(shipped).replace(
+      / href="https:\/\/github\.com\/[^"]+\/releases\/download\/[^"]+"/g,
+      ` href="${RELEASE_PAGE}"`
+    );
+    await loadPage(bare, { userAgent: WINDOWS });
+    expect(button().href).toBe(RELEASE_PAGE);
+    expect(document.querySelector('#recommend [data-version]').hidden).toBe(true);
+  });
+
+  it('reads the same file for each link as the script that writes them', async () => {
+    const { site } = await loadPage('');
+    expect(Object.keys(site.ASSET_PATTERNS).sort()).toEqual(Object.keys(LINK_KINDS).sort());
+    const names = expectedReleaseFiles('4.3.0');
+    const written = writtenDownloadLinks(
+      writeDownloadLinks(shipped, {
+        tag: 'v4.3.0',
+        assets: names.map((name) => ({ name, size: 1, url: `${DOWNLOAD_URL}/v4.3.0/${name}` })),
+      })
+    );
+    for (const [key, pattern] of Object.entries(site.ASSET_PATTERNS)) {
+      const picked = names.filter((name) => pattern.test(name));
+      expect([key, picked]).toEqual([key, [written.links.find((link) => link.key === key).name]]);
+    }
   });
 });
