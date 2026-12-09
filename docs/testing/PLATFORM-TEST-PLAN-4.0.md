@@ -917,7 +917,7 @@ Ref: MP-01
 
 ### UBU-4 Other checks on Ubuntu
 
-On Ubuntu, also run GNOME-1, LNX-6, SYNC-2 and SYNC-3. GNOME-2 does not apply, because Ubuntu turns on an AppIndicator extension by default. For updates see UPD-1 (the AppImage updates itself) and UPD-2 (the .deb does not).
+On Ubuntu, also run GNOME-1, LNX-6, SYNC-2 and SYNC-3, and SYNC-8 in a session with no keyring. GNOME-2 does not apply, because Ubuntu turns on an AppIndicator extension by default. For updates see UPD-1 (the AppImage updates itself) and UPD-2 (the .deb does not).
 
 Ref: MP-24, MP-52
 
@@ -1432,6 +1432,22 @@ Expected: What B shows matches what the Sync scope help promises. A setting that
 Capture: The three settings on B, and the Sync scope help text.
 
 Ref: RO1-57
+
+### SYNC-8 Staying signed in without a keyring
+
+Needs: A Linux session with no keyring (i3 or Sway without gnome-keyring), or the app started with `--password-store=basic`, and a fresh profile.
+
+1. Go through first-run setup. On the address step, read the keyring notice and press **Stay signed in without a keyring**. Read the warning, press Cancel, then press the button again and accept.
+2. Finish signing in through the browser. Quit the widget and start it again.
+3. Look in the profile folder for `home-assistant-sign-in.unprotected.json` and check its permissions (`ls -l`).
+4. Open Settings → General and untick **Stay signed in without a keyring**. Look for the file again.
+5. Tick it again, enter an access token instead of the browser sign-in, Save and close, and restart.
+
+Expected: The option cannot be turned on without accepting the warning. After each restart the widget is still connected, with no message about a token that was not saved. The file is `-rw-------`. Unticking the option deletes the file at once. With a keyring running at the next start, the sign-in still works, the file is gone and the option is no longer shown.
+
+Capture: A screenshot of the warning and of Settings → General with the option on.
+
+Ref: C3
 
 ## Real Home Assistant data (HA)
 

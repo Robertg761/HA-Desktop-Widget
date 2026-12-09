@@ -10339,6 +10339,12 @@ button.recent-alert-item:focus-visible {
   color: var(--accent-text);
 }
 
+/* A dialog opened over the wizard (the warning before staying signed in without a keyring) goes
+   above it: the wizard is a full-window overlay, higher than any dialog otherwise is. */
+body.first-run-active .modal {
+  z-index: calc(var(--z-overlay) + var(--dialog-depth, 0));
+}
+
 .first-run-onboarding {
   position: fixed;
   /* Below the header, so the window's own buttons and drag area keep working while the wizard is
@@ -10461,6 +10467,14 @@ button.recent-alert-item:focus-visible {
   color: var(--warning-text);
   font-size: var(--font-size-sm);
   line-height: 1.5;
+}
+
+/* Restart widget, and the offer to stay signed in without a keyring: kept together, under the text
+   when the two do not fit beside it. */
+.first-run-keyring-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
 /* Open again and Copy link, once the browser should have opened: a row under the note that wraps

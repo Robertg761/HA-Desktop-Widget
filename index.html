@@ -686,6 +686,37 @@
                   remember your Home Assistant sign-in or sync passphrase. Start gnome-keyring or
                   KWallet, then restart the widget.
                 </p>
+                <div id="keep-sign-in-row" class="form-group setting-row hidden">
+                  <div class="setting-text">
+                    <label for="keep-sign-in-without-keyring"
+                      ><span data-i18n="Stay signed in without a keyring"
+                        >Stay signed in without a keyring</span
+                      ></label
+                    >
+                    <p
+                      class="form-help"
+                      id="keep-sign-in-help"
+                      data-i18n="Saves your Home Assistant sign-in in a file without encryption, which any program you run can read. Turning this off deletes the file."
+                    >
+                      Saves your Home Assistant sign-in in a file without encryption, which any
+                      program you run can read. Turning this off deletes the file.
+                    </p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    id="keep-sign-in-without-keyring"
+                    aria-describedby="keep-sign-in-help"
+                  />
+                </div>
+                <p
+                  id="secure-storage-passphrase-notice"
+                  class="form-help form-warning hidden"
+                  data-i18n="No unlocked system keyring (Secret Service) was found, so this computer cannot remember your sync passphrase. Start gnome-keyring or KWallet, then restart the widget."
+                >
+                  No unlocked system keyring (Secret Service) was found, so this computer cannot
+                  remember your sync passphrase. Start gnome-keyring or KWallet, then restart the
+                  widget.
+                </p>
                 <div class="connection-test-row">
                   <button type="button" id="connect-ha-oauth-btn" class="btn btn-primary">
                     Connect with Home Assistant

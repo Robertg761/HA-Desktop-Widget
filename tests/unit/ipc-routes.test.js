@@ -38,6 +38,7 @@ const CONFIG_QUEUE_CHANNELS = [
   'replace-config-entity-id',
   'update-config',
   'clear-token-reset-reason',
+  'set-keep-sign-in-without-keyring',
   'pin-entity-to-desktop',
   'update-desktop-pin-bounds',
   'nudge-desktop-pin',

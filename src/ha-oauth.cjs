@@ -716,6 +716,10 @@ class HomeAssistantOAuthClient {
     // 'waiting-for-approval' once the browser was asked to open the sign-in address, then
     // 'finishing' once Home Assistant sent the browser back with a code.
     onPairingProgress = () => {},
+    // The Unprotected sign-in (unprotected-sign-in.cjs), and whether this setup chose to keep its
+    // sign-in there while no keyring is available. Without both, no keyring means nothing is kept.
+    unprotectedSignIn = null,
+    keepsSignInWithoutKeyring = () => false,
   }) {
     this.safeStorage = safeStorage;
     this.platform = platform;
@@ -737,19 +741,90 @@ class HomeAssistantOAuthClient {
     this.pairingAuthorizationUrl = null;
     this.pairingProgress = null;
     this.onPairingProgress = onPairingProgress;
+    this.unprotectedSignIn = unprotectedSignIn;
+    this.keepsSignInWithoutKeyring = keepsSignInWithoutKeyring;
   }
 
-  assertSecureStorage() {
-    if (!this.isSecureStorageAvailable(this.safeStorage, this.platform)) {
+  /**
+   * Where the authorization is kept right now: 'keyring' (sealed by secure storage, in the
+   * credentials file), or 'unprotected' when there is no keyring and this setup chose to keep its
+   * sign-in anyway. Throws when there is no keyring and no such choice: nothing can be kept.
+   *
+   * @returns {'keyring' | 'unprotected'}
+   */
+  credentialsPlace() {
+    if (this.isSecureStorageAvailable(this.safeStorage, this.platform)) return 'keyring';
+    if (this.unprotectedSignIn && this.keepsSignInWithoutKeyring()) return 'unprotected';
+    throw createOAuthError(
+      'Secure credential storage is unavailable on this system',
+      'OAUTH_SECURE_STORAGE_UNAVAILABLE'
+    );
+  }
+
+  // The authorization in the Unprotected sign-in, or null when it holds none (or an access token).
+  readUnprotectedCredentials() {
+    const stored = this.unprotectedSignIn?.read();
+    if (stored?.kind !== 'oauth') return null;
+    const baseUrl = normalizeHomeAssistantBaseUrl(stored.baseUrl);
+    if (!baseUrl || !isLoopbackOAuthClient(stored.clientId, stored.redirectUri)) {
       throw createOAuthError(
-        'Secure credential storage is unavailable on this system',
-        'OAUTH_SECURE_STORAGE_UNAVAILABLE'
+        'Saved Home Assistant authorization is invalid',
+        'OAUTH_STORE_INVALID'
+      );
+    }
+    return {
+      baseUrl,
+      clientId: stored.clientId,
+      redirectUri: stored.redirectUri,
+      refreshToken: stored.refreshToken,
+    };
+  }
+
+  // Deletes the Unprotected sign-in if it holds an authorization. The copy is one nobody should
+  // be left with by accident, so a failure to delete it is reported, not swallowed.
+  forgetUnprotectedCredentials() {
+    if (this.unprotectedSignIn?.read()?.kind !== 'oauth') return;
+    try {
+      this.unprotectedSignIn.clear();
+    } catch (error) {
+      throw createOAuthError(
+        error?.message || 'Could not clear Home Assistant authorization',
+        'OAUTH_STORE_CLEAR'
       );
     }
   }
 
+  // A keyring is available and an authorization is still in the Unprotected sign-in, from a start
+  // without one: seal it into the keyring, which deletes the unprotected copy. It is the one last
+  // used, so it replaces an older sealed one. If it cannot be moved it stays for the next start,
+  // and while the choice to keep it stands it is returned: it is still the authorization to use,
+  // ahead of any older sealed one.
+  adoptUnprotectedCredentials() {
+    let unprotected;
+    try {
+      unprotected = this.readUnprotectedCredentials();
+    } catch {
+      // Not an authorization this app could have written: nothing to move, and nothing to keep.
+      this.forgetUnprotectedCredentials();
+      return null;
+    }
+    if (!unprotected) return null;
+    try {
+      this.writeCredentials(unprotected);
+      return null;
+    } catch (error) {
+      this.log.warn?.(
+        'Could not move the Home Assistant authorization into the keyring:',
+        error?.message || error
+      );
+      return this.keepsSignInWithoutKeyring?.() ? unprotected : null;
+    }
+  }
+
   readCredentials() {
-    this.assertSecureStorage();
+    if (this.credentialsPlace() === 'unprotected') return this.readUnprotectedCredentials();
+    const notYetSealed = this.adoptUnprotectedCredentials();
+    if (notYetSealed) return notYetSealed;
     let stored;
     try {
       stored = JSON.parse(fs.readFileSync(this.credentialsPath, 'utf8'));
@@ -793,7 +868,17 @@ class HomeAssistantOAuthClient {
   }
 
   writeCredentials(credentials) {
-    this.assertSecureStorage();
+    if (this.credentialsPlace() === 'unprotected') {
+      try {
+        this.unprotectedSignIn.write({ kind: 'oauth', ...credentials });
+      } catch (error) {
+        throw createOAuthError(
+          error?.message || 'Could not store Home Assistant authorization',
+          'OAUTH_STORE_WRITE'
+        );
+      }
+      return;
+    }
     const encrypted = this.safeStorage.encryptString(credentials.refreshToken).toString('base64');
     const payload = JSON.stringify(
       {
@@ -807,6 +892,8 @@ class HomeAssistantOAuthClient {
       2
     );
     this.writeCredentialPayload(payload);
+    // Sealed now, so no unprotected copy is left behind.
+    this.forgetUnprotectedCredentials();
   }
 
   writeCredentialPayload(payload) {
@@ -833,7 +920,17 @@ class HomeAssistantOAuthClient {
     }
   }
 
-  async commitPairingSession(credentials, tokens, persistSession = (session) => session) {
+  // What is kept now, as a function that puts it back: a failed replacement must not destroy the
+  // sign-in it was replacing.
+  snapshotCredentials() {
+    if (this.credentialsPlace() === 'unprotected') {
+      // Whatever the file holds, an access token included: the new authorization replaces it.
+      const previous = this.unprotectedSignIn.read();
+      return () => {
+        if (previous) this.unprotectedSignIn.write(previous);
+        else this.unprotectedSignIn.clear();
+      };
+    }
     // Preserve the encrypted bytes, even if the old authorization cannot be
     // decrypted. A failed replacement must not destroy the user's recovery copy.
     let previousPayload = null;
@@ -842,6 +939,14 @@ class HomeAssistantOAuthClient {
     } catch (error) {
       if (error?.code !== 'ENOENT') throw error;
     }
+    return () => {
+      if (previousPayload !== null) this.writeCredentialPayload(previousPayload);
+      else this.clearCredentials();
+    };
+  }
+
+  async commitPairingSession(credentials, tokens, persistSession = (session) => session) {
+    const restoreCredentials = this.snapshotCredentials();
     const previousSession = this.session;
     this.writeCredentials(credentials);
     const session = this.createSession(credentials, tokens);
@@ -853,8 +958,7 @@ class HomeAssistantOAuthClient {
       // a newer authorization if a different caller commits while this awaits.
       if (this.session === committedSession) {
         try {
-          if (previousPayload !== null) this.writeCredentialPayload(previousPayload);
-          else this.clearCredentials();
+          restoreCredentials();
         } finally {
           this.session = previousSession;
         }
@@ -875,6 +979,7 @@ class HomeAssistantOAuthClient {
         );
       }
     }
+    this.forgetUnprotectedCredentials();
   }
 
   createSession(credentials, tokens) {
@@ -926,7 +1031,8 @@ class HomeAssistantOAuthClient {
       }
       this.cancelPairing();
     }
-    this.assertSecureStorage();
+    // Fails before the browser opens when the authorization could not be kept afterwards.
+    this.credentialsPlace();
     const controller = new AbortController();
     this.pairingController = controller;
     this.pairingBaseUrl = normalizedBaseUrl;
@@ -1052,9 +1158,38 @@ class HomeAssistantOAuthClient {
     return this.refresh(credentials);
   }
 
+  // The authorization to renew. When it can no longer be read because nowhere may keep it (the
+  // choice to keep it without a keyring was turned off, which deleted it), the one this session
+  // signed in with serves until the widget closes, as an unsaved access token does.
+  credentialsToRefresh() {
+    try {
+      return this.readCredentials();
+    } catch (error) {
+      if (error?.code !== 'OAUTH_SECURE_STORAGE_UNAVAILABLE' || !this.session) throw error;
+      const { baseUrl, clientId, redirectUri, refreshToken } = this.session;
+      return { baseUrl, clientId, redirectUri, refreshToken };
+    }
+  }
+
+  /**
+   * Saves the authorization this session is signed in with to the Unprotected sign-in, when that
+   * is where it belongs and it is not there: the choice to keep it without a keyring was turned
+   * off, which deleted it, and has been turned on again before the widget closed.
+   *
+   * @returns {boolean} Whether it was written.
+   */
+  keepSessionCredentials() {
+    if (!this.session) return false;
+    if (this.credentialsPlace() !== 'unprotected') return false;
+    if (this.unprotectedSignIn.read()?.kind === 'oauth') return false;
+    const { baseUrl, clientId, redirectUri, refreshToken } = this.session;
+    this.writeCredentials({ baseUrl, clientId, redirectUri, refreshToken });
+    return true;
+  }
+
   async refresh(credentials = null) {
     if (this.refreshPromise) return this.refreshPromise;
-    const resolvedCredentials = credentials || this.readCredentials();
+    const resolvedCredentials = credentials || this.credentialsToRefresh();
     if (!resolvedCredentials) return null;
     this.refreshPromise = (async () => {
       try {
@@ -1085,7 +1220,9 @@ class HomeAssistantOAuthClient {
   async revoke() {
     let credentials;
     try {
-      credentials = this.readCredentials();
+      // The running session's own when nothing is saved any more (the choice to keep it without a
+      // keyring was turned off): an authorization that sat in a plain file is the one to revoke.
+      credentials = this.credentialsToRefresh();
     } catch (error) {
       this.log.warn?.('Saved Home Assistant OAuth credentials could not be read for revocation');
       this.clearCredentials();

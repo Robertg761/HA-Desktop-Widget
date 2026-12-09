@@ -108,6 +108,11 @@ import {
   normalizeBaseUrl,
   startHomeAssistantPairing,
 } from './connection.js';
+import {
+  keepsSignInWithoutKeyring,
+  offerToKeepSignInWithoutKeyring,
+  stopKeepingSignInWithoutKeyring,
+} from './keep-sign-in.js';
 
 const BUILTIN_LANGUAGE_OPTIONS = new Set(['auto', 'en', 'de']);
 
@@ -7073,6 +7078,11 @@ function bindHomeAssistantOAuthUi() {
     );
     disconnectButton.dataset.initialized = 'true';
   }
+  const keepSignIn = document.getElementById('keep-sign-in-without-keyring');
+  if (keepSignIn && keepSignIn.dataset.initialized !== 'true') {
+    keepSignIn.addEventListener('change', () => void changeKeepSignInWithoutKeyring(keepSignIn));
+    keepSignIn.dataset.initialized = 'true';
+  }
 }
 
 async function runSettingsConnectionTest() {
@@ -9417,13 +9427,58 @@ async function refreshSecureStorageNotice() {
 }
 
 // While the token has to be entered again for want of a keyring, the line above the field already
-// says so and what to do; the notice under it would say the same again in another colour.
+// says so and what to do; the notice under it would say the same again in another colour. Under it
+// is the choice to stay signed in without one, there while there is no keyring or the choice is on.
+// With the choice on the sign-in is remembered, and the notice gives way to one about the sync
+// passphrase, which still is not.
 function updateSecureStorageNotice() {
-  const notice = document.getElementById('secure-storage-notice');
-  if (!notice) return;
+  const kept = keepsSignInWithoutKeyring(state.CONFIG);
+  const row = document.getElementById('keep-sign-in-row');
+  const checkbox = document.getElementById('keep-sign-in-without-keyring');
+  row?.classList.toggle('hidden', !secureStorageUnavailable && !kept);
+  if (checkbox && !keepSignInChangeInFlight) checkbox.checked = kept;
   const connection = getLiveConnectionState();
   const saidAbove = !!connection.needsToken && KEYRING_TOKEN_REASONS.has(connection.tokenReason);
-  notice.classList.toggle('hidden', !secureStorageUnavailable || saidAbove);
+  document
+    .getElementById('secure-storage-notice')
+    ?.classList.toggle('hidden', !secureStorageUnavailable || saidAbove || kept);
+  document
+    .getElementById('secure-storage-passphrase-notice')
+    ?.classList.toggle('hidden', !secureStorageUnavailable || !kept);
+}
+
+// Whether a change to the choice is waiting on its warning or on main.
+let keepSignInChangeInFlight = false;
+
+/**
+ * Stay signed in without a keyring, from Settings. It is not part of the form: ticking it shows
+ * the warning and takes effect once that is accepted, and unticking it deletes the saved sign-in
+ * file at once, whatever happens to the rest of the form.
+ */
+async function changeKeepSignInWithoutKeyring(checkbox) {
+  const enable = checkbox.checked;
+  // Until main has answered, the box shows what is saved. It stays enabled, so the keyboard keeps
+  // its place on it; a second change meanwhile is put back and ignored.
+  checkbox.checked = keepsSignInWithoutKeyring(state.CONFIG);
+  if (keepSignInChangeInFlight) return;
+  keepSignInChangeInFlight = true;
+  try {
+    const result = enable
+      ? await offerToKeepSignInWithoutKeyring({ focusFallback: checkbox })
+      : await stopKeepingSignInWithoutKeyring();
+    if (!result) return;
+    if (result.config) configStore.adopt(result.config);
+    if (!result.success) {
+      showToast(
+        result.error || t('Settings could not be saved. No configuration changes were applied.'),
+        'error',
+        6000
+      );
+    }
+  } finally {
+    keepSignInChangeInFlight = false;
+    updateHomeAssistantAuthUi();
+  }
 }
 
 /** The name to show for the shortcut the desktop last delivered, whose id is an internal one. */

@@ -11,6 +11,7 @@
 import log from './logger.js';
 import { createActionButton, createTextElement } from './dom-elements.js';
 import * as dialogs from './dialogs.js';
+import { keepsSignInWithoutKeyring, offerToKeepSignInWithoutKeyring } from './keep-sign-in.js';
 import * as ui from './ui.js';
 import { formatNumber, getLocaleState, t } from './i18n.js';
 import {
@@ -161,7 +162,8 @@ export function createFirstRunWizard({
   }
 
   // Said on the address and authorize steps, before Connect, with what to install and the restart
-  // that picks it up. Someone with no keyring installed cannot "start or unlock" one.
+  // that picks it up. Someone with no keyring installed cannot "start or unlock" one. It also
+  // offers to stay signed in without one, behind a warning, and says so once that was chosen.
   async function renderKeyringNotice(content, stepIndex) {
     if (!(await hasNoKeyring())) return;
     if (wizard?.step !== stepIndex || content.querySelector('#first-run-keyring-notice')) return;
@@ -169,18 +171,35 @@ export function createFirstRunWizard({
     notice.id = 'first-run-keyring-notice';
     notice.className = 'first-run-keyring-notice';
     // It arrives after the step has taken focus, so it is announced like the status line is, and
-    // its button says what it is for to someone who reaches it by Tab.
+    // its buttons say what they are for to someone who reaches them by Tab.
     notice.setAttribute('role', 'status');
+    fillKeyringNotice(notice);
+    // On the authorize step, under the lead paragraph and above what Connect is about to do. On
+    // the address step, under the field: in the smallest window the field stays in view and the
+    // notice is what scrolls.
+    if (stepIndex === 1) content.appendChild(notice);
+    else content.querySelector('#first-run-copy')?.after(notice);
+  }
+
+  function fillKeyringNotice(notice) {
+    const kept = keepsSignInWithoutKeyring(getConfig());
     const text = createTextElement(
       'p',
       '',
-      t(
-        'No unlocked system keyring was found, so this computer cannot keep you signed in to Home Assistant. Install and start gnome-keyring or KWallet, then restart the widget.'
-      )
+      kept
+        ? t(
+            'No unlocked system keyring was found. Your Home Assistant sign-in is saved on this computer without one. You can turn this off in Settings.'
+          )
+        : t(
+            'No unlocked system keyring was found, so this computer cannot keep you signed in to Home Assistant. Install and start gnome-keyring or KWallet, then restart the widget.'
+          )
     );
     text.id = 'first-run-keyring-text';
-    notice.appendChild(text);
-    const restart = notice.appendChild(
+    notice.replaceChildren(text);
+    if (kept) return;
+    const actions = notice.appendChild(document.createElement('div'));
+    actions.className = 'first-run-keyring-actions';
+    const restart = actions.appendChild(
       createActionButton(t('Restart widget'), 'btn btn-secondary', async () => {
         try {
           await window.electronAPI.restartApp();
@@ -191,11 +210,30 @@ export function createFirstRunWizard({
       })
     );
     restart.setAttribute('aria-describedby', text.id);
-    // On the authorize step, under the lead paragraph and above what Connect is about to do. On
-    // the address step, under the field: in the smallest window the field stays in view and the
-    // notice is what scrolls.
-    if (stepIndex === 1) content.appendChild(notice);
-    else content.querySelector('#first-run-copy')?.after(notice);
+    const keep = actions.appendChild(
+      createActionButton(t('Stay signed in without a keyring'), 'btn btn-secondary', async () => {
+        // The button goes once the choice is made, so the keyboard moves on to Next.
+        const result = await offerToKeepSignInWithoutKeyring({
+          focusFallback: () => wizard?.nextButton,
+        });
+        if (!result) return;
+        if (result.config) applyConfig(result.config);
+        if (!result.success) {
+          setStatus(
+            result.error ||
+              t('Settings could not be saved. No configuration changes were applied.'),
+            'error'
+          );
+          return;
+        }
+        // The step may have been left, or drawn again, while the warning was up.
+        if (!notice.isConnected) return;
+        const hadFocus = notice.contains(document.activeElement);
+        fillKeyringNotice(notice);
+        if (hadFocus) wizard?.nextButton?.focus({ preventScroll: true });
+      })
+    );
+    keep.id = 'first-run-keep-sign-in';
   }
 
   // The other way in, under the authorize step: a long-lived access token, for a browser that

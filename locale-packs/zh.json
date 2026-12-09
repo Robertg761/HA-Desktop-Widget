@@ -2,7 +2,7 @@
   "locale": "zh",
   "displayName": "简体中文",
   "englishName": "Chinese (Simplified)",
-  "version": "1.2.104",
+  "version": "1.2.105",
   "minAppVersion": "3.4.1",
   "notes": "Simplified Chinese language pack for HA Desktop Widget.",
   "messages": {
@@ -2375,6 +2375,15 @@
     "Could not restart the widget. Quit it and open it again.": "无法重新启动小组件。请退出后重新打开。",
     "Can't use the browser? Use an access token instead: create one at {{address}}, then enter it in Settings.": "无法使用浏览器？可改用访问令牌：在 {{address}} 创建一个，然后在设置中输入。",
     "Enter an access token": "输入访问令牌",
-    "Create one in Home Assistant: open your profile, then Security, then Long-lived access tokens.": "在 Home Assistant 中创建：打开你的个人资料，然后依次进入“安全”和“长期访问令牌”。"
+    "Create one in Home Assistant: open your profile, then Security, then Long-lived access tokens.": "在 Home Assistant 中创建：打开你的个人资料，然后依次进入“安全”和“长期访问令牌”。",
+    "Stay signed in without a keyring?": "在没有密钥环的情况下保持登录？",
+    "Stay signed in": "保持登录",
+    "Stay signed in without a keyring": "在没有密钥环的情况下保持登录",
+    "Saves your Home Assistant sign-in in a file without encryption, which any program you run can read. Turning this off deletes the file.": "将你的 Home Assistant 登录信息以未加密的形式保存在一个文件中，你运行的任何程序都能读取它。关闭此选项会删除该文件。",
+    "A system keyring is available, so your sign-in is already kept there.": "系统密钥环可用，因此你的登录信息已保存在其中。",
+    "Could not delete the saved sign-in file: {{error}}": "无法删除已保存的登录文件：{{error}}",
+    "Your Home Assistant sign-in will be saved without encryption, in a file in the widget settings folder. Other users of this computer cannot open the file, but any program you run can read it and control your Home Assistant. A system keyring is safer.": "你的 Home Assistant 登录信息将以未加密的形式保存在小组件设置文件夹中的一个文件里。此电脑的其他用户无法打开该文件，但你运行的任何程序都能读取它并控制你的 Home Assistant。使用系统密钥环更安全。",
+    "No unlocked system keyring was found. Your Home Assistant sign-in is saved on this computer without one. You can turn this off in Settings.": "未找到已解锁的系统密钥环。你的 Home Assistant 登录信息已在没有密钥环的情况下保存在此电脑上。你可以在设置中关闭此功能。",
+    "No unlocked system keyring (Secret Service) was found, so this computer cannot remember your sync passphrase. Start gnome-keyring or KWallet, then restart the widget.": "未找到已解锁的系统密钥环（Secret Service），因此此电脑无法记住你的同步密码短语。请启动 gnome-keyring 或 KWallet，然后重新启动小组件。"
   }
 }

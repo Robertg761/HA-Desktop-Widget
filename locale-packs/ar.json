@@ -2,7 +2,7 @@
   "locale": "ar",
   "displayName": "العربية",
   "englishName": "Arabic",
-  "version": "1.2.105",
+  "version": "1.2.106",
   "minAppVersion": "3.4.1",
   "notes": "Arabic language pack for HA Desktop Widget.",
   "messages": {
@@ -2375,6 +2375,15 @@
     "Could not restart the widget. Quit it and open it again.": "تعذّرت إعادة تشغيل الأداة. أغلقها ثم افتحها مرة أخرى.",
     "Can't use the browser? Use an access token instead: create one at {{address}}, then enter it in Settings.": "لا يمكنك استخدام المتصفح؟ استخدم رمز وصول بدلاً من ذلك: أنشئ واحدًا في {{address}}، ثم أدخله في الإعدادات.",
     "Enter an access token": "إدخال رمز وصول",
-    "Create one in Home Assistant: open your profile, then Security, then Long-lived access tokens.": "أنشئ واحدًا في Home Assistant: افتح ملفك الشخصي، ثم الأمان، ثم رموز الوصول طويلة الأمد."
+    "Create one in Home Assistant: open your profile, then Security, then Long-lived access tokens.": "أنشئ واحدًا في Home Assistant: افتح ملفك الشخصي، ثم الأمان، ثم رموز الوصول طويلة الأمد.",
+    "Stay signed in without a keyring?": "هل تريد البقاء مسجّلاً للدخول بدون سلسلة مفاتيح؟",
+    "Stay signed in": "البقاء مسجّلاً للدخول",
+    "Stay signed in without a keyring": "البقاء مسجّلاً للدخول بدون سلسلة مفاتيح",
+    "Saves your Home Assistant sign-in in a file without encryption, which any program you run can read. Turning this off deletes the file.": "يحفظ تسجيل دخولك إلى Home Assistant في ملف بدون تشفير يستطيع أي برنامج تشغّله قراءته. إيقاف هذا الخيار يحذف الملف.",
+    "A system keyring is available, so your sign-in is already kept there.": "سلسلة مفاتيح النظام متاحة، لذا فإن تسجيل دخولك محفوظ فيها بالفعل.",
+    "Could not delete the saved sign-in file: {{error}}": "تعذّر حذف ملف تسجيل الدخول المحفوظ: {{error}}",
+    "Your Home Assistant sign-in will be saved without encryption, in a file in the widget settings folder. Other users of this computer cannot open the file, but any program you run can read it and control your Home Assistant. A system keyring is safer.": "سيُحفظ تسجيل دخولك إلى Home Assistant بدون تشفير في ملف داخل مجلد إعدادات الأداة. لا يستطيع المستخدمون الآخرون لهذا الكمبيوتر فتح الملف، لكن أي برنامج تشغّله يستطيع قراءته والتحكم في Home Assistant. سلسلة مفاتيح النظام أكثر أماناً.",
+    "No unlocked system keyring was found. Your Home Assistant sign-in is saved on this computer without one. You can turn this off in Settings.": "لم يتم العثور على سلسلة مفاتيح نظام مفتوحة. تسجيل دخولك إلى Home Assistant محفوظ على هذا الكمبيوتر بدونها. يمكنك إيقاف ذلك من الإعدادات.",
+    "No unlocked system keyring (Secret Service) was found, so this computer cannot remember your sync passphrase. Start gnome-keyring or KWallet, then restart the widget.": "لم يتم العثور على سلسلة مفاتيح نظام مفتوحة (Secret Service)، لذا لا يستطيع هذا الكمبيوتر تذكّر عبارة مرور المزامنة. شغّل gnome-keyring أو KWallet، ثم أعد تشغيل الأداة."
   }
 }

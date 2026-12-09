@@ -120,6 +120,12 @@ the deep-module vocabulary: a **deep** module hides a lot of behaviour behind a 
   none) finds nothing that is Home Assistant it tries the other once. Its `normalizeAddress` is
   the one reading of a typed address, in the renderer and main alike. The First-run wizard and
   Settings word each outcome the same way.
+- **Unprotected sign-in** (`src/unprotected-sign-in.cjs`): where a Linux setup with no keyring
+  keeps its Home Assistant sign-in once its user chose **Stay signed in without a keyring**
+  (`homeAssistant.keepSignInWithoutKeyring`): one owner-only, unencrypted file holding either the
+  browser authorization or the access token. Off by default and only turned on through its
+  warning; turning it off deletes the file, and a keyring found at a later start takes the sign-in
+  over and withdraws the choice.
 - **Home Assistant port**: 8123, which Home Assistant has always used and still uses in a
   container and on installs set up before 2026.8. Home Assistant OS installed since then answers
   on the scheme's own port (no `:8123`). Neither is "legacy".

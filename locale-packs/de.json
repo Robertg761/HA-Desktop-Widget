@@ -2,7 +2,7 @@
   "locale": "de",
   "displayName": "Deutsch",
   "englishName": "German",
-  "version": "1.2.104",
+  "version": "1.2.105",
   "minAppVersion": "3.4.1",
   "notes": "German language pack for HA Desktop Widget.",
   "messages": {
@@ -2375,6 +2375,15 @@
     "Could not restart the widget. Quit it and open it again.": "Das Widget konnte nicht neu gestartet werden. Beende es und öffne es erneut.",
     "Can't use the browser? Use an access token instead: create one at {{address}}, then enter it in Settings.": "Der Browser lässt sich nicht verwenden? Nimm stattdessen ein Zugriffstoken: Erstelle eines unter {{address}} und gib es in den Einstellungen ein.",
     "Enter an access token": "Zugriffstoken eingeben",
-    "Create one in Home Assistant: open your profile, then Security, then Long-lived access tokens.": "Erstelle eines in Home Assistant: Öffne dein Profil, dann Sicherheit, dann Langlebige Zugriffstoken."
+    "Create one in Home Assistant: open your profile, then Security, then Long-lived access tokens.": "Erstelle eines in Home Assistant: Öffne dein Profil, dann Sicherheit, dann Langlebige Zugriffstoken.",
+    "Stay signed in without a keyring?": "Ohne Schlüsselbund angemeldet bleiben?",
+    "Stay signed in": "Angemeldet bleiben",
+    "Stay signed in without a keyring": "Ohne Schlüsselbund angemeldet bleiben",
+    "Saves your Home Assistant sign-in in a file without encryption, which any program you run can read. Turning this off deletes the file.": "Speichert deine Home-Assistant-Anmeldung unverschlüsselt in einer Datei, die jedes Programm lesen kann, das du ausführst. Beim Ausschalten wird die Datei gelöscht.",
+    "A system keyring is available, so your sign-in is already kept there.": "Ein Systemschlüsselbund ist verfügbar, deine Anmeldung wird also bereits dort gespeichert.",
+    "Could not delete the saved sign-in file: {{error}}": "Die gespeicherte Anmeldedatei konnte nicht gelöscht werden: {{error}}",
+    "Your Home Assistant sign-in will be saved without encryption, in a file in the widget settings folder. Other users of this computer cannot open the file, but any program you run can read it and control your Home Assistant. A system keyring is safer.": "Deine Home-Assistant-Anmeldung wird unverschlüsselt in einer Datei im Einstellungsordner des Widgets gespeichert. Andere Benutzer dieses Computers können die Datei nicht öffnen, aber jedes Programm, das du ausführst, kann sie lesen und dein Home Assistant steuern. Ein Systemschlüsselbund ist sicherer.",
+    "No unlocked system keyring was found. Your Home Assistant sign-in is saved on this computer without one. You can turn this off in Settings.": "Es wurde kein entsperrter Systemschlüsselbund gefunden. Deine Home-Assistant-Anmeldung ist auf diesem Computer ohne ihn gespeichert. Das kannst du in den Einstellungen ausschalten.",
+    "No unlocked system keyring (Secret Service) was found, so this computer cannot remember your sync passphrase. Start gnome-keyring or KWallet, then restart the widget.": "Es wurde kein entsperrter Systemschlüsselbund (Secret Service) gefunden, daher kann dieser Computer deine Sync-Passphrase nicht speichern. Starte gnome-keyring oder KWallet und starte das Widget dann neu."
   }
 }

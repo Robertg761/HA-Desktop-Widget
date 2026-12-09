@@ -34,6 +34,9 @@ function loadSnapshotCode({ keyring = 'working', config, recoveryToken = null } 
     app: { getPath: () => path.join('profile', 'userData') },
     path,
     preservedEncryptedTokenForRecovery: recoveryToken,
+    // No setup here chose to keep its sign-in without a keyring (main-keep-sign-in.test.js).
+    unprotectedSignIn: { read: () => null, write: () => {}, clear: () => {} },
+    ...require('../../src/unprotected-sign-in.cjs'),
     ensureConfigBackupBeforeFirstWrite: () => {},
     safeStorage: {
       isEncryptionAvailable: () => keyring !== 'none',

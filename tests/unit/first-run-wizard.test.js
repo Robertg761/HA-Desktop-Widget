@@ -23,6 +23,7 @@ jest.mock('../../src/logger.js', () => ({
 jest.mock('../../src/ui.js', () => ({ __esModule: true, showAddPageModal: jest.fn() }));
 
 const ui = require('../../src/ui.js');
+const dialogs = require('../../src/dialogs.js');
 const { createFirstRunWizard } = require('../../src/first-run-wizard.js');
 
 const flushAsync = async () => {
@@ -82,6 +83,7 @@ function setup({
     // prompt: the welcome step may not call it, and only Linux asks it at all before connecting.
     getDesktopIntegration: jest.fn(async () => integration),
     restartApp: jest.fn(async () => {}),
+    setKeepSignInWithoutKeyring: jest.fn(async () => ({ success: true })),
     openExternal: jest.fn(async () => ({ success: true })),
     getLocalePacks: jest.fn(async () => []),
   };
@@ -710,6 +712,103 @@ describe('First-run wizard', () => {
 
       expect(heading()).toBe('Welcome to HA Desktop Widget');
       expect(notice()).toBeNull();
+    });
+
+    describe('offers to stay signed in without one', () => {
+      const keeping = () => ({
+        homeAssistant: { url: '', token: '', keepSignInWithoutKeyring: true },
+      });
+      let showConfirm;
+      beforeEach(() => {
+        showConfirm = jest.spyOn(dialogs, 'showConfirm');
+      });
+      afterEach(() => showConfirm.mockRestore());
+
+      it('turns it on only after the warning is accepted', async () => {
+        showConfirm.mockResolvedValue(true);
+        const { wizard, app } = setup({ integration: noKeyring });
+        window.electronAPI.setKeepSignInWithoutKeyring.mockResolvedValue({
+          success: true,
+          config: keeping(),
+        });
+        wizard.sync();
+        await click('Next');
+
+        button('Stay signed in without a keyring').focus();
+        await click('Stay signed in without a keyring');
+
+        // The warning says where the sign-in goes and who can read it.
+        expect(showConfirm).toHaveBeenCalledTimes(1);
+        const [title, message, options] = showConfirm.mock.calls[0];
+        expect(title).toBe('Stay signed in without a keyring?');
+        expect(message).toContain('saved without encryption');
+        expect(message).toContain('any program you run can read it');
+        expect(options.confirmText).toBe('Stay signed in');
+        expect(window.electronAPI.setKeepSignInWithoutKeyring).toHaveBeenCalledWith(true);
+        expect(app.applyConfig).toHaveBeenCalledWith(keeping());
+        // The notice now says what was chosen, with nothing left to press.
+        expect(notice().textContent).toContain('saved on this computer without one');
+        expect(notice().textContent).toContain('You can turn this off in Settings.');
+        expect(notice().querySelector('button')).toBeNull();
+        expect(wizard.status).toEqual({ message: '', type: '' });
+        // The button that had the keyboard is gone: it moves on to Next, not to nowhere.
+        expect(document.activeElement).toBe(button('Next'));
+        expect(options.focusFallback()).toBe(button('Next'));
+      });
+
+      it('changes nothing when the warning is declined', async () => {
+        showConfirm.mockResolvedValue(false);
+        const { wizard, app } = setup({ integration: noKeyring });
+        wizard.sync();
+        await click('Next');
+
+        await click('Stay signed in without a keyring');
+
+        expect(window.electronAPI.setKeepSignInWithoutKeyring).not.toHaveBeenCalled();
+        expect(app.applyConfig).not.toHaveBeenCalled();
+        expect(notice().textContent).toContain('Install and start gnome-keyring or KWallet');
+        expect(button('Stay signed in without a keyring')).toBeTruthy();
+      });
+
+      it.each([
+        [
+          'main refuses',
+          async () => ({ success: false, error: 'Failed to save settings: disk full' }),
+          'Failed to save settings: disk full',
+        ],
+        [
+          'the call fails',
+          async () => {
+            throw new Error('gone');
+          },
+          'gone',
+        ],
+      ])('says why when %s, and keeps offering', async (_, answer, message) => {
+        showConfirm.mockResolvedValue(true);
+        const { wizard } = setup({ integration: noKeyring });
+        window.electronAPI.setKeepSignInWithoutKeyring.mockImplementation(answer);
+        wizard.sync();
+        await click('Next');
+
+        await click('Stay signed in without a keyring');
+
+        expect(wizard.status).toEqual({ message, type: 'error' });
+        expect(button('Stay signed in without a keyring')).toBeTruthy();
+      });
+
+      it('says it is on, without the offer, for a setup that already chose it', async () => {
+        const { wizard } = setup({ integration: noKeyring, config: keeping() });
+        wizard.sync();
+        await click('Next');
+
+        expect(notice().textContent).toContain('saved on this computer without one');
+        expect(button('Stay signed in without a keyring')).toBeUndefined();
+        expect(button('Restart widget')).toBeUndefined();
+
+        typeUrl('ha.local:8123');
+        await click('Next');
+        expect(notice().textContent).toContain('saved on this computer without one');
+      });
     });
   });
 
