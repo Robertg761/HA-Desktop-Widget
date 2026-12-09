@@ -497,15 +497,25 @@ jobs:
         run: node scripts/build-arch-package.cjs
 
       # Launches the AppImage, installs and launches the .deb, and on a stable release unpacks and
-      # launches the Arch tarball, each with --smoke-test. FUSE runs the AppImage the way people
-      # run it, and lifting Ubuntu's AppArmor block on unprivileged user namespaces lets it start
-      # with Chromium's sandbox on, as it does on Fedora or Arch.
+      # launches the Arch tarball, each with --smoke-test. The AppImage is mounted the way people
+      # run it, with fusermount3 (the fuse3 package, which a desktop install has) and without the
+      # old FUSE 2 library that Ubuntu no longer installs: its static runtime does not need it,
+      # and the script refuses an AppImage whose runtime does. Lifting Ubuntu's AppArmor block on
+      # unprivileged user namespaces lets it start with Chromium's sandbox on, as it does on
+      # Fedora or Arch.
       - name: Smoke launch Linux release files
         timeout-minutes: 10
         env:
           RELEASE_VERSION: ${{ needs.validate.outputs.release_version }}
         run: |
-          sudo apt-get install -y libfuse2t64 xvfb dbus
+          sudo apt-get install -y fuse3 xvfb dbus
+          # For the record: what the AppImage's start script finds on a stock Ubuntu. It adds
+          # --no-sandbox itself when this probe fails (electron-builder's AppRun).
+          if unshare -Ur true 2>/dev/null; then
+            echo "Stock runner: an unprivileged user namespace is allowed."
+          else
+            echo "Stock runner: an unprivileged user namespace is refused."
+          fi
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           node scripts/smoke-launch-release.cjs dist "$RELEASE_VERSION"
 

@@ -52,6 +52,10 @@ On a Mac the app belongs in **Applications**. Opened from anywhere else (the dis
 > the AppImage once from a terminal with `--no-sandbox`. See
 > [Running the AppImage on systems that block the Chromium sandbox](docs/linux-appimage.md).
 
+> **AppImage and FUSE:** The AppImage no longer needs `libfuse2`, which current Ubuntu does not
+> install. Version 4.2.1 and earlier need it (`sudo apt install libfuse2t64` on Ubuntu 24.04). See
+> [What the AppImage needs to start](docs/linux-appimage.md#what-the-appimage-needs-to-start).
+
 ### First-Time Setup
 
 1. **Get your Home Assistant URL**: Use the address you normally open in your browser, such as `http://homeassistant.local:8123`, `http://192.168.1.10:8123` or `https://your-ha-domain.com`. Home Assistant OS installed since 2026.8 answers without the `:8123`. If the port you type finds nothing, the app tries Home Assistant's other usual port (8123 or none) by itself, and a Nabu Casa address (`*.ui.nabu.casa`) gets `https://` when you leave the scheme out

@@ -128,6 +128,18 @@ electronLanguages:
   - hi
   - zh-CN
   - zh-TW
+# The AppImage is built on the static runtime (type2-runtime), which electron-builder still marks
+# as beta. The runtime it used before loads libfuse.so.2 when the AppImage starts, a library Ubuntu
+# stopped installing with 22.04 and renamed to libfuse2t64 in 24.04: a double-clicked AppImage did
+# nothing there, and from a terminal it said "AppImages require FUSE to run". The static runtime
+# has its FUSE code built in and only needs the fusermount3 (or fusermount) program, which desktop
+# installs have. scripts/smoke-launch-release.cjs fails a release whose AppImage asks for
+# libfuse.so.2 again. With this toolset the image is also compressed with zstd instead of gzip,
+# the desktop entry inside it reads "Exec=AppRun %U" where it read "Exec=AppRun --no-sandbox %U"
+# (tools such as AppImageLauncher copy that line), and the indicator libraries bundled in usr/lib
+# are the GTK 3 builds; Electron loads neither build.
+toolsets:
+  appimage: 1.0.3
 publish:
   - provider: github
     owner: Robertg761
@@ -329,9 +341,11 @@ linux:
     - target: deb
       arch: [x64]
 deb:
-  # Setting recommends replaces electron-builder's default (libappindicator3-1, for the tray
-  # icon), so that one is listed again. gnome-keyring is a Secret Service, which the widget
-  # needs to remember the Home Assistant sign-in and the sync passphrase.
+  # Setting recommends replaces electron-builder's default (libappindicator3-1), so that default
+  # is listed again, under both of its names. Debian and Ubuntu now ship the Ayatana library, which
+  # offers the old name only as a virtual package; naming the real package first lets apt take it
+  # directly. gnome-keyring is a Secret Service, which the widget needs to remember the Home
+  # Assistant sign-in and the sync passphrase.
   recommends:
-    - libappindicator3-1
+    - libayatana-appindicator3-1 | libappindicator3-1
     - gnome-keyring
