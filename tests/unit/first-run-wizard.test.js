@@ -42,6 +42,11 @@ const reportProgress = (progress) => {
   for (const listener of [...progressListeners]) listener(progress);
 };
 
+// The Settings dialog as index.html has it: there from the start, and hidden until it is opened.
+const showSettingsModal = () =>
+  document.getElementById('settings-modal')?.classList.remove('hidden');
+const closeSettingsModal = () => document.getElementById('settings-modal')?.classList.add('hidden');
+
 function setup({
   config = unconfigured(),
   entities = false,
@@ -59,8 +64,9 @@ function setup({
     }),
     hasDashboardEntities: jest.fn(() => entities),
     startConfiguredRuntime: jest.fn(),
-    openSettings: jest.fn(),
-    openTokenSettings: jest.fn(async () => {}),
+    // As the app's own do: Settings is on screen once they have run.
+    openSettings: jest.fn(showSettingsModal),
+    openTokenSettings: jest.fn(async () => showSettingsModal()),
     refreshLocale: jest.fn(async () => {}),
     renderCurrentMode: jest.fn(),
     onVisibilityChange: jest.fn(),
@@ -425,8 +431,96 @@ describe('First-run wizard', () => {
     });
   });
 
+  // Settings > Disconnect leaves the app with no connection while Settings is still on screen.
+  describe('when the connection goes away in Settings the person opened themselves', () => {
+    const openSettingsAsThePersonDid = () => {
+      document.body.insertAdjacentHTML(
+        'beforeend',
+        '<div id="settings-modal" class="modal hidden"></div>'
+      );
+      showSettingsModal();
+    };
+
+    it('waits for Settings to close instead of covering it, then starts at the welcome step', async () => {
+      const { wizard, setConfig } = setup({ config: connected() });
+      expect(wizard.sync()).toBe(false);
+      openSettingsAsThePersonDid();
+
+      setConfig(unconfigured());
+
+      expect(wizard.sync()).toBe(false);
+      expect(wizard.visible).toBe(false);
+      expect(document.body.classList.contains('first-run-active')).toBe(false);
+      // However many times the configuration is broadcast meanwhile.
+      expect(wizard.sync()).toBe(false);
+
+      closeSettingsModal();
+      await flushAsync();
+
+      expect(wizard.visible).toBe(true);
+      expect(wizard.step).toBe(0);
+      expect(document.body.classList.contains('first-run-active')).toBe(true);
+    });
+
+    it('stays away when Home Assistant was connected again before Settings closed', async () => {
+      const { wizard, setConfig } = setup({ config: connected() });
+      openSettingsAsThePersonDid();
+      setConfig(unconfigured());
+      wizard.sync();
+
+      setConfig(connected());
+      wizard.sync();
+      closeSettingsModal();
+      await flushAsync();
+
+      expect(wizard.visible).toBe(false);
+    });
+
+    it("keeps the renderer's latest reason to stay away", async () => {
+      const { wizard, setConfig } = setup({ config: connected() });
+      openSettingsAsThePersonDid();
+      setConfig(unconfigured());
+      wizard.sync({ blocked: false });
+
+      // A saved token that needs entering again, say: the main window handles that.
+      wizard.sync({ blocked: true });
+      closeSettingsModal();
+      await flushAsync();
+
+      expect(wizard.visible).toBe(false);
+    });
+
+    it('shows once, however often it was asked while Settings was open', async () => {
+      const { wizard, app, setConfig } = setup({ config: connected() });
+      openSettingsAsThePersonDid();
+      setConfig(unconfigured());
+      wizard.sync();
+      wizard.sync();
+      wizard.sync();
+      app.onVisibilityChange.mockClear();
+
+      closeSettingsModal();
+      await flushAsync();
+      closeSettingsModal();
+      await flushAsync();
+
+      expect(wizard.visible).toBe(true);
+      expect(app.onVisibilityChange).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows at once when Settings is closed, as on a first run', () => {
+      document.body.insertAdjacentHTML(
+        'beforeend',
+        '<div id="settings-modal" class="modal hidden"></div>'
+      );
+      const { wizard } = setup();
+
+      expect(wizard.sync()).toBe(true);
+    });
+  });
+
   it('detours to Settings and comes back once Settings closes without a connection', async () => {
-    document.body.insertAdjacentHTML('beforeend', '<div id="settings-modal"></div>');
+    document.body.insertAdjacentHTML('beforeend', '<div id="settings-modal" class="hidden"></div>');
     const { wizard, app } = setup();
     wizard.sync();
     await click('Next');
@@ -508,7 +602,7 @@ describe('First-run wizard', () => {
     it('goes to the Hotkeys settings and back to the last step, now with the check', async () => {
       document.body.insertAdjacentHTML(
         'beforeend',
-        '<div id="settings-modal"></div><button data-tab="hotkeys"></button>'
+        '<div id="settings-modal" class="hidden"></div><button data-tab="hotkeys"></button>'
       );
       const tabClicked = jest.fn();
       document.querySelector('[data-tab="hotkeys"]').addEventListener('click', tabClicked);
@@ -532,7 +626,10 @@ describe('First-run wizard', () => {
     });
 
     it('stays closed after the hotkey detour when Settings disconnected Home Assistant', async () => {
-      document.body.insertAdjacentHTML('beforeend', '<div id="settings-modal"></div>');
+      document.body.insertAdjacentHTML(
+        'beforeend',
+        '<div id="settings-modal" class="hidden"></div>'
+      );
       const { wizard, setConfig } = setup({ desktop: hyprland });
       await connectThroughTheWizard(wizard);
       await click('Set up hotkeys');
@@ -565,7 +662,10 @@ describe('First-run wizard', () => {
     });
 
     it('stays closed after the hotkey detour once the dashboard has pages', async () => {
-      document.body.insertAdjacentHTML('beforeend', '<div id="settings-modal"></div>');
+      document.body.insertAdjacentHTML(
+        'beforeend',
+        '<div id="settings-modal" class="hidden"></div>'
+      );
       const { wizard, app } = setup({ desktop: hyprland });
       await connectThroughTheWizard(wizard);
       await click('Set up hotkeys');
@@ -845,7 +945,7 @@ describe('First-run wizard', () => {
     it('opens Settings on the access token, with the typed address, and comes back', async () => {
       document.body.insertAdjacentHTML(
         'beforeend',
-        '<div id="settings-modal"><input id="ha-url"></div>'
+        '<div id="settings-modal" class="hidden"><input id="ha-url"></div>'
       );
       const { wizard, app } = setup();
       await openAuthorizeStep(wizard);
@@ -866,7 +966,10 @@ describe('First-run wizard', () => {
     });
 
     it('stops a browser sign-in that is waiting before leaving for the token', async () => {
-      document.body.insertAdjacentHTML('beforeend', '<div id="settings-modal"></div>');
+      document.body.insertAdjacentHTML(
+        'beforeend',
+        '<div id="settings-modal" class="hidden"></div>'
+      );
       let finish;
       const { wizard } = setup({
         oauth: () => new Promise((_, reject) => (finish = reject)),
@@ -887,7 +990,8 @@ describe('First-run wizard', () => {
         'beforeend',
         '<div id="settings-modal" class="hidden"></div>'
       );
-      const { wizard } = setup();
+      const { wizard, app } = setup();
+      app.openTokenSettings.mockImplementation(async () => {});
       await openAuthorizeStep(wizard);
 
       await click('Enter an access token');
