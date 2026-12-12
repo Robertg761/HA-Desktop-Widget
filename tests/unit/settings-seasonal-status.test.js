@@ -19,6 +19,16 @@ describe('the seasonal status line in Settings', () => {
   // 10 December: Christmas is the holiday the calendar has on.
   const DECEMBER = new Date(2026, 11, 10, 12);
 
+  // The calendar helpers spread into the context below were loaded outside it, so they read the
+  // real clock through Date.now (normalizeSeasonalSettings defaults its "now" to it). Pin that
+  // clock too, or the picked-holiday case fails once the real date passes its showUntil.
+  beforeEach(() => {
+    jest.spyOn(Date, 'now').mockReturnValue(DECEMBER.getTime());
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   const statusFor = (ui, seasonalEffects) => {
     document.body.innerHTML =
       '<input id="seasonal-enabled" type="checkbox"><p id="seasonal-status"></p>';
