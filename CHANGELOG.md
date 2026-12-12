@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.2.2] - 2026-12-12
+
 ### Added
 
 - Put your pages in the order you want. In **Reorganize** mode, drag a page's tab along the row, or press Alt (Option on a Mac) with Left or Right on it. The **Right now** page moves the same way, so it can come first. Drag a tile onto another page's tab to move it there, or right-click a tile and choose **Move to Page**. You stay on the page you are sorting, and a short note says where the tile went. Undo puts a move back.
