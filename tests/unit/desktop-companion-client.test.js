@@ -1355,4 +1355,80 @@ describe('reports while no companion session is set up', () => {
     expect(client.hasSession()).toBe(true);
     client.stop();
   });
+
+  test('reports optional PC presence fields and falls back cleanly if an older integration rejects them', async () => {
+    let rejectPresence = false;
+    const websocket = new FakeWebSocket();
+    const originalRequest = websocket.request.bind(websocket);
+    websocket.request = jest.fn(async (message) => {
+      if (
+        message.type === 'ha_desktop_widget/report_state' &&
+        rejectPresence &&
+        'screen_locked' in (message.state || {})
+      ) {
+        websocket.requests.push(message);
+        return {
+          success: false,
+          error: { code: 'invalid_format', message: 'extra keys not allowed @ data[state]' },
+        };
+      }
+      return originalRequest(message);
+    });
+
+    const { client } = createClient({
+      websocket,
+      getState: jest.fn(async () => ({
+        visible: true,
+        current_page: 'default',
+        screen_locked: false,
+        user_active: true,
+        idle_seconds: 15,
+        on_battery: true,
+        suspended: false,
+      })),
+    });
+
+    client.start();
+    for (let i = 0; i < 20; i += 1) await Promise.resolve();
+
+    const firstReport = websocket.requests.find((r) => r.type === 'ha_desktop_widget/report_state');
+    expect(firstReport.state).toEqual({
+      visible: true,
+      current_page: 'default',
+      screen_locked: false,
+      user_active: true,
+      idle_seconds: 15,
+      on_battery: true,
+      suspended: false,
+    });
+
+    // Simulate an older Companion integration rejecting extra presence keys.
+    rejectPresence = true;
+    websocket.requests.length = 0;
+    const ok = await client.reportState(null, {
+      visible: false,
+      current_page: 'default',
+      screen_locked: true,
+      user_active: false,
+      idle_seconds: 400,
+    });
+    expect(ok).toBe(true);
+    const reports = websocket.requests.filter((r) => r.type === 'ha_desktop_widget/report_state');
+    expect(reports).toHaveLength(2);
+    expect(reports[0].state).toHaveProperty('screen_locked', true);
+    expect(reports[1].state).toEqual({ visible: false, current_page: 'default' });
+
+    // Subsequent reports skip presence fields directly for this session.
+    websocket.requests.length = 0;
+    await client.reportState(null, {
+      visible: true,
+      current_page: 'default',
+      screen_locked: false,
+      user_active: true,
+    });
+    const followUp = websocket.requests.filter((r) => r.type === 'ha_desktop_widget/report_state');
+    expect(followUp).toHaveLength(1);
+    expect(followUp[0].state).toEqual({ visible: true, current_page: 'default' });
+    client.stop();
+  });
 });

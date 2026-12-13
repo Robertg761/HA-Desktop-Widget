@@ -49,7 +49,22 @@ function boundedString(value, maximum = 128) {
   return typeof value === 'string' ? value.trim().slice(0, maximum) : '';
 }
 
-function normalizeState(value) {
+const PC_PRESENCE_STATE_KEYS = Object.freeze([
+  'screen_locked',
+  'user_active',
+  'on_battery',
+  'suspended',
+  'idle_seconds',
+]);
+
+function hasPresenceFields(state) {
+  return (
+    !!state &&
+    PC_PRESENCE_STATE_KEYS.some((key) => Object.prototype.hasOwnProperty.call(state, key))
+  );
+}
+
+function normalizeState(value, { includePresence = true } = {}) {
   const state = {};
   if (typeof value?.visible === 'boolean') state.visible = value.visible;
   const currentPage = boundedString(value?.current_page ?? value?.currentPage);
@@ -63,6 +78,15 @@ function normalizeState(value) {
   for (const key of ['window_width', 'window_height']) {
     const size = Number(value?.[key]);
     if (Number.isInteger(size) && size >= 100 && size <= 10000) state[key] = size;
+  }
+  if (includePresence) {
+    for (const key of ['screen_locked', 'user_active', 'on_battery', 'suspended']) {
+      if (typeof value?.[key] === 'boolean') state[key] = value[key];
+    }
+    const idleSeconds = Number(value?.idle_seconds);
+    if (Number.isInteger(idleSeconds) && idleSeconds >= 0 && idleSeconds <= 8640000) {
+      state.idle_seconds = idleSeconds;
+    }
   }
   return state;
 }
@@ -121,6 +145,7 @@ class DesktopCompanionClient {
     // Said once per connection: a session retried every few minutes would repeat it.
     this.integrationMissingLogged = false;
     this.snapshotUnsupported = false;
+    this.presenceFieldsUnsupported = false;
     // The layout Home Assistant declared invalid, so it is not uploaded again every heartbeat while
     // it is unchanged, and how many failures in a row there were, of any kind.
     this.rejectedConfigSnapshot = null;
@@ -244,6 +269,7 @@ class DesktopCompanionClient {
     this.snapshotRetryAt = 0;
     this.integrationMissing = false;
     this.snapshotUnsupported = false;
+    this.presenceFieldsUnsupported = false;
     if (this.unsubscribeCommands) {
       this.unsubscribeCommands();
       this.unsubscribeCommands = null;
@@ -404,20 +430,57 @@ class DesktopCompanionClient {
     const registration = desktopId ? null : await this.getRegistration();
     const resolvedDesktopId = boundedString(desktopId || registration?.desktop_id);
     if (!this.isCurrentSession(generation) || !resolvedDesktopId) return false;
+    let rawState = null;
+    let sentState = null;
     try {
-      const state = normalizeState(explicitState || (await this.getState()));
+      rawState = explicitState || (await this.getState());
+      sentState = normalizeState(rawState, {
+        includePresence: !this.presenceFieldsUnsupported,
+      });
       if (!this.isCurrentSession(generation)) return false;
       assertSuccessfulResponse(
         await this.websocket.request({
           type: 'ha_desktop_widget/report_state',
           desktop_id: resolvedDesktopId,
-          state,
+          state: sentState,
         }),
         'Desktop state report failed'
       );
       return this.isCurrentSession(generation);
     } catch (error) {
       if (!this.isCurrentSession(generation)) return false;
+      if (
+        error?.code === 'invalid_format' &&
+        !this.presenceFieldsUnsupported &&
+        hasPresenceFields(sentState)
+      ) {
+        this.presenceFieldsUnsupported = true;
+        this.log.info(
+          'The HA Desktop Widget Companion integration does not accept computer presence fields yet; reporting widget state only.'
+        );
+        try {
+          const fallbackState = normalizeState(rawState, { includePresence: false });
+          assertSuccessfulResponse(
+            await this.websocket.request({
+              type: 'ha_desktop_widget/report_state',
+              desktop_id: resolvedDesktopId,
+              state: fallbackState,
+            }),
+            'Desktop state report failed'
+          );
+          return this.isCurrentSession(generation);
+        } catch (fallbackError) {
+          if (!this.isCurrentSession(generation)) return false;
+          if (isUnknownCommand(fallbackError)) this.noteIntegrationMissing();
+          else if (isSessionLost(fallbackError)) this.recoverLostSession(generation, fallbackError);
+          else
+            this.log.warn(
+              'Failed to report desktop companion state:',
+              fallbackError?.message || fallbackError
+            );
+          return false;
+        }
+      }
       if (isUnknownCommand(error)) this.noteIntegrationMissing();
       else if (isSessionLost(error)) this.recoverLostSession(generation, error);
       else this.log.warn('Failed to report desktop companion state:', error?.message || error);

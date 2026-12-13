@@ -84,6 +84,7 @@ const SAMPLES = {
   'ui.seasonal': { enabled: true, colors: false, holidays: { halloween: false }, show: 'auto' },
   'ui.personalizationSectionsCollapsed': { colors: true },
   'ui.enableInteractionDebugLogs': true,
+  'ui.reportPcPresence': true,
   'ui.scale': 1.3,
   'ui.followOmarchy': false,
 };
