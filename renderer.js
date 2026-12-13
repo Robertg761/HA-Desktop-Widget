@@ -2669,6 +2669,9 @@ window.electronAPI.onEntityTileActionRequested?.(({ entityId, action, pageId } =
     void ui.moveQuickAccessTileToPage(entityId, pageId);
   } else if (action === 'reorganize') ui.enterReorganizeMode();
   else if (action === 'finish-reorganize') ui.exitReorganizeMode();
+  else if (action === 'hide-from-right-now' && entityId) {
+    void ui.hideEntityFromRightNow?.(entityId);
+  }
 });
 
 window.electronAPI.onDesktopCompanionStateChanged?.((nextState) => {

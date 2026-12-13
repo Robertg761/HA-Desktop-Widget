@@ -744,7 +744,38 @@ function invalidateRightNowRegistry() {
 function computeRightNowPage() {
   return buildRightNowPage(state.STATES, rightNowRegistry, {
     getName: (entity) => utils.getEntityDisplayName(entity),
+    batteryThreshold: state.CONFIG?.ui?.rightNowBatteryThreshold,
+    hiddenEntities: state.CONFIG?.rightNowHiddenEntities,
+    includeSwitches: state.CONFIG?.ui?.rightNowIncludeSwitches === true,
   });
+}
+
+async function hideEntityFromRightNow(entityId) {
+  const normalizedId = typeof entityId === 'string' ? entityId.trim() : '';
+  if (!normalizedId) return false;
+  const current = Array.isArray(state.CONFIG?.rightNowHiddenEntities)
+    ? state.CONFIG.rightNowHiddenEntities
+    : [];
+  if (current.includes(normalizedId)) return true;
+  const nextHidden = [...current, normalizedId];
+  const nextConfig = {
+    ...(state.CONFIG || {}),
+    rightNowHiddenEntities: nextHidden,
+  };
+  try {
+    await configStore.update(nextConfig, { optimistic: true });
+    rightNowLingerUntil.delete(normalizedId);
+    if (isRightNowPageShowing()) renderQuickControls();
+    dialogs.showToast(
+      t('Hidden from Right now. Restore it in Settings > Dashboard.'),
+      'info',
+      4000
+    );
+    return true;
+  } catch (error) {
+    console.error('Failed to hide entity from Right now:', error);
+    return false;
+  }
 }
 
 function scheduleRightNowLingerExpiry(expiry, now) {
@@ -11473,10 +11504,14 @@ function createControlElement(entity, options = {}) {
       if (div.dataset.desktopPin === 'true') return;
       event.preventDefault();
       event.stopPropagation();
+      const supportInfo = getDesktopPinSupportInfo(entity);
+      const rightNowContext = isRightNowPageShowing()
+        ? { onRightNowPage: true, isAlarm: classifyRightNowEntity(entity) === 'alarms' }
+        : {};
       Promise.resolve(
         getRendererHost().showEntityContextMenu?.(
           entity.entity_id,
-          getDesktopPinSupportInfo(entity),
+          { ...supportInfo, ...rightNowContext },
           getTileMovePages(div)
         )
       ).catch((error) => {
@@ -17529,4 +17564,5 @@ export {
   refreshRightNowPage,
   invalidateRightNowRegistry,
   leaveRightNowPage,
+  hideEntityFromRightNow,
 };

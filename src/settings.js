@@ -5733,6 +5733,54 @@ async function persistLanguageSelection(nextLanguage) {
   return configStore.update({ ui: { ...state.CONFIG.ui, language: normalizedLanguage } });
 }
 
+let draftRightNowHiddenEntities = null;
+
+function renderRightNowHiddenEntitiesSettings({ resetFromConfig = true } = {}) {
+  const section = document.getElementById('right-now-hidden-section');
+  const list = document.getElementById('right-now-hidden-list');
+  const restoreAllBtn = document.getElementById('right-now-restore-all-btn');
+  if (!section || !list) return;
+
+  if (resetFromConfig) {
+    draftRightNowHiddenEntities = Array.isArray(state.CONFIG?.rightNowHiddenEntities)
+      ? [...state.CONFIG.rightNowHiddenEntities]
+      : [];
+  }
+  const hiddenIds = Array.isArray(draftRightNowHiddenEntities) ? draftRightNowHiddenEntities : [];
+  section.classList.toggle('hidden', hiddenIds.length === 0);
+  list.replaceChildren();
+
+  hiddenIds.forEach((entityId) => {
+    const row = document.createElement('div');
+    row.className = 'right-now-hidden-item';
+    const entity = state.STATES?.[entityId];
+    const displayName = entity ? utils.getEntityDisplayName(entity) : entityId;
+    const label = document.createElement('span');
+    label.className = 'right-now-hidden-name';
+    label.textContent = displayName;
+    label.title = entityId;
+    const restoreBtn = document.createElement('button');
+    restoreBtn.type = 'button';
+    restoreBtn.className = 'btn btn-secondary btn-sm';
+    restoreBtn.textContent = t('Show again');
+    restoreBtn.addEventListener('click', () => {
+      draftRightNowHiddenEntities = (draftRightNowHiddenEntities || []).filter(
+        (id) => id !== entityId
+      );
+      renderRightNowHiddenEntitiesSettings({ resetFromConfig: false });
+    });
+    row.append(label, restoreBtn);
+    list.appendChild(row);
+  });
+
+  if (restoreAllBtn) {
+    restoreAllBtn.onclick = () => {
+      draftRightNowHiddenEntities = [];
+      renderRightNowHiddenEntitiesSettings({ resetFromConfig: false });
+    };
+  }
+}
+
 // The plain switches and lists the settings field registry binds to a setting: each shows what
 // the setting reads as, and saving stores it back by the registry's rules (a value it does not
 // offer saves the default; one a new config leaves unset stays unset until it is changed).
@@ -6463,6 +6511,7 @@ async function openSettings(uiHooks) {
     bindLanguageSettingsUi();
     bindAppearanceSettingsUi();
     syncLanguageSelectOptions();
+    renderRightNowHiddenEntitiesSettings();
     renderLanguagePackList();
     updateLanguageSummaryText();
     // Main keeps the catalogue for five minutes, so opening Settings asks for that copy; forcing a
@@ -7340,6 +7389,10 @@ async function persistSettings() {
 
     nextConfig.entityAlerts = nextConfig.entityAlerts || { enabled: false, alerts: {} };
     if (entityAlertsEnabled) nextConfig.entityAlerts.enabled = entityAlertsEnabled.checked;
+
+    if (Array.isArray(draftRightNowHiddenEntities)) {
+      nextConfig.rightNowHiddenEntities = [...draftRightNowHiddenEntities];
+    }
 
     // Save the primary media player straight from its select
     nextConfig.primaryMediaPlayer = document.getElementById('primary-media-player')?.value || null;

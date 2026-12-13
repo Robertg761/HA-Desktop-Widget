@@ -2,7 +2,7 @@
   "locale": "fr",
   "displayName": "Français",
   "englishName": "French",
-  "version": "1.2.113",
+  "version": "1.2.114",
   "minAppVersion": "3.4.1",
   "notes": "French language pack for HA Desktop Widget.",
   "messages": {
@@ -2432,6 +2432,15 @@
     "Your popup hotkey is {{hotkey}}: hold it down to bring the widget in front of other windows.": "Votre raccourci de la fenêtre contextuelle est {{hotkey}} : maintenez-le pour amener le widget devant les autres fenêtres.",
     "A popup hotkey brings the widget in front of other windows from anywhere, for as long as you hold it down.": "Un raccourci de la fenêtre contextuelle amène le widget devant les autres fenêtres, où que vous soyez, tant que vous le maintenez.",
     "Closing the window leaves the widget running in the notification area, by the clock or under the ^ arrow there.": "Quand vous fermez la fenêtre, le widget continue de fonctionner dans la zone de notification, près de l'horloge ou sous la flèche ^.",
-    "On Hyprland the widget sits underneath normal windows. A popup hotkey, set in Settings > Hotkeys, brings it forward.": "Sous Hyprland, le widget se place sous les fenêtres normales. Un raccourci de la fenêtre contextuelle, défini dans Paramètres > Raccourcis, le ramène au premier plan."
+    "On Hyprland the widget sits underneath normal windows. A popup hotkey, set in Settings > Hotkeys, brings it forward.": "Sous Hyprland, le widget se place sous les fenêtres normales. Un raccourci de la fenêtre contextuelle, défini dans Paramètres > Raccourcis, le ramène au premier plan.",
+    "Low battery threshold": "Seuil de batterie faible",
+    "Batteries at or below this level appear on the Right now page.": "Les batteries à ce niveau ou en dessous apparaissent sur la page En ce moment.",
+    "Include turned-on switches": "Inclure les interrupteurs allumés",
+    "Show switches that are on alongside lights, fans, active climate and vacuums.": "Affiche les interrupteurs allumés avec les lumières, ventilateurs, climatisations actives et aspirateurs.",
+    "Hidden from Right now": "Masqué de En ce moment",
+    "Show all": "Tout afficher",
+    "Show again": "Afficher à nouveau",
+    "Hide from Right now": "Masquer de En ce moment",
+    "Hidden from Right now. Restore it in Settings > Dashboard.": "Masqué de En ce moment. Restaurez-le dans Paramètres > Tableau de bord."
   }
 }

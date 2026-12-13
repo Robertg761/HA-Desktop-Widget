@@ -2,7 +2,7 @@
   "locale": "ar",
   "displayName": "العربية",
   "englishName": "Arabic",
-  "version": "1.2.114",
+  "version": "1.2.115",
   "minAppVersion": "3.4.1",
   "notes": "Arabic language pack for HA Desktop Widget.",
   "messages": {
@@ -2432,6 +2432,15 @@
     "Your popup hotkey is {{hotkey}}: hold it down to bring the widget in front of other windows.": "اختصار النافذة المنبثقة لديك هو {{hotkey}}: اضغط عليه باستمرار لإحضار الأداة أمام النوافذ الأخرى.",
     "A popup hotkey brings the widget in front of other windows from anywhere, for as long as you hold it down.": "اختصار النافذة المنبثقة يحضر الأداة أمام النوافذ الأخرى من أي مكان، ما دمت تضغط عليه.",
     "Closing the window leaves the widget running in the notification area, by the clock or under the ^ arrow there.": "إغلاق النافذة يبقي الأداة تعمل في منطقة الإشعارات، بجوار الساعة أو تحت السهم ^ هناك.",
-    "On Hyprland the widget sits underneath normal windows. A popup hotkey, set in Settings > Hotkeys, brings it forward.": "على Hyprland توجد الأداة أسفل النوافذ العادية. اختصار النافذة المنبثقة، الذي تعيّنه من الإعدادات > الاختصارات، يحضرها إلى الأمام."
+    "On Hyprland the widget sits underneath normal windows. A popup hotkey, set in Settings > Hotkeys, brings it forward.": "على Hyprland توجد الأداة أسفل النوافذ العادية. اختصار النافذة المنبثقة، الذي تعيّنه من الإعدادات > الاختصارات، يحضرها إلى الأمام.",
+    "Low battery threshold": "حد البطارية المنخفضة",
+    "Batteries at or below this level appear on the Right now page.": "تظهر البطاريات عند هذا المستوى أو أقل في صفحة الآن.",
+    "Include turned-on switches": "تضمين المفاتيح المشغّلة",
+    "Show switches that are on alongside lights, fans, active climate and vacuums.": "إظهار المفاتيح المشغّلة إلى جانب الأضواء والمراوح والمكيفات النشطة والمكانس.",
+    "Hidden from Right now": "مخفي من صفحة الآن",
+    "Show all": "إظهار الكل",
+    "Show again": "إظهار مجددًا",
+    "Hide from Right now": "إخفاء من صفحة الآن",
+    "Hidden from Right now. Restore it in Settings > Dashboard.": "تم الإخفاء من صفحة الآن. يمكنك استعادته من الإعدادات > لوحة التحكم."
   }
 }
