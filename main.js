@@ -398,6 +398,10 @@ const {
 const { createAlertPopupManager } = require('./src/alert-popup-windows.cjs');
 const { createLoginItem } = require('./src/login-item.cjs');
 const { createTrayQuickActions } = require('./src/tray-quick-actions.cjs');
+const {
+  buildTrayQuickAccessMenuItems,
+  sanitizeTrayQuickAccessItems,
+} = require('./src/tray-quick-access.cjs');
 const { isAllowedHlsProxyPath, normalizeEntityIdForObjectKey } = require('./src/main-security.cjs');
 const {
   createElectronNetBinaryFetcher,
@@ -5769,6 +5773,11 @@ function createTrayEntityIcon(entityId) {
 function invalidateHaConnectionState(status) {
   latestHaConnectionState = status;
   invalidateTrayEntityIcons();
+  if (status !== 'connected' && trayQuickAccessItems.length) {
+    trayQuickAccessItems = [];
+    trayQuickAccessSignature = '';
+    refreshTrayMenu();
+  }
   omarchyBarPublisher?.update();
   Object.keys(config?.desktopPins || {}).forEach((entityId) => {
     sendDesktopPinUpdate(entityId, { type: 'connection' });
@@ -5911,12 +5920,27 @@ function protectAutoHideDuringMenu(menu) {
   return menu;
 }
 
+let trayQuickAccessItems = [];
+let trayQuickAccessSignature = '';
+
 function buildTrayContextMenu() {
+  const quickAccessItems =
+    typeof buildTrayQuickAccessMenuItems === 'function'
+      ? buildTrayQuickAccessMenuItems(trayQuickAccessItems, {
+          t: mainT,
+          onTrigger: (entityId) => {
+            if (mainWindow && !mainWindow.isDestroyed()) {
+              mainWindow.webContents.send('tray-quick-access-action', { entityId });
+            }
+          },
+        })
+      : [];
   const menu = Menu.buildFromTemplate([
     {
       label: mainT('Show/Hide'),
       click: () => toggleMainWindowFromTrayEntity(),
     },
+    ...(quickAccessItems.length ? [...quickAccessItems, { type: 'separator' }] : []),
     {
       label: mainT('Always on Top'),
       type: 'checkbox',
@@ -7705,6 +7729,18 @@ ipcRoutes.handle('desktop-pin-action-response', (sender, requestId, response = {
   }
 
   return { success: true };
+});
+
+ipcRoutes.handle('publish-tray-quick-access', (_sender, rawItems) => {
+  const sanitized = sanitizeTrayQuickAccessItems(rawItems);
+  const nextSignature = JSON.stringify(sanitized);
+  if (nextSignature === trayQuickAccessSignature) {
+    return { success: true, count: trayQuickAccessItems.length };
+  }
+  trayQuickAccessItems = sanitized;
+  trayQuickAccessSignature = nextSignature;
+  refreshTrayMenu();
+  return { success: true, count: trayQuickAccessItems.length };
 });
 
 ipcRoutes.handle('update-tray-entity-icon', (_sender, payload) => {
