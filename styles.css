@@ -1163,6 +1163,7 @@ body.theme-light:not(.high-contrast) .alert-popup-action[data-tile-color] {
   font-variant-numeric: tabular-nums;
 }
 
+.alert-popup-snooze,
 .alert-popup-close {
   display: inline-flex;
   flex: none;
@@ -1176,8 +1177,10 @@ body.theme-light:not(.high-contrast) .alert-popup-action[data-tile-color] {
   font-size: var(--font-size-md);
   color: var(--text-secondary);
   background: transparent;
+  cursor: pointer;
 }
 
+.alert-popup-snooze:hover,
 .alert-popup-close:hover,
 .alert-popup-open:hover {
   background: var(--tile-bg-hover);
@@ -9153,6 +9156,31 @@ body.theme-light:not(.high-contrast)
   font-weight: var(--font-weight-bold);
   line-height: 18px;
   text-align: center;
+}
+
+.recent-alert-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.recent-alert-row > .recent-alert-item {
+  flex: 1;
+  min-width: 0;
+}
+
+.recent-alert-snooze {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.recent-alert-snooze.is-snoozed {
+  border-color: rgba(var(--accent-rgb), 0.45);
+  color: var(--accent-primary);
+}
+
+.alert-test-btn {
+  margin-inline-end: auto;
 }
 
 /* A recent alert is a row to read; the ones whose entity is still here open it, so they are buttons

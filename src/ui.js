@@ -1,4 +1,5 @@
 import state from './state.js';
+import alertSnooze from './alert-snooze.js';
 import { getHelperActions, getHelperServiceData } from './helper-controls.js';
 import { mountSensorHistoryDetail, summarizeHistory } from './sensor-history-detail.js';
 import { dashboardSnapshot } from './dashboard-history.js';
@@ -11302,6 +11303,18 @@ function handleDesktopPinActionRequest({ entityId, action, payload = {}, request
 
   try {
     const resolvedEntityId = utils.resolveEntityId(entityId, state.STATES) || entityId;
+    if (action === 'snooze-alert') {
+      if (!resolvedEntityId) {
+        sendResponse({ success: false, error: { message: t('Entity is not available') } });
+        return;
+      }
+      alertSnooze.snooze(resolvedEntityId, payload?.durationMs);
+      const targetEntity = state.STATES?.[resolvedEntityId];
+      const name = targetEntity ? utils.getEntityDisplayName(targetEntity) : resolvedEntityId;
+      dialogs.showToast(t('Snoozed alerts for {{name}} for 1 hour', { name }), 'info', 3000);
+      sendResponse({ success: true });
+      return;
+    }
     const entity = state.STATES?.[resolvedEntityId];
     if (!entity) {
       sendResponse({

@@ -2,7 +2,7 @@
   "locale": "hi",
   "displayName": "हिन्दी",
   "englishName": "Hindi",
-  "version": "1.2.114",
+  "version": "1.2.115",
   "minAppVersion": "3.4.1",
   "notes": "Hindi language pack for HA Desktop Widget.",
   "messages": {
@@ -2432,6 +2432,28 @@
     "Your popup hotkey is {{hotkey}}: hold it down to bring the widget in front of other windows.": "आपकी पॉपअप हॉटकी {{hotkey}} है: विजेट को दूसरी विंडो के सामने लाने के लिए इसे दबाए रखें।",
     "A popup hotkey brings the widget in front of other windows from anywhere, for as long as you hold it down.": "पॉपअप हॉटकी विजेट को कहीं से भी दूसरी विंडो के सामने ले आती है, जब तक आप उसे दबाए रखते हैं।",
     "Closing the window leaves the widget running in the notification area, by the clock or under the ^ arrow there.": "विंडो बंद करने पर विजेट नोटिफ़िकेशन क्षेत्र में चलता रहता है, घड़ी के पास या वहाँ ^ तीर के नीचे।",
-    "On Hyprland the widget sits underneath normal windows. A popup hotkey, set in Settings > Hotkeys, brings it forward.": "Hyprland पर विजेट सामान्य विंडो के नीचे रहता है। सेटिंग्स > हॉटकी में सेट की गई पॉपअप हॉटकी इसे सामने लाती है।"
+    "On Hyprland the widget sits underneath normal windows. A popup hotkey, set in Settings > Hotkeys, brings it forward.": "Hyprland पर विजेट सामान्य विंडो के नीचे रहता है। सेटिंग्स > हॉटकी में सेट की गई पॉपअप हॉटकी इसे सामने लाती है।",
+    "Ask Home Assistant Assist": "Home Assistant Assist से पूछें",
+    "Ask Assist: {{query}}": "Assist से पूछें: {{query}}",
+    "Assist": "Assist",
+    "Type a sentence like “turn off kitchen lights” and press Enter": "“रसोई की लाइट बंद करें” जैसा वाक्य लिखें और Enter दबाएँ",
+    "Home Assistant Assist is not available on this server.": "इस सर्वर पर Home Assistant Assist उपलब्ध नहीं है।",
+    "Open recent alerts": "हाल के अलर्ट खोलें",
+    "Turn off Always on Top": "हमेशा ऊपर रखें बंद करें",
+    "Turn on Always on Top": "हमेशा ऊपर रखें चालू करें",
+    "Always on Top enabled": "हमेशा ऊपर रखें चालू किया गया",
+    "Always on Top disabled": "हमेशा ऊपर रखें बंद किया गया",
+    "Pause global hotkeys": "ग्लोबल हॉटकी रोकें",
+    "Resume global hotkeys": "ग्लोबल हॉटकी फिर से चालू करें",
+    "Sync profile now": "प्रोफ़ाइल अभी सिंक करें",
+    "Test alert": "अलर्ट परीक्षण करें",
+    "Error previewing alert": "अलर्ट पूर्वावलोकन में त्रुटि",
+    "Snooze for 1 hour": "1 घंटे के लिए स्नूज़ करें",
+    "Snooze 1h": "1 घंटा स्नूज़",
+    "Unsnooze": "स्नूज़ हटाएँ",
+    "Snoozed alerts for {{name}} for 1 hour": "{{name}} के अलर्ट 1 घंटे के लिए स्नूज़ किए गए",
+    "Resumed alerts for {{name}}": "{{name}} के अलर्ट फिर से चालू किए गए",
+    "Snooze alerts for {{name}} for 1 hour": "{{name}} के अलर्ट 1 घंटे के लिए स्नूज़ करें",
+    "Resume alerts for {{name}}": "{{name}} के अलर्ट फिर से चालू करें"
   }
 }

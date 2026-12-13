@@ -2,7 +2,7 @@
   "locale": "de",
   "displayName": "Deutsch",
   "englishName": "German",
-  "version": "1.2.113",
+  "version": "1.2.114",
   "minAppVersion": "3.4.1",
   "notes": "German language pack for HA Desktop Widget.",
   "messages": {
@@ -2432,6 +2432,28 @@
     "Your popup hotkey is {{hotkey}}: hold it down to bring the widget in front of other windows.": "Dein Popup-Tastenkürzel ist {{hotkey}}: Halte es gedrückt, um das Widget vor andere Fenster zu holen.",
     "A popup hotkey brings the widget in front of other windows from anywhere, for as long as you hold it down.": "Ein Popup-Tastenkürzel holt das Widget von überall vor andere Fenster, solange du es gedrückt hältst.",
     "Closing the window leaves the widget running in the notification area, by the clock or under the ^ arrow there.": "Wenn du das Fenster schließt, läuft das Widget im Infobereich weiter, neben der Uhr oder dort unter dem Pfeil ^.",
-    "On Hyprland the widget sits underneath normal windows. A popup hotkey, set in Settings > Hotkeys, brings it forward.": "Unter Hyprland liegt das Widget unter normalen Fenstern. Ein Popup-Tastenkürzel, das du unter Einstellungen > Tastenkürzel festlegst, holt es nach vorn."
+    "On Hyprland the widget sits underneath normal windows. A popup hotkey, set in Settings > Hotkeys, brings it forward.": "Unter Hyprland liegt das Widget unter normalen Fenstern. Ein Popup-Tastenkürzel, das du unter Einstellungen > Tastenkürzel festlegst, holt es nach vorn.",
+    "Ask Home Assistant Assist": "Home Assistant Assist fragen",
+    "Ask Assist: {{query}}": "Assist fragen: {{query}}",
+    "Assist": "Assist",
+    "Type a sentence like “turn off kitchen lights” and press Enter": "Gib einen Satz wie „Küchenlicht ausschalten“ ein und drücke die Eingabetaste",
+    "Home Assistant Assist is not available on this server.": "Home Assistant Assist ist auf diesem Server nicht verfügbar.",
+    "Open recent alerts": "Aktuelle Warnungen öffnen",
+    "Turn off Always on Top": "Immer im Vordergrund ausschalten",
+    "Turn on Always on Top": "Immer im Vordergrund einschalten",
+    "Always on Top enabled": "Immer im Vordergrund aktiviert",
+    "Always on Top disabled": "Immer im Vordergrund deaktiviert",
+    "Pause global hotkeys": "Globale Tastenkürzel pausieren",
+    "Resume global hotkeys": "Globale Tastenkürzel fortsetzen",
+    "Sync profile now": "Profil jetzt synchronisieren",
+    "Test alert": "Warnung testen",
+    "Error previewing alert": "Fehler bei der Warnungsvorschau",
+    "Snooze for 1 hour": "Für 1 Stunde schlummern",
+    "Snooze 1h": "1 Std. pausieren",
+    "Unsnooze": "Fortsetzen",
+    "Snoozed alerts for {{name}} for 1 hour": "Warnungen für {{name}} für 1 Stunde pausiert",
+    "Resumed alerts for {{name}}": "Warnungen für {{name}} fortgesetzt",
+    "Snooze alerts for {{name}} for 1 hour": "Warnungen für {{name}} für 1 Stunde pausieren",
+    "Resume alerts for {{name}}": "Warnungen für {{name}} fortsetzen"
   }
 }

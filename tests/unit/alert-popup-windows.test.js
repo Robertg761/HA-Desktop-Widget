@@ -187,6 +187,18 @@ describe('pop-up alert cards on screen', () => {
       expect(windows[0].close).toHaveBeenCalled();
       expect(manager.list()).toHaveLength(0);
     });
+
+    it('forwards snooze-alert and closes the card when snoozed', async () => {
+      const { manager, windows, forwardAction } = setup();
+      manager.show(doorbell);
+      const popup = manager.getBySender(windows[0].webContents);
+      await expect(manager.handleAction(popup, 'snooze')).resolves.toEqual({ success: true });
+      expect(forwardAction).toHaveBeenCalledWith('binary_sensor.doorbell', 'snooze-alert', {
+        durationMs: 60 * 60 * 1000,
+      });
+      expect(windows[0].close).toHaveBeenCalled();
+      expect(manager.list()).toHaveLength(0);
+    });
   });
 
   it('closes every card at once, as the app quits', () => {

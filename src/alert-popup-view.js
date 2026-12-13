@@ -155,9 +155,11 @@ function buildCard() {
   heading.append(title, message);
   open.append(icon, heading);
   const time = element('span', 'alert-popup-time');
+  const snooze = element('button', 'alert-popup-snooze', { type: 'button' });
+  snooze.append(iconNode('bell-off'));
   const close = element('button', 'alert-popup-close', { type: 'button' });
   close.append(iconNode('x'));
-  header.append(open, time, close);
+  header.append(open, time, snooze, close);
 
   const camera = element('button', 'alert-popup-camera', { type: 'button' });
   const frame = element('span', 'alert-popup-camera-frame');
@@ -185,6 +187,7 @@ function buildCard() {
     title,
     message,
     time,
+    snooze,
     close,
     camera,
     frame,
@@ -375,6 +378,8 @@ function mountAlertPopup(container, popup, { send } = {}) {
     view.time.textContent = formatClockTime(new Date(next.at || Date.now()));
     view.open.setAttribute('aria-label', `${next.title}. ${t('Open widget')}`);
     view.open.title = t('Open widget');
+    view.snooze.setAttribute('aria-label', t('Snooze for 1 hour'));
+    view.snooze.title = t('Snooze for 1 hour');
     view.close.setAttribute('aria-label', t('Dismiss'));
     view.close.title = t('Dismiss');
     view.camera.setAttribute('aria-label', t('Open camera feed'));
@@ -414,6 +419,10 @@ function mountAlertPopup(container, popup, { send } = {}) {
 
   view.open.addEventListener('click', () => void send?.('open'));
   view.camera.addEventListener('click', () => void send?.('open', 'camera'));
+  view.snooze.addEventListener('click', () => {
+    stopCamera?.();
+    void send?.('snooze');
+  });
   view.close.addEventListener('click', leave);
   const onKeyDown = (event) => {
     if (event.key === 'Escape') {

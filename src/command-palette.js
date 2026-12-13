@@ -36,6 +36,7 @@ let unsubscribeStates = null;
 let results = [];
 let highlightedIndex = -1;
 let paletteCommands = null;
+let appCommandsProvider = null;
 let hint = null;
 // Where the pointer last moved, so a row that renders under a still pointer does not take the
 // highlight (and with it Enter) from the first result.
@@ -357,6 +358,21 @@ function buildPaletteCommands(entities, config = state.CONFIG, services = state.
       key: `page:${RIGHT_NOW_PAGE_ID}`,
     });
   }
+  if (typeof appCommandsProvider === 'function') {
+    const appCommands = appCommandsProvider(config) || [];
+    appCommands.forEach((cmd) => {
+      if (!cmd?.id || !cmd?.label || typeof cmd.run !== 'function') return;
+      commands.push({
+        appCommandId: cmd.id,
+        displayName: cmd.label,
+        keywords: typeof cmd.keywords === 'string' ? cmd.keywords : '',
+        icon: typeof cmd.icon === 'string' ? cmd.icon : 'play',
+        keepOpen: cmd.keepOpen === true,
+        run: cmd.run,
+        key: `app:${cmd.id}`,
+      });
+    });
+  }
   return commands;
 }
 
@@ -416,7 +432,7 @@ function redirectToExplicitCommand(selected) {
 async function executeHighlightedResult() {
   const selected = results[highlightedIndex];
   if (!selected || executing) return;
-  if (!selected.service && !selected.tabId) {
+  if (!selected.service && !selected.tabId && !selected.appCommandId && !selected.assistQuery) {
     if (COMMAND_ONLY_DOMAINS.has(getEntityDomain(selected.entity.entity_id))) {
       redirectToExplicitCommand(selected);
       return;
@@ -432,9 +448,29 @@ async function executeHighlightedResult() {
       return;
     }
   }
+  if (selected.appCommandId && selected.keepOpen) {
+    try {
+      await selected.run({
+        setQuery: (nextQuery) => {
+          if (!input) return;
+          input.value = String(nextQuery ?? '');
+          renderResults();
+          input.focus();
+        },
+      });
+    } catch (error) {
+      showToast(
+        t('Could not run command: {{errorMessage}}', {
+          errorMessage: describeServiceErrorMessage(error),
+        }),
+        'error'
+      );
+    }
+    return;
+  }
   const hasCommand = hasCommandDomain(selected.entity?.entity_id);
   closeCommandPalette();
-  if (!selected.service && !selected.tabId) {
+  if (!selected.service && !selected.tabId && !selected.appCommandId && !selected.assistQuery) {
     // Opened entities are remembered too, so what is looked up often is where an empty search starts.
     rememberRecentCommand(selected.key);
     openEntityDetailModal(selected.entity, { source: 'command-palette', hasCommand });
@@ -442,6 +478,27 @@ async function executeHighlightedResult() {
   }
   executing = true;
   try {
+    if (selected.assistQuery) {
+      if (!websocket.isConnected()) throw new Error('WebSocket not connected');
+      if (typeof websocket.runAssistCommand !== 'function') {
+        const unavailable = new Error('Assist unavailable');
+        unavailable.code = 'unknown_command';
+        throw unavailable;
+      }
+      const response = await websocket.runAssistCommand(selected.assistQuery);
+      const speech = response?.speech;
+      showToast(
+        speech || t('Command sent'),
+        response?.responseType === 'error' ? 'warning' : 'success',
+        4500
+      );
+      return;
+    }
+    if (selected.appCommandId) {
+      await selected.run();
+      rememberRecentCommand(selected.key);
+      return;
+    }
     if (selected.tabId) {
       const result = await switchQuickAccessPage(selected.tabId);
       if (result?.success === false) return;
@@ -489,14 +546,18 @@ async function executeHighlightedResult() {
   } catch (error) {
     // Home Assistant's own reason (a wrong alarm code, a refused service) is what helps the user;
     // only a lost connection gets the generic advice.
-    showToast(
-      isConnectionServiceError(error)
-        ? t('Could not run command. Check your connection and retry.')
-        : t('Could not run command: {{errorMessage}}', {
-            errorMessage: describeServiceErrorMessage(error),
-          }),
-      'error'
-    );
+    if (selected.assistQuery && error?.code === 'unknown_command') {
+      showToast(t('Home Assistant Assist is not available on this server.'), 'warning', 4000);
+    } else {
+      showToast(
+        isConnectionServiceError(error)
+          ? t('Could not run command. Check your connection and retry.')
+          : t('Could not run command: {{errorMessage}}', {
+              errorMessage: describeServiceErrorMessage(error),
+            }),
+        'error'
+      );
+    }
   } finally {
     executing = false;
   }
@@ -518,6 +579,8 @@ function createResultRow(item, index) {
 
   const icon = createElement('span', 'command-palette-result-icon');
   if (entity) renderEntityIcon(icon, entity);
+  else if (item.assistQuery) setLineIconContent(icon, 'sparkles');
+  else if (item.appCommandId) setLineIconContent(icon, item.icon || 'play');
   else setLineIconContent(icon, 'list');
   icon.setAttribute('aria-hidden', 'true');
 
@@ -529,13 +592,19 @@ function createResultRow(item, index) {
   // A command row says what kind of row it is, not the entity's state before the command runs (a
   // "Turn on" row showing "Off" read as if it were the result).
   const domain = createElement('span', 'command-palette-result-domain');
-  const kind = item.tabId ? t('Page') : item.service ? t('Command') : '';
+  const kind = item.assistQuery
+    ? t('Assist')
+    : item.tabId
+      ? t('Page')
+      : item.service || item.appCommandId
+        ? t('Command')
+        : '';
   if (kind) {
     // "Command" and "Page" say what the row does. A narrow window shrinks the pill to its glyph,
     // and the word stays for screen readers and the tooltip (see styles.css).
     domain.classList.add('is-row-kind');
     const glyph = createElement('span', 'command-palette-result-kind-icon');
-    setLineIconContent(glyph, item.tabId ? 'app-window' : 'play');
+    setLineIconContent(glyph, item.assistQuery ? 'sparkles' : item.tabId ? 'app-window' : 'play');
     domain.append(glyph, createElement('span', 'command-palette-result-kind-label', kind));
   } else {
     domain.textContent = utils.getEntityTypeDescription(entity);
@@ -604,9 +673,15 @@ function orderForEmptyQuery(entityRows, commands) {
 
 // Says why the list is empty. An empty search with no entities is not "no match": nothing has
 // loaded, or the connection is down.
-function renderEmptyState(query, hasEntities) {
+function renderEmptyState(query, hasEntities, { assistMode = false } = {}) {
   const title = createElement('div', 'command-palette-empty-title');
   const detail = createElement('div', 'command-palette-empty-hint');
+  if (assistMode) {
+    title.textContent = t('Ask Home Assistant Assist');
+    detail.textContent = t('Type a sentence like “turn off kitchen lights” and press Enter');
+    emptyState.replaceChildren(title, detail);
+    return title.textContent;
+  }
   if (!query.trim() && !hasEntities) {
     title.textContent = websocket.isConnected()
       ? t('Waiting for live Home Assistant data...')
@@ -622,11 +697,13 @@ function renderEmptyState(query, hasEntities) {
 
 // Whether two rows stand for the same thing: one entity, one command on it, one page.
 function isSameResult(a, b) {
-  return a.key === b.key && a.service === b.service;
+  return a.key === b.key && a.service === b.service && a.assistQuery === b.assistQuery;
 }
 
 function renderResults({ keepHighlight = false } = {}) {
   const query = input?.value || '';
+  const trimmedStart = query.trimStart();
+  const isAssistMode = trimmedStart.startsWith('>');
   const highlighted = keepHighlight ? results[highlightedIndex] : null;
   const server = state.CONFIG?.homeAssistant?.url || '';
   if (recentServer !== server) {
@@ -634,21 +711,41 @@ function renderResults({ keepHighlight = false } = {}) {
     recentServer = server;
   }
   const entities = Object.values(state.STATES || {});
-  // Building commands interpolates a label per entity action, so do it once per open rather than
-  // on every keystroke. Execution re-reads the live entity state before sending anything.
-  paletteCommands ??= buildPaletteCommands(entities);
-  const entityRows = rankCommandPaletteEntities(entities, query).map((item) => ({
-    ...item,
-    key: `entity:${item.entity.entity_id}`,
-  }));
   let ranked;
-  if (query.trim()) {
-    const commands = paletteCommands
-      .map((item) => ({ ...item, score: scoreCommandPaletteMatch(item.displayName, query) }))
-      .filter((item) => item.score > 0);
-    ranked = [...entityRows, ...commands].sort((a, b) => b.score - a.score);
+  if (isAssistMode) {
+    const assistPrompt = trimmedStart.slice(1).trim();
+    ranked = assistPrompt
+      ? [
+          {
+            assistQuery: assistPrompt,
+            displayName: t('Ask Assist: {{query}}', { query: assistPrompt }),
+            key: 'assist',
+            score: 1000,
+          },
+        ]
+      : [];
   } else {
-    ranked = orderForEmptyQuery(entityRows, paletteCommands);
+    // Building commands interpolates a label per entity action, so do it once per open rather than
+    // on every keystroke. Execution re-reads the live entity state before sending anything.
+    paletteCommands ??= buildPaletteCommands(entities);
+    const entityRows = rankCommandPaletteEntities(entities, query).map((item) => ({
+      ...item,
+      key: `entity:${item.entity.entity_id}`,
+    }));
+    if (query.trim()) {
+      const commands = paletteCommands
+        .map((item) => {
+          const labelScore = scoreCommandPaletteMatch(item.displayName, query);
+          const keywordScore = item.keywords
+            ? scoreCommandPaletteMatch(item.keywords, query, { fuzzy: false })
+            : 0;
+          return { ...item, score: Math.max(labelScore, keywordScore) };
+        })
+        .filter((item) => item.score > 0);
+      ranked = [...entityRows, ...commands].sort((a, b) => b.score - a.score);
+    } else {
+      ranked = orderForEmptyQuery(entityRows, paletteCommands);
+    }
   }
   results = ranked.slice(0, MAX_RESULTS);
   const kept = highlighted ? results.findIndex((item) => isSameResult(item, highlighted)) : -1;
@@ -675,7 +772,7 @@ function renderResults({ keepHighlight = false } = {}) {
       ? footer.textContent
       : t('Results: {{count}}', { count: formatNumber(results.length) });
   } else {
-    spoken = renderEmptyState(query, entities.length > 0);
+    spoken = renderEmptyState(query, entities.length > 0, { assistMode: isAssistMode });
   }
   hint.hidden = true;
   input.setAttribute('aria-expanded', String(results.length > 0));
@@ -845,7 +942,13 @@ function handlePaletteKeydown(event) {
   }
 }
 
-function initializeCommandPalette() {
+function setAppCommandsProvider(provider) {
+  appCommandsProvider = typeof provider === 'function' ? provider : null;
+  paletteCommands = null;
+}
+
+function initializeCommandPalette({ getAppCommands } = {}) {
+  if (typeof getAppCommands === 'function') setAppCommandsProvider(getAppCommands);
   if (initialized) return;
   initialized = true;
   document.addEventListener('keydown', handleGlobalKeydown);
@@ -853,6 +956,7 @@ function initializeCommandPalette() {
 
 export {
   buildPaletteCommands,
+  setAppCommandsProvider,
   initializeCommandPalette,
   openCommandPalette,
   openCommandPaletteFromButton,

@@ -218,7 +218,7 @@ function isHeldAlertStillTrue(rule, held, entity) {
  * rule's cooldown and the outage limit as telling does, counted apart from it, so a night of
  * holding never delays the first alert after quiet hours.
  */
-function createAlertEvaluator({ getConfig, notify, hold, now = () => Date.now() }) {
+function createAlertEvaluator({ getConfig, notify, hold, isSnoozed, now = () => Date.now() }) {
   const records = new Map();
   let enabled;
   const makeRecord = (id, entity) => {
@@ -354,6 +354,7 @@ function createAlertEvaluator({ getConfig, notify, hold, now = () => Date.now() 
       record.timer = null;
       const current = getConfig();
       if (!current?.enabled || signature !== JSON.stringify(current.alerts?.[id])) return;
+      if (typeof isSnoozed === 'function' && isSnoozed(id, now())) return;
       const cooldown = Math.max(0, Number(rule.cooldownSeconds) || 0) * 1000;
       // Held alerts keep their own times, so the limits hold within the night and within the day.
       const quiet = inQuietHours(rule.quietHours, new Date(now()));

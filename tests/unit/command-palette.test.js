@@ -1751,4 +1751,86 @@ describe('command palette recents', () => {
     expect(hint.textContent.trim()).toBe(hint.dataset.i18n.replace('{{shortcut}}', shortcut));
     expect(hint.textContent).toContain('Ctrl+K');
   });
+
+  describe('Home Assistant Assist and app commands', () => {
+    const search = (query) => {
+      const input = document.querySelector('.command-palette-input');
+      input.value = query;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+
+    it('runs a Home Assistant Assist query when prefixed with > and shows the spoken reply', async () => {
+      const toast = jest
+        .spyOn(require('../../src/dialogs.js'), 'showToast')
+        .mockImplementation(() => {});
+      const { palette } = load();
+      const ws = require('../../src/websocket.js').default;
+      ws.runAssistCommand = jest.fn().mockResolvedValue({
+        speech: 'Turned off the kitchen lights.',
+        responseType: 'action_done',
+      });
+      palette.openCommandPalette();
+
+      search('> turn off kitchen lights');
+      expect(resultNames()).toEqual(['Ask Assist: turn off kitchen lights']);
+      expect(
+        document.querySelector('.command-palette-result .command-palette-result-domain').textContent
+      ).toBe('Assist');
+
+      const input = document.querySelector('.command-palette-input');
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(ws.runAssistCommand).toHaveBeenCalledWith('turn off kitchen lights');
+      expect(toast).toHaveBeenCalledWith('Turned off the kitchen lights.', 'success', 4500);
+      toast.mockRestore();
+    });
+
+    it('shows Assist guidance when only > is typed', () => {
+      const { palette } = load();
+      palette.openCommandPalette();
+
+      search('>');
+      expect(resultNames()).toEqual([]);
+      expect(document.querySelector('.command-palette-empty-title').textContent).toBe(
+        'Ask Home Assistant Assist'
+      );
+    });
+
+    it('surfaces and runs registered app commands including keepOpen launchers', async () => {
+      const { palette } = load();
+      const openSettings = jest.fn();
+      palette.setAppCommandsProvider(() => [
+        {
+          id: 'open-settings',
+          label: 'Open Settings',
+          keywords: 'preferences',
+          icon: 'settings',
+          run: openSettings,
+        },
+        {
+          id: 'ask-assist',
+          label: 'Ask Home Assistant Assist',
+          icon: 'sparkles',
+          keepOpen: true,
+          run: ({ setQuery }) => setQuery('> '),
+        },
+      ]);
+
+      palette.openCommandPalette();
+      search('Open Settings');
+      expect(resultNames()).toContain('Open Settings');
+      const input = document.querySelector('.command-palette-input');
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(openSettings).toHaveBeenCalledTimes(1);
+
+      palette.openCommandPalette();
+      search('Ask Home Assistant Assist');
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(input.value).toBe('> ');
+      palette.setAppCommandsProvider(null);
+    });
+  });
 });

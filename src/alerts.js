@@ -12,6 +12,7 @@ import { formatClockTime, formatStateName } from './format.js';
 import { formatNumber, t } from './i18n.js';
 import { getConnectionIdentity } from './connection.js';
 import alertPopup from './alert-popup.cjs';
+import alertSnooze, { DEFAULT_ALERT_SNOOZE_MS } from './alert-snooze.js';
 import recentAlerts, { recentAlertsKey } from './recent-alerts.js';
 import { createQuietHoursSummary, quietHoursSummaryKey } from './quiet-hours-summary.js';
 import { openRecentAlerts } from './notifications.js';
@@ -60,6 +61,7 @@ function describeAlert(entityId, previousState, newState, rule) {
 
 const evaluator = createAlertEvaluator({
   getConfig: () => state.CONFIG?.entityAlerts,
+  isSnoozed: (entityId, timestamp) => alertSnooze.isSnoozed(entityId, timestamp),
   // An alert in its rule's quiet hours is only listed, for the quiet hours summary to tell about.
   hold: (entityId, previousState, newState, rule) => {
     const { message } = describeAlert(entityId, previousState, newState, rule);
@@ -496,6 +498,60 @@ function requestNotificationPermission() {
   }
 }
 
+function snoozeAlertRule(entityId, durationMs = DEFAULT_ALERT_SNOOZE_MS) {
+  if (!entityId) return 0;
+  const until = alertSnooze.snooze(entityId, durationMs);
+  if (!until) return 0;
+  const entity = state.STATES?.[entityId];
+  const name = entity ? getEntityDisplayName(entity) : entityId;
+  showToast(t('Snoozed alerts for {{name}} for 1 hour', { name }), 'info', 3000);
+  return until;
+}
+
+function clearAlertRuleSnooze(entityId) {
+  if (!entityId) return false;
+  const cleared = alertSnooze.clear(entityId);
+  if (!cleared) return false;
+  const entity = state.STATES?.[entityId];
+  const name = entity ? getEntityDisplayName(entity) : entityId;
+  showToast(t('Resumed alerts for {{name}}', { name }), 'info', 2500);
+  return true;
+}
+
+/**
+ * Fires a live preview of an alert rule (either its pop-up card or a desktop notification + toast)
+ * without adding an entry to recent alert history.
+ */
+function previewAlertRule(entityId, ruleDraft = {}) {
+  if (!entityId) return false;
+  const entity = state.STATES?.[entityId];
+  const name = entity ? getEntityDisplayName(entity) : entityId;
+  const currentState = entity?.state ?? 'on';
+  const sampleState =
+    ruleDraft?.onSpecificState && ruleDraft?.targetState
+      ? ruleDraft.targetState
+      : ruleDraft?.onNumericThreshold &&
+          ruleDraft?.threshold !== '' &&
+          ruleDraft?.threshold !== undefined &&
+          ruleDraft?.threshold !== null
+        ? String(ruleDraft.threshold)
+        : currentState;
+  const formattedState = formatAlertState(entityId, sampleState);
+  const previewPrefix = t('Test alert');
+  const message = `${previewPrefix}: ${t('{{name}} is now {{newState}}', {
+    name,
+    newState: formattedState,
+  })}`;
+  const popup = normalizeAlertPopupConfig(ruleDraft?.popup);
+  if (popup?.enabled) {
+    const detail = `${previewPrefix} · ${t('Now {{newState}}', { newState: formattedState })}`;
+    showEntityAlertPopup({ entityId, name, message, detail, popup });
+    return true;
+  }
+  showEntityAlert(message, entityId);
+  return true;
+}
+
 export {
   startQuietHoursSummary,
   suspendEntityAlerts,
@@ -504,4 +560,7 @@ export {
   checkEntityAlerts,
   toggleAlerts,
   requestNotificationPermission,
+  snoozeAlertRule,
+  clearAlertRuleSnooze,
+  previewAlertRule,
 };

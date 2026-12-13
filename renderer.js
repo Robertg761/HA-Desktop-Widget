@@ -3013,9 +3013,95 @@ function reenableSettingsToggle(toggle, hadFocus) {
  * Sets up button clicks, input/change handlers, modal open/close behavior, quick-controls and weather interactions,
  * media controls, hotkeys registration and management, alert toggles, preview hooks for window effects, and focus/trap utilities.
  */
+function getCommandPaletteAppCommands(config = state.CONFIG) {
+  const commands = [
+    {
+      id: 'ask-assist',
+      label: t('Ask Home Assistant Assist'),
+      keywords: 'assist voice conversation chat >',
+      icon: 'sparkles',
+      keepOpen: true,
+      run: ({ setQuery } = {}) => setQuery?.('> '),
+    },
+    {
+      id: 'open-settings',
+      label: t('Open Settings'),
+      keywords: 'settings preferences configuration',
+      icon: 'settings',
+      run: () => openSettingsModal(),
+    },
+    {
+      id: 'reorganize-dashboard',
+      label: t('Reorganize Quick Access'),
+      keywords: 'reorganize edit layout tiles pages',
+      icon: 'sliders-horizontal',
+      run: () => ui.toggleReorganizeMode(),
+    },
+    {
+      id: 'open-recent-alerts',
+      label: t('Open recent alerts'),
+      keywords: 'alerts notifications history bell',
+      icon: 'bell',
+      run: () => notifications.openRecentAlerts(),
+    },
+  ];
+
+  if (!config?.desktopCapabilities?.layerMode) {
+    const isAlwaysOnTop = config?.alwaysOnTop !== false;
+    commands.push({
+      id: 'toggle-always-on-top',
+      label: isAlwaysOnTop ? t('Turn off Always on Top') : t('Turn on Always on Top'),
+      keywords: 'always on top float pin window',
+      icon: isAlwaysOnTop ? 'pin-off' : 'pin',
+      run: async () => {
+        const nextValue = !(state.CONFIG?.alwaysOnTop !== false);
+        const res = await window.electronAPI.setAlwaysOnTop(nextValue);
+        if (res?.applied) {
+          await configStore.update((draft) => {
+            draft.alwaysOnTop = nextValue;
+          });
+          dialogs.showToast(
+            nextValue ? t('Always on Top enabled') : t('Always on Top disabled'),
+            'success',
+            2000
+          );
+        }
+      },
+    });
+  }
+
+  const hotkeysEnabled = config?.globalHotkeys?.enabled !== false;
+  commands.push({
+    id: 'toggle-hotkeys',
+    label: hotkeysEnabled ? t('Pause global hotkeys') : t('Resume global hotkeys'),
+    keywords: 'hotkeys shortcuts keyboard pause resume',
+    icon: 'zap',
+    run: async () => {
+      const nextEnabled = !(state.CONFIG?.globalHotkeys?.enabled !== false);
+      await hotkeys.toggleHotkeys(nextEnabled);
+    },
+  });
+
+  if (config?.profileSync?.enabled && typeof window.electronAPI?.syncProfileNow === 'function') {
+    commands.push({
+      id: 'sync-profile-now',
+      label: t('Sync profile now'),
+      keywords: 'sync backup profile cloud',
+      icon: 'refresh-cw',
+      run: async () => {
+        await window.electronAPI.syncProfileNow();
+      },
+    });
+  }
+
+  return commands;
+}
+
 function wireUI() {
   try {
-    commandPalette.initializeCommandPalette();
+    commandPalette.initializeCommandPalette({
+      getAppCommands: getCommandPaletteAppCommands,
+    });
     initializeDashboardTools();
 
     const settingsBtn = document.getElementById('settings-btn');
@@ -3208,6 +3294,11 @@ function wireUI() {
     const saveAlertBtn = document.getElementById('save-alert');
     if (saveAlertBtn) {
       saveAlertBtn.onclick = settings.saveAlert;
+    }
+
+    const testAlertBtn = document.getElementById('test-alert');
+    if (testAlertBtn) {
+      testAlertBtn.onclick = settings.testAlert;
     }
 
     const cancelAlertBtn = document.getElementById('cancel-alert');

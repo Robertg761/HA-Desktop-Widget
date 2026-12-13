@@ -1,5 +1,6 @@
 import { applyDesktopAppearance } from './desktop-appearance.js';
 import { getAlertStateSuggestions, normalizeAlertState } from './alert-rules.js';
+import { previewAlertRule } from './alerts.js';
 import alertPopup from './alert-popup.cjs';
 import addressCheck from './address-check.cjs';
 import { initializeSettingsSearch } from './settings-search.js';
@@ -8593,6 +8594,39 @@ async function saveAlert() {
   }
 }
 
+function testAlert() {
+  try {
+    if (!currentAlertEntity) return;
+    const modal = document.getElementById('alert-config-modal');
+    if (!modal) return;
+    const stateChangeRadio = modal.querySelector('input[value="state-change"]');
+    const specificStateRadio = modal.querySelector('input[value="specific-state"]');
+    const targetStateInput = document.getElementById('target-state-input');
+    const condition = modal.querySelector('#alert-condition')?.value;
+    const thresholdInput = modal.querySelector('#alert-threshold');
+    const draft = {
+      onStateChange: stateChangeRadio?.checked || false,
+      onSpecificState: specificStateRadio?.checked || false,
+      targetState: normalizeAlertState(targetStateInput?.value),
+      onNumericThreshold: ['above', 'below'].includes(condition),
+      comparison: condition === 'below' ? 'below' : 'above',
+      threshold:
+        ['above', 'below'].includes(condition) && thresholdInput?.value?.trim()
+          ? Number(thresholdInput.value)
+          : null,
+    };
+    const popup = readAlertPopupFields(
+      modal,
+      state.CONFIG.entityAlerts?.alerts?.[currentAlertEntity]?.popup
+    );
+    if (popup) draft.popup = popup;
+    previewAlertRule(currentAlertEntity, draft);
+  } catch (error) {
+    log.error('Error previewing alert:', error);
+    showToast(t('Error previewing alert'), 'error', 2000);
+  }
+}
+
 async function removeAlert(entityId) {
   try {
     const entity = state.STATES[entityId];
@@ -9355,6 +9389,7 @@ export {
   openAlertConfigModal,
   closeAlertConfigModal,
   saveAlert,
+  testAlert,
   initializePopupHotkey,
   refreshPersonalizationSectionHeights,
   handleProfileSyncStatusUpdate,
