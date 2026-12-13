@@ -10623,6 +10623,55 @@ body.first-run-active .modal {
   font-weight: var(--font-weight-medium);
 }
 
+.first-run-discovery {
+  margin-top: 10px;
+}
+
+.first-run-discovery-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+.first-run-discovery-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.first-run-discovery-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle, rgb(255 255 255 / 5%));
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  text-align: start;
+  cursor: pointer;
+}
+
+.first-run-discovery-item:hover {
+  border-color: var(--accent-color);
+}
+
+.first-run-discovery-url {
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* The URL and Authorize steps can say something under their text (a rejected address, the pairing's
    progress). The card is centred, so a line that appeared made it taller and moved the buttons by
    half its height under the pointer. These two steps keep room for one line whether or not there is

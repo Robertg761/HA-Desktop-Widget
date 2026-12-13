@@ -322,7 +322,7 @@ function createNotificationListItem(notification) {
   const message = document.createElement('div');
   message.className = 'persistent-notification-message';
   renderNotificationMarkdown(message, notification.message, {
-    baseUrl: state.CONFIG?.homeAssistant?.url,
+    baseUrl: websocket.getActiveUrl?.() || state.CONFIG?.homeAssistant?.url,
     openLink: (url) => {
       window.electronAPI?.openExternal?.(url)?.catch?.((error) => {
         console.error('Error opening notification link:', error);

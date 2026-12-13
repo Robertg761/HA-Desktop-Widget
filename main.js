@@ -405,6 +405,12 @@ const {
   createHaProtocolHandler,
 } = require('./src/ha-protocol.cjs');
 const {
+  getFallbackHomeAssistantUrl,
+  getHomeAssistantUrls,
+  resolveActiveHomeAssistantUrl,
+} = require('./src/ha-endpoints.cjs');
+const { discoverHomeAssistantServers } = require('./src/ha-discovery.cjs');
+const {
   LINUX_PASSWORD_STORE_ENV_OVERRIDE,
   NATIVE_WAYLAND_ENV_OVERRIDE,
   getAppIconPath,
@@ -3856,6 +3862,7 @@ function loadConfig(options = {}) {
       // Home Assistant OS 2026.8+ fresh installs use the standard HTTP port by default.
       // Existing saved URLs, including legacy :8123 installs, are merged over this value.
       url: '',
+      fallbackUrl: '',
       token: 'YOUR_LONG_LIVED_ACCESS_TOKEN',
       authMethod: 'token',
     },
@@ -6638,6 +6645,12 @@ ipcRoutes.handle('update-config', async (_sender, newConfig) => {
     };
   }
   const updates = { ...(config.updates || {}), ...(newConfig.updates || {}) };
+  const requestedFallbackUrl = Object.prototype.hasOwnProperty.call(
+    newConfig.homeAssistant || {},
+    'fallbackUrl'
+  )
+    ? newConfig.homeAssistant.fallbackUrl
+    : previousHomeAssistant.fallbackUrl;
   const homeAssistant = {
     ...(config.homeAssistant || {}),
     ...(newConfig.homeAssistant || {}),
@@ -6649,6 +6662,9 @@ ipcRoutes.handle('update-config', async (_sender, newConfig) => {
     // pairing IPC. A renderer config echo cannot opt itself into OAuth.
     homeAssistant.authMethod = 'token';
   }
+  homeAssistant.fallbackUrl = getFallbackHomeAssistantUrl({
+    homeAssistant: { url: homeAssistant.url, fallbackUrl: requestedFallbackUrl },
+  });
   // Keeping the sign-in without a keyring is chosen through its own IPC, behind its warning. A
   // config echo cannot turn it on or off.
   if (previousHomeAssistant.keepSignInWithoutKeyring === true) {
@@ -7046,19 +7062,28 @@ function describeLinuxKeyringPairingError(code, platform = process.platform) {
  *
  * @returns {Promise<Object|null>} What applying the session returned, or null.
  */
+let activeHomeAssistantUrl = '';
+
+function getActiveHomeAssistantUrl() {
+  return resolveActiveHomeAssistantUrl(config, activeHomeAssistantUrl);
+}
+
 async function refreshHomeAssistantOAuthSession() {
   if (config?.homeAssistant?.authMethod !== 'oauth') return null;
   const authorizationId = config.homeAssistant.oauthAuthorizationId;
+  const fallbackUrls = getHomeAssistantUrls(config);
   let session = null;
   let failure = null;
   try {
     // Overlapping calls share one request.
-    session = await getHomeAssistantOAuthClient().refresh();
+    session = await getHomeAssistantOAuthClient().refresh(null, { fallbackUrls });
     if (!session) {
       // No saved refresh token (already cleared by an invalid grant): retrying cannot help, the
       // user has to authorize again.
       failure = new Error('Saved Home Assistant authorization was not found');
       failure.code = 'OAUTH_INVALID_GRANT';
+    } else if (session.activeBaseUrl) {
+      activeHomeAssistantUrl = resolveActiveHomeAssistantUrl(config, session.activeBaseUrl);
     }
   } catch (error) {
     failure = error;
@@ -7209,6 +7234,7 @@ ipcRoutes.handle('disconnect-home-assistant-oauth', async () => {
           ...current,
           homeAssistant: {
             url: current.homeAssistant?.url || '',
+            fallbackUrl: current.homeAssistant?.fallbackUrl || '',
             token: HOME_ASSISTANT_TOKEN_PLACEHOLDER,
             tokenEncrypted: false,
             authMethod: 'token',
@@ -7329,6 +7355,31 @@ function testHomeAssistantApiRoot(baseUrl, token, timeoutMs = 8000) {
     }
   });
 }
+
+ipcRoutes.handle('set-active-ha-url', async (_sender, rawUrl) => {
+  activeHomeAssistantUrl = resolveActiveHomeAssistantUrl(config, rawUrl);
+  return { success: true, url: activeHomeAssistantUrl };
+});
+
+ipcRoutes.handle('discover-home-assistant', async () => {
+  const fetchText = async (url, { timeoutMs = 2500 } = {}) => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    timer.unref?.();
+    try {
+      const response = await net.fetch(url, {
+        method: 'GET',
+        redirect: 'follow',
+        signal: controller.signal,
+      });
+      const body = await response.text();
+      return { status: response.status, body };
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  return discoverHomeAssistantServers({ fetchText });
+});
 
 ipcRoutes.handle('test-ha-connection', async (_sender, url, token) => {
   return testHomeAssistantApiRoot(url, token);
@@ -11000,6 +11051,7 @@ app
         'ha',
         createHaProtocolHandler({
           getConfig: () => config,
+          getHaUrl: getActiveHomeAssistantUrl,
           fetchStream: (url, options) => net.fetch(url, options),
           fetchBinary: createElectronNetBinaryFetcher(net),
           fetchExternalBinary: createPinnedDnsBinaryFetcher(),

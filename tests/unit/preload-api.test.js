@@ -198,6 +198,13 @@ describe('preload Electron API', () => {
         ['https://ha.test', 'token'],
       ],
       [
+        'setActiveHomeAssistantUrl',
+        ['https://remote.ha.test'],
+        'set-active-ha-url',
+        ['https://remote.ha.test'],
+      ],
+      ['discoverHomeAssistant', [], 'discover-home-assistant', []],
+      [
         'startHomeAssistantOAuth',
         ['https://ha.test'],
         'start-home-assistant-oauth',

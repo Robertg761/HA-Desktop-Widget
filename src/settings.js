@@ -6385,6 +6385,7 @@ async function openSettings(uiHooks) {
 
     // Populate fields
     const haUrl = document.getElementById('ha-url');
+    const haFallbackUrl = document.getElementById('ha-fallback-url');
     const haToken = document.getElementById('ha-token');
     const alwaysOnTop = document.getElementById('always-on-top');
     const hideOnBlur = document.getElementById('hide-on-blur');
@@ -6393,6 +6394,7 @@ async function openSettings(uiHooks) {
     const allowPrereleaseUpdates = document.getElementById('allow-prerelease-updates');
     const anonymousUsagePing = document.getElementById('anonymous-usage-ping');
     if (haUrl) haUrl.value = state.CONFIG.homeAssistant.url || '';
+    if (haFallbackUrl) haFallbackUrl.value = state.CONFIG.homeAssistant.fallbackUrl || '';
     if (haToken) {
       const tokenValue = state.CONFIG.homeAssistant.token || '';
       // Don't display default token - show empty field instead to prompt user to enter real token.
@@ -7183,9 +7185,11 @@ async function persistSettings() {
 
     // Store previous HA connection settings to detect if reconnect is needed
     const prevHaUrl = currentConfig.homeAssistant?.url;
+    const prevHaFallbackUrl = currentConfig.homeAssistant?.fallbackUrl || '';
     const prevHaToken = currentConfig.homeAssistant?.token;
 
     const haUrl = document.getElementById('ha-url');
+    const haFallbackUrl = document.getElementById('ha-fallback-url');
     const haToken = document.getElementById('ha-token');
     const alwaysOnTop = document.getElementById('always-on-top');
     const hideOnBlur = document.getElementById('hide-on-blur');
@@ -7241,6 +7245,29 @@ async function persistSettings() {
       }
       nextConfig.homeAssistant.url = validation.url;
       haUrl.value = validation.url;
+    }
+
+    if (haFallbackUrl) {
+      const rawFallback = haFallbackUrl.value.trim();
+      if (!rawFallback) {
+        nextConfig.homeAssistant.fallbackUrl = '';
+      } else {
+        const fallbackValidation = validateHomeAssistantUrl(rawFallback);
+        if (!fallbackValidation.valid) {
+          showFieldError(haFallbackUrl, fallbackValidation.error);
+          return;
+        }
+        const primaryUrl = normalizeBaseUrl(nextConfig.homeAssistant.url || '');
+        if (primaryUrl && fallbackValidation.url === primaryUrl) {
+          showFieldError(
+            haFallbackUrl,
+            t('Fallback URL must be different from the primary Home Assistant URL.')
+          );
+          return;
+        }
+        nextConfig.homeAssistant.fallbackUrl = fallbackValidation.url;
+        haFallbackUrl.value = fallbackValidation.url;
+      }
     }
 
     if (haToken && !usesOAuth) {
@@ -7792,11 +7819,14 @@ async function persistSettings() {
     }
 
     // Only reconnect WebSocket if HA connection settings actually changed
+    const nextHaFallbackUrl = state.CONFIG.homeAssistant.fallbackUrl || '';
     const haSettingsChanged =
       prevHaUrl !== state.CONFIG.homeAssistant.url ||
-      prevHaToken !== state.CONFIG.homeAssistant.token;
+      prevHaToken !== state.CONFIG.homeAssistant.token ||
+      prevHaFallbackUrl !== nextHaFallbackUrl;
 
     if (haSettingsChanged) {
+      websocket.resetEndpointPreference?.();
       websocket.connect();
     }
 

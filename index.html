@@ -704,6 +704,29 @@
                     data-i18n-placeholder="http://homeassistant.local"
                   />
                 </div>
+                <div class="form-group">
+                  <label for="ha-fallback-url" data-i18n="Fallback URL (optional)"
+                    >Fallback URL (optional)</label
+                  >
+                  <input
+                    type="text"
+                    id="ha-fallback-url"
+                    spellcheck="false"
+                    autocapitalize="off"
+                    autocomplete="off"
+                    inputmode="url"
+                    placeholder="https://your-ha-domain.com"
+                    aria-describedby="ha-fallback-url-help"
+                  />
+                  <p
+                    class="form-help"
+                    id="ha-fallback-url-help"
+                    data-i18n="Used automatically when the primary URL is unreachable, such as on a laptop away from home."
+                  >
+                    Used automatically when the primary URL is unreachable, such as on a laptop away
+                    from home.
+                  </p>
+                </div>
                 <div id="ha-oauth-status" class="connection-test-status" role="status"></div>
                 <p
                   id="secure-storage-notice"

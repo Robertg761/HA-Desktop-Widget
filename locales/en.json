@@ -1921,5 +1921,12 @@
   "Your popup hotkey is {{hotkey}}: hold it down to bring the widget in front of other windows.": "Your popup hotkey is {{hotkey}}: hold it down to bring the widget in front of other windows.",
   "A popup hotkey brings the widget in front of other windows from anywhere, for as long as you hold it down.": "A popup hotkey brings the widget in front of other windows from anywhere, for as long as you hold it down.",
   "Closing the window leaves the widget running in the notification area, by the clock or under the ^ arrow there.": "Closing the window leaves the widget running in the notification area, by the clock or under the ^ arrow there.",
-  "On Hyprland the widget sits underneath normal windows. A popup hotkey, set in Settings > Hotkeys, brings it forward.": "On Hyprland the widget sits underneath normal windows. A popup hotkey, set in Settings > Hotkeys, brings it forward."
+  "On Hyprland the widget sits underneath normal windows. A popup hotkey, set in Settings > Hotkeys, brings it forward.": "On Hyprland the widget sits underneath normal windows. A popup hotkey, set in Settings > Hotkeys, brings it forward.",
+  "Fallback URL (optional)": "Fallback URL (optional)",
+  "Used automatically when the primary URL is unreachable, such as on a laptop away from home.": "Used automatically when the primary URL is unreachable, such as on a laptop away from home.",
+  "Fallback URL must be different from the primary Home Assistant URL.": "Fallback URL must be different from the primary Home Assistant URL.",
+  "Scanning local network...": "Scanning local network...",
+  "Scan again": "Scan again",
+  "No local Home Assistant servers found.": "No local Home Assistant servers found.",
+  "Found on your local network:": "Found on your local network:"
 }

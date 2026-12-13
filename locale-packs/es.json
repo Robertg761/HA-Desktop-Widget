@@ -2,7 +2,7 @@
   "locale": "es",
   "displayName": "Español",
   "englishName": "Spanish",
-  "version": "1.2.113",
+  "version": "1.2.114",
   "minAppVersion": "3.4.1",
   "notes": "Spanish language pack for HA Desktop Widget.",
   "messages": {
@@ -2432,6 +2432,13 @@
     "Your popup hotkey is {{hotkey}}: hold it down to bring the widget in front of other windows.": "Tu atajo emergente es {{hotkey}}: mantenlo pulsado para traer el widget por delante de las demás ventanas.",
     "A popup hotkey brings the widget in front of other windows from anywhere, for as long as you hold it down.": "Un atajo emergente trae el widget por delante de las demás ventanas desde cualquier lugar, mientras lo mantienes pulsado.",
     "Closing the window leaves the widget running in the notification area, by the clock or under the ^ arrow there.": "Al cerrar la ventana, el widget sigue funcionando en el área de notificación, junto al reloj o bajo la flecha ^.",
-    "On Hyprland the widget sits underneath normal windows. A popup hotkey, set in Settings > Hotkeys, brings it forward.": "En Hyprland el widget queda por debajo de las ventanas normales. Un atajo emergente, que defines en Configuración > Atajos, lo trae al frente."
+    "On Hyprland the widget sits underneath normal windows. A popup hotkey, set in Settings > Hotkeys, brings it forward.": "En Hyprland el widget queda por debajo de las ventanas normales. Un atajo emergente, que defines en Configuración > Atajos, lo trae al frente.",
+    "Fallback URL (optional)": "URL alternativa (opcional)",
+    "Used automatically when the primary URL is unreachable, such as on a laptop away from home.": "Se usa automáticamente cuando la URL principal no está disponible, como en un portátil fuera de casa.",
+    "Fallback URL must be different from the primary Home Assistant URL.": "La URL alternativa debe ser diferente de la URL principal de Home Assistant.",
+    "Scanning local network...": "Buscando en la red local...",
+    "Scan again": "Buscar de nuevo",
+    "No local Home Assistant servers found.": "No se encontraron servidores locales de Home Assistant.",
+    "Found on your local network:": "Encontrado en tu red local:"
   }
 }

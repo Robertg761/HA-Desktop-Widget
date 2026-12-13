@@ -1310,7 +1310,9 @@ async function getHlsStreamUrl(entityId) {
       const rawUrl = typeof res.result === 'string' ? res.result : res.result.url;
       const abs = new URL(
         rawUrl,
-        (state.CONFIG && state.CONFIG.homeAssistant && state.CONFIG.homeAssistant.url) || ''
+        websocket.getActiveUrl?.() ||
+          (state.CONFIG && state.CONFIG.homeAssistant && state.CONFIG.homeAssistant.url) ||
+          ''
       );
       // Proxy through ha://hls to keep Authorization header handling in main
       return getRendererHost().resolveMediaUrl({

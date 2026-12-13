@@ -1202,28 +1202,48 @@ class HomeAssistantOAuthClient {
     return true;
   }
 
-  async refresh(credentials = null) {
+  async refresh(credentials = null, { fallbackUrls = [] } = {}) {
     if (this.refreshPromise) return this.refreshPromise;
     const resolvedCredentials = credentials || this.credentialsToRefresh();
     if (!resolvedCredentials) return null;
+    const candidateUrls = [
+      resolvedCredentials.baseUrl,
+      ...(Array.isArray(fallbackUrls) ? fallbackUrls : [])
+        .map((url) => normalizeHomeAssistantBaseUrl(url))
+        .filter((url) => url && url !== resolvedCredentials.baseUrl),
+    ];
     this.refreshPromise = (async () => {
-      try {
-        const response = await this.postForm(`${resolvedCredentials.baseUrl}/auth/token`, {
-          grant_type: 'refresh_token',
-          refresh_token: resolvedCredentials.refreshToken,
-          client_id: resolvedCredentials.clientId,
-        });
-        const tokens = parseTokenResponse(response);
-        return this.createSession(resolvedCredentials, tokens);
-      } catch (error) {
-        if (
-          error?.code === 'OAUTH_INVALID_GRANT' &&
-          this.isStoredRefreshToken(resolvedCredentials)
-        ) {
-          this.clearCredentials();
+      let lastError = null;
+      for (let index = 0; index < candidateUrls.length; index += 1) {
+        const targetBaseUrl = candidateUrls[index];
+        try {
+          const response = await this.postForm(`${targetBaseUrl}/auth/token`, {
+            grant_type: 'refresh_token',
+            refresh_token: resolvedCredentials.refreshToken,
+            client_id: resolvedCredentials.clientId,
+          });
+          const tokens = parseTokenResponse(response);
+          const session = this.createSession(resolvedCredentials, tokens);
+          return targetBaseUrl !== resolvedCredentials.baseUrl
+            ? { ...session, activeBaseUrl: targetBaseUrl }
+            : session;
+        } catch (error) {
+          lastError = error;
+          if (
+            error?.code === 'OAUTH_INVALID_GRANT' &&
+            this.isStoredRefreshToken(resolvedCredentials)
+          ) {
+            this.clearCredentials();
+            throw error;
+          }
+          const isNetworkFailure =
+            error?.code === 'OAUTH_TOKEN_NETWORK' || error?.code === 'OAUTH_TOKEN_TIMEOUT';
+          if (!isNetworkFailure || index === candidateUrls.length - 1) {
+            throw error;
+          }
         }
-        throw error;
       }
+      throw lastError;
     })();
     try {
       return await this.refreshPromise;

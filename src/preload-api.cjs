@@ -244,6 +244,8 @@ function createElectronApi(ipcRenderer, platform) {
     startCardDonation: (amount) => invoke('start-card-donation', { amount }),
     writeClipboardText: (text) => invokeChecked('write-clipboard-text', text),
     testHaConnection: (url, token) => invoke('test-ha-connection', url, token),
+    setActiveHomeAssistantUrl: (url) => invoke('set-active-ha-url', url),
+    discoverHomeAssistant: () => invoke('discover-home-assistant'),
     // Resolves with { success: false, code } instead of throwing: an error thrown across the
     // context bridge keeps only its message, and callers need the code (canceled, unreachable).
     startHomeAssistantOAuth: (url) => invoke('start-home-assistant-oauth', url),

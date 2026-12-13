@@ -2,7 +2,7 @@
   "locale": "hi",
   "displayName": "हिन्दी",
   "englishName": "Hindi",
-  "version": "1.2.114",
+  "version": "1.2.115",
   "minAppVersion": "3.4.1",
   "notes": "Hindi language pack for HA Desktop Widget.",
   "messages": {
@@ -2432,6 +2432,13 @@
     "Your popup hotkey is {{hotkey}}: hold it down to bring the widget in front of other windows.": "आपकी पॉपअप हॉटकी {{hotkey}} है: विजेट को दूसरी विंडो के सामने लाने के लिए इसे दबाए रखें।",
     "A popup hotkey brings the widget in front of other windows from anywhere, for as long as you hold it down.": "पॉपअप हॉटकी विजेट को कहीं से भी दूसरी विंडो के सामने ले आती है, जब तक आप उसे दबाए रखते हैं।",
     "Closing the window leaves the widget running in the notification area, by the clock or under the ^ arrow there.": "विंडो बंद करने पर विजेट नोटिफ़िकेशन क्षेत्र में चलता रहता है, घड़ी के पास या वहाँ ^ तीर के नीचे।",
-    "On Hyprland the widget sits underneath normal windows. A popup hotkey, set in Settings > Hotkeys, brings it forward.": "Hyprland पर विजेट सामान्य विंडो के नीचे रहता है। सेटिंग्स > हॉटकी में सेट की गई पॉपअप हॉटकी इसे सामने लाती है।"
+    "On Hyprland the widget sits underneath normal windows. A popup hotkey, set in Settings > Hotkeys, brings it forward.": "Hyprland पर विजेट सामान्य विंडो के नीचे रहता है। सेटिंग्स > हॉटकी में सेट की गई पॉपअप हॉटकी इसे सामने लाती है।",
+    "Fallback URL (optional)": "वैकल्पिक URL (ऐच्छिक)",
+    "Used automatically when the primary URL is unreachable, such as on a laptop away from home.": "जब मुख्य URL उपलब्ध न हो (जैसे घर से बाहर लैपटॉप पर), तब इसका उपयोग अपने आप होता है।",
+    "Fallback URL must be different from the primary Home Assistant URL.": "वैकल्पिक URL मुख्य Home Assistant URL से अलग होना चाहिए।",
+    "Scanning local network...": "स्थानीय नेटवर्क स्कैन किया जा रहा है...",
+    "Scan again": "फिर से स्कैन करें",
+    "No local Home Assistant servers found.": "कोई स्थानीय Home Assistant सर्वर नहीं मिला।",
+    "Found on your local network:": "आपके स्थानीय नेटवर्क पर मिला:"
   }
 }

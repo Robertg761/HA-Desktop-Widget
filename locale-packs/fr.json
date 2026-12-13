@@ -2,7 +2,7 @@
   "locale": "fr",
   "displayName": "Français",
   "englishName": "French",
-  "version": "1.2.113",
+  "version": "1.2.114",
   "minAppVersion": "3.4.1",
   "notes": "French language pack for HA Desktop Widget.",
   "messages": {
@@ -2432,6 +2432,13 @@
     "Your popup hotkey is {{hotkey}}: hold it down to bring the widget in front of other windows.": "Votre raccourci de la fenêtre contextuelle est {{hotkey}} : maintenez-le pour amener le widget devant les autres fenêtres.",
     "A popup hotkey brings the widget in front of other windows from anywhere, for as long as you hold it down.": "Un raccourci de la fenêtre contextuelle amène le widget devant les autres fenêtres, où que vous soyez, tant que vous le maintenez.",
     "Closing the window leaves the widget running in the notification area, by the clock or under the ^ arrow there.": "Quand vous fermez la fenêtre, le widget continue de fonctionner dans la zone de notification, près de l'horloge ou sous la flèche ^.",
-    "On Hyprland the widget sits underneath normal windows. A popup hotkey, set in Settings > Hotkeys, brings it forward.": "Sous Hyprland, le widget se place sous les fenêtres normales. Un raccourci de la fenêtre contextuelle, défini dans Paramètres > Raccourcis, le ramène au premier plan."
+    "On Hyprland the widget sits underneath normal windows. A popup hotkey, set in Settings > Hotkeys, brings it forward.": "Sous Hyprland, le widget se place sous les fenêtres normales. Un raccourci de la fenêtre contextuelle, défini dans Paramètres > Raccourcis, le ramène au premier plan.",
+    "Fallback URL (optional)": "URL de secours (facultatif)",
+    "Used automatically when the primary URL is unreachable, such as on a laptop away from home.": "Utilisée automatiquement lorsque l'URL principale est inaccessible, par exemple sur un ordinateur portable hors de chez vous.",
+    "Fallback URL must be different from the primary Home Assistant URL.": "L'URL de secours doit être différente de l'URL principale de Home Assistant.",
+    "Scanning local network...": "Analyse du réseau local...",
+    "Scan again": "Analyser à nouveau",
+    "No local Home Assistant servers found.": "Aucun serveur Home Assistant local trouvé.",
+    "Found on your local network:": "Trouvé sur votre réseau local :"
   }
 }

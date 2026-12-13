@@ -2,7 +2,7 @@
   "locale": "zh",
   "displayName": "简体中文",
   "englishName": "Chinese (Simplified)",
-  "version": "1.2.113",
+  "version": "1.2.114",
   "minAppVersion": "3.4.1",
   "notes": "Simplified Chinese language pack for HA Desktop Widget.",
   "messages": {
@@ -2432,6 +2432,13 @@
     "Your popup hotkey is {{hotkey}}: hold it down to bring the widget in front of other windows.": "你的弹出快捷键是 {{hotkey}}：按住它即可把小组件带到其他窗口前面。",
     "A popup hotkey brings the widget in front of other windows from anywhere, for as long as you hold it down.": "弹出快捷键可在任意位置把小组件带到其他窗口前面，按住期间一直显示。",
     "Closing the window leaves the widget running in the notification area, by the clock or under the ^ arrow there.": "关闭窗口后，小组件会继续在通知区域中运行，位于时钟旁边或那里的 ^ 箭头下。",
-    "On Hyprland the widget sits underneath normal windows. A popup hotkey, set in Settings > Hotkeys, brings it forward.": "在 Hyprland 上，小组件位于普通窗口下方。在“设置 > 快捷键”中设定的弹出快捷键可将其置于前台。"
+    "On Hyprland the widget sits underneath normal windows. A popup hotkey, set in Settings > Hotkeys, brings it forward.": "在 Hyprland 上，小组件位于普通窗口下方。在“设置 > 快捷键”中设定的弹出快捷键可将其置于前台。",
+    "Fallback URL (optional)": "备用 URL（可选）",
+    "Used automatically when the primary URL is unreachable, such as on a laptop away from home.": "当主 URL 无法访问时自动使用，例如在外出使用笔记本电脑时。",
+    "Fallback URL must be different from the primary Home Assistant URL.": "备用 URL 必须与主 Home Assistant URL 不同。",
+    "Scanning local network...": "正在扫描局域网...",
+    "Scan again": "重新扫描",
+    "No local Home Assistant servers found.": "未找到本地 Home Assistant 服务器。",
+    "Found on your local network:": "在您的局域网中找到："
   }
 }

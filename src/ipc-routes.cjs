@@ -47,6 +47,8 @@ const IPC_ROUTES = deepFreeze({
   'reopen-home-assistant-oauth': { roles: MAIN },
   'disconnect-home-assistant-oauth': { roles: MAIN },
   'set-keep-sign-in-without-keyring': { roles: MAIN, queue: CONFIG_QUEUE },
+  'set-active-ha-url': { roles: MAIN },
+  'discover-home-assistant': { roles: MAIN },
   'test-ha-connection': { roles: MAIN },
   'get-desktop-companion-registration': { roles: MAIN },
   'get-desktop-companion-state': { roles: MAIN },

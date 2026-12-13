@@ -1921,5 +1921,12 @@
   "Your popup hotkey is {{hotkey}}: hold it down to bring the widget in front of other windows.": "Dein Popup-Tastenkürzel ist {{hotkey}}: Halte es gedrückt, um das Widget vor andere Fenster zu holen.",
   "A popup hotkey brings the widget in front of other windows from anywhere, for as long as you hold it down.": "Ein Popup-Tastenkürzel holt das Widget von überall vor andere Fenster, solange du es gedrückt hältst.",
   "Closing the window leaves the widget running in the notification area, by the clock or under the ^ arrow there.": "Wenn du das Fenster schließt, läuft das Widget im Infobereich weiter, neben der Uhr oder dort unter dem Pfeil ^.",
-  "On Hyprland the widget sits underneath normal windows. A popup hotkey, set in Settings > Hotkeys, brings it forward.": "Unter Hyprland liegt das Widget unter normalen Fenstern. Ein Popup-Tastenkürzel, das du unter Einstellungen > Tastenkürzel festlegst, holt es nach vorn."
+  "On Hyprland the widget sits underneath normal windows. A popup hotkey, set in Settings > Hotkeys, brings it forward.": "Unter Hyprland liegt das Widget unter normalen Fenstern. Ein Popup-Tastenkürzel, das du unter Einstellungen > Tastenkürzel festlegst, holt es nach vorn.",
+  "Fallback URL (optional)": "Ausweich-URL (optional)",
+  "Used automatically when the primary URL is unreachable, such as on a laptop away from home.": "Wird automatisch verwendet, wenn die primäre URL nicht erreichbar ist, z. B. auf einem Laptop unterwegs.",
+  "Fallback URL must be different from the primary Home Assistant URL.": "Die Ausweich-URL muss sich von der primären Home-Assistant-URL unterscheiden.",
+  "Scanning local network...": "Lokales Netzwerk wird durchsucht...",
+  "Scan again": "Erneut suchen",
+  "No local Home Assistant servers found.": "Keine lokalen Home-Assistant-Server gefunden.",
+  "Found on your local network:": "In deinem lokalen Netzwerk gefunden:"
 }
