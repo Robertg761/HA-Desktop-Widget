@@ -2003,10 +2003,6 @@
     "retiredIn": "4.2.2",
     "reason": "The access token is no longer called legacy (#273)"
   },
-  "All": {
-    "retiredIn": "4.2.2",
-    "reason": "The first page nobody named is shown as Home (#279)"
-  },
   "Choose rooms and entities": {
     "retiredIn": "4.2.2",
     "reason": "The wizard and the empty dashboard say Add page, as the dialog they open does (#279)"

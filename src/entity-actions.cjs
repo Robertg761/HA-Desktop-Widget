@@ -21,7 +21,7 @@ const { getClimateControlCapabilities } = require('./climate-controls.cjs');
 // Home Assistant's supported_features flags, for the domains whose controls depend on them.
 // https://github.com/home-assistant/core/tree/dev/homeassistant/components (each domain's const.py)
 const FEATURES = Object.freeze({
-  light: { brightness: 1 }, // The legacy SUPPORT_BRIGHTNESS flag, still sent by older integrations.
+  light: { brightness: 1, effect: 4 }, // The legacy SUPPORT_BRIGHTNESS flag, still sent by older integrations.
   fan: { setSpeed: 1, presetMode: 8 },
   cover: { open: 1, close: 2, setPosition: 4, stop: 8 },
   valve: { open: 1, close: 2, stop: 8 },
@@ -37,7 +37,10 @@ const FEATURES = Object.freeze({
     nextTrack: 32,
     turnOn: 128,
     turnOff: 256,
+    selectSource: 2048,
     play: 16384,
+    shuffleSet: 32768,
+    repeatSet: 262144,
   },
   vacuum: { turnOn: 1, turnOff: 2, pause: 4, stop: 8, returnHome: 16, start: 8192 },
   todo: { create: 1, update: 4 },
@@ -67,6 +70,7 @@ const OTHER_TOGGLE_DOMAINS = new Set([
 ]);
 // Kinds of entity whose click opens one of the widget's dialogs.
 const DIALOG_DOMAINS = new Set([
+  'alarm_control_panel',
   'calendar',
   'camera',
   'climate',
@@ -81,8 +85,7 @@ const DIALOG_DOMAINS = new Set([
 // Kinds of entity with an adjust dialog of controls (brightness, speed, position, temperature,
 // playback) beside their click.
 const CONTROLS_DOMAINS = new Set(['climate', 'cover', 'fan', 'light', 'media_player']);
-// An alarm panel is armed and disarmed by name, where a code can be asked for; a click points there.
-const HINT_DOMAINS = new Set(['alarm_control_panel']);
+const HINT_DOMAINS = new Set([]);
 const PRESS_DOMAINS = new Set(['button', 'input_button']);
 const RUN_DOMAINS = new Set(['scene', 'script']);
 const NUMERIC_DOMAINS = new Set(['number', 'input_number']);
@@ -185,12 +188,18 @@ function getCapabilities(domain, entity) {
       const colorModes = Array.isArray(attributes.supported_color_modes)
         ? attributes.supported_color_modes
         : [];
+      const effectList = Array.isArray(attributes.effect_list)
+        ? attributes.effect_list.filter((item) => typeof item === 'string' && item.trim())
+        : [];
       return {
         canToggle: true,
         canSetBrightness:
           has(FEATURES.light.brightness) ||
           hasFiniteAttribute(attributes, 'brightness') ||
           colorModes.some((mode) => mode && mode !== 'onoff' && mode !== 'unknown'),
+        canSetEffect:
+          (has(FEATURES.light.effect) || !declaresFeatures(attributes)) && effectList.length > 0,
+        effectList,
       };
     }
     case 'climate': {
@@ -235,7 +244,10 @@ function getCapabilities(domain, entity) {
         canStop: has(FEATURES.valve.stop),
       };
     }
-    case 'media_player':
+    case 'media_player': {
+      const sourceList = Array.isArray(attributes.source_list)
+        ? attributes.source_list.filter((item) => typeof item === 'string' && item.trim())
+        : [];
       return {
         canPlay: has(FEATURES.media_player.play),
         canPause: has(FEATURES.media_player.pause),
@@ -246,7 +258,14 @@ function getCapabilities(domain, entity) {
         canMute: has(FEATURES.media_player.volumeMute),
         canTurnOn: has(FEATURES.media_player.turnOn),
         canTurnOff: has(FEATURES.media_player.turnOff),
+        canSelectSource:
+          (has(FEATURES.media_player.selectSource) || !declaresFeatures(attributes)) &&
+          sourceList.length > 0,
+        sourceList,
+        canShuffle: has(FEATURES.media_player.shuffleSet),
+        canRepeat: has(FEATURES.media_player.repeatSet),
       };
+    }
     case 'water_heater': {
       const canSwitch = !declaresFeatures(attributes) || has(FEATURES.water_heater.onOff);
       return { canTurnOn: canSwitch, canTurnOff: canSwitch };
@@ -759,6 +778,10 @@ function createEntityActions({
         return domain === 'light' && Array.isArray(value) && value.length === 3
           ? call('turn_on', { rgb_color: value.map((part) => clamp(Math.round(part), 0, 255)) })
           : null;
+      case 'effect':
+        return domain === 'light' && typeof value === 'string' && value.trim()
+          ? call('turn_on', { effect: value.trim() })
+          : null;
       case 'percentage': {
         if (domain !== 'fan' || !capabilities.canSetPercentage) return null;
         const percent = clamp(Math.round(Number(value) || 0), 0, 100);
@@ -802,6 +825,23 @@ function createEntityActions({
       case 'mute':
         return domain === 'media_player' && capabilities.canMute
           ? call('volume_mute', { is_volume_muted: !!value })
+          : null;
+      case 'select_source':
+        return domain === 'media_player' &&
+          capabilities.canSelectSource &&
+          typeof value === 'string' &&
+          value.trim()
+          ? call('select_source', { source: value.trim() })
+          : null;
+      case 'shuffle':
+        return domain === 'media_player' && capabilities.canShuffle
+          ? call('shuffle_set', { shuffle: !!value })
+          : null;
+      case 'repeat':
+        return domain === 'media_player' &&
+          capabilities.canRepeat &&
+          ['off', 'all', 'one'].includes(value)
+          ? call('repeat_set', { repeat: value })
           : null;
       case 'set_value': {
         const number = Number(value);

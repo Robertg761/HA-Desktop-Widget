@@ -7145,15 +7145,15 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
     it('disables the reorganize-mode pin button for unsupported domains', () => {
       state.setConfig({
         ...state.CONFIG,
-        favoriteEntities: ['calendar.family'],
+        favoriteEntities: ['update.core'],
         desktopPins: {},
       });
       state.setStates({
-        'calendar.family': {
-          entity_id: 'calendar.family',
-          state: 'on',
+        'update.core': {
+          entity_id: 'update.core',
+          state: 'off',
           attributes: {
-            friendly_name: 'Family Calendar',
+            friendly_name: 'Core Update',
           },
         },
       });
@@ -7162,10 +7162,10 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
       ui.toggleReorganizeMode();
 
       const pinButton = document.querySelector(
-        '.control-item[data-entity-id="calendar.family"] .desktop-pin-quick-toggle'
+        '.control-item[data-entity-id="update.core"] .desktop-pin-quick-toggle'
       );
       expect(pinButton).toBeTruthy();
-      expect(pinButton.getAttribute('aria-label')).toBe('Pin Family Calendar to desktop');
+      expect(pinButton.getAttribute('aria-label')).toBe('Pin Core Update to desktop');
       expect(pinButton.disabled).toBe(true);
       expect(pinButton.title).toContain('does not have a desktop-pin profile yet');
     });
@@ -7184,6 +7184,15 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
             entity_id: 'calendar.family',
             state: 'on',
             attributes: { friendly_name: 'Family Calendar' },
+          },
+          family: 'presence',
+          supported: true,
+        },
+        {
+          entity: {
+            entity_id: 'update.core',
+            state: 'off',
+            attributes: { friendly_name: 'Core Update' },
           },
           family: 'unsupported',
           supported: false,
@@ -7467,11 +7476,11 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
           '[xx] Home Assistant unavailable',
         ]);
 
-        ui.renderDesktopPinnedTile('calendar.work', null, { hasSnapshot: true });
+        ui.renderDesktopPinnedTile('update.core', null, { hasSnapshot: true });
         expect([text('kicker'), text('title'), text('copy')]).toEqual([
           '[xx] Unsupported',
           '[xx] Desktop pin not supported yet',
-          '[xx] The “calendar” domain does not have a desktop-pin profile yet.',
+          '[xx] The “update” domain does not have a desktop-pin profile yet.',
         ]);
 
         ui.renderDesktopPinnedTile('light.missing', null, { hasSnapshot: true });

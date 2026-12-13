@@ -1921,5 +1921,17 @@
   "Your popup hotkey is {{hotkey}}: hold it down to bring the widget in front of other windows.": "Dein Popup-Tastenkürzel ist {{hotkey}}: Halte es gedrückt, um das Widget vor andere Fenster zu holen.",
   "A popup hotkey brings the widget in front of other windows from anywhere, for as long as you hold it down.": "Ein Popup-Tastenkürzel holt das Widget von überall vor andere Fenster, solange du es gedrückt hältst.",
   "Closing the window leaves the widget running in the notification area, by the clock or under the ^ arrow there.": "Wenn du das Fenster schließt, läuft das Widget im Infobereich weiter, neben der Uhr oder dort unter dem Pfeil ^.",
-  "On Hyprland the widget sits underneath normal windows. A popup hotkey, set in Settings > Hotkeys, brings it forward.": "Unter Hyprland liegt das Widget unter normalen Fenstern. Ein Popup-Tastenkürzel, das du unter Einstellungen > Tastenkürzel festlegst, holt es nach vorn."
+  "On Hyprland the widget sits underneath normal windows. A popup hotkey, set in Settings > Hotkeys, brings it forward.": "Unter Hyprland liegt das Widget unter normalen Fenstern. Ein Popup-Tastenkürzel, das du unter Einstellungen > Tastenkürzel festlegst, holt es nach vorn.",
+  "Arm home": "Zuhause scharfschalten",
+  "Arm away": "Abwesend scharfschalten",
+  "Arm night": "Nacht scharfschalten",
+  "Arm vacation": "Urlaub scharfschalten",
+  "Arm with bypass": "Mit Überbrückung scharfschalten",
+  "Status": "Status",
+  "Source": "Quelle",
+  "Shuffle": "Zufallswiedergabe",
+  "Repeat": "Wiederholen",
+  "One": "Einzel",
+  "All": "Alle",
+  "Effect": "Effekt"
 }

@@ -1921,5 +1921,17 @@
   "Your popup hotkey is {{hotkey}}: hold it down to bring the widget in front of other windows.": "Your popup hotkey is {{hotkey}}: hold it down to bring the widget in front of other windows.",
   "A popup hotkey brings the widget in front of other windows from anywhere, for as long as you hold it down.": "A popup hotkey brings the widget in front of other windows from anywhere, for as long as you hold it down.",
   "Closing the window leaves the widget running in the notification area, by the clock or under the ^ arrow there.": "Closing the window leaves the widget running in the notification area, by the clock or under the ^ arrow there.",
-  "On Hyprland the widget sits underneath normal windows. A popup hotkey, set in Settings > Hotkeys, brings it forward.": "On Hyprland the widget sits underneath normal windows. A popup hotkey, set in Settings > Hotkeys, brings it forward."
+  "On Hyprland the widget sits underneath normal windows. A popup hotkey, set in Settings > Hotkeys, brings it forward.": "On Hyprland the widget sits underneath normal windows. A popup hotkey, set in Settings > Hotkeys, brings it forward.",
+  "Arm home": "Arm home",
+  "Arm away": "Arm away",
+  "Arm night": "Arm night",
+  "Arm vacation": "Arm vacation",
+  "Arm with bypass": "Arm with bypass",
+  "Status": "Status",
+  "Source": "Source",
+  "Shuffle": "Shuffle",
+  "Repeat": "Repeat",
+  "One": "One",
+  "All": "All",
+  "Effect": "Effect"
 }

@@ -56,4 +56,42 @@ describe('which sensors pin as timers', () => {
     expect(family(sensor('sensor.kitchen_timer', future))).toBe('timer');
     expect(family(sensor('sensor.oven', 'on', { end_time: future }))).toBe('timer');
   });
+
+  it('supports expanded Home Assistant domains as desktop pins', () => {
+    expect(resolveDesktopPinProfile('valve.main_water')).toMatchObject({
+      supported: true,
+      family: 'toggle',
+      primaryAction: 'toggle',
+    });
+    expect(resolveDesktopPinProfile('humidifier.bedroom')).toMatchObject({
+      supported: true,
+      family: 'toggle',
+      primaryAction: 'toggle',
+    });
+    expect(resolveDesktopPinProfile('siren.indoor')).toMatchObject({
+      supported: true,
+      family: 'toggle',
+      primaryAction: 'toggle',
+    });
+    expect(resolveDesktopPinProfile('water_heater.boiler')).toMatchObject({
+      supported: true,
+      family: 'toggle',
+      primaryAction: 'toggle',
+    });
+    expect(resolveDesktopPinProfile('todo.shopping')).toMatchObject({
+      supported: true,
+      family: 'presence',
+      primaryAction: 'focus-main',
+    });
+    expect(resolveDesktopPinProfile('calendar.family')).toMatchObject({
+      supported: true,
+      family: 'presence',
+      primaryAction: 'focus-main',
+    });
+    expect(resolveDesktopPinProfile('alarm_control_panel.home')).toMatchObject({
+      supported: true,
+      family: 'presence',
+      primaryAction: 'focus-main',
+    });
+  });
 });

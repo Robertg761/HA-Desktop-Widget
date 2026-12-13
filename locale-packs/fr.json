@@ -2,7 +2,7 @@
   "locale": "fr",
   "displayName": "Français",
   "englishName": "French",
-  "version": "1.2.113",
+  "version": "1.2.114",
   "minAppVersion": "3.4.1",
   "notes": "French language pack for HA Desktop Widget.",
   "messages": {
@@ -1306,7 +1306,6 @@
     "Calm and refined": "Calme et raffiné",
     "Light and airy": "Léger et aérien",
     "Neutral and understated": "Neutre et sobre",
-    "All": "Tout",
     "Passphrase is required for encryption": "Une phrase secrète est requise pour le chiffrement",
     "Passphrase is required to decrypt profile payload": "Une phrase secrète est requise pour déchiffrer les données du profil",
     "Unsupported encrypted payload format": "Format de données chiffrées non pris en charge",
@@ -2432,6 +2431,18 @@
     "Your popup hotkey is {{hotkey}}: hold it down to bring the widget in front of other windows.": "Votre raccourci de la fenêtre contextuelle est {{hotkey}} : maintenez-le pour amener le widget devant les autres fenêtres.",
     "A popup hotkey brings the widget in front of other windows from anywhere, for as long as you hold it down.": "Un raccourci de la fenêtre contextuelle amène le widget devant les autres fenêtres, où que vous soyez, tant que vous le maintenez.",
     "Closing the window leaves the widget running in the notification area, by the clock or under the ^ arrow there.": "Quand vous fermez la fenêtre, le widget continue de fonctionner dans la zone de notification, près de l'horloge ou sous la flèche ^.",
-    "On Hyprland the widget sits underneath normal windows. A popup hotkey, set in Settings > Hotkeys, brings it forward.": "Sous Hyprland, le widget se place sous les fenêtres normales. Un raccourci de la fenêtre contextuelle, défini dans Paramètres > Raccourcis, le ramène au premier plan."
+    "On Hyprland the widget sits underneath normal windows. A popup hotkey, set in Settings > Hotkeys, brings it forward.": "Sous Hyprland, le widget se place sous les fenêtres normales. Un raccourci de la fenêtre contextuelle, défini dans Paramètres > Raccourcis, le ramène au premier plan.",
+    "Arm home": "Armer à domicile",
+    "Arm away": "Armer en absence",
+    "Arm night": "Armer nuit",
+    "Arm vacation": "Armer vacances",
+    "Arm with bypass": "Armer avec contournement",
+    "Status": "État",
+    "Source": "Source",
+    "Shuffle": "Aléatoire",
+    "Repeat": "Répéter",
+    "One": "Un",
+    "All": "Tout",
+    "Effect": "Effet"
   }
 }

@@ -2,7 +2,7 @@
   "locale": "es",
   "displayName": "Español",
   "englishName": "Spanish",
-  "version": "1.2.113",
+  "version": "1.2.114",
   "minAppVersion": "3.4.1",
   "notes": "Spanish language pack for HA Desktop Widget.",
   "messages": {
@@ -1306,7 +1306,6 @@
     "Calm and refined": "Sereno y refinado",
     "Light and airy": "Luminoso y ligero",
     "Neutral and understated": "Neutro y discreto",
-    "All": "Todo",
     "Passphrase is required for encryption": "Se necesita una frase de contraseña para el cifrado",
     "Passphrase is required to decrypt profile payload": "Se necesita una frase de contraseña para descifrar los datos del perfil",
     "Unsupported encrypted payload format": "Formato de datos cifrados no compatible",
@@ -2432,6 +2431,18 @@
     "Your popup hotkey is {{hotkey}}: hold it down to bring the widget in front of other windows.": "Tu atajo emergente es {{hotkey}}: mantenlo pulsado para traer el widget por delante de las demás ventanas.",
     "A popup hotkey brings the widget in front of other windows from anywhere, for as long as you hold it down.": "Un atajo emergente trae el widget por delante de las demás ventanas desde cualquier lugar, mientras lo mantienes pulsado.",
     "Closing the window leaves the widget running in the notification area, by the clock or under the ^ arrow there.": "Al cerrar la ventana, el widget sigue funcionando en el área de notificación, junto al reloj o bajo la flecha ^.",
-    "On Hyprland the widget sits underneath normal windows. A popup hotkey, set in Settings > Hotkeys, brings it forward.": "En Hyprland el widget queda por debajo de las ventanas normales. Un atajo emergente, que defines en Configuración > Atajos, lo trae al frente."
+    "On Hyprland the widget sits underneath normal windows. A popup hotkey, set in Settings > Hotkeys, brings it forward.": "En Hyprland el widget queda por debajo de las ventanas normales. Un atajo emergente, que defines en Configuración > Atajos, lo trae al frente.",
+    "Arm home": "Armar en casa",
+    "Arm away": "Armar ausente",
+    "Arm night": "Armar de noche",
+    "Arm vacation": "Armar vacaciones",
+    "Arm with bypass": "Armar con omisión",
+    "Status": "Estado",
+    "Source": "Fuente",
+    "Shuffle": "Aleatorio",
+    "Repeat": "Repetir",
+    "One": "Uno",
+    "All": "Todos",
+    "Effect": "Efecto"
   }
 }

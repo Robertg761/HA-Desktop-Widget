@@ -19,7 +19,6 @@ import * as hotkeys from './src/hotkeys.js';
 import * as alerts from './src/alerts.js';
 import * as notifications from './src/notifications.js';
 import * as ui from './src/ui.js';
-import * as commandPalette from './src/command-palette.js';
 import * as settings from './src/settings.js';
 import * as uiUtils from './src/ui-utils.js';
 import * as dialogs from './src/dialogs.js';
@@ -37,9 +36,7 @@ import {
 import { BASE_RECONNECT_DELAY_MS, MAX_RECONNECT_DELAY_MS } from './src/constants.js';
 import { startUpdateStatus } from './src/update-status.js';
 import { noteStartedVersion, showUpdateThanks } from './src/update-thanks.js';
-import { WeatherEffectsManager } from './src/weather-effects.js';
 import { bindWeatherCardPicker } from './src/weather-card.js';
-import { SeasonalEffectsManager } from './src/seasonal-effects.js';
 import { normalizeQuickAccessConfig } from './src/quick-access-tabs.js';
 import { normalizeComparisonGraphsConfig } from './src/comparison-graphs.js';
 import {
@@ -2884,6 +2881,7 @@ async function init() {
     // window-sized canvas backing store. Every window.weatherEffects consumer already
     // tolerates it being absent.
     try {
+      const { WeatherEffectsManager } = await import('./src/weather-effects.js');
       window.weatherEffects = new WeatherEffectsManager('weather-effects-canvas');
     } catch (e) {
       log.error('Failed to initialize weather background effects:', e);
@@ -2892,6 +2890,7 @@ async function init() {
     // Seasonal themes follow every applyUiPreferences call, which covers the first config,
     // Settings previews and saves. Pin windows skip them with the weather canvas above.
     try {
+      const { SeasonalEffectsManager } = await import('./src/seasonal-effects.js');
       window.seasonalEffects = new SeasonalEffectsManager('seasonal-effects-canvas', {
         isHeld: holdsSeasonalTheme,
       });
@@ -3015,16 +3014,21 @@ function reenableSettingsToggle(toggle, hadFocus) {
  */
 function wireUI() {
   try {
-    commandPalette.initializeCommandPalette();
     initializeDashboardTools();
+    if (!IS_DESKTOP_PIN_MODE) {
+      void import('./src/command-palette.js')
+        .then((commandPalette) => {
+          commandPalette.initializeCommandPalette();
+          const paletteBtn = document.getElementById('command-palette-btn');
+          if (paletteBtn) paletteBtn.onclick = commandPalette.openCommandPaletteFromButton;
+        })
+        .catch((error) => log.error('Failed to load command palette:', error));
+    }
 
     const settingsBtn = document.getElementById('settings-btn');
     if (settingsBtn) {
       settingsBtn.onclick = openSettingsModal;
     }
-
-    const paletteBtn = document.getElementById('command-palette-btn');
-    if (paletteBtn) paletteBtn.onclick = commandPalette.openCommandPaletteFromButton;
 
     const closeSettingsBtn = document.getElementById('close-settings');
     if (closeSettingsBtn) closeSettingsBtn.onclick = settings.closeSettings;

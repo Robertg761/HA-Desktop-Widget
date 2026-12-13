@@ -144,7 +144,33 @@ function resolveDesktopPinProfile(entityOrEntityId = null) {
     case 'switch':
     case 'input_boolean':
     case 'lock':
+    case 'humidifier':
+    case 'siren':
+    case 'water_heater':
       return { ...baseProfile, family: 'toggle', label: 'Toggle tile', primaryAction: 'toggle' };
+    case 'valve':
+      return { ...baseProfile, family: 'toggle', label: 'Valve tile', primaryAction: 'toggle' };
+    case 'todo':
+      return {
+        ...baseProfile,
+        family: 'presence',
+        label: 'To-do tile',
+        primaryAction: 'focus-main',
+      };
+    case 'calendar':
+      return {
+        ...baseProfile,
+        family: 'presence',
+        label: 'Calendar tile',
+        primaryAction: 'focus-main',
+      };
+    case 'alarm_control_panel':
+      return {
+        ...baseProfile,
+        family: 'presence',
+        label: 'Alarm tile',
+        primaryAction: 'focus-main',
+      };
     case 'automation':
       return {
         ...baseProfile,

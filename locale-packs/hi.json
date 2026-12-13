@@ -2,7 +2,7 @@
   "locale": "hi",
   "displayName": "हिन्दी",
   "englishName": "Hindi",
-  "version": "1.2.114",
+  "version": "1.2.115",
   "minAppVersion": "3.4.1",
   "notes": "Hindi language pack for HA Desktop Widget.",
   "messages": {
@@ -1306,7 +1306,6 @@
     "Calm and refined": "शांत और परिष्कृत",
     "Light and airy": "हल्का और खुला",
     "Neutral and understated": "तटस्थ और सादा",
-    "All": "सभी",
     "Passphrase is required for encryption": "एन्क्रिप्शन के लिए पासफ़्रेज़ आवश्यक है",
     "Passphrase is required to decrypt profile payload": "प्रोफ़ाइल पेलोड डिक्रिप्ट करने के लिए पासफ़्रेज़ आवश्यक है",
     "Unsupported encrypted payload format": "असमर्थित एन्क्रिप्टेड पेलोड प्रारूप",
@@ -2432,6 +2431,18 @@
     "Your popup hotkey is {{hotkey}}: hold it down to bring the widget in front of other windows.": "आपकी पॉपअप हॉटकी {{hotkey}} है: विजेट को दूसरी विंडो के सामने लाने के लिए इसे दबाए रखें।",
     "A popup hotkey brings the widget in front of other windows from anywhere, for as long as you hold it down.": "पॉपअप हॉटकी विजेट को कहीं से भी दूसरी विंडो के सामने ले आती है, जब तक आप उसे दबाए रखते हैं।",
     "Closing the window leaves the widget running in the notification area, by the clock or under the ^ arrow there.": "विंडो बंद करने पर विजेट नोटिफ़िकेशन क्षेत्र में चलता रहता है, घड़ी के पास या वहाँ ^ तीर के नीचे।",
-    "On Hyprland the widget sits underneath normal windows. A popup hotkey, set in Settings > Hotkeys, brings it forward.": "Hyprland पर विजेट सामान्य विंडो के नीचे रहता है। सेटिंग्स > हॉटकी में सेट की गई पॉपअप हॉटकी इसे सामने लाती है।"
+    "On Hyprland the widget sits underneath normal windows. A popup hotkey, set in Settings > Hotkeys, brings it forward.": "Hyprland पर विजेट सामान्य विंडो के नीचे रहता है। सेटिंग्स > हॉटकी में सेट की गई पॉपअप हॉटकी इसे सामने लाती है।",
+    "Arm home": "घर मोड आर्म करें",
+    "Arm away": "बाहर मोड आर्म करें",
+    "Arm night": "रात्रि मोड आर्म करें",
+    "Arm vacation": "छुट्टी मोड आर्म करें",
+    "Arm with bypass": "बायपास के साथ आर्म करें",
+    "Status": "स्थिति",
+    "Source": "स्रोत",
+    "Shuffle": "शफ़ल",
+    "Repeat": "दोहराएं",
+    "One": "एक",
+    "All": "सभी",
+    "Effect": "इफ़ेक्ट"
   }
 }
