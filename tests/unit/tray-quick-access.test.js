@@ -45,6 +45,24 @@ describe('tray Quick Access submenu', () => {
     ]);
   });
 
+  test('leaves out what a slip of the mouse should not set off', () => {
+    const ids = [
+      'lock.front_door',
+      'alarm_control_panel.home',
+      'cover.garage_door',
+      'valve.water_main',
+      'siren.hallway',
+    ];
+    const states = Object.fromEntries(
+      ids.map((id) => [id, { entity_id: id, state: 'off', attributes: { supported_features: 3 } }])
+    );
+    expect(buildTrayQuickAccessItems({ favoriteEntities: ids }, states)).toEqual([]);
+    // Main checks the list again: a renderer cannot put one of them in the menu either.
+    expect(
+      sanitizeTrayQuickAccessItems(ids.map((entityId) => ({ entityId, label: entityId })))
+    ).toEqual([]);
+  });
+
   test('sanitizes IPC payloads and caps item count', () => {
     const raw = [
       { entityId: 'lock.front', label: 'Front Lock', isToggle: true, checked: true },

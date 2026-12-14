@@ -5,8 +5,9 @@
  * entities from live Home Assistant states) and the main process (which validates them and builds
  * Electron tray menu items).
  *
- * Security-sensitive domains (locks and alarm panels) are excluded so an accidental click in the
- * tray menu can never unlock a door or disarm an alarm without confirmation.
+ * Anything a slip of the mouse should not set off is left out: locks and alarm panels, covers and
+ * valves (a garage door, a water main), and sirens. A tray menu has nowhere to ask first, so these
+ * stay in the widget, where a click can be confirmed or seen.
  */
 
 const { describeEntity, getEntityDomain } = require('./entity-actions.cjs');
@@ -21,24 +22,14 @@ const SAFE_TRAY_QUICK_ACCESS_DOMAINS = new Set([
   'fan',
   'input_boolean',
   'humidifier',
-  'siren',
   'scene',
   'script',
   'button',
   'input_button',
-  'cover',
-  'valve',
   'media_player',
 ]);
 
-const CHECKBOX_DOMAINS = new Set([
-  'light',
-  'switch',
-  'fan',
-  'input_boolean',
-  'humidifier',
-  'siren',
-]);
+const CHECKBOX_DOMAINS = new Set(['light', 'switch', 'fan', 'input_boolean', 'humidifier']);
 
 function collectOrderedFavoriteEntityIds(config) {
   const seen = new Set();

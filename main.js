@@ -5868,7 +5868,7 @@ function applyTrayEntityIconPayload(trayIcon, payload) {
 
 async function setTrayEntityInternal(entityId, enabled) {
   if (enabled && !LIVE_TRAY_VALUES_ENABLED) {
-    return { success: false, error: 'Live tray values are available only in beta builds.' };
+    return { success: false, error: 'Live tray values are turned off in this build.' };
   }
   const normalizedEntityId = normalizeTrayEntityId(entityId);
   if (!normalizedEntityId) {
@@ -5932,6 +5932,9 @@ function buildTrayContextMenu() {
             if (mainWindow && !mainWindow.isDestroyed()) {
               mainWindow.webContents.send('tray-quick-access-action', { entityId });
             }
+            // Electron ticks a checkbox item itself when it is clicked. Build the menu again from
+            // what the renderer last published, so a toggle that fails does not stay ticked.
+            refreshTrayMenu();
           },
         })
       : [];
@@ -7745,7 +7748,7 @@ ipcRoutes.handle('publish-tray-quick-access', (_sender, rawItems) => {
 
 ipcRoutes.handle('update-tray-entity-icon', (_sender, payload) => {
   if (!LIVE_TRAY_VALUES_ENABLED) {
-    return { success: false, error: 'Live tray values are available only in beta builds.' };
+    return { success: false, error: 'Live tray values are turned off in this build.' };
   }
   const sanitized = sanitizeTrayEntityIconPayload(payload);
   if (!sanitized) {

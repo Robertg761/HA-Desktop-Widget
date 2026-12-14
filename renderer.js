@@ -2587,6 +2587,8 @@ window.electronAPI.onConfigUpdated(async (nextConfig) => {
     const change =
       applied && typeof applied === 'object' ? applied : { quickAccess: true, other: true };
     if (!IS_DESKTOP_PIN_MODE && change.other) syncTrayEntityIconsWithConfig();
+    // A favourite added or removed, or another page chosen, changes the tray's Quick Access list.
+    if (!IS_DESKTOP_PIN_MODE) publishTrayQuickAccessItems();
     const nextConnection = getConnectionIdentity(state.CONFIG);
     // Apply the versioned config synchronously before yielding. The preload
     // buffers config echoes while writes are pending, and this avoids an older

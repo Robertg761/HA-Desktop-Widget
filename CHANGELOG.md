@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Switch things from the tray without opening the widget. The tray menu has a **Quick Access** submenu with up to 15 of your favorites, the page you are on first: lights, switches, fans, helpers and humidifiers to switch, scenes, scripts and buttons to run, and players to play or pause. Locks, alarm panels, covers, valves and sirens are left out, because a menu cannot ask before it acts.
+
+### Changed
+
+- Live tray values are in every build, no longer only in betas. Right-click a tile and choose **Show in Tray** to give an entity its own tray icon or macOS menu-bar value.
+
 ## [4.2.2] - 2026-12-12
 
 ### Added
