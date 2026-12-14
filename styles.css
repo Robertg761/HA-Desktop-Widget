@@ -10654,8 +10654,8 @@ body.first-run-active .modal {
 }
 
 .media-mode-btn.active {
-  border-color: var(--accent-color);
-  color: var(--accent-color);
+  border-color: var(--accent);
+  color: var(--accent-text);
 }
 
 /* The URL and Authorize steps can say something under their text (a rejected address, the pairing's

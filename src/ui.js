@@ -9250,6 +9250,19 @@ function getDesktopPinToggleVerb(entity) {
   return t('Run');
 }
 
+// Whether a toggle pin's power button is lit. A valve reports open and closed, and a water heater
+// its operation mode (eco, electric, performance...) or off, so "on" alone left both dark for ever.
+function isDesktopPinToggleOn(entity) {
+  const domain = getEntityDomain(entity?.entity_id);
+  const entityState = entity?.state;
+  if (domain === 'lock') return entityState === 'locked';
+  if (domain === 'valve') return entityState === 'open' || entityState === 'opening';
+  if (domain === 'water_heater') {
+    return !!entityState && !['off', 'unavailable', 'unknown'].includes(entityState);
+  }
+  return entityState === 'on';
+}
+
 // A lock's button names the action it takes ("Unlock"), so its label says which lock. Other toggles
 // show their state as the label, which is the whole of their name.
 function getDesktopPinToggleActionAriaLabel(entity) {
@@ -9278,7 +9291,7 @@ function createDesktopPinToggleEntityControlElement(entity) {
   const domain = getEntityDomain(entity.entity_id);
   const isSceneLike = domain === 'scene' || domain === 'script';
   const isLock = domain === 'lock';
-  const isOn = isLock ? entity.state === 'locked' : entity.state === 'on';
+  const isOn = isDesktopPinToggleOn(entity);
   const root = createDesktopPinPanelRoot(entity, ['desktop-pin-toggle-control'], {
     domain,
     state: entity.state,
@@ -9321,6 +9334,11 @@ function createDesktopPinToggleEntityControlElement(entity) {
   bindDesktopPinButton(action, () => {
     const live = state.STATES?.[entity.entity_id] || entity;
     if (isLock && live.state === 'locked' && !pinUnlockConfirmation.confirm(action)) return;
+    // A water heater has no toggle of its own: it is switched on or off by name.
+    if (domain === 'water_heater') {
+      void runEntityAction(live, isDesktopPinToggleOn(live) ? 'turn_off' : 'turn_on');
+      return;
+    }
     toggleEntity(live);
   });
 
@@ -9335,7 +9353,7 @@ function updateExistingDesktopPinToggleEntityControl(root, entity) {
   const domain = getEntityDomain(entity.entity_id);
   const isSceneLike = domain === 'scene' || domain === 'script';
   const isLock = domain === 'lock';
-  const isOn = isLock ? entity.state === 'locked' : entity.state === 'on';
+  const isOn = isDesktopPinToggleOn(entity);
   const isSwitch = !isSceneLike && !isLock;
   const displayState = utils.getEntityDisplayState(entity);
 
@@ -14041,6 +14059,7 @@ function showMediaDetail(entity, { replaces = null, focusSelector = null } = {})
           <div class="media-source-control">
             <label class="media-volume-label" for="media-source-select">${utils.escapeHtml(t('Source'))}</label>
             <select id="media-source-select" class="form-control">
+              <option value="" disabled hidden ${sourceList.includes(currentSource) ? '' : 'selected'}>${utils.escapeHtml(currentSource || '—')}</option>
               ${sourceList
                 .map(
                   (source) =>
@@ -14404,10 +14423,14 @@ function showMediaDetail(entity, { replaces = null, focusSelector = null } = {})
       const isUnavailable = currentEntity.state === 'unavailable';
       if (sourceSelect) {
         sourceSelect.disabled = isUnavailable || !liveCaps.canSelectSource;
+        // A source the list does not name (or none at all) shows as itself, not as the first entry.
         const currentSource = typeof attrs.source === 'string' ? attrs.source : '';
-        if (currentSource && sourceSelect.value !== currentSource) {
-          sourceSelect.value = currentSource;
-        }
+        const listed = [...sourceSelect.options].some(
+          (option) => option.value && option.value === currentSource
+        );
+        if (!listed) sourceSelect.options[0].textContent = currentSource || '—';
+        if (document.activeElement !== sourceSelect)
+          sourceSelect.value = listed ? currentSource : '';
       }
       if (shuffleBtn) {
         const isShuffled = attrs.shuffle === true;
@@ -15695,14 +15718,16 @@ function showBrightnessSlider(light, { replaces = null, focusSelector = null } =
       ? lightAttributes.effect_list.filter((item) => typeof item === 'string' && item.trim())
       : [];
     const currentEffect = typeof lightAttributes.effect === 'string' ? lightAttributes.effect : '';
-    const effectControlMarkup = effectList.length
+    // The light's own list says how to end an effect ("None", "off", "Solid"), so no entry is added
+    // for that. The empty one only shows while no effect of the list is running, and is not offered.
+    const effectControlMarkup = describeEntity(light).capabilities.canSetEffect
       ? `
             <div class="light-effect-control">
               <div class="brightness-control-heading">
                 <label for="light-effect-select">${utils.escapeHtml(t('Effect'))}</label>
               </div>
               <select id="light-effect-select" class="form-control">
-                <option value="">${utils.escapeHtml(t('None'))}</option>
+                <option value="" disabled hidden ${effectList.includes(currentEffect) ? '' : 'selected'}>${utils.escapeHtml(t('None'))}</option>
                 ${effectList
                   .map(
                     (effect) =>
@@ -16126,7 +16151,8 @@ function showBrightnessSlider(light, { replaces = null, focusSelector = null } =
         colorPicker.value = confirmedColorHex;
       }
       if (effectSelect && document.activeElement !== effectSelect) {
-        effectSelect.value = typeof attributes.effect === 'string' ? attributes.effect : '';
+        const liveEffect = typeof attributes.effect === 'string' ? attributes.effect : '';
+        effectSelect.value = effectList.includes(liveEffect) ? liveEffect : '';
       }
       updateTurnButton();
     };

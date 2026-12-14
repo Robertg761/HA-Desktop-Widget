@@ -8390,6 +8390,34 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
       expect(action.dataset.active).toBe('false');
     });
 
+    it('lights a valve pin while it is open and a water heater pin while it heats', () => {
+      const active = (entity) => {
+        state.setStates({ [entity.entity_id]: entity });
+        ui.renderDesktopPinnedTile(entity.entity_id, entity);
+        return document.querySelector('#desktop-pin-content .desktop-pin-toggle-action').dataset
+          .active;
+      };
+      const valve = { entity_id: 'valve.garden', attributes: { supported_features: 3 } };
+      expect(active({ ...valve, state: 'open' })).toBe('true');
+      expect(active({ ...valve, state: 'closed' })).toBe('false');
+      // A water heater reports its operation mode, never "on".
+      const heater = { entity_id: 'water_heater.boiler', attributes: {} };
+      expect(active({ ...heater, state: 'eco' })).toBe('true');
+      expect(active({ ...heater, state: 'off' })).toBe('false');
+    });
+
+    it('switches a water heater pin off and on by name, as it has no toggle', async () => {
+      const heater = { entity_id: 'water_heater.boiler', state: 'eco', attributes: {} };
+      state.setStates({ [heater.entity_id]: heater });
+      ui.renderDesktopPinnedTile(heater.entity_id, heater);
+      mockCallService.mockClear();
+      document.querySelector('#desktop-pin-content .desktop-pin-toggle-action').click();
+      await Promise.resolve();
+      expect(mockCallService).toHaveBeenCalledWith('water_heater', 'turn_off', {
+        entity_id: 'water_heater.boiler',
+      });
+    });
+
     it('switches a switch pin with the power icon, which names the state, not a third "Off"', () => {
       const plug = {
         entity_id: 'switch.coffee_maker',

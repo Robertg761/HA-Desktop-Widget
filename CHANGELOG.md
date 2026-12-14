@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Arm and disarm an alarm panel from its tile. A click opens a dialog with the ways your panel can be armed (home, away, night, vacation, bypass) and **Disarm**, and asks for the code when the panel needs one.
+- Pick a light's effect in its dialog, when the light has effects.
+- Choose a media player's source and turn shuffle and repeat on or off in its dialog, when the player supports them.
+- Pin more kinds of entity to the desktop: valves, humidifiers, sirens, water heaters, to-do lists, calendars and alarm panels.
+
+### Changed
+
+- Desktop pin windows open with less to load: the weather and seasonal effects and Command Search are loaded only by the main window.
+
 ## [4.2.2] - 2026-12-12
 
 ### Added
