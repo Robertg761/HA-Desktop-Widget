@@ -3050,7 +3050,7 @@ function getCommandPaletteAppCommands(config = state.CONFIG) {
     const isAlwaysOnTop = config?.alwaysOnTop !== false;
     commands.push({
       id: 'toggle-always-on-top',
-      label: isAlwaysOnTop ? t('Turn off Always on Top') : t('Turn on Always on Top'),
+      label: isAlwaysOnTop ? t('Turn off always on top') : t('Turn on always on top'),
       keywords: 'always on top float pin window',
       icon: isAlwaysOnTop ? 'pin-off' : 'pin',
       run: async () => {
@@ -3061,7 +3061,7 @@ function getCommandPaletteAppCommands(config = state.CONFIG) {
             draft.alwaysOnTop = nextValue;
           });
           dialogs.showToast(
-            nextValue ? t('Always on Top enabled') : t('Always on Top disabled'),
+            nextValue ? t('Always on top turned on') : t('Always on top turned off'),
             'success',
             2000
           );
@@ -3070,11 +3070,13 @@ function getCommandPaletteAppCommands(config = state.CONFIG) {
     });
   }
 
+  // The Entity hotkeys switch of Settings > Hotkeys, saved as it is there. The tray's Pause Hotkeys
+  // is the one that lasts only until the widget restarts.
   const hotkeysEnabled = config?.globalHotkeys?.enabled !== false;
   commands.push({
     id: 'toggle-hotkeys',
-    label: hotkeysEnabled ? t('Pause global hotkeys') : t('Resume global hotkeys'),
-    keywords: 'hotkeys shortcuts keyboard pause resume',
+    label: hotkeysEnabled ? t('Turn off entity hotkeys') : t('Turn on entity hotkeys'),
+    keywords: 'hotkeys shortcuts keyboard pause resume global',
     icon: 'zap',
     run: async () => {
       const nextEnabled = !(state.CONFIG?.globalHotkeys?.enabled !== false);
@@ -3082,14 +3084,23 @@ function getCommandPaletteAppCommands(config = state.CONFIG) {
     },
   });
 
-  if (config?.profileSync?.enabled && typeof window.electronAPI?.syncProfileNow === 'function') {
+  if (config?.profileSync?.enabled && typeof window.electronAPI?.runProfileSync === 'function') {
     commands.push({
       id: 'sync-profile-now',
       label: t('Sync profile now'),
       keywords: 'sync backup profile cloud',
       icon: 'refresh-cw',
       run: async () => {
-        await window.electronAPI.syncProfileNow();
+        // Both ways, as Sync now in Settings > Advanced does.
+        const result = await window.electronAPI.runProfileSync('auto');
+        if (result?.ok) dialogs.showToast(t('Profile sync complete.'), 'success', 2500);
+        else {
+          dialogs.showToast(
+            t('Profile sync needs attention. Open Settings > Advanced.'),
+            'warning',
+            6000
+          );
+        }
       },
     });
   }

@@ -633,6 +633,7 @@ class WebSocketManager extends EventEmitter {
       let intentOutput = null;
       let unsubscribe = null;
       let timeoutHandle = null;
+      let stopWatchingSocket = null;
 
       const finish = (fn, value) => {
         if (settled) return;
@@ -641,6 +642,7 @@ class WebSocketManager extends EventEmitter {
           clearTimeout(timeoutHandle);
           timeoutHandle = null;
         }
+        stopWatchingSocket?.();
         try {
           unsubscribe?.();
         } catch {
@@ -653,6 +655,18 @@ class WebSocketManager extends EventEmitter {
       timeoutHandle = setTimeout(() => {
         finish(reject, new Error('Assist request timed out'));
       }, boundedTimeout);
+
+      // A subscription is sent again after every login. This one is a command ("turn off the
+      // lights"), so a connection lost while it waits ends it instead: sent twice, it would run
+      // twice. A connection the widget closes itself emits no close, so the next attempt to
+      // connect ends it too.
+      const onSocketLost = () => finish(reject, new Error('Home Assistant connection lost'));
+      this.once('close', onSocketLost);
+      this.once('connect-attempt', onSocketLost);
+      stopWatchingSocket = () => {
+        this.removeListener('close', onSocketLost);
+        this.removeListener('connect-attempt', onSocketLost);
+      };
 
       unsubscribe = this.subscribeMessage(
         {

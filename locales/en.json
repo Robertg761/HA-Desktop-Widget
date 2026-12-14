@@ -1928,12 +1928,6 @@
   "Type a sentence like “turn off kitchen lights” and press Enter": "Type a sentence like “turn off kitchen lights” and press Enter",
   "Home Assistant Assist is not available on this server.": "Home Assistant Assist is not available on this server.",
   "Open recent alerts": "Open recent alerts",
-  "Turn off Always on Top": "Turn off Always on Top",
-  "Turn on Always on Top": "Turn on Always on Top",
-  "Always on Top enabled": "Always on Top enabled",
-  "Always on Top disabled": "Always on Top disabled",
-  "Pause global hotkeys": "Pause global hotkeys",
-  "Resume global hotkeys": "Resume global hotkeys",
   "Sync profile now": "Sync profile now",
   "Test alert": "Test alert",
   "Error previewing alert": "Error previewing alert",
@@ -1943,5 +1937,11 @@
   "Snoozed alerts for {{name}} for 1 hour": "Snoozed alerts for {{name}} for 1 hour",
   "Resumed alerts for {{name}}": "Resumed alerts for {{name}}",
   "Snooze alerts for {{name}} for 1 hour": "Snooze alerts for {{name}} for 1 hour",
-  "Resume alerts for {{name}}": "Resume alerts for {{name}}"
+  "Resume alerts for {{name}}": "Resume alerts for {{name}}",
+  "Turn off always on top": "Turn off always on top",
+  "Turn on always on top": "Turn on always on top",
+  "Always on top turned on": "Always on top turned on",
+  "Always on top turned off": "Always on top turned off",
+  "Turn off entity hotkeys": "Turn off entity hotkeys",
+  "Turn on entity hotkeys": "Turn on entity hotkeys"
 }

@@ -160,6 +160,11 @@ function createAlertPopupManager({
       return { success: true };
     }
     if (action === 'snooze') {
+      // A Test alert card has no Snooze button; a card that asks anyway is only closed.
+      if (popup.request.preview) {
+        close(popup.id);
+        return { success: true };
+      }
       const result = await forwardAction(popup.request.entityId, 'snooze-alert', {
         durationMs: 60 * 60 * 1000,
       });

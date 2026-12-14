@@ -791,6 +791,28 @@ describe('WebSocket Manager', () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
     });
 
+    test('sends an Assist request once, and not again after the connection is lost', async () => {
+      wsManager.ws.simulateMessage({ type: 'auth_ok' });
+      const sentBefore = wsManager.ws.sentMessages.length;
+      const answer = wsManager.runAssistCommand('turn off the kitchen lights');
+      answer.catch(() => {});
+      const runs = () =>
+        wsManager.ws.sentMessages
+          .map((raw) => JSON.parse(raw))
+          .filter((message) => message.type === 'assist_pipeline/run');
+      expect(wsManager.ws.sentMessages.length).toBeGreaterThan(sentBefore);
+      expect(runs()).toHaveLength(1);
+      expect(runs()[0].input).toEqual({ text: 'turn off the kitchen lights' });
+
+      // The widget reconnects while Assist has not answered.
+      wsManager.connect();
+      await expect(answer).rejects.toThrow('Home Assistant connection lost');
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      wsManager.ws.simulateMessage({ type: 'auth_ok' });
+      // The command is not sent a second time on the new connection.
+      expect(runs()).toHaveLength(0);
+    });
+
     test('should subscribe after auth_ok, route subscription events, and unsubscribe', async () => {
       const onEvent = jest.fn();
       const unsubscribe = wsManager.subscribeMessage(

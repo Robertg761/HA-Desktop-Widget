@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Ask Home Assistant's Assist from Command Search. Type `>` and a sentence, such as `> turn off the kitchen lights`, and press Enter; Assist's answer shows in a toast. It needs Assist set up in Home Assistant.
+- Run the widget's own commands from Command Search: open Settings or the recent alerts, reorganize Quick Access, turn always on top or entity hotkeys on or off, and sync your profile now.
+- Try an alert before you save it. **Test alert** in an alert's settings shows the pop-up card or notification the rule would raise, with its camera and buttons, without adding it to the alerts list.
+- Snooze an alert rule for an hour when it keeps going off. A pop-up card has a snooze button, and the bell's **Alerts** tab has **Snooze 1h** beside each alert. A snoozed rule shows **Unsnooze** there and in **Settings > Alerts**, and is not changed in any other way.
+
 ## [4.2.2] - 2026-12-12
 
 ### Added

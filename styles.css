@@ -9176,11 +9176,11 @@ body.theme-light:not(.high-contrast)
 
 .recent-alert-snooze.is-snoozed {
   border-color: rgba(var(--accent-rgb), 0.45);
-  color: var(--accent-primary);
+  color: var(--accent-text);
 }
 
-.alert-test-btn {
-  margin-inline-end: auto;
+.alert-test-row {
+  margin-top: var(--space-2);
 }
 
 /* A recent alert is a row to read; the ones whose entity is still here open it, so they are buttons

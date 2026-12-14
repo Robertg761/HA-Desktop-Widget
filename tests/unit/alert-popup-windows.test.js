@@ -188,6 +188,16 @@ describe('pop-up alert cards on screen', () => {
       expect(manager.list()).toHaveLength(0);
     });
 
+    it('never snoozes the saved rule from a Test alert card', async () => {
+      const { manager, windows, forwardAction } = setup();
+      manager.show({ ...doorbell, preview: true });
+      const popup = manager.getBySender(windows[0].webContents);
+      expect(popup.request.preview).toBe(true);
+      await expect(manager.handleAction(popup, 'snooze')).resolves.toEqual({ success: true });
+      expect(forwardAction).not.toHaveBeenCalled();
+      expect(manager.list()).toHaveLength(0);
+    });
+
     it('forwards snooze-alert and closes the card when snoozed', async () => {
       const { manager, windows, forwardAction } = setup();
       manager.show(doorbell);

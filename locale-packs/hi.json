@@ -2439,12 +2439,6 @@
     "Type a sentence like “turn off kitchen lights” and press Enter": "“रसोई की लाइट बंद करें” जैसा वाक्य लिखें और Enter दबाएँ",
     "Home Assistant Assist is not available on this server.": "इस सर्वर पर Home Assistant Assist उपलब्ध नहीं है।",
     "Open recent alerts": "हाल के अलर्ट खोलें",
-    "Turn off Always on Top": "हमेशा ऊपर रखें बंद करें",
-    "Turn on Always on Top": "हमेशा ऊपर रखें चालू करें",
-    "Always on Top enabled": "हमेशा ऊपर रखें चालू किया गया",
-    "Always on Top disabled": "हमेशा ऊपर रखें बंद किया गया",
-    "Pause global hotkeys": "ग्लोबल हॉटकी रोकें",
-    "Resume global hotkeys": "ग्लोबल हॉटकी फिर से चालू करें",
     "Sync profile now": "प्रोफ़ाइल अभी सिंक करें",
     "Test alert": "अलर्ट परीक्षण करें",
     "Error previewing alert": "अलर्ट पूर्वावलोकन में त्रुटि",
@@ -2454,6 +2448,12 @@
     "Snoozed alerts for {{name}} for 1 hour": "{{name}} के अलर्ट 1 घंटे के लिए स्नूज़ किए गए",
     "Resumed alerts for {{name}}": "{{name}} के अलर्ट फिर से चालू किए गए",
     "Snooze alerts for {{name}} for 1 hour": "{{name}} के अलर्ट 1 घंटे के लिए स्नूज़ करें",
-    "Resume alerts for {{name}}": "{{name}} के अलर्ट फिर से चालू करें"
+    "Resume alerts for {{name}}": "{{name}} के अलर्ट फिर से चालू करें",
+    "Turn off always on top": "हमेशा ऊपर रखें बंद करें",
+    "Turn on always on top": "हमेशा ऊपर रखें चालू करें",
+    "Always on top turned on": "हमेशा ऊपर रखें चालू किया गया",
+    "Always on top turned off": "हमेशा ऊपर रखें बंद किया गया",
+    "Turn off entity hotkeys": "एंटिटी हॉटकी बंद करें",
+    "Turn on entity hotkeys": "एंटिटी हॉटकी चालू करें"
   }
 }

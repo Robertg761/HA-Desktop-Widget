@@ -131,7 +131,7 @@ function getAlertPopupCamera(popup) {
  * failed) is replaced by the system notification, so the alert is never lost. The toast in the
  * widget is shown either way, as for every alert.
  */
-function showEntityAlertPopup({ entityId, name, message, detail, popup }) {
+function showEntityAlertPopup({ entityId, name, message, detail, popup, preview = false }) {
   const fallBack = () => showDesktopAlert(message, entityId);
   try {
     showToast(message, 'info', 4000);
@@ -159,6 +159,7 @@ function showEntityAlertPopup({ entityId, name, message, detail, popup }) {
         actions: getAlertPopupButtons(popup),
         seconds: popup.seconds,
         at: Date.now(),
+        ...(preview ? { preview: true } : {}),
       })
     )
       .then((result) => {
@@ -545,7 +546,7 @@ function previewAlertRule(entityId, ruleDraft = {}) {
   const popup = normalizeAlertPopupConfig(ruleDraft?.popup);
   if (popup?.enabled) {
     const detail = `${previewPrefix} · ${t('Now {{newState}}', { newState: formattedState })}`;
-    showEntityAlertPopup({ entityId, name, message, detail, popup });
+    showEntityAlertPopup({ entityId, name, message, detail, popup, preview: true });
     return true;
   }
   showEntityAlert(message, entityId);

@@ -1928,12 +1928,6 @@
   "Type a sentence like “turn off kitchen lights” and press Enter": "Gib einen Satz wie „Küchenlicht ausschalten“ ein und drücke die Eingabetaste",
   "Home Assistant Assist is not available on this server.": "Home Assistant Assist ist auf diesem Server nicht verfügbar.",
   "Open recent alerts": "Aktuelle Warnungen öffnen",
-  "Turn off Always on Top": "Immer im Vordergrund ausschalten",
-  "Turn on Always on Top": "Immer im Vordergrund einschalten",
-  "Always on Top enabled": "Immer im Vordergrund aktiviert",
-  "Always on Top disabled": "Immer im Vordergrund deaktiviert",
-  "Pause global hotkeys": "Globale Tastenkürzel pausieren",
-  "Resume global hotkeys": "Globale Tastenkürzel fortsetzen",
   "Sync profile now": "Profil jetzt synchronisieren",
   "Test alert": "Warnung testen",
   "Error previewing alert": "Fehler bei der Warnungsvorschau",
@@ -1943,5 +1937,11 @@
   "Snoozed alerts for {{name}} for 1 hour": "Warnungen für {{name}} für 1 Stunde pausiert",
   "Resumed alerts for {{name}}": "Warnungen für {{name}} fortgesetzt",
   "Snooze alerts for {{name}} for 1 hour": "Warnungen für {{name}} für 1 Stunde pausieren",
-  "Resume alerts for {{name}}": "Warnungen für {{name}} fortsetzen"
+  "Resume alerts for {{name}}": "Warnungen für {{name}} fortsetzen",
+  "Turn off always on top": "Immer im Vordergrund ausschalten",
+  "Turn on always on top": "Immer im Vordergrund einschalten",
+  "Always on top turned on": "Immer im Vordergrund aktiviert",
+  "Always on top turned off": "Immer im Vordergrund deaktiviert",
+  "Turn off entity hotkeys": "Entitäts-Tastenkürzel ausschalten",
+  "Turn on entity hotkeys": "Entitäts-Tastenkürzel einschalten"
 }

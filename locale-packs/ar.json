@@ -2439,12 +2439,6 @@
     "Type a sentence like “turn off kitchen lights” and press Enter": "اكتب جملة مثل «أطفئ أضواء المطبخ» واضغط Enter",
     "Home Assistant Assist is not available on this server.": "Home Assistant Assist غير متاح على هذا الخادم.",
     "Open recent alerts": "فتح التنبيهات الأخيرة",
-    "Turn off Always on Top": "إيقاف التثبيت في المقدمة دائمًا",
-    "Turn on Always on Top": "تشغيل التثبيت في المقدمة دائمًا",
-    "Always on Top enabled": "تم تفعيل التثبيت في المقدمة دائمًا",
-    "Always on Top disabled": "تم إيقاف التثبيت في المقدمة دائمًا",
-    "Pause global hotkeys": "إيقاف الاختصارات العامة مؤقتًا",
-    "Resume global hotkeys": "استئناف الاختصارات العامة",
     "Sync profile now": "مزامنة الملف الشخصي الآن",
     "Test alert": "اختبار التنبيه",
     "Error previewing alert": "حدث خطأ أثناء معاينة التنبيه",
@@ -2454,6 +2448,12 @@
     "Snoozed alerts for {{name}} for 1 hour": "تم تأجيل تنبيهات {{name}} لمدة ساعة واحدة",
     "Resumed alerts for {{name}}": "تم استئناف تنبيهات {{name}}",
     "Snooze alerts for {{name}} for 1 hour": "تأجيل تنبيهات {{name}} لمدة ساعة واحدة",
-    "Resume alerts for {{name}}": "استئناف تنبيهات {{name}}"
+    "Resume alerts for {{name}}": "استئناف تنبيهات {{name}}",
+    "Turn off always on top": "إيقاف التثبيت في المقدمة دائمًا",
+    "Turn on always on top": "تشغيل التثبيت في المقدمة دائمًا",
+    "Always on top turned on": "تم تفعيل التثبيت في المقدمة دائمًا",
+    "Always on top turned off": "تم إيقاف التثبيت في المقدمة دائمًا",
+    "Turn off entity hotkeys": "إيقاف اختصارات الكيانات",
+    "Turn on entity hotkeys": "تشغيل اختصارات الكيانات"
   }
 }

@@ -2439,12 +2439,6 @@
     "Type a sentence like “turn off kitchen lights” and press Enter": "输入类似“关闭厨房灯光”的句子并按回车键",
     "Home Assistant Assist is not available on this server.": "此服务器不支持 Home Assistant Assist。",
     "Open recent alerts": "打开最近警报",
-    "Turn off Always on Top": "关闭始终置顶",
-    "Turn on Always on Top": "开启始终置顶",
-    "Always on Top enabled": "已开启始终置顶",
-    "Always on Top disabled": "已关闭始终置顶",
-    "Pause global hotkeys": "暂停全局快捷键",
-    "Resume global hotkeys": "恢复全局快捷键",
     "Sync profile now": "立即同步配置",
     "Test alert": "测试警报",
     "Error previewing alert": "预览警报时出错",
@@ -2454,6 +2448,12 @@
     "Snoozed alerts for {{name}} for 1 hour": "已将 {{name}} 的警报暂停 1 小时",
     "Resumed alerts for {{name}}": "已恢复 {{name}} 的警报",
     "Snooze alerts for {{name}} for 1 hour": "暂停 {{name}} 的警报 1 小时",
-    "Resume alerts for {{name}}": "恢复 {{name}} 的警报"
+    "Resume alerts for {{name}}": "恢复 {{name}} 的警报",
+    "Turn off always on top": "关闭始终置顶",
+    "Turn on always on top": "开启始终置顶",
+    "Always on top turned on": "已开启始终置顶",
+    "Always on top turned off": "已关闭始终置顶",
+    "Turn off entity hotkeys": "关闭实体快捷键",
+    "Turn on entity hotkeys": "开启实体快捷键"
   }
 }

@@ -1,6 +1,7 @@
 import { applyDesktopAppearance } from './desktop-appearance.js';
 import { getAlertStateSuggestions, normalizeAlertState } from './alert-rules.js';
-import { previewAlertRule } from './alerts.js';
+import { clearAlertRuleSnooze, previewAlertRule } from './alerts.js';
+import alertSnooze from './alert-snooze.js';
 import alertPopup from './alert-popup.cjs';
 import addressCheck from './address-check.cjs';
 import { initializeSettingsSearch } from './settings-search.js';
@@ -7900,6 +7901,7 @@ function renderAlertsListInline() {
           </div>
         </div>
         <div class="alert-actions">
+          ${alertSnooze.isSnoozed(entityId) ? `<button class="btn btn-sm btn-secondary unsnooze-alert" data-entity="${utils.escapeHtmlAttribute(entityId)}" data-focus-key="${utils.escapeHtmlAttribute(alertFocusKey('unsnooze', entityId))}" title="${utils.escapeHtmlAttribute(t('Resume alerts for {{name}}', { name: entity ? utils.getEntityDisplayName(entity) : entityId }))}">${utils.escapeHtml(t('Unsnooze'))}</button>` : ''}
           <button class="btn btn-sm btn-secondary edit-alert" data-entity="${utils.escapeHtmlAttribute(entityId)}" data-focus-key="${utils.escapeHtmlAttribute(alertFocusKey('edit', entityId))}">${utils.escapeHtml(t('Edit'))}</button>
           <button class="btn btn-sm btn-danger remove-alert" data-entity="${utils.escapeHtmlAttribute(entityId)}" data-focus-key="${utils.escapeHtmlAttribute(alertFocusKey('remove', entityId))}">${utils.escapeHtml(t('Remove'))}</button>
         </div>
@@ -7929,6 +7931,14 @@ function renderAlertsListInline() {
 
     alertsList.querySelectorAll('.remove-alert').forEach((btn) => {
       btn.onclick = () => removeAlert(btn.dataset.entity);
+    });
+
+    // A snoozed rule says so here, where its rule is, and can be resumed without waiting it out.
+    alertsList.querySelectorAll('.unsnooze-alert').forEach((btn) => {
+      btn.onclick = () => {
+        clearAlertRuleSnooze(btn.dataset.entity);
+        renderAlertsListInline();
+      };
     });
   } catch (error) {
     log.error('Error rendering alerts list inline:', error);
