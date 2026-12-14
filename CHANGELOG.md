@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Make the **Right now** page yours. Right-click a tile there and choose **Hide from Right now** to keep a device that is always on, or always open, off the page; **Settings > Dashboard** lists what you hid, with **Show again** for each. Smoke, gas, leak and other safety alarms are always shown. The same settings choose the level a battery counts as low at (10% to 50%) and whether switches that are on are listed. Thermostats that are heating, cooling or drying and vacuums that are cleaning now appear too. **Turn all off** still switches off lights and fans only.
+
 ## [4.2.2] - 2026-12-12
 
 ### Added

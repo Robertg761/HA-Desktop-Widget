@@ -106,6 +106,7 @@ import {
   buildRightNowPage,
   classifyRightNowEntity,
   findRightNowAlarms,
+  getRightNowTurnOffIds,
   isRightNowPageEnabled,
   mergeLingeringIds,
 } from './right-now.js';
@@ -914,9 +915,10 @@ function leaveRightNowPage({ render = true } = {}) {
 
 // Lights and fans that are on, by domain, for the one button that switches them all off.
 async function turnOffRightNowDevices(button) {
-  const entities = (rightNowPage?.groups?.on || [])
-    .map((id) => state.STATES?.[id])
-    .filter((entity) => entity?.state === 'on');
+  // Lights and fans only: see getRightNowTurnOffIds for what the button leaves alone.
+  const entities = getRightNowTurnOffIds(state.STATES, rightNowPage?.groups?.on).map(
+    (id) => state.STATES[id]
+  );
   if (!entities.length) return;
   if (button) button.disabled = true;
   try {
@@ -958,10 +960,13 @@ function syncRightNowSummary(container, showing) {
   }
   const groups = rightNowPage?.groups || {};
   const total = rightNowPage?.entityIds?.length || 0;
-  const onCount = groups.on?.length || 0;
+  // What the button would switch off, which is fewer than the On group once switches, thermostats
+  // or vacuums are in it.
+  const onCount = getRightNowTurnOffIds(state.STATES, groups.on).length;
   const signature = JSON.stringify([
     getLocaleState?.().locale || '',
     RIGHT_NOW_SUMMARY_GROUPS.map(({ group }) => groups[group]?.length || 0),
+    onCount,
   ]);
   if (summary.dataset.signature === signature) return;
   summary.dataset.signature = signature;
