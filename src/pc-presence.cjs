@@ -1,6 +1,6 @@
 'use strict';
 
-/* global setInterval, clearInterval */
+/* global process, setInterval, clearInterval */
 
 const DEFAULT_IDLE_THRESHOLD_SECONDS = 300;
 const DEFAULT_POLL_INTERVAL_MS = 30 * 1000;
@@ -17,14 +17,22 @@ function clampIdleSeconds(value) {
  * (screen lock/unlock, active/idle, battery/AC, suspend/resume).
  *
  * Strictly opt-in: attaches zero listeners and runs no timers while disabled.
+ *
+ * Electron sends `lock-screen` and `unlock-screen` on macOS and Windows only. Elsewhere nothing
+ * says whether the screen is locked, so the snapshot leaves `screen_locked` out there: "false"
+ * would tell Home Assistant the screen is unlocked while the computer sits locked.
  */
+const LOCK_EVENT_PLATFORMS = new Set(['darwin', 'win32']);
+
 function createPcPresenceMonitor({
   powerMonitor,
   onChange = null,
   idleThresholdSeconds = DEFAULT_IDLE_THRESHOLD_SECONDS,
   pollIntervalMs = DEFAULT_POLL_INTERVAL_MS,
+  platform = process.platform,
   log = globalThis.console,
 } = {}) {
+  const reportsScreenLock = LOCK_EVENT_PLATFORMS.has(platform);
   const threshold = Math.max(
     10,
     Math.floor(Number(idleThresholdSeconds) || DEFAULT_IDLE_THRESHOLD_SECONDS)
@@ -68,11 +76,11 @@ function createPcPresenceMonitor({
     const userActive = !screenLocked && !suspended && currentIdle < threshold;
     lastUserActive = userActive;
     const snapshot = {
-      screen_locked: screenLocked,
       user_active: userActive,
       idle_seconds: currentIdle,
       suspended,
     };
+    if (reportsScreenLock) snapshot.screen_locked = screenLocked;
     if (typeof onBattery === 'boolean') {
       snapshot.on_battery = onBattery;
     }
@@ -114,8 +122,12 @@ function createPcPresenceMonitor({
   };
 
   const events = [
-    ['lock-screen', handleLockScreen],
-    ['unlock-screen', handleUnlockScreen],
+    ...(reportsScreenLock
+      ? [
+          ['lock-screen', handleLockScreen],
+          ['unlock-screen', handleUnlockScreen],
+        ]
+      : []),
     ['suspend', handleSuspend],
     ['resume', handleResume],
     ['on-battery', handleOnBattery],

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Let Home Assistant know whether you are at your computer, if you choose to. **Settings > Advanced > Companion integration** has **Share computer presence with Home Assistant**, which reports whether the computer is in use or idle, on battery, and going to sleep or waking, through the optional Companion integration. Windows and macOS also report a locked screen; Linux cannot. It is off until you turn it on, stays on this computer's settings only, and needs a version of the integration that knows these readings.
+
 ## [4.2.2] - 2026-12-12
 
 ### Added

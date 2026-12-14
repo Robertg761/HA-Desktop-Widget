@@ -2433,8 +2433,8 @@
     "A popup hotkey brings the widget in front of other windows from anywhere, for as long as you hold it down.": "Un atajo emergente trae el widget por delante de las demás ventanas desde cualquier lugar, mientras lo mantienes pulsado.",
     "Closing the window leaves the widget running in the notification area, by the clock or under the ^ arrow there.": "Al cerrar la ventana, el widget sigue funcionando en el área de notificación, junto al reloj o bajo la flecha ^.",
     "On Hyprland the widget sits underneath normal windows. A popup hotkey, set in Settings > Hotkeys, brings it forward.": "En Hyprland el widget queda por debajo de las ventanas normales. Un atajo emergente, que defines en Configuración > Atajos, lo trae al frente.",
-    "Home Assistant Companion": "Home Assistant Companion",
     "Share computer presence with Home Assistant": "Compartir la presencia del ordenador con Home Assistant",
-    "Sends screen lock, active/idle state, battery power, and sleep/wake status from this computer to the optional Companion integration. Off by default and never synced to other devices.": "Envía el bloqueo de pantalla, el estado activo/inactivo, la alimentación por batería y el estado de suspensión/activación de este ordenador a la integración opcional Companion. Desactivado de forma predeterminada y nunca se sincroniza con otros dispositivos."
+    "Sends screen lock, active/idle state, battery power, and sleep/wake status from this computer to the optional Companion integration. Off by default and never synced to other devices.": "Envía el bloqueo de pantalla, el estado activo/inactivo, la alimentación por batería y el estado de suspensión/activación de este ordenador a la integración opcional Companion. Desactivado de forma predeterminada y nunca se sincroniza con otros dispositivos.",
+    "Companion integration": "Integración Companion"
   }
 }

@@ -2433,8 +2433,8 @@
     "A popup hotkey brings the widget in front of other windows from anywhere, for as long as you hold it down.": "Un raccourci de la fenêtre contextuelle amène le widget devant les autres fenêtres, où que vous soyez, tant que vous le maintenez.",
     "Closing the window leaves the widget running in the notification area, by the clock or under the ^ arrow there.": "Quand vous fermez la fenêtre, le widget continue de fonctionner dans la zone de notification, près de l'horloge ou sous la flèche ^.",
     "On Hyprland the widget sits underneath normal windows. A popup hotkey, set in Settings > Hotkeys, brings it forward.": "Sous Hyprland, le widget se place sous les fenêtres normales. Un raccourci de la fenêtre contextuelle, défini dans Paramètres > Raccourcis, le ramène au premier plan.",
-    "Home Assistant Companion": "Home Assistant Companion",
-    "Share computer presence with Home Assistant": "Partager la présence de l’ordinateur avec Home Assistant",
-    "Sends screen lock, active/idle state, battery power, and sleep/wake status from this computer to the optional Companion integration. Off by default and never synced to other devices.": "Envoie le verrouillage d’écran, l’état actif/inactif, l’alimentation sur batterie et la mise en veille/sortie de veille de cet ordinateur à l’intégration Companion facultative. Désactivé par défaut et jamais synchronisé avec d’autres appareils."
+    "Share computer presence with Home Assistant": "Partager la présence de l'ordinateur avec Home Assistant",
+    "Sends screen lock, active/idle state, battery power, and sleep/wake status from this computer to the optional Companion integration. Off by default and never synced to other devices.": "Envoie le verrouillage d'écran, l'état actif/inactif, l'alimentation sur batterie et la mise en veille/sortie de veille de cet ordinateur à l'intégration Companion facultative. Désactivé par défaut et jamais synchronisé avec d'autres appareils.",
+    "Companion integration": "Intégration Companion"
   }
 }

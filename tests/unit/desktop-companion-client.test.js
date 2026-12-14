@@ -566,6 +566,40 @@ describe('DesktopCompanionClient', () => {
     client.stop();
   });
 
+  test('registers again on the open connection when what it can report changes', async () => {
+    const websocket = new FakeWebSocket();
+    let capabilities = ['visibility'];
+    const client = new DesktopCompanionClient({
+      websocket,
+      getRegistration: jest.fn(async () => ({ desktop_id: 'desktop-1', name: 'X', capabilities })),
+      getState: jest.fn(async () => ({ visible: true })),
+      getConfigDocument: jest.fn(async () => ({ ui: {} })),
+      executeCommand: jest.fn(),
+      heartbeatIntervalMs: 60_000,
+      logger: mockLogger,
+    });
+    const registrations = () =>
+      websocket.requests.filter((r) => r.type === 'ha_desktop_widget/register_device');
+
+    // Not started: nothing to register again.
+    client.restartSession();
+    expect(registrations()).toHaveLength(0);
+
+    client.start();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(registrations()).toHaveLength(1);
+
+    capabilities = ['visibility', 'pc_presence'];
+    client.presenceFieldsUnsupported = true;
+    client.restartSession();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(registrations()).toHaveLength(2);
+    expect(JSON.stringify(registrations()[1])).toContain('pc_presence');
+    // An integration updated in the meantime gets the presence readings tried again.
+    expect(client.presenceFieldsUnsupported).toBe(false);
+    client.stop();
+  });
+
   const unknownCommand = {
     success: false,
     error: { code: 'unknown_command', message: 'Unknown command.' },

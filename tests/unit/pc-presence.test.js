@@ -28,7 +28,7 @@ describe('PC presence monitor', () => {
   it('attaches no listeners and returns null while disabled', () => {
     const pm = createFakePowerMonitor();
     const onChange = jest.fn();
-    const monitor = createPcPresenceMonitor({ powerMonitor: pm, onChange });
+    const monitor = createPcPresenceMonitor({ powerMonitor: pm, onChange, platform: 'win32' });
 
     expect(monitor.isEnabled()).toBe(false);
     expect(monitor.getSnapshot()).toBeNull();
@@ -36,6 +36,25 @@ describe('PC presence monitor', () => {
 
     pm.emit('lock-screen');
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('leaves the screen lock out where Electron cannot tell (Linux)', () => {
+    const pm = createFakePowerMonitor({ idleSeconds: 3 });
+    const onChange = jest.fn();
+    const monitor = createPcPresenceMonitor({ powerMonitor: pm, onChange, platform: 'linux' });
+    monitor.setEnabled(true);
+
+    expect(pm.listenerCount('lock-screen')).toBe(0);
+    expect(pm.listenerCount('unlock-screen')).toBe(0);
+    expect(pm.listenerCount('suspend')).toBe(1);
+    // Not "false": that would say the screen is unlocked while the computer sits locked.
+    expect(monitor.getSnapshot()).toEqual({
+      user_active: true,
+      idle_seconds: 3,
+      suspended: false,
+      on_battery: false,
+    });
+    monitor.dispose();
   });
 
   it('tracks lock/unlock, suspend/resume, battery/AC, and active/idle transitions when enabled', () => {
@@ -47,6 +66,7 @@ describe('PC presence monitor', () => {
       onChange: (snapshot) => changes.push(snapshot),
       idleThresholdSeconds: 300,
       pollIntervalMs: 30_000,
+      platform: 'win32',
     });
 
     expect(monitor.setEnabled(true)).toBe(true);

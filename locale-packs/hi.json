@@ -2433,8 +2433,8 @@
     "A popup hotkey brings the widget in front of other windows from anywhere, for as long as you hold it down.": "पॉपअप हॉटकी विजेट को कहीं से भी दूसरी विंडो के सामने ले आती है, जब तक आप उसे दबाए रखते हैं।",
     "Closing the window leaves the widget running in the notification area, by the clock or under the ^ arrow there.": "विंडो बंद करने पर विजेट नोटिफ़िकेशन क्षेत्र में चलता रहता है, घड़ी के पास या वहाँ ^ तीर के नीचे।",
     "On Hyprland the widget sits underneath normal windows. A popup hotkey, set in Settings > Hotkeys, brings it forward.": "Hyprland पर विजेट सामान्य विंडो के नीचे रहता है। सेटिंग्स > हॉटकी में सेट की गई पॉपअप हॉटकी इसे सामने लाती है।",
-    "Home Assistant Companion": "Home Assistant Companion",
     "Share computer presence with Home Assistant": "कंप्यूटर की उपस्थिति Home Assistant के साथ साझा करें",
-    "Sends screen lock, active/idle state, battery power, and sleep/wake status from this computer to the optional Companion integration. Off by default and never synced to other devices.": "इस कंप्यूटर से स्क्रीन लॉक, सक्रिय/निष्क्रिय स्थिति, बैटरी पावर और स्लीप/वेक स्थिति वैकल्पिक Companion इंटीग्रेशन को भेजता है। डिफ़ॉल्ट रूप से बंद है और कभी अन्य डिवाइस के साथ सिंक नहीं होता।"
+    "Sends screen lock, active/idle state, battery power, and sleep/wake status from this computer to the optional Companion integration. Off by default and never synced to other devices.": "इस कंप्यूटर से स्क्रीन लॉक, सक्रिय/निष्क्रिय स्थिति, बैटरी पावर और स्लीप/वेक स्थिति वैकल्पिक Companion इंटीग्रेशन को भेजता है। डिफ़ॉल्ट रूप से बंद है और कभी अन्य डिवाइस के साथ सिंक नहीं होता।",
+    "Companion integration": "Companion इंटीग्रेशन"
   }
 }

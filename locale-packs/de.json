@@ -2433,8 +2433,8 @@
     "A popup hotkey brings the widget in front of other windows from anywhere, for as long as you hold it down.": "Ein Popup-Tastenkürzel holt das Widget von überall vor andere Fenster, solange du es gedrückt hältst.",
     "Closing the window leaves the widget running in the notification area, by the clock or under the ^ arrow there.": "Wenn du das Fenster schließt, läuft das Widget im Infobereich weiter, neben der Uhr oder dort unter dem Pfeil ^.",
     "On Hyprland the widget sits underneath normal windows. A popup hotkey, set in Settings > Hotkeys, brings it forward.": "Unter Hyprland liegt das Widget unter normalen Fenstern. Ein Popup-Tastenkürzel, das du unter Einstellungen > Tastenkürzel festlegst, holt es nach vorn.",
-    "Home Assistant Companion": "Home Assistant Companion",
     "Share computer presence with Home Assistant": "Computer-Anwesenheit mit Home Assistant teilen",
-    "Sends screen lock, active/idle state, battery power, and sleep/wake status from this computer to the optional Companion integration. Off by default and never synced to other devices.": "Sendet Bildschirmsperre, Aktiv-/Inaktiv-Status, Akkubetrieb und Ruhezustand dieses Computers an die optionale Companion-Integration. Standardmäßig deaktiviert und nie auf andere Geräte synchronisiert."
+    "Sends screen lock, active/idle state, battery power, and sleep/wake status from this computer to the optional Companion integration. Off by default and never synced to other devices.": "Sendet Bildschirmsperre, Aktiv-/Inaktiv-Status, Akkubetrieb und Ruhezustand dieses Computers an die optionale Companion-Integration. Standardmäßig deaktiviert und nie auf andere Geräte synchronisiert.",
+    "Companion integration": "Companion-Integration"
   }
 }

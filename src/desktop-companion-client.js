@@ -187,6 +187,16 @@ class DesktopCompanionClient {
     this.resetSession();
   }
 
+  // Registers again on the open connection. The registration names what this computer can report,
+  // so a setting that changes it (sharing computer presence) takes effect now, not at the next
+  // reconnect.
+  restartSession() {
+    if (!this.started) return;
+    this.resetSession();
+    this.presenceFieldsUnsupported = false;
+    if (this.websocket.isConnected?.()) void this.initializeSession();
+  }
+
   resetSession() {
     this.generation += 1;
     // Commands still waiting for their turn belong to the ended session. Forget them so a

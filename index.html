@@ -3134,8 +3134,8 @@
               </div>
             </section>
             <section class="settings-group">
-              <h4 class="settings-group-caption" data-i18n="Home Assistant Companion">
-                Home Assistant Companion
+              <h4 class="settings-group-caption" data-i18n="Companion integration">
+                Companion integration
               </h4>
               <div class="settings-group-body">
                 <div class="form-group setting-row">
@@ -3147,6 +3147,7 @@
                     >
                     <p
                       class="form-help"
+                      id="report-pc-presence-help"
                       data-i18n="Sends screen lock, active/idle state, battery power, and sleep/wake status from this computer to the optional Companion integration. Off by default and never synced to other devices."
                     >
                       Sends screen lock, active/idle state, battery power, and sleep/wake status
@@ -3154,7 +3155,11 @@
                       never synced to other devices.
                     </p>
                   </div>
-                  <input type="checkbox" id="report-pc-presence" />
+                  <input
+                    type="checkbox"
+                    id="report-pc-presence"
+                    aria-describedby="report-pc-presence-help"
+                  />
                 </div>
               </div>
             </section>
