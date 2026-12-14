@@ -10661,7 +10661,7 @@ body.first-run-active .modal {
 }
 
 .first-run-discovery-item:hover {
-  border-color: var(--accent-color);
+  border-color: var(--accent);
 }
 
 .first-run-discovery-url {

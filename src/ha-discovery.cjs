@@ -10,6 +10,11 @@
  * 2. Parallel probes of the standard `http://homeassistant.local:8123` and
  *    `http://homeassistant.local` endpoints via `/auth/providers`, so discovery still works when
  *    UDP multicast is filtered on a workstation or VM.
+ *
+ * Anything on the network can answer an mDNS query, and the answer names its own address
+ * (`internal_url`, `base_url`). So an announced address is only listed once it answers
+ * `/auth/providers` as Home Assistant does, the same check the two guesses get: a first-run user is
+ * never offered, as "found on your local network", an address that is not a Home Assistant.
  */
 
 const dgram = require('dgram');
@@ -23,6 +28,9 @@ const MDNS_ADDRESS = '224.0.0.251';
 const MDNS_PORT = 5353;
 const HA_MDNS_SERVICE = '_home-assistant._tcp.local';
 const DEFAULT_DISCOVERY_TIMEOUT_MS = 2500;
+// How long an announced address has to answer, and how many announcements are looked at.
+const MDNS_VERIFY_TIMEOUT_MS = 1500;
+const MAX_MDNS_SERVERS = 8;
 const DEFAULT_PROBE_URLS = Object.freeze([
   `http://homeassistant.local:${HOME_ASSISTANT_PORT}`,
   'http://homeassistant.local',
@@ -404,7 +412,24 @@ async function discoverHomeAssistantServers({
     probeHomeAssistantUrl(url, fetchText, timeoutMs)
   );
 
-  const [mdnsServers, ...probedServers] = await Promise.all([mdnsPromise, ...probePromises]);
+  // Each announced address is checked as soon as the announcements are in, while the two guesses
+  // are still being probed.
+  const verifiedMdnsPromise = mdnsPromise.then((announced) =>
+    Promise.all(
+      announced.slice(0, MAX_MDNS_SERVERS).map(async (server) => {
+        const answered = await probeHomeAssistantUrl(
+          server.url,
+          fetchText,
+          Math.min(timeoutMs, MDNS_VERIFY_TIMEOUT_MS)
+        );
+        return answered ? server : null;
+      })
+    )
+  );
+  const [mdnsServers, ...probedServers] = await Promise.all([
+    verifiedMdnsPromise,
+    ...probePromises,
+  ]);
   const byUrl = new Map();
 
   for (const server of mdnsServers) {

@@ -297,7 +297,7 @@ describe('tray connection lifecycle wiring', () => {
         },
         resetConnectionToastTracking: jest.fn(),
         browserReportedOffline: wasOffline,
-        websocket: { ws: { readyState: 1 } },
+        websocket: { ws: { readyState: 1 }, resetEndpointPreference: jest.fn() },
         WebSocket: { OPEN: 1 },
         setDisconnectedStatus: jest.fn(),
         connectWebSocket: jest.fn(),

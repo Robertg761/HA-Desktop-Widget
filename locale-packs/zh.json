@@ -2439,6 +2439,6 @@
     "Scanning local network...": "正在扫描局域网...",
     "Scan again": "重新扫描",
     "No local Home Assistant servers found.": "未找到本地 Home Assistant 服务器。",
-    "Found on your local network:": "在您的局域网中找到："
+    "Found on your local network:": "在你的局域网中找到："
   }
 }

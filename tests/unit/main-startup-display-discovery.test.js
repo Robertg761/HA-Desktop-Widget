@@ -32,6 +32,7 @@ function loadStartup(config) {
     schedulePostWindowStartupTasks: () => started.push('post-window'),
     protocol: { handle: () => {} },
     createHaProtocolHandler: () => {},
+    getActiveHomeAssistantUrl: () => '',
     createElectronNetBinaryFetcher: () => {},
     createPinnedDnsBinaryFetcher: () => {},
     isAllowedHlsProxyPath: () => true,

@@ -94,7 +94,10 @@ describe('ha-discovery', () => {
     };
 
     const fetchText = jest.fn(async (url) => {
-      if (url === 'http://homeassistant.local:8123/auth/providers') {
+      if (
+        url === 'http://homeassistant.local:8123/auth/providers' ||
+        url === 'http://192.168.1.50:8123/auth/providers'
+      ) {
         return { status: 200, body: JSON.stringify({ providers: [{ type: 'homeassistant' }] }) };
       }
       throw new Error('ECONNREFUSED');
@@ -120,5 +123,27 @@ describe('ha-discovery', () => {
         source: 'probe',
       },
     ]);
+  });
+
+  test('leaves out an announced address that does not answer as Home Assistant', async () => {
+    const createSocket = () => {
+      const sock = new EventEmitter();
+      sock.bind = (_port, cb) => cb();
+      sock.send = () => {
+        setTimeout(() => sock.emit('message', buildMockMdnsResponse()), 5);
+      };
+      sock.close = jest.fn();
+      return sock;
+    };
+    // Something on the network announced itself as Home Assistant, and is a web page of its own.
+    const fetchText = jest.fn(async () => ({ status: 200, body: '<html>Sign in</html>' }));
+
+    const result = await discoverHomeAssistantServers({ timeoutMs: 250, createSocket, fetchText });
+
+    expect(fetchText).toHaveBeenCalledWith(
+      'http://192.168.1.50:8123/auth/providers',
+      expect.any(Object)
+    );
+    expect(result.servers).toEqual([]);
   });
 });

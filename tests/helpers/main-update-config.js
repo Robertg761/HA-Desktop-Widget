@@ -75,6 +75,8 @@ function useMainUpdateConfig(device) {
     getSystemColorScheme: () => null,
     rendersInSoftware: () => false,
     hasDeferredSecureConfigWork: () => false,
+    // The real rule for the fallback address: '' unless it is valid and not the primary one.
+    getFallbackHomeAssistantUrl: require('../../src/ha-endpoints.cjs').getFallbackHomeAssistantUrl,
     // update-config runs in the config mutation queue, as its route says.
     ipcRoutes: {
       handle: (channel, handler) =>

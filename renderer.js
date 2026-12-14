@@ -2164,6 +2164,14 @@ function startUiTickScheduler() {
 
 window.addEventListener('focus', () => void refreshNextStepsCard());
 
+// Main serves cameras and media and refreshes the sign-in from the address in use.
+websocket.on('endpoint-changed', (activeUrl) => {
+  if (IS_DESKTOP_PIN_MODE) return;
+  window.electronAPI?.setActiveHomeAssistantUrl?.(activeUrl)?.catch?.((error) => {
+    log.debug('Failed to publish active Home Assistant endpoint:', error);
+  });
+});
+
 window.addEventListener('online', () => {
   resetConnectionToastTracking();
   websocket.resetEndpointPreference?.();
@@ -2174,13 +2182,6 @@ window.addEventListener('online', () => {
     // replaced in the same tick, before it could be painted.
     connectWebSocket({ automatic: true });
   }
-});
-
-websocket.on('endpoint-changed', (activeUrl) => {
-  if (IS_DESKTOP_PIN_MODE) return;
-  window.electronAPI?.setActiveHomeAssistantUrl?.(activeUrl)?.catch?.((error) => {
-    log.debug('Failed to publish active Home Assistant endpoint:', error);
-  });
 });
 
 window.addEventListener('offline', () => {

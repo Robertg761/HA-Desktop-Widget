@@ -7049,6 +7049,14 @@ function describeLinuxKeyringPairingError(code, platform = process.platform) {
   return value === 'OAUTH_KEYRING_UNAVAILABLE' ? 'OAUTH_KEYRING_CANNOT_SAVE' : value;
 }
 
+// The address in use right now: the fallback while the primary one cannot be reached. The main
+// window's connection says which, and a token refresh that had to use the fallback says so too.
+let activeHomeAssistantUrl = '';
+
+function getActiveHomeAssistantUrl() {
+  return resolveActiveHomeAssistantUrl(config, activeHomeAssistantUrl);
+}
+
 /**
  * Asks Home Assistant for a new access token and applies the outcome: the new session, or the
  * failure (offline, or a new authorization needed).
@@ -7062,12 +7070,6 @@ function describeLinuxKeyringPairingError(code, platform = process.platform) {
  *
  * @returns {Promise<Object|null>} What applying the session returned, or null.
  */
-let activeHomeAssistantUrl = '';
-
-function getActiveHomeAssistantUrl() {
-  return resolveActiveHomeAssistantUrl(config, activeHomeAssistantUrl);
-}
-
 async function refreshHomeAssistantOAuthSession() {
   if (config?.homeAssistant?.authMethod !== 'oauth') return null;
   const authorizationId = config.homeAssistant.oauthAuthorizationId;

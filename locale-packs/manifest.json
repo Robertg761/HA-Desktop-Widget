@@ -22,7 +22,7 @@
       "version": "1.2.114",
       "minAppVersion": "3.4.1",
       "downloadUrl": "https://raw.githubusercontent.com/Robertg761/HA-Desktop-Widget/main/locale-packs/zh.json",
-      "sha256": "6b429522b5f539232e9f11300acde8da4ce4a1d38bc5aae7c27a568e1ec72359",
+      "sha256": "662840d8f873bf175e80332c9280ea258f2383c94c7897404e58940fb04821c3",
       "notes": "Simplified Chinese language pack for HA Desktop Widget.",
       "offer": {
         "text": "HA Desktop Widget 提供简体中文版本。",
