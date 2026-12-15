@@ -280,6 +280,8 @@ function createElectronApi(ipcRenderer, platform) {
     onDesktopPinOpened: (callback) => subscribe('desktop-pin-opened', callback),
     onEntityTileHotkeyRequested: (callback) => subscribe('entity-tile-hotkey-requested', callback),
     onEntityTileActionRequested: (callback) => subscribe('entity-tile-action-requested', callback),
+    publishTrayQuickAccess: (items) => invoke('publish-tray-quick-access', items),
+    onTrayQuickAccessAction: (callback) => subscribe('tray-quick-access-action', callback),
     onDesktopCompanionStateChanged: (callback) =>
       subscribe('desktop-companion-state-changed', callback),
     onLocalePacksUpdated: (callback) => subscribe('locale-packs-updated', callback),
