@@ -164,7 +164,8 @@ works.
 
 - **Updates**: In-app updates on the Windows installer and Linux AppImage, and a notice for each new version on the other builds (see [System Integration](#system-integration))
 - **System Tray**: Hide to tray with quick access menu
-- **Tray Entity Icons (Beta only)**: Show any entity's live value (battery %, temperature, ON/OFF, timer countdown, …) as its own icon in the system tray, CPU-Z style (see [Live tray values](#live-tray-values-beta-only))
+- **Tray Entity Icons**: Show any entity's live value (battery %, temperature, ON/OFF, timer countdown, …) as its own icon in the system tray, CPU-Z style (see [Live tray values](#live-tray-values))
+- **Tray Quick Access**: Switch favorite lights, switches and fans, run scenes and scripts, and play or pause players from a **Quick Access** submenu in the tray menu, without opening the widget. Locks, alarm panels, covers, valves and sirens are left out, as the menu cannot ask before acting
 - **Start at Login**: Optional OS login startup control
 - **Configuration**: Native Home Assistant browser authorization; a long-lived access token remains available where the browser cannot be used
 - **Cross-Platform**: Windows on x64 and Arm, universal macOS (Intel and Apple Silicon), and Linux on x64 and 64-bit ARM, with transparency effects where available
@@ -194,11 +195,11 @@ On Windows, macOS, and Linux X11, choose the widget's display in **Settings > Ge
 - **Reorder**: Click the Reorganize button to enter reorganize mode, then drag and drop to reorder. Without dragging, select a tile and then the tile whose place it should take, or press Alt and an arrow key on a tile's buttons to move it
 - **Rename**: In reorganize mode, click the edit icon to set custom display names, or right-click a tile and choose **Edit Tile Settings...**
 - **Tile colors**: In a tile's settings, pick a **Tile color** from the accent presets, your own custom colors, or any color from the picker. The tile's icon, its controls and its glow when it is on take that color, with the same contrast the accent gets; **Accent** puts it back. High contrast keeps its own colors
-- **Right-click a tile**: The menu opens its settings and Reorganize mode (or finishes it), as well as hotkeys, Pin to Desktop and Show in Tray (beta builds)
+- **Right-click a tile**: The menu opens its settings and Reorganize mode (or finishes it), as well as hotkeys, Pin to Desktop and Show in Tray
 - **Camera Previews**: Edit a camera tile to choose an HLS live feed or a 30-second, 10-second, or 5-second snapshot cadence; previews pause while the app or tile is hidden, clicking expands the current feed without restarting it, and the expanded live view includes a Reconnect action for stale sessions
 - **Remove**: In reorganize mode, click the remove button to remove entities
 - **Pin to Desktop**: In reorganize mode or the tile context menu, pin supported Quick Access entities as standalone desktop tiles
-- **Show in Tray** (beta builds): From the tile context menu or the pencil settings, put an entity's value in the system tray as its own icon (Windows and Linux draw a compact value icon; macOS shows the value as menu-bar text)
+- **Show in Tray**: From the tile context menu or the pencil settings, put an entity's value in the system tray as its own icon (Windows and Linux draw a compact value icon; macOS shows the value as menu-bar text)
 - **Chart Type**: In a numeric sensor tile's pencil settings, pick a line chart, a gauge, or no chart. Gauge ranges come from the sensor's unit, `min`/`max` attributes, device class, or recent history, and can be overridden
 
 ### Comparison Graphs
@@ -265,10 +266,7 @@ and switch page. The tabs scroll to keep the active page in view, and the mouse 
 Heat/cool thermostats provide separate heating and cooling targets, and on/off-only lights show
 power controls without a brightness slider.
 
-### Live tray values (beta only)
-
-Live tray values are available only in beta builds. Stable builds retain saved tray preferences
-without showing the feature. Enable **Receive beta updates** in Settings to receive beta releases.
+### Live tray values
 
 Right-click a Quick Access tile and choose **Show in Tray**, or enable **Show in system tray**
 under **Edit tile settings**. Each selected entity gets its own tray icon or macOS menu-bar value.
