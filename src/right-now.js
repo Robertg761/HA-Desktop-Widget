@@ -45,6 +45,8 @@ const DIAGNOSTIC_GROUPS = new Set(['alarms', 'problems', 'battery']);
 const OPENING_SENSOR_CLASSES = new Set(['door', 'garage_door', 'opening', 'window']);
 const OPENING_COVER_CLASSES = new Set(['door', 'garage', 'gate', 'window']);
 const OPEN_COVER_STATES = new Set(['open', 'opening']);
+const ACTIVE_VACUUM_STATES = new Set(['cleaning', 'returning']);
+const ACTIVE_CLIMATE_ACTIONS = new Set(['heating', 'cooling', 'drying']);
 // A jammed or open lock needs a look as much as an unlocked one does.
 const UNLOCKED_STATES = new Set(['unlocked', 'unlocking', 'open', 'opening', 'jammed']);
 // What a person thinks of as a device that went offline. Helpers, updates, buttons and the like
@@ -120,16 +122,25 @@ function isRunningTimerSensor(entity, now) {
   return Number.isFinite(end) && end > now;
 }
 
+function parseBatteryThreshold(value) {
+  if (value === null || value === undefined || value === '') return LOW_BATTERY_PERCENT;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : LOW_BATTERY_PERCENT;
+}
+
 /**
  * The group an entity belongs to on the page, or null when it has nothing to say right now.
  * Unavailable entities are handled apart (see the offline group), as one device can have many.
  */
-function classifyRightNowEntity(entity, { now = Date.now(), batteryThreshold } = {}) {
+function classifyRightNowEntity(
+  entity,
+  { now = Date.now(), batteryThreshold, includeSwitches = false } = {}
+) {
   if (!entity?.entity_id || typeof entity.state !== 'string') return null;
   const domain = getDomain(entity.entity_id);
   const state = entity.state;
   const deviceClass = entity.attributes?.device_class;
-  const threshold = Number.isFinite(batteryThreshold) ? batteryThreshold : LOW_BATTERY_PERCENT;
+  const threshold = parseBatteryThreshold(batteryThreshold);
 
   if (domain === 'binary_sensor' && state === 'on' && ALARM_SENSOR_CLASSES.has(deviceClass)) {
     return 'alarms';
@@ -137,6 +148,15 @@ function classifyRightNowEntity(entity, { now = Date.now(), batteryThreshold } =
   if (domain === 'alarm_control_panel' && state === 'triggered') return 'alarms';
   if ((domain === 'light' || domain === 'fan') && state === 'on') {
     return isGroupEntity(entity) ? null : 'on';
+  }
+  if (includeSwitches && domain === 'switch' && state === 'on') {
+    return isGroupEntity(entity) ? null : 'on';
+  }
+  if (domain === 'vacuum' && ACTIVE_VACUUM_STATES.has(state)) {
+    return 'on';
+  }
+  if (domain === 'climate' && ACTIVE_CLIMATE_ACTIONS.has(entity.attributes?.hvac_action)) {
+    return 'on';
   }
   if (domain === 'media_player' && state === 'playing') {
     return isGroupEntity(entity) ? null : 'media';
@@ -186,6 +206,11 @@ function buildRightNowPage(states, registry = null, options = {}) {
     typeof options.getName === 'function'
       ? options.getName
       : (entity) => entity?.attributes?.friendly_name || entity?.entity_id || '';
+  const hiddenSet = new Set(
+    Array.isArray(options.hiddenEntities)
+      ? options.hiddenEntities.filter((id) => typeof id === 'string' && id.trim())
+      : []
+  );
   const entries = indexRegistry(registry);
   const hasRegistry = entries.size > 0;
   const groups = Object.fromEntries(RIGHT_NOW_GROUPS.map((group) => [group, []]));
@@ -198,6 +223,7 @@ function buildRightNowPage(states, registry = null, options = {}) {
     const domain = getDomain(entity.entity_id);
 
     if (entity.state === 'unavailable') {
+      if (hiddenSet.has(entity.entity_id)) return;
       if (!OFFLINE_DOMAINS.has(domain) || entry?.entity_category) return;
       // With the registry, an entity that belongs to no device (a template, a helper) is not a
       // device that went offline.
@@ -214,8 +240,11 @@ function buildRightNowPage(states, registry = null, options = {}) {
     const group = classifyRightNowEntity(entity, {
       now,
       batteryThreshold: options.batteryThreshold,
+      includeSwitches: options.includeSwitches === true,
     });
     if (!group) return;
+    // Safety alarms are never suppressed by per-entity hiding.
+    if (group !== 'alarms' && hiddenSet.has(entity.entity_id)) return;
     if (entry?.entity_category && !DIAGNOSTIC_GROUPS.has(group)) return;
     groups[group].push(entity.entity_id);
   });
@@ -271,8 +300,24 @@ function mergeLingeringIds(previousIds, nextIds, lingerUntil, now = Date.now()) 
   return { entityIds: ids, nextExpiry };
 }
 
+// What the page's "Turn all off" button may switch off.
+const TURN_ALL_OFF_DOMAINS = new Set(['light', 'fan']);
+
+/**
+ * The entities of the On group that "Turn all off" switches off: the lights and fans that are on,
+ * and nothing else. A switch can be a fridge's plug, a router or an integration's own setting, a
+ * thermostat that is heating is not something to turn off in passing, and a vacuum goes home by its
+ * own button; each of those keeps its tile's click.
+ */
+function getRightNowTurnOffIds(states, onIds) {
+  return (Array.isArray(onIds) ? onIds : []).filter(
+    (id) => TURN_ALL_OFF_DOMAINS.has(getDomain(id)) && states?.[id]?.state === 'on'
+  );
+}
+
 export {
   LOW_BATTERY_PERCENT,
+  getRightNowTurnOffIds,
   RIGHT_NOW_GROUPS,
   RIGHT_NOW_PAGE_ID,
   buildRightNowPage,

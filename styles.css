@@ -10623,6 +10623,40 @@ body.first-run-active .modal {
   font-weight: var(--font-weight-medium);
 }
 
+.right-now-hidden-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.right-now-hidden-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.right-now-hidden-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle, rgb(255 255 255 / 4%));
+}
+
+.right-now-hidden-name {
+  min-width: 0;
+  color: var(--text-primary);
+  font-size: var(--font-size-sm);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* The URL and Authorize steps can say something under their text (a rejected address, the pairing's
    progress). The card is centred, so a line that appeared made it taller and moved the buttons by
    half its height under the pointer. These two steps keep room for one line whether or not there is

@@ -399,6 +399,10 @@ const {
 const { createAlertPopupManager } = require('./src/alert-popup-windows.cjs');
 const { createLoginItem } = require('./src/login-item.cjs');
 const { createTrayQuickActions } = require('./src/tray-quick-actions.cjs');
+const {
+  buildTrayQuickAccessMenuItems,
+  sanitizeTrayQuickAccessItems,
+} = require('./src/tray-quick-access.cjs');
 const { isAllowedHlsProxyPath, normalizeEntityIdForObjectKey } = require('./src/main-security.cjs');
 const {
   createElectronNetBinaryFetcher,
@@ -5794,6 +5798,11 @@ function createTrayEntityIcon(entityId) {
 function invalidateHaConnectionState(status) {
   latestHaConnectionState = status;
   invalidateTrayEntityIcons();
+  if (status !== 'connected' && trayQuickAccessItems.length) {
+    trayQuickAccessItems = [];
+    trayQuickAccessSignature = '';
+    refreshTrayMenu();
+  }
   omarchyBarPublisher?.update();
   Object.keys(config?.desktopPins || {}).forEach((entityId) => {
     sendDesktopPinUpdate(entityId, { type: 'connection' });
@@ -5884,7 +5893,7 @@ function applyTrayEntityIconPayload(trayIcon, payload) {
 
 async function setTrayEntityInternal(entityId, enabled) {
   if (enabled && !LIVE_TRAY_VALUES_ENABLED) {
-    return { success: false, error: 'Live tray values are available only in beta builds.' };
+    return { success: false, error: 'Live tray values are turned off in this build.' };
   }
   const normalizedEntityId = normalizeTrayEntityId(entityId);
   if (!normalizedEntityId) {
@@ -5936,12 +5945,30 @@ function protectAutoHideDuringMenu(menu) {
   return menu;
 }
 
+let trayQuickAccessItems = [];
+let trayQuickAccessSignature = '';
+
 function buildTrayContextMenu() {
+  const quickAccessItems =
+    typeof buildTrayQuickAccessMenuItems === 'function'
+      ? buildTrayQuickAccessMenuItems(trayQuickAccessItems, {
+          t: mainT,
+          onTrigger: (entityId) => {
+            if (mainWindow && !mainWindow.isDestroyed()) {
+              mainWindow.webContents.send('tray-quick-access-action', { entityId });
+            }
+            // Electron ticks a checkbox item itself when it is clicked. Build the menu again from
+            // what the renderer last published, so a toggle that fails does not stay ticked.
+            refreshTrayMenu();
+          },
+        })
+      : [];
   const menu = Menu.buildFromTemplate([
     {
       label: mainT('Show/Hide'),
       click: () => toggleMainWindowFromTrayEntity(),
     },
+    ...(quickAccessItems.length ? [...quickAccessItems, { type: 'separator' }] : []),
     {
       label: mainT('Always on Top'),
       type: 'checkbox',
@@ -7733,9 +7760,21 @@ ipcRoutes.handle('desktop-pin-action-response', (sender, requestId, response = {
   return { success: true };
 });
 
+ipcRoutes.handle('publish-tray-quick-access', (_sender, rawItems) => {
+  const sanitized = sanitizeTrayQuickAccessItems(rawItems);
+  const nextSignature = JSON.stringify(sanitized);
+  if (nextSignature === trayQuickAccessSignature) {
+    return { success: true, count: trayQuickAccessItems.length };
+  }
+  trayQuickAccessItems = sanitized;
+  trayQuickAccessSignature = nextSignature;
+  refreshTrayMenu();
+  return { success: true, count: trayQuickAccessItems.length };
+});
+
 ipcRoutes.handle('update-tray-entity-icon', (_sender, payload) => {
   if (!LIVE_TRAY_VALUES_ENABLED) {
-    return { success: false, error: 'Live tray values are available only in beta builds.' };
+    return { success: false, error: 'Live tray values are turned off in this build.' };
   }
   const sanitized = sanitizeTrayEntityIconPayload(payload);
   if (!sanitized) {
@@ -7862,9 +7901,25 @@ ipcRoutes.handle('show-entity-tile-menu', (sender, entityId, supportInfo = null,
       });
     }
   );
+  const rightNowItems =
+    supportInfo?.onRightNowPage && !supportInfo?.isAlarm
+      ? [
+          {
+            label: mainT('Hide from Right now'),
+            click: () => {
+              senderWindow.focus();
+              senderWindow.webContents.send('entity-tile-action-requested', {
+                entityId: normalizedEntityId,
+                action: 'hide-from-right-now',
+              });
+            },
+          },
+        ]
+      : [];
   const menu = Menu.buildFromTemplate([
     ...editItems,
     ...moveItems,
+    ...rightNowItems,
     { type: 'separator' },
     ...hotkeyItems,
     ...(hotkeyItems.length ? [{ type: 'separator' }] : []),

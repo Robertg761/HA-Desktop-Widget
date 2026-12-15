@@ -10754,6 +10754,59 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
       });
     });
 
+    it('leaves switches, thermostats and vacuums on, however many of them there are', async () => {
+      state.setConfig({
+        ...state.CONFIG,
+        ui: { ...state.CONFIG.ui, rightNowIncludeSwitches: true },
+      });
+      state.setStates({
+        ...homeStates(),
+        'switch.fridge_plug': { entity_id: 'switch.fridge_plug', state: 'on', attributes: {} },
+        'switch.router': { entity_id: 'switch.router', state: 'on', attributes: {} },
+        'climate.hall': {
+          entity_id: 'climate.hall',
+          state: 'heat',
+          attributes: { hvac_action: 'heating' },
+        },
+        'vacuum.robot': { entity_id: 'vacuum.robot', state: 'cleaning', attributes: {} },
+      });
+      ui.renderActiveTab();
+      rightNowTab().click();
+      await flush();
+      document.querySelector('#right-now-summary .right-now-all-off').click();
+      await flush();
+
+      const switchedOff = mockCallService.mock.calls
+        .filter(([, service]) => service === 'turn_off')
+        .map(([, , data]) => data.entity_id)
+        .sort();
+      expect(switchedOff).toEqual(['light.desk', 'light.hall']);
+    });
+
+    it('offers no button when only switches and thermostats are on', async () => {
+      state.setConfig({
+        ...state.CONFIG,
+        ui: { ...state.CONFIG.ui, rightNowIncludeSwitches: true },
+      });
+      state.setStates({
+        'switch.fridge_plug': { entity_id: 'switch.fridge_plug', state: 'on', attributes: {} },
+        'switch.router': { entity_id: 'switch.router', state: 'on', attributes: {} },
+        'climate.hall': {
+          entity_id: 'climate.hall',
+          state: 'heat',
+          attributes: { hvac_action: 'heating' },
+        },
+      });
+      ui.renderActiveTab();
+      rightNowTab().click();
+      await flush();
+
+      expect(
+        document.querySelector('#right-now-summary .right-now-chip[data-group="on"]')
+      ).not.toBeNull();
+      expect(document.querySelector('#right-now-summary .right-now-all-off')).toBeNull();
+    });
+
     it('says so when nothing needs attention', async () => {
       state.setStates({
         'light.porch': homeStates()['light.porch'],

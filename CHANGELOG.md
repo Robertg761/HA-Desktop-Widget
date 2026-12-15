@@ -9,7 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Switch things from the tray without opening the widget. The tray menu has a **Quick Access** submenu with up to 15 of your favorites, the page you are on first: lights, switches, fans, helpers and humidifiers to switch, scenes, scripts and buttons to run, and players to play or pause. Locks, alarm panels, covers, valves and sirens are left out, because a menu cannot ask before it acts.
+- Make the **Right now** page yours. Right-click a tile there and choose **Hide from Right now** to keep a device that is always on, or always open, off the page; **Settings > Dashboard** lists what you hid, with **Show again** for each. Smoke, gas, leak and other safety alarms are always shown. The same settings choose the level a battery counts as low at (10% to 50%) and whether switches that are on are listed. Thermostats that are heating, cooling or drying and vacuums that are cleaning now appear too. **Turn all off** still switches off lights and fans only.
 - Let Home Assistant know whether you are at your computer, if you choose to. **Settings > Advanced > Companion integration** has **Share computer presence with Home Assistant**, which reports whether the computer is in use or idle, on battery, and going to sleep or waking, through the optional Companion integration. Windows and macOS also report a locked screen; Linux cannot. It is off until you turn it on, stays on this computer's settings only, and needs a version of the integration that knows these readings.
+
+### Changed
+
+- Live tray values are in every build, no longer only in betas. Right-click a tile and choose **Show in Tray** to give an entity its own tray icon or macOS menu-bar value.
 
 ## [4.2.2] - 2026-12-12
 

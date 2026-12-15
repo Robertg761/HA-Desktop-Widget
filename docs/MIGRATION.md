@@ -60,4 +60,4 @@ Saved Follow Omarchy theme choices are preserved when upgrading. New profiles fo
 
 ## What 4.0 does not include
 
-Stable 4.0 keeps the regular tray. Live tray values remain available only in numbered beta builds.
+Stable 4.0 keeps the regular tray. Live tray values were available only in numbered beta builds at the time; later releases have them in every build.
