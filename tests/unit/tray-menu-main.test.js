@@ -8,6 +8,7 @@ const vm = require('vm');
 const { createMainConfigStore } = require('../helpers/main-config-store');
 const { getWindowDisplayState, formatWindowDisplayLabel } = require('../../src/window-display.cjs');
 const { createTrayQuickActions } = require('../../src/tray-quick-actions.cjs');
+const { buildTrayQuickAccessMenuItems } = require('../../src/tray-quick-access.cjs');
 
 const mainSource = fs.readFileSync(path.resolve(__dirname, '../../main.js'), 'utf8');
 
@@ -19,7 +20,12 @@ function sliceMain(startMarker, endMarker) {
   return mainSource.slice(start, end);
 }
 
-function loadTrayMenu({ isPackaged = true, isDev = false, alwaysOnTop = true } = {}) {
+function loadTrayMenu({
+  isPackaged = true,
+  isDev = false,
+  alwaysOnTop = true,
+  trayQuickAccessItems = [],
+} = {}) {
   const config = { alwaysOnTop };
   const store = createMainConfigStore(config);
   const applyPinsHidden = jest.fn();
@@ -28,6 +34,8 @@ function loadTrayMenu({ isPackaged = true, isDev = false, alwaysOnTop = true } =
     applyPinsHidden,
     applyHotkeysPaused,
     trayQuickActions: createTrayQuickActions({ applyPinsHidden, applyHotkeysPaused }),
+    trayQuickAccessItems,
+    buildTrayQuickAccessMenuItems,
     hasConfiguredDesktopPins: jest.fn(() => true),
     hasConfiguredGlobalHotkeys: jest.fn(() => true),
     restartApplication: jest.fn(async () => {}),
@@ -56,7 +64,7 @@ function loadTrayMenu({ isPackaged = true, isDev = false, alwaysOnTop = true } =
     mainWindow: {
       isDestroyed: () => false,
       reload: jest.fn(),
-      webContents: { openDevTools: jest.fn() },
+      webContents: { openDevTools: jest.fn(), send: jest.fn() },
     },
     pkg: { bugs: { url: 'https://example.invalid/issues' } },
     shell: { openExternal: jest.fn() },
@@ -307,5 +315,22 @@ describe('keeping the tray menu in step with the settings', () => {
     context.isQuitting = true;
     context.refreshTrayMenu();
     expect(createTray).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a Quick Access submenu when favorite entities are published and forwards clicks', () => {
+    const context = loadTrayMenu({
+      trayQuickAccessItems: [
+        { entityId: 'light.desk', label: 'Desk Lamp', isToggle: true, checked: true },
+        { entityId: 'scene.movie', label: 'Movie Time', isToggle: false, checked: false },
+      ],
+    });
+    const menu = context.buildTrayContextMenu();
+    const quickAccess = menu.find((item) => item.label === 'Quick Access');
+    expect(quickAccess).toBeDefined();
+    expect(quickAccess.submenu).toHaveLength(2);
+    quickAccess.submenu[0].click();
+    expect(context.mainWindow.webContents.send).toHaveBeenCalledWith('tray-quick-access-action', {
+      entityId: 'light.desk',
+    });
   });
 });

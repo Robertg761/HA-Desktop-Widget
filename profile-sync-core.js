@@ -322,7 +322,7 @@ function computeProfileHash(profile) {
 
 // Fields that joined a section after 4.2.1 (see computeSectionHash). A field added to a section
 // later belongs here too.
-const HASH_FIELDS_LEFT_OUT_WHEN_UNSET = ['rightNowPageAfter'];
+const HASH_FIELDS_LEFT_OUT_WHEN_UNSET = ['rightNowPageAfter', 'rightNowHiddenEntities'];
 
 /**
  * Hashes only the fields this version knows, so fields a newer version adds to a

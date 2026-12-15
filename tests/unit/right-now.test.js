@@ -326,4 +326,62 @@ describe('Right now page', () => {
       expect(merged.entityIds).toEqual(['light.a', 'lock.front']);
     });
   });
+
+  describe('customization options', () => {
+    it('includes active vacuums and actively heating/cooling climate entities', () => {
+      expect(classifyRightNowEntity(entity('vacuum.roborock', 'cleaning'), { now: NOW })).toBe(
+        'on'
+      );
+      expect(classifyRightNowEntity(entity('vacuum.roborock', 'returning'), { now: NOW })).toBe(
+        'on'
+      );
+      expect(classifyRightNowEntity(entity('vacuum.roborock', 'docked'), { now: NOW })).toBeNull();
+      expect(
+        classifyRightNowEntity(entity('climate.living', 'heat', { hvac_action: 'heating' }), {
+          now: NOW,
+        })
+      ).toBe('on');
+      expect(
+        classifyRightNowEntity(entity('climate.living', 'cool', { hvac_action: 'cooling' }), {
+          now: NOW,
+        })
+      ).toBe('on');
+      expect(
+        classifyRightNowEntity(entity('climate.living', 'heat', { hvac_action: 'idle' }), {
+          now: NOW,
+        })
+      ).toBeNull();
+    });
+
+    it('includes turned-on switches only when opted in', () => {
+      const heater = entity('switch.space_heater', 'on');
+      expect(classifyRightNowEntity(heater, { now: NOW })).toBeNull();
+      expect(classifyRightNowEntity(heater, { now: NOW, includeSwitches: true })).toBe('on');
+    });
+
+    it('accepts string battery thresholds from Settings controls', () => {
+      const battery = entity('sensor.door_battery', '35', { device_class: 'battery' });
+      expect(classifyRightNowEntity(battery, { now: NOW, batteryThreshold: '40' })).toBe('battery');
+      expect(classifyRightNowEntity(battery, { now: NOW, batteryThreshold: '30' })).toBeNull();
+    });
+
+    it('hides user-excluded entities from non-alarm groups and offline, but never hides safety alarms', () => {
+      const states = statesOf(
+        entity('light.always_on', 'on', { friendly_name: 'Always On' }),
+        entity('switch.seasonal_plug', 'unavailable', { friendly_name: 'Seasonal Plug' }),
+        entity('binary_sensor.hall_smoke', 'on', {
+          device_class: 'smoke',
+          friendly_name: 'Hall Smoke',
+        })
+      );
+      const page = buildRightNowPage(states, null, {
+        now: NOW,
+        hiddenEntities: ['light.always_on', 'switch.seasonal_plug', 'binary_sensor.hall_smoke'],
+      });
+
+      expect(page.groups.on).toEqual([]);
+      expect(page.groups.offline).toEqual([]);
+      expect(page.groups.alarms).toEqual(['binary_sensor.hall_smoke']);
+    });
+  });
 });

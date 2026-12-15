@@ -50,6 +50,7 @@ import {
   refreshTrayEntityIcons,
   syncTrayEntityIconsWithConfig,
 } from './src/tray-entity-icons.js';
+import trayQuickAccess from './src/tray-quick-access.cjs';
 import { DesktopCompanionClient } from './src/desktop-companion-client.js';
 import {
   buildConfigPatchFromApplyPayload,
@@ -775,8 +776,29 @@ function checkAlertsForStateChanges(changes) {
   });
 }
 
+let lastPublishedTrayQuickAccessSignature = '';
+
+function publishTrayQuickAccessItems({ clear = false } = {}) {
+  if (IS_DESKTOP_PIN_MODE || typeof window.electronAPI?.publishTrayQuickAccess !== 'function') {
+    return;
+  }
+  const items = clear
+    ? []
+    : trayQuickAccess.buildTrayQuickAccessItems(state.CONFIG, state.STATES, {
+        getDisplayName: utils.getEntityDisplayName,
+        getDisplayState: utils.getEntityDisplayState,
+      });
+  const signature = JSON.stringify(items);
+  if (signature === lastPublishedTrayQuickAccessSignature) return;
+  lastPublishedTrayQuickAccessSignature = signature;
+  window.electronAPI.publishTrayQuickAccess(items)?.catch?.((error) => {
+    log.debug('Failed to publish tray Quick Access items:', error);
+  });
+}
+
 function updateTrayForStateChanges(changes) {
   changes.forEach(({ entityId }) => handleTrayEntityStateChange(entityId));
+  publishTrayQuickAccessItems();
 }
 
 // Hidden dashboard flushes are throttled; tray updates must follow the live event itself.
@@ -2290,6 +2312,7 @@ haSession.on('snapshot', ({ entityIds }) => {
   if (!IS_DESKTOP_PIN_MODE) {
     setTrayEntityConnectionState(true, entityIds);
     refreshTrayEntityIcons({ force: true });
+    publishTrayQuickAccessItems();
   }
 
   const reconciliation = utils.reconcileConfigEntityIds(state.CONFIG, state.STATES);
@@ -2557,6 +2580,7 @@ window.electronAPI.onConfigUpdated(async (nextConfig) => {
     const wasSecureStoragePending = isSecureStoragePending() && !websocket.ws;
     const previousConnection = getConnectionIdentity(state.CONFIG);
     const previousToken = state.CONFIG?.homeAssistant?.token || '';
+    const sharedPcPresence = state.CONFIG?.ui?.reportPcPresence === true;
     const applied = applyRendererConfig(nextConfig);
     if (applied === false) return;
     // A page switch or tile edit echoes back a config the renderer already holds and drew.
@@ -2564,6 +2588,13 @@ window.electronAPI.onConfigUpdated(async (nextConfig) => {
     const change =
       applied && typeof applied === 'object' ? applied : { quickAccess: true, other: true };
     if (!IS_DESKTOP_PIN_MODE && change.other) syncTrayEntityIconsWithConfig();
+    // A favourite added or removed, or another page chosen, changes the tray's Quick Access list.
+    if (!IS_DESKTOP_PIN_MODE) publishTrayQuickAccessItems();
+    // Sharing computer presence is part of what this computer registers with the Companion
+    // integration, so turning it on or off registers again.
+    if ((state.CONFIG?.ui?.reportPcPresence === true) !== sharedPcPresence) {
+      desktopCompanionClient?.restartSession();
+    }
     const nextConnection = getConnectionIdentity(state.CONFIG);
     // Apply the versioned config synchronously before yielding. The preload
     // buffers config echoes while writes are pending, and this avoids an older
@@ -2669,6 +2700,16 @@ window.electronAPI.onEntityTileActionRequested?.(({ entityId, action, pageId } =
     void ui.moveQuickAccessTileToPage(entityId, pageId);
   } else if (action === 'reorganize') ui.enterReorganizeMode();
   else if (action === 'finish-reorganize') ui.exitReorganizeMode();
+  else if (action === 'hide-from-right-now' && entityId) {
+    void ui.hideEntityFromRightNow?.(entityId);
+  }
+});
+
+window.electronAPI.onTrayQuickAccessAction?.(({ entityId } = {}) => {
+  if (IS_DESKTOP_PIN_MODE || !entityId) return;
+  const entity = state.STATES?.[entityId];
+  if (!entity) return;
+  ui.executeEntityPrimaryAction(entity, { source: 'tray-quick-access' });
 });
 
 window.electronAPI.onDesktopCompanionStateChanged?.((nextState) => {

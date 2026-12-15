@@ -107,6 +107,7 @@ import {
   buildRightNowPage,
   classifyRightNowEntity,
   findRightNowAlarms,
+  getRightNowTurnOffIds,
   isRightNowPageEnabled,
   mergeLingeringIds,
 } from './right-now.js';
@@ -745,7 +746,38 @@ function invalidateRightNowRegistry() {
 function computeRightNowPage() {
   return buildRightNowPage(state.STATES, rightNowRegistry, {
     getName: (entity) => utils.getEntityDisplayName(entity),
+    batteryThreshold: state.CONFIG?.ui?.rightNowBatteryThreshold,
+    hiddenEntities: state.CONFIG?.rightNowHiddenEntities,
+    includeSwitches: state.CONFIG?.ui?.rightNowIncludeSwitches === true,
   });
+}
+
+async function hideEntityFromRightNow(entityId) {
+  const normalizedId = typeof entityId === 'string' ? entityId.trim() : '';
+  if (!normalizedId) return false;
+  const current = Array.isArray(state.CONFIG?.rightNowHiddenEntities)
+    ? state.CONFIG.rightNowHiddenEntities
+    : [];
+  if (current.includes(normalizedId)) return true;
+  const nextHidden = [...current, normalizedId];
+  const nextConfig = {
+    ...(state.CONFIG || {}),
+    rightNowHiddenEntities: nextHidden,
+  };
+  try {
+    await configStore.update(nextConfig, { optimistic: true });
+    rightNowLingerUntil.delete(normalizedId);
+    if (isRightNowPageShowing()) renderQuickControls();
+    dialogs.showToast(
+      t('Hidden from Right now. Restore it in Settings > Dashboard.'),
+      'info',
+      4000
+    );
+    return true;
+  } catch (error) {
+    console.error('Failed to hide entity from Right now:', error);
+    return false;
+  }
 }
 
 function scheduleRightNowLingerExpiry(expiry, now) {
@@ -884,9 +916,10 @@ function leaveRightNowPage({ render = true } = {}) {
 
 // Lights and fans that are on, by domain, for the one button that switches them all off.
 async function turnOffRightNowDevices(button) {
-  const entities = (rightNowPage?.groups?.on || [])
-    .map((id) => state.STATES?.[id])
-    .filter((entity) => entity?.state === 'on');
+  // Lights and fans only: see getRightNowTurnOffIds for what the button leaves alone.
+  const entities = getRightNowTurnOffIds(state.STATES, rightNowPage?.groups?.on).map(
+    (id) => state.STATES[id]
+  );
   if (!entities.length) return;
   if (button) button.disabled = true;
   try {
@@ -928,10 +961,13 @@ function syncRightNowSummary(container, showing) {
   }
   const groups = rightNowPage?.groups || {};
   const total = rightNowPage?.entityIds?.length || 0;
-  const onCount = groups.on?.length || 0;
+  // What the button would switch off, which is fewer than the On group once switches, thermostats
+  // or vacuums are in it.
+  const onCount = getRightNowTurnOffIds(state.STATES, groups.on).length;
   const signature = JSON.stringify([
     getLocaleState?.().locale || '',
     RIGHT_NOW_SUMMARY_GROUPS.map(({ group }) => groups[group]?.length || 0),
+    onCount,
   ]);
   if (summary.dataset.signature === signature) return;
   summary.dataset.signature = signature;
@@ -11486,10 +11522,14 @@ function createControlElement(entity, options = {}) {
       if (div.dataset.desktopPin === 'true') return;
       event.preventDefault();
       event.stopPropagation();
+      const supportInfo = getDesktopPinSupportInfo(entity);
+      const rightNowContext = isRightNowPageShowing()
+        ? { onRightNowPage: true, isAlarm: classifyRightNowEntity(entity) === 'alarms' }
+        : {};
       Promise.resolve(
         getRendererHost().showEntityContextMenu?.(
           entity.entity_id,
-          getDesktopPinSupportInfo(entity),
+          { ...supportInfo, ...rightNowContext },
           getTileMovePages(div)
         )
       ).catch((error) => {
@@ -17542,4 +17582,5 @@ export {
   refreshRightNowPage,
   invalidateRightNowRegistry,
   leaveRightNowPage,
+  hideEntityFromRightNow,
 };
