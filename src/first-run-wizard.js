@@ -401,6 +401,70 @@ export function createFirstRunWizard({
     }
   }
 
+  // Scans the local network for Home Assistant instances so a new user can pick their server
+  // without typing or guessing whether :8123 is needed.
+  function renderLocalDiscovery(content, input) {
+    if (typeof window.electronAPI?.discoverHomeAssistant !== 'function') return;
+    const section = document.createElement('div');
+    section.id = 'first-run-discovery';
+    section.className = 'first-run-discovery';
+    const header = document.createElement('div');
+    header.className = 'first-run-discovery-header';
+    const label = createTextElement('span', '', t('Scanning local network...'));
+    const rescanButton = createActionButton(t('Scan again'), 'btn btn-secondary btn-sm', () => {
+      void runScan();
+    });
+    rescanButton.hidden = true;
+    header.append(label, rescanButton);
+
+    const list = document.createElement('div');
+    list.className = 'first-run-discovery-list';
+    section.append(header, list);
+    content.appendChild(section);
+
+    let scanToken = 0;
+    async function runScan() {
+      const token = ++scanToken;
+      label.textContent = t('Scanning local network...');
+      rescanButton.hidden = true;
+      list.replaceChildren();
+      try {
+        const result = await window.electronAPI.discoverHomeAssistant();
+        if (token !== scanToken || !section.isConnected) return;
+        const servers = Array.isArray(result?.servers) ? result.servers : [];
+        rescanButton.hidden = false;
+        if (!servers.length) {
+          label.textContent = t('No local Home Assistant servers found.');
+          return;
+        }
+        label.textContent = t('Found on your local network:');
+        servers.forEach((server) => {
+          const item = document.createElement('button');
+          item.type = 'button';
+          item.className = 'first-run-discovery-item';
+          const nameEl = createTextElement('span', '', server.name || 'Home Assistant');
+          const urlEl = createTextElement('bdi', 'first-run-discovery-url', server.url);
+          urlEl.dir = 'ltr';
+          item.append(nameEl, urlEl);
+          item.addEventListener('click', () => {
+            input.value = server.url;
+            wizard.urlInput = input;
+            setStatus('', '');
+            input.focus();
+          });
+          list.appendChild(item);
+        });
+      } catch (error) {
+        log.warn('Local Home Assistant discovery failed:', error);
+        if (token !== scanToken || !section.isConnected) return;
+        label.textContent = t('No local Home Assistant servers found.');
+        rescanButton.hidden = false;
+      }
+    }
+
+    void runScan();
+  }
+
   // The wizard's heading and lead paragraph name and describe its dialog. They are rebuilt for every
   // step, so only one carries each id at a time.
   function createStepText(tagName, className, id, text) {
@@ -509,6 +573,7 @@ export function createFirstRunWizard({
       wizard.urlInput = input;
       content.appendChild(label);
       content.appendChild(input);
+      renderLocalDiscovery(content, input);
       void renderKeyringNotice(content, 1);
     } else {
       content.appendChild(

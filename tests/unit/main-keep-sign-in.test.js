@@ -381,6 +381,8 @@ describe('disconnecting a browser sign-in', () => {
 
     expect(main.config.homeAssistant).toEqual({
       url: 'http://ha.local:8123',
+      // Disconnecting keeps the fallback address with the primary one.
+      fallbackUrl: '',
       token: 'YOUR_LONG_LIVED_ACCESS_TOKEN',
       tokenEncrypted: false,
       authMethod: 'token',

@@ -72,6 +72,8 @@ describe('OAuth pairing commit', () => {
       broadcastDesktopPinConfigUpdate,
     });
     const context = vm.createContext({
+      ...require('../../src/ha-endpoints.cjs'),
+      activeHomeAssistantUrl: '',
       process,
       config,
       configStore: store.configStore,

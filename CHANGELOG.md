@@ -20,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Pick a light's effect in its dialog, when the light has effects.
 - Choose a media player's source and turn shuffle and repeat on or off in its dialog, when the player supports them.
 - Pin more kinds of entity to the desktop: valves, humidifiers, sirens, water heaters, to-do lists, calendars and alarm panels.
+- Give the widget a second address for Home Assistant, for a laptop that leaves the house. **Settings > General** has **Fallback URL (optional)**: when the first address does not answer, the widget connects through the other one, and cameras, media and the sign-in follow it. It goes back to the first address when the network changes or you press **Retry**.
+- Find Home Assistant on your network during first-run setup. The address step lists the servers it finds, each checked to be a Home Assistant, to pick with one click, with **Scan again** beside them.
 
 ### Changed
 

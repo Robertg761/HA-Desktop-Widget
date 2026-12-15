@@ -2,7 +2,7 @@
   "locale": "es",
   "displayName": "Español",
   "englishName": "Spanish",
-  "version": "1.2.117",
+  "version": "1.2.118",
   "minAppVersion": "3.4.1",
   "notes": "Spanish language pack for HA Desktop Widget.",
   "messages": {
@@ -2477,6 +2477,13 @@
     "Repeat": "Repetir",
     "One": "Uno",
     "All": "Todos",
-    "Effect": "Efecto"
+    "Effect": "Efecto",
+    "Fallback URL (optional)": "URL alternativa (opcional)",
+    "Used automatically when the primary URL is unreachable, such as on a laptop away from home.": "Se usa automáticamente cuando la URL principal no está disponible, como en un portátil fuera de casa.",
+    "Fallback URL must be different from the primary Home Assistant URL.": "La URL alternativa debe ser diferente de la URL principal de Home Assistant.",
+    "Scanning local network...": "Buscando en la red local...",
+    "Scan again": "Buscar de nuevo",
+    "No local Home Assistant servers found.": "No se encontraron servidores locales de Home Assistant.",
+    "Found on your local network:": "Encontrado en tu red local:"
   }
 }

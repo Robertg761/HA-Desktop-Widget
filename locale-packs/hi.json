@@ -2,7 +2,7 @@
   "locale": "hi",
   "displayName": "हिन्दी",
   "englishName": "Hindi",
-  "version": "1.2.118",
+  "version": "1.2.119",
   "minAppVersion": "3.4.1",
   "notes": "Hindi language pack for HA Desktop Widget.",
   "messages": {
@@ -2477,6 +2477,13 @@
     "Repeat": "दोहराएं",
     "One": "एक",
     "All": "सभी",
-    "Effect": "इफ़ेक्ट"
+    "Effect": "इफ़ेक्ट",
+    "Fallback URL (optional)": "वैकल्पिक URL (ऐच्छिक)",
+    "Used automatically when the primary URL is unreachable, such as on a laptop away from home.": "जब मुख्य URL उपलब्ध न हो (जैसे घर से बाहर लैपटॉप पर), तब इसका उपयोग अपने आप होता है।",
+    "Fallback URL must be different from the primary Home Assistant URL.": "वैकल्पिक URL मुख्य Home Assistant URL से अलग होना चाहिए।",
+    "Scanning local network...": "स्थानीय नेटवर्क स्कैन किया जा रहा है...",
+    "Scan again": "फिर से स्कैन करें",
+    "No local Home Assistant servers found.": "कोई स्थानीय Home Assistant सर्वर नहीं मिला।",
+    "Found on your local network:": "आपके स्थानीय नेटवर्क पर मिला:"
   }
 }

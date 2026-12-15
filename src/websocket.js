@@ -2,9 +2,20 @@ import { EventEmitter } from 'events';
 import log from './logger.js';
 import state from './state.js';
 import { WS_REQUEST_TIMEOUT_MS, WS_INITIAL_ID } from './constants.js';
+import haEndpoints from './ha-endpoints.cjs';
+
+const {
+  getAlternateHomeAssistantUrl,
+  getHomeAssistantUrls,
+  hasFallbackHomeAssistantUrl,
+  resolveActiveHomeAssistantUrl,
+} = haEndpoints;
 
 const HEARTBEAT_INTERVAL_MS = 30000;
 const CONNECTION_TIMEOUT_MS = 15000;
+// Shorter connect wait on the primary endpoint when a fallback URL is configured so laptops away
+// from home switch to their remote URL promptly instead of waiting 15 seconds.
+const FALLBACK_PROBE_TIMEOUT_MS = 4500;
 
 function getWebSocketErrorMessage(event) {
   const explicitMessage =
@@ -63,6 +74,21 @@ class WebSocketManager extends EventEmitter {
     this.isAuthenticated = false;
     this.healthTimer = null;
     this.heartbeatId = null;
+    this.activeUrl = '';
+    this.triedAlternateInCycle = false;
+  }
+
+  getActiveUrl() {
+    const resolved = resolveActiveHomeAssistantUrl(state.CONFIG, this.activeUrl);
+    if (resolved) return resolved;
+    return String(state.CONFIG?.homeAssistant?.url || '')
+      .trim()
+      .replace(/\/+$/, '');
+  }
+
+  resetEndpointPreference() {
+    this.activeUrl = '';
+    this.triedAlternateInCycle = false;
   }
 
   clearHealthCheck() {
@@ -109,9 +135,29 @@ class WebSocketManager extends EventEmitter {
     return false;
   }
 
+  // Try switching to the alternate configured URL when a socket fails before authentication.
+  tryFailoverEndpoint(failedUrl, wasAuthenticated) {
+    if (wasAuthenticated || this.triedAlternateInCycle) {
+      if (!wasAuthenticated && this.triedAlternateInCycle) {
+        this.resetEndpointPreference();
+      }
+      return false;
+    }
+    const alternateUrl = getAlternateHomeAssistantUrl(state.CONFIG, failedUrl);
+    if (!alternateUrl) return false;
+    this.triedAlternateInCycle = true;
+    this.activeUrl = alternateUrl;
+    log.info(`Primary Home Assistant URL unreachable; trying fallback URL: ${alternateUrl}`);
+    this.emit('endpoint-changed', alternateUrl);
+    this.connect();
+    return true;
+  }
+
   // reason 'timeout' tells diagnostics the server stopped answering rather than closing.
   failConnection(socket, reason = '') {
     if (!socket || this.ws !== socket) return;
+    const wasAuthenticated = this.isAuthenticated;
+    const failedUrl = socket.__haUrl || this.getActiveUrl();
     this.clearHealthCheck();
     this.rejectPendingRequestsForSocket(socket, new Error('Home Assistant connection lost'));
     this.ws = null;
@@ -122,6 +168,7 @@ class WebSocketManager extends EventEmitter {
     } catch {
       // The socket is already detached; recovery must not depend on a close event.
     }
+    if (this.tryFailoverEndpoint(failedUrl, wasAuthenticated)) return;
     this.emit('close', reason ? { intentional: false, reason } : { intentional: false });
   }
 
@@ -150,8 +197,11 @@ class WebSocketManager extends EventEmitter {
     });
   }
 
-  connect() {
+  connect({ preferPrimary = false } = {}) {
     this.clearHealthCheck();
+    if (preferPrimary) {
+      this.resetEndpointPreference();
+    }
     log.debug('Attempting to connect to Home Assistant WebSocket');
     this.emit('connect-attempt');
     if (
@@ -195,17 +245,23 @@ class WebSocketManager extends EventEmitter {
     }
 
     try {
-      const haUrl = state.CONFIG.homeAssistant.url.trim().replace(/\/+$/, '');
+      const haUrl = this.getActiveUrl();
+      this.activeUrl = haUrl;
       const wsUrl = haUrl.replace(/^http/, 'ws') + '/api/websocket';
       log.debug(`Connecting to WebSocket URL: ${wsUrl}`);
       const ws = new WebSocket(wsUrl);
       ws.__intentionalClose = false;
+      ws.__haUrl = haUrl;
       this.ws = ws;
       this.isAuthenticated = false;
-      this.healthTimer = setTimeout(
-        () => this.failConnection(ws, 'timeout'),
-        CONNECTION_TIMEOUT_MS
-      );
+      const configuredUrls = getHomeAssistantUrls(state.CONFIG);
+      const connectTimeoutMs =
+        hasFallbackHomeAssistantUrl(state.CONFIG) &&
+        !this.triedAlternateInCycle &&
+        haUrl === configuredUrls[0]
+          ? FALLBACK_PROBE_TIMEOUT_MS
+          : CONNECTION_TIMEOUT_MS;
+      this.healthTimer = setTimeout(() => this.failConnection(ws, 'timeout'), connectTimeoutMs);
 
       ws.onopen = () => {
         if (this.ws !== ws) return;
@@ -229,6 +285,8 @@ class WebSocketManager extends EventEmitter {
 
       ws.onclose = (_event) => {
         const intentional = ws.__intentionalClose === true;
+        const wasAuthenticated = this.isAuthenticated;
+        const failedUrl = ws.__haUrl || this.getActiveUrl();
         this.rejectPendingRequestsForSocket(ws);
         if (this.ws !== ws) {
           log.debug('Ignoring close event from superseded WebSocket connection');
@@ -239,6 +297,7 @@ class WebSocketManager extends EventEmitter {
         this.isAuthenticated = false;
         this.resetMessageSubscriptionState();
         log.debug('WebSocket connection closed');
+        if (!intentional && this.tryFailoverEndpoint(failedUrl, wasAuthenticated)) return;
         this.emit('close', { intentional });
       };
     } catch (error) {
@@ -285,6 +344,11 @@ class WebSocketManager extends EventEmitter {
       }
       if (msg.type === 'auth_ok') {
         this.isAuthenticated = true;
+        this.triedAlternateInCycle = false;
+        if (sourceSocket.__haUrl) {
+          this.activeUrl = sourceSocket.__haUrl;
+          this.emit('endpoint-changed', sourceSocket.__haUrl);
+        }
         this.scheduleHeartbeat(sourceSocket);
         // Before anyone else hears of the login, so it is the first message after it.
         this.requestCoalescedMessages();

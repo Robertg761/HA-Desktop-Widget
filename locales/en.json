@@ -1967,5 +1967,12 @@
   "Repeat": "Repeat",
   "One": "One",
   "All": "All",
-  "Effect": "Effect"
+  "Effect": "Effect",
+  "Fallback URL (optional)": "Fallback URL (optional)",
+  "Used automatically when the primary URL is unreachable, such as on a laptop away from home.": "Used automatically when the primary URL is unreachable, such as on a laptop away from home.",
+  "Fallback URL must be different from the primary Home Assistant URL.": "Fallback URL must be different from the primary Home Assistant URL.",
+  "Scanning local network...": "Scanning local network...",
+  "Scan again": "Scan again",
+  "No local Home Assistant servers found.": "No local Home Assistant servers found.",
+  "Found on your local network:": "Found on your local network:"
 }

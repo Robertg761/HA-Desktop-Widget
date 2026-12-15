@@ -753,6 +753,7 @@ function createHaProtocolHandler({
   maxArtworkBytes = MEDIA_ARTWORK_MAX_RESPONSE_BYTES,
   validateExternalArtworkUrl = validatePublicArtworkUrl,
   fetchExternalBinary = null,
+  getHaUrl = null,
 }) {
   if (typeof getConfig !== 'function') throw new TypeError('getConfig must be a function');
   if (typeof fetchStream !== 'function') throw new TypeError('fetchStream must be a function');
@@ -797,7 +798,12 @@ function createHaProtocolHandler({
       const upstreamSignal = (...signals) =>
         AbortSignal.any([request.signal, upstreamAbort.signal, ...signals].filter(Boolean));
       const currentConfig = getConfig() || {};
-      const haUrl = String(currentConfig?.homeAssistant?.url || '').replace(/\/$/, '');
+      const resolvedHaUrl =
+        typeof getHaUrl === 'function' ? getHaUrl() : currentConfig?.homeAssistant?.url;
+      const haUrl = String(resolvedHaUrl || currentConfig?.homeAssistant?.url || '').replace(
+        /\/$/,
+        ''
+      );
       const token = String(currentConfig?.homeAssistant?.token || '');
 
       if (!haUrl || !token || !entityId) return errorResponse(403);

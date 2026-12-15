@@ -1967,5 +1967,12 @@
   "Repeat": "Wiederholen",
   "One": "Einzel",
   "All": "Alle",
-  "Effect": "Effekt"
+  "Effect": "Effekt",
+  "Fallback URL (optional)": "Ausweich-URL (optional)",
+  "Used automatically when the primary URL is unreachable, such as on a laptop away from home.": "Wird automatisch verwendet, wenn die primäre URL nicht erreichbar ist, z. B. auf einem Laptop unterwegs.",
+  "Fallback URL must be different from the primary Home Assistant URL.": "Die Ausweich-URL muss sich von der primären Home-Assistant-URL unterscheiden.",
+  "Scanning local network...": "Lokales Netzwerk wird durchsucht...",
+  "Scan again": "Erneut suchen",
+  "No local Home Assistant servers found.": "Keine lokalen Home-Assistant-Server gefunden.",
+  "Found on your local network:": "In deinem lokalen Netzwerk gefunden:"
 }

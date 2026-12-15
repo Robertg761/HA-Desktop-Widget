@@ -1198,6 +1198,7 @@ function retryConnection() {
   if (Date.now() < retryFeedbackUntil) return;
   // Retrying is a fresh start: a rejected OAuth token gets its refresh attempt again.
   oauthAuthRecoveryAttempted = false;
+  websocket.resetEndpointPreference?.();
   lastManualRetryAt = Date.now();
   retryFeedbackUntil = lastManualRetryAt + RETRY_FEEDBACK_MS;
   clearTimeout(retryFeedbackTimerId);
@@ -1212,7 +1213,7 @@ function retryConnection() {
 // The server the widget is trying to reach, as host and port; the panel names it so a mistyped
 // address is seen for what it is.
 function getConfiguredHostLabel() {
-  const baseUrl = normalizeBaseUrl(state.CONFIG?.homeAssistant?.url);
+  const baseUrl = normalizeBaseUrl(websocket.getActiveUrl?.() || state.CONFIG?.homeAssistant?.url);
   if (!baseUrl) return '';
   try {
     return new URL(baseUrl).host;
@@ -2182,8 +2183,17 @@ function startUiTickScheduler() {
 
 window.addEventListener('focus', () => void refreshNextStepsCard());
 
+// Main serves cameras and media and refreshes the sign-in from the address in use.
+websocket.on('endpoint-changed', (activeUrl) => {
+  if (IS_DESKTOP_PIN_MODE) return;
+  window.electronAPI?.setActiveHomeAssistantUrl?.(activeUrl)?.catch?.((error) => {
+    log.debug('Failed to publish active Home Assistant endpoint:', error);
+  });
+});
+
 window.addEventListener('online', () => {
   resetConnectionToastTracking();
+  websocket.resetEndpointPreference?.();
   const shouldForceReconnect = browserReportedOffline;
   browserReportedOffline = false;
   if (shouldForceReconnect || !websocket.ws || websocket.ws.readyState !== WebSocket.OPEN) {

@@ -2,6 +2,8 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const { createMainConfigStore } = require('../helpers/main-config-store');
+// refreshHomeAssistantOAuthSession names the addresses a refresh may try.
+const haEndpoints = require('../../src/ha-endpoints.cjs');
 
 const mainSource = fs.readFileSync(path.resolve(__dirname, '../../main.js'), 'utf8');
 
@@ -24,6 +26,8 @@ describe('main-process Home Assistant authorization recovery', () => {
     const events = [];
     const handlers = {};
     const context = {
+      ...haEndpoints,
+      activeHomeAssistantUrl: '',
       config: { homeAssistant },
       Date: { now: () => now },
       HOME_ASSISTANT_OAUTH_REFRESH_SKEW_MS: 5 * 60 * 1000,
@@ -172,6 +176,8 @@ describe('main-process Home Assistant authorization recovery', () => {
       broadcastDesktopPinConfigUpdate,
     });
     const context = {
+      ...haEndpoints,
+      activeHomeAssistantUrl: '',
       config,
       configStore: store.configStore,
       runSerializedConfigMutation: (task) => store.configStore.serialize(task),
@@ -215,6 +221,8 @@ describe('main-process Home Assistant authorization recovery', () => {
     const config = { homeAssistant: { authMethod: 'oauth', oauthStatus: 'connected' } };
     const { configStore } = createMainConfigStore(config);
     const context = {
+      ...haEndpoints,
+      activeHomeAssistantUrl: '',
       config,
       configStore,
       runSerializedConfigMutation: (task) => configStore.serialize(task),
@@ -261,6 +269,8 @@ describe('main-process Home Assistant authorization recovery', () => {
       const store = createMainConfigStore(config);
       let answer;
       const context = {
+        ...haEndpoints,
+        activeHomeAssistantUrl: '',
         config,
         configStore: store.configStore,
         runSerializedConfigMutation: (task) => store.configStore.serialize(task),
@@ -450,6 +460,8 @@ describe('main-process Home Assistant authorization recovery', () => {
     async function pairWithoutKeyring(platform) {
       const handlers = {};
       const context = {
+        ...haEndpoints,
+        activeHomeAssistantUrl: '',
         ipcRoutes: { handle: (channel, handler) => (handlers[channel] = handler) },
         windowAutoHide: { suspend: () => () => {} },
         suspendAlwaysOnTop: () => () => {},

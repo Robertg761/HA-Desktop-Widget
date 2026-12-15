@@ -2,7 +2,7 @@
   "locale": "fr",
   "displayName": "Français",
   "englishName": "French",
-  "version": "1.2.117",
+  "version": "1.2.118",
   "minAppVersion": "3.4.1",
   "notes": "French language pack for HA Desktop Widget.",
   "messages": {
@@ -2477,6 +2477,13 @@
     "Repeat": "Répéter",
     "One": "Un",
     "All": "Tout",
-    "Effect": "Effet"
+    "Effect": "Effet",
+    "Fallback URL (optional)": "URL de secours (facultatif)",
+    "Used automatically when the primary URL is unreachable, such as on a laptop away from home.": "Utilisée automatiquement lorsque l'URL principale est inaccessible, par exemple sur un ordinateur portable hors de chez vous.",
+    "Fallback URL must be different from the primary Home Assistant URL.": "L'URL de secours doit être différente de l'URL principale de Home Assistant.",
+    "Scanning local network...": "Analyse du réseau local...",
+    "Scan again": "Analyser à nouveau",
+    "No local Home Assistant servers found.": "Aucun serveur Home Assistant local trouvé.",
+    "Found on your local network:": "Trouvé sur votre réseau local :"
   }
 }
