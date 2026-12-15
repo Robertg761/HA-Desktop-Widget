@@ -236,6 +236,22 @@ describe('profile-sync-core', () => {
       ).not.toBe(hashIn421);
     });
 
+    test('hashes an empty hidden Right now list as no list', () => {
+      // The first Settings save after updating from 4.2.2 used to write []: the baseline that
+      // version stored must still match, or untouched pages sync as a local edit.
+      const layout = {
+        favoriteEntities: ['light.a'],
+        customTabs: [{ id: 'default', name: '', entityIds: ['light.a'] }],
+      };
+      const hashIn421 = '896a38bf64dbe87aaf955b57abc19571e9d192c654e4635033bdcd06eb1bc31d';
+      expect(
+        computeSectionHash('quickAccessLayout', { ...layout, rightNowHiddenEntities: [] })
+      ).toBe(hashIn421);
+      expect(
+        computeSectionHash('quickAccessLayout', { ...layout, rightNowHiddenEntities: ['light.b'] })
+      ).not.toBe(hashIn421);
+    });
+
     test('treats undefined values as absent, as they are once written', () => {
       const cleared = { selectedWeatherEntity: undefined, primaryMediaPlayer: 'media_player.tv' };
       const roundTripped = JSON.parse(JSON.stringify(cleared));

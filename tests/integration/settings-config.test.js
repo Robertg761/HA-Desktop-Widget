@@ -676,6 +676,44 @@ describe('Settings + Config Integration', () => {
       await settings.saveSettings();
       expect(window.electronAPI.updateConfig.mock.calls.at(-1)[0].windowDisplayChoice).toBe('2');
     });
+    // The Right now section of Settings, as index.html has it, so opening Settings reads the list.
+    const addRightNowHiddenSection = () => {
+      if (document.getElementById('right-now-hidden-section')) return;
+      const section = document.createElement('div');
+      section.id = 'right-now-hidden-section';
+      section.className = 'hidden';
+      section.innerHTML =
+        '<div id="right-now-hidden-list"></div><button id="right-now-restore-all-btn"></button>';
+      document.getElementById('settings-modal').appendChild(section);
+    };
+    test('adds no hidden Right now list to a config that had none', async () => {
+      // A config from 4.2.2 has no rightNowHiddenEntities. A save that changed nothing on the
+      // Right now page must not add an empty one, or Cloud Sync reads the layout as edited.
+      const { rightNowHiddenEntities: _hidden, ...withoutList } = state.CONFIG;
+      state.setConfig(withoutList);
+      addRightNowHiddenSection();
+      await settings.openSettings();
+      await settings.saveSettings();
+      expect(window.electronAPI.updateConfig.mock.calls.at(-1)[0]).not.toHaveProperty(
+        'rightNowHiddenEntities'
+      );
+    });
+    test('keeps the hidden Right now list a config already has', async () => {
+      state.setConfig({ ...state.CONFIG, rightNowHiddenEntities: ['light.kitchen'] });
+      addRightNowHiddenSection();
+      await settings.openSettings();
+      await settings.saveSettings();
+      expect(window.electronAPI.updateConfig.mock.calls.at(-1)[0].rightNowHiddenEntities).toEqual([
+        'light.kitchen',
+      ]);
+      // Showing the last one again still saves the now empty list.
+      state.setConfig({ ...state.CONFIG, rightNowHiddenEntities: [] });
+      await settings.openSettings();
+      await settings.saveSettings();
+      expect(window.electronAPI.updateConfig.mock.calls.at(-1)[0].rightNowHiddenEntities).toEqual(
+        []
+      );
+    });
     test('tells the renderer when Settings closes, however it was closed', async () => {
       // A hotkey or start at login set here is in force at once and re-renders nothing: the
       // renderer hears that Settings closed, and brings what shows them up to date.

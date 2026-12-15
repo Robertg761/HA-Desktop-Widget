@@ -7419,7 +7419,13 @@ async function persistSettings() {
     nextConfig.entityAlerts = nextConfig.entityAlerts || { enabled: false, alerts: {} };
     if (entityAlertsEnabled) nextConfig.entityAlerts.enabled = entityAlertsEnabled.checked;
 
-    if (Array.isArray(draftRightNowHiddenEntities)) {
+    // Leave the key out of a config that never had it while nothing is hidden, so a save that
+    // touched nothing on the Right now page does not add an empty list.
+    if (
+      Array.isArray(draftRightNowHiddenEntities) &&
+      (draftRightNowHiddenEntities.length > 0 ||
+        Array.isArray(currentConfig.rightNowHiddenEntities))
+    ) {
       nextConfig.rightNowHiddenEntities = [...draftRightNowHiddenEntities];
     }
 
