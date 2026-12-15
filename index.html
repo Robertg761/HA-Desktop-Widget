@@ -1881,6 +1881,65 @@
                     aria-describedby="right-now-page-help"
                   />
                 </div>
+                <div class="form-group setting-row">
+                  <div class="setting-text">
+                    <label for="right-now-battery-threshold" data-i18n="Low battery threshold"
+                      >Low battery threshold</label
+                    >
+                    <p
+                      class="form-help"
+                      id="right-now-battery-threshold-help"
+                      data-i18n="Batteries at or below this level appear on the Right now page."
+                    >
+                      Batteries at or below this level appear on the Right now page.
+                    </p>
+                  </div>
+                  <select
+                    id="right-now-battery-threshold"
+                    aria-describedby="right-now-battery-threshold-help"
+                  >
+                    <option value="10">10%</option>
+                    <option value="15">15%</option>
+                    <option value="20">20%</option>
+                    <option value="25">25%</option>
+                    <option value="30">30%</option>
+                    <option value="40">40%</option>
+                    <option value="50">50%</option>
+                  </select>
+                </div>
+                <div class="form-group setting-row">
+                  <div class="setting-text">
+                    <label for="right-now-include-switches" data-i18n="Include turned-on switches"
+                      >Include turned-on switches</label
+                    >
+                    <p
+                      class="form-help"
+                      id="right-now-include-switches-help"
+                      data-i18n="Show switches that are on alongside lights, fans, active climate and vacuums."
+                    >
+                      Show switches that are on alongside lights, fans, active climate and vacuums.
+                    </p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    id="right-now-include-switches"
+                    aria-describedby="right-now-include-switches-help"
+                  />
+                </div>
+                <div id="right-now-hidden-section" class="form-group hidden">
+                  <div class="right-now-hidden-header">
+                    <label data-i18n="Hidden from Right now">Hidden from Right now</label>
+                    <button
+                      type="button"
+                      id="right-now-restore-all-btn"
+                      class="btn btn-secondary btn-sm"
+                      data-i18n="Show all"
+                    >
+                      Show all
+                    </button>
+                  </div>
+                  <div id="right-now-hidden-list" class="right-now-hidden-list"></div>
+                </div>
               </div>
             </section>
             <section class="settings-group">
@@ -3134,6 +3193,36 @@
               </div>
             </section>
             <section class="settings-group">
+              <h4 class="settings-group-caption" data-i18n="Companion integration">
+                Companion integration
+              </h4>
+              <div class="settings-group-body">
+                <div class="form-group setting-row">
+                  <div class="setting-text">
+                    <label
+                      for="report-pc-presence"
+                      data-i18n="Share computer presence with Home Assistant"
+                      >Share computer presence with Home Assistant</label
+                    >
+                    <p
+                      class="form-help"
+                      id="report-pc-presence-help"
+                      data-i18n="Sends screen lock, active/idle state, battery power, and sleep/wake status from this computer to the optional Companion integration. Off by default and never synced to other devices."
+                    >
+                      Sends screen lock, active/idle state, battery power, and sleep/wake status
+                      from this computer to the optional Companion integration. Off by default and
+                      never synced to other devices.
+                    </p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    id="report-pc-presence"
+                    aria-describedby="report-pc-presence-help"
+                  />
+                </div>
+              </div>
+            </section>
+            <section class="settings-group">
               <h4 class="settings-group-caption" data-i18n="Diagnostics & troubleshooting">
                 Diagnostics & troubleshooting
               </h4>
@@ -3717,6 +3806,16 @@
               Use the state Home Assistant reports, such as not_home. Pick one from the list or type
               it.
             </div>
+          </div>
+          <div class="form-group alert-test-row">
+            <button
+              type="button"
+              id="test-alert"
+              class="btn btn-secondary btn-sm"
+              data-i18n="Test alert"
+            >
+              Test alert
+            </button>
           </div>
         </div>
         <div class="modal-footer">

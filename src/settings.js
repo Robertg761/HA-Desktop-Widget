@@ -1,5 +1,7 @@
 import { applyDesktopAppearance } from './desktop-appearance.js';
 import { getAlertStateSuggestions, normalizeAlertState } from './alert-rules.js';
+import { clearAlertRuleSnooze, previewAlertRule } from './alerts.js';
+import alertSnooze from './alert-snooze.js';
 import alertPopup from './alert-popup.cjs';
 import addressCheck from './address-check.cjs';
 import { initializeSettingsSearch } from './settings-search.js';
@@ -5733,6 +5735,54 @@ async function persistLanguageSelection(nextLanguage) {
   return configStore.update({ ui: { ...state.CONFIG.ui, language: normalizedLanguage } });
 }
 
+let draftRightNowHiddenEntities = null;
+
+function renderRightNowHiddenEntitiesSettings({ resetFromConfig = true } = {}) {
+  const section = document.getElementById('right-now-hidden-section');
+  const list = document.getElementById('right-now-hidden-list');
+  const restoreAllBtn = document.getElementById('right-now-restore-all-btn');
+  if (!section || !list) return;
+
+  if (resetFromConfig) {
+    draftRightNowHiddenEntities = Array.isArray(state.CONFIG?.rightNowHiddenEntities)
+      ? [...state.CONFIG.rightNowHiddenEntities]
+      : [];
+  }
+  const hiddenIds = Array.isArray(draftRightNowHiddenEntities) ? draftRightNowHiddenEntities : [];
+  section.classList.toggle('hidden', hiddenIds.length === 0);
+  list.replaceChildren();
+
+  hiddenIds.forEach((entityId) => {
+    const row = document.createElement('div');
+    row.className = 'right-now-hidden-item';
+    const entity = state.STATES?.[entityId];
+    const displayName = entity ? utils.getEntityDisplayName(entity) : entityId;
+    const label = document.createElement('span');
+    label.className = 'right-now-hidden-name';
+    label.textContent = displayName;
+    label.title = entityId;
+    const restoreBtn = document.createElement('button');
+    restoreBtn.type = 'button';
+    restoreBtn.className = 'btn btn-secondary btn-sm';
+    restoreBtn.textContent = t('Show again');
+    restoreBtn.addEventListener('click', () => {
+      draftRightNowHiddenEntities = (draftRightNowHiddenEntities || []).filter(
+        (id) => id !== entityId
+      );
+      renderRightNowHiddenEntitiesSettings({ resetFromConfig: false });
+    });
+    row.append(label, restoreBtn);
+    list.appendChild(row);
+  });
+
+  if (restoreAllBtn) {
+    restoreAllBtn.onclick = () => {
+      draftRightNowHiddenEntities = [];
+      renderRightNowHiddenEntitiesSettings({ resetFromConfig: false });
+    };
+  }
+}
+
 // The plain switches and lists the settings field registry binds to a setting: each shows what
 // the setting reads as, and saving stores it back by the registry's rules (a value it does not
 // offer saves the default; one a new config leaves unset stays unset until it is changed).
@@ -6463,6 +6513,7 @@ async function openSettings(uiHooks) {
     bindLanguageSettingsUi();
     bindAppearanceSettingsUi();
     syncLanguageSelectOptions();
+    renderRightNowHiddenEntitiesSettings();
     renderLanguagePackList();
     updateLanguageSummaryText();
     // Main keeps the catalogue for five minutes, so opening Settings asks for that copy; forcing a
@@ -7341,6 +7392,10 @@ async function persistSettings() {
     nextConfig.entityAlerts = nextConfig.entityAlerts || { enabled: false, alerts: {} };
     if (entityAlertsEnabled) nextConfig.entityAlerts.enabled = entityAlertsEnabled.checked;
 
+    if (Array.isArray(draftRightNowHiddenEntities)) {
+      nextConfig.rightNowHiddenEntities = [...draftRightNowHiddenEntities];
+    }
+
     // Save the primary media player straight from its select
     nextConfig.primaryMediaPlayer = document.getElementById('primary-media-player')?.value || null;
 
@@ -7899,6 +7954,7 @@ function renderAlertsListInline() {
           </div>
         </div>
         <div class="alert-actions">
+          ${alertSnooze.isSnoozed(entityId) ? `<button class="btn btn-sm btn-secondary unsnooze-alert" data-entity="${utils.escapeHtmlAttribute(entityId)}" data-focus-key="${utils.escapeHtmlAttribute(alertFocusKey('unsnooze', entityId))}" title="${utils.escapeHtmlAttribute(t('Resume alerts for {{name}}', { name: entity ? utils.getEntityDisplayName(entity) : entityId }))}">${utils.escapeHtml(t('Unsnooze'))}</button>` : ''}
           <button class="btn btn-sm btn-secondary edit-alert" data-entity="${utils.escapeHtmlAttribute(entityId)}" data-focus-key="${utils.escapeHtmlAttribute(alertFocusKey('edit', entityId))}">${utils.escapeHtml(t('Edit'))}</button>
           <button class="btn btn-sm btn-danger remove-alert" data-entity="${utils.escapeHtmlAttribute(entityId)}" data-focus-key="${utils.escapeHtmlAttribute(alertFocusKey('remove', entityId))}">${utils.escapeHtml(t('Remove'))}</button>
         </div>
@@ -7928,6 +7984,14 @@ function renderAlertsListInline() {
 
     alertsList.querySelectorAll('.remove-alert').forEach((btn) => {
       btn.onclick = () => removeAlert(btn.dataset.entity);
+    });
+
+    // A snoozed rule says so here, where its rule is, and can be resumed without waiting it out.
+    alertsList.querySelectorAll('.unsnooze-alert').forEach((btn) => {
+      btn.onclick = () => {
+        clearAlertRuleSnooze(btn.dataset.entity);
+        renderAlertsListInline();
+      };
     });
   } catch (error) {
     log.error('Error rendering alerts list inline:', error);
@@ -8590,6 +8654,39 @@ async function saveAlert() {
     log.error('Error saving alert:', error);
     // showToast already imported at top
     showToast(t('Error saving alert'), 'error', 2000);
+  }
+}
+
+function testAlert() {
+  try {
+    if (!currentAlertEntity) return;
+    const modal = document.getElementById('alert-config-modal');
+    if (!modal) return;
+    const stateChangeRadio = modal.querySelector('input[value="state-change"]');
+    const specificStateRadio = modal.querySelector('input[value="specific-state"]');
+    const targetStateInput = document.getElementById('target-state-input');
+    const condition = modal.querySelector('#alert-condition')?.value;
+    const thresholdInput = modal.querySelector('#alert-threshold');
+    const draft = {
+      onStateChange: stateChangeRadio?.checked || false,
+      onSpecificState: specificStateRadio?.checked || false,
+      targetState: normalizeAlertState(targetStateInput?.value),
+      onNumericThreshold: ['above', 'below'].includes(condition),
+      comparison: condition === 'below' ? 'below' : 'above',
+      threshold:
+        ['above', 'below'].includes(condition) && thresholdInput?.value?.trim()
+          ? Number(thresholdInput.value)
+          : null,
+    };
+    const popup = readAlertPopupFields(
+      modal,
+      state.CONFIG.entityAlerts?.alerts?.[currentAlertEntity]?.popup
+    );
+    if (popup) draft.popup = popup;
+    previewAlertRule(currentAlertEntity, draft);
+  } catch (error) {
+    log.error('Error previewing alert:', error);
+    showToast(t('Error previewing alert'), 'error', 2000);
   }
 }
 
@@ -9355,6 +9452,7 @@ export {
   openAlertConfigModal,
   closeAlertConfigModal,
   saveAlert,
+  testAlert,
   initializePopupHotkey,
   refreshPersonalizationSectionHeights,
   handleProfileSyncStatusUpdate,

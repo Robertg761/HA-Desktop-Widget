@@ -97,6 +97,16 @@ function normalizeProfileDocument(document, currentConfig = {}) {
         : null;
   }
 
+  if (Array.isArray(document.rightNowHiddenEntities)) {
+    normalized.rightNowHiddenEntities = [
+      ...new Set(
+        document.rightNowHiddenEntities
+          .map((item) => boundedString(item, 255))
+          .filter((item) => item.includes('.'))
+      ),
+    ];
+  }
+
   if ('tileSpans' in document) {
     normalized.tileSpans = normalizeObjectMap(document.tileSpans, (value) =>
       Number.isInteger(value) && value >= 1 && value <= 4 ? value : undefined

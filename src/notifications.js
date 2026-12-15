@@ -8,6 +8,7 @@ import {
 } from './notification-markdown.js';
 import { closeDialog, openDialog, renderKeepingFocus, showConfirm, showToast } from './dialogs.js';
 import recentAlerts from './recent-alerts.js';
+import alertSnooze from './alert-snooze.js';
 import { entityIconMarkup, lineIconMarkup } from './entity-icons.js';
 import { getEntityDisplayName, getEntityDisplayState } from './utils.js';
 
@@ -454,7 +455,36 @@ function createRecentAlertItem(entry) {
   }
 
   item.append(icon, content);
-  return item;
+
+  const hasRule = Boolean(state.CONFIG?.entityAlerts?.alerts?.[entry.entityId]);
+  if (!hasRule) return item;
+
+  const row = document.createElement('div');
+  row.className = 'recent-alert-row';
+  const snoozed = alertSnooze.isSnoozed(entry.entityId);
+  const snoozeButton = document.createElement('button');
+  snoozeButton.type = 'button';
+  snoozeButton.className = `btn btn-secondary btn-sm recent-alert-snooze${snoozed ? ' is-snoozed' : ''}`;
+  snoozeButton.textContent = snoozed ? t('Unsnooze') : t('Snooze 1h');
+  const displayName = entity ? getEntityDisplayName(entity) : entry.entityId;
+  snoozeButton.setAttribute(
+    'aria-label',
+    snoozed
+      ? t('Resume alerts for {{name}}', { name: displayName })
+      : t('Snooze alerts for {{name}} for 1 hour', { name: displayName })
+  );
+  snoozeButton.dataset.focusKey = `alert-snooze:${entry.id}`;
+  snoozeButton.addEventListener('click', () => {
+    if (alertSnooze.isSnoozed(entry.entityId)) {
+      alertSnooze.clear(entry.entityId);
+      showToast(t('Resumed alerts for {{name}}', { name: displayName }), 'info', 2500);
+    } else {
+      alertSnooze.snooze(entry.entityId);
+      showToast(t('Snoozed alerts for {{name}} for 1 hour', { name: displayName }), 'info', 3000);
+    }
+  });
+  row.append(item, snoozeButton);
+  return row;
 }
 
 function renderRecentAlerts() {
@@ -559,6 +589,10 @@ function wirePersistentNotificationsUI() {
     renderBell();
     if (!isPanelOpen() || recentAlerts.list().length > 0 || activeNotifications.size > 0) return;
     closePersistentNotificationsPanel();
+  });
+
+  alertSnooze.subscribe(() => {
+    if (isPanelOpen()) renderRecentAlerts();
   });
 
   const closeButton = document.getElementById('close-persistent-notifications');

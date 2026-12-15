@@ -66,17 +66,16 @@ describe('the README', () => {
       );
     });
 
-    // Show in Tray is in beta builds only, and the README is what a stable user reads. Its own
-    // section says so in its heading; the lists of what a tile can do name it without that.
-    it('marks Show in Tray as in beta builds where a list names it', () => {
-      expect(readme).toContain('### Live tray values (beta only)');
+    // Show in Tray was in beta builds only, and the README said so wherever it named it. Every
+    // build has it now, so nothing in the README may still send a stable user to the betas for it.
+    it('no longer marks Show in Tray as in beta builds', () => {
+      expect(readme).toContain('### Live tray values\n');
       const listed = readme
         .split(/\r?\n/)
         .filter((line) => line.startsWith('- ') && line.includes('Show in Tray'));
       expect(listed.length).toBeGreaterThanOrEqual(2);
-      expect(listed.filter((line) => !/Show in Tray(\*\*)? \(beta builds\)/.test(line))).toEqual(
-        []
-      );
+      expect(readme).not.toMatch(/tray[^\n]*\(beta (builds|only)\)/i);
+      expect(readme).not.toContain('Live tray values are available only in beta builds');
     });
   });
 

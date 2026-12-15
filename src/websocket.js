@@ -609,6 +609,111 @@ class WebSocketManager extends EventEmitter {
   callServiceWithResponse(domain, service, serviceData) {
     return this.callService(domain, service, serviceData, { returnResponse: true });
   }
+
+  /**
+   * Sends a natural-language text command through Home Assistant's Assist pipeline
+   * (`assist_pipeline/run`, intent stage only) and resolves with the spoken response.
+   *
+   * @param {string} text - User prompt to send to Home Assistant Assist.
+   * @param {Object} [options]
+   * @param {number} [options.timeoutMs=15000] - Maximum wait before cancelling the pipeline run.
+   * @returns {Promise<{ speech: string, responseType: string, raw: Object|null }>}
+   */
+  runAssistCommand(text, { timeoutMs = 15000 } = {}) {
+    const prompt = typeof text === 'string' ? text.trim() : '';
+    if (!prompt) {
+      return Promise.reject(new Error('Assist command cannot be empty'));
+    }
+    if (!this.isConnected()) {
+      return Promise.reject(new Error('WebSocket not connected'));
+    }
+
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      let intentOutput = null;
+      let unsubscribe = null;
+      let timeoutHandle = null;
+      let stopWatchingSocket = null;
+
+      const finish = (fn, value) => {
+        if (settled) return;
+        settled = true;
+        if (timeoutHandle) {
+          clearTimeout(timeoutHandle);
+          timeoutHandle = null;
+        }
+        stopWatchingSocket?.();
+        try {
+          unsubscribe?.();
+        } catch {
+          /* Ignore cleanup failures after settlement. */
+        }
+        fn(value);
+      };
+
+      const boundedTimeout = Math.max(1000, Math.min(60000, Number(timeoutMs) || 15000));
+      timeoutHandle = setTimeout(() => {
+        finish(reject, new Error('Assist request timed out'));
+      }, boundedTimeout);
+
+      // A subscription is sent again after every login. This one is a command ("turn off the
+      // lights"), so a connection lost while it waits ends it instead: sent twice, it would run
+      // twice. A connection the widget closes itself emits no close, so the next attempt to
+      // connect ends it too.
+      const onSocketLost = () => finish(reject, new Error('Home Assistant connection lost'));
+      this.once('close', onSocketLost);
+      this.once('connect-attempt', onSocketLost);
+      stopWatchingSocket = () => {
+        this.removeListener('close', onSocketLost);
+        this.removeListener('connect-attempt', onSocketLost);
+      };
+
+      unsubscribe = this.subscribeMessage(
+        {
+          type: 'assist_pipeline/run',
+          start_stage: 'intent',
+          end_stage: 'intent',
+          input: { text: prompt },
+        },
+        (event) => {
+          if (!event || typeof event !== 'object') return;
+          if (event.type === 'intent-end') {
+            intentOutput = event.data?.intent_output || null;
+          } else if (event.type === 'error') {
+            const err = new Error(
+              event.data?.message || event.data?.code || 'Assist command failed'
+            );
+            err.code = event.data?.code || 'assist_error';
+            finish(reject, err);
+          } else if (event.type === 'run-end') {
+            const speech =
+              intentOutput?.response?.speech?.plain?.speech ||
+              intentOutput?.response?.speech?.ssml?.speech ||
+              '';
+            const responseType = intentOutput?.response?.response_type || '';
+            finish(resolve, {
+              speech: typeof speech === 'string' ? speech.trim() : '',
+              responseType,
+              raw: intentOutput,
+            });
+          }
+        },
+        {
+          onResult: (result) => {
+            if (result && result.success === false) {
+              const rawError = result.error;
+              const err =
+                rawError instanceof Error
+                  ? rawError
+                  : new Error(rawError?.message || rawError?.code || 'Assist is unavailable');
+              if (rawError?.code && !err.code) err.code = rawError.code;
+              finish(reject, err);
+            }
+          },
+        }
+      );
+    });
+  }
 }
 
 // Create singleton instance
