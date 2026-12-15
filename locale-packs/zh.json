@@ -2,7 +2,7 @@
   "locale": "zh",
   "displayName": "简体中文",
   "englishName": "Chinese (Simplified)",
-  "version": "1.2.115",
+  "version": "1.2.116",
   "minAppVersion": "3.4.1",
   "notes": "Simplified Chinese language pack for HA Desktop Widget.",
   "messages": {
@@ -2444,6 +2444,28 @@
     "Hidden from Right now. Restore it in Settings > Dashboard.": "已从“此刻”隐藏。可在“设置 > 仪表板”中恢复。",
     "Share computer presence with Home Assistant": "与 Home Assistant 共享电脑在线状态",
     "Sends screen lock, active/idle state, battery power, and sleep/wake status from this computer to the optional Companion integration. Off by default and never synced to other devices.": "将此电脑的锁屏、活跃/空闲状态、电池供电以及休眠/唤醒状态发送到可选的 Companion 集成。默认关闭，且绝不同步到其他设备。",
-    "Companion integration": "Companion 集成"
+    "Companion integration": "Companion 集成",
+    "Ask Home Assistant Assist": "询问 Home Assistant Assist",
+    "Ask Assist: {{query}}": "询问 Assist：{{query}}",
+    "Assist": "Assist",
+    "Type a sentence like “turn off kitchen lights” and press Enter": "输入类似“关闭厨房灯光”的句子并按回车键",
+    "Home Assistant Assist is not available on this server.": "此服务器不支持 Home Assistant Assist。",
+    "Open recent alerts": "打开最近警报",
+    "Sync profile now": "立即同步配置",
+    "Test alert": "测试警报",
+    "Error previewing alert": "预览警报时出错",
+    "Snooze for 1 hour": "暂停提醒 1 小时",
+    "Snooze 1h": "暂停 1 小时",
+    "Unsnooze": "取消暂停",
+    "Snoozed alerts for {{name}} for 1 hour": "已将 {{name}} 的警报暂停 1 小时",
+    "Resumed alerts for {{name}}": "已恢复 {{name}} 的警报",
+    "Snooze alerts for {{name}} for 1 hour": "暂停 {{name}} 的警报 1 小时",
+    "Resume alerts for {{name}}": "恢复 {{name}} 的警报",
+    "Turn off always on top": "关闭始终置顶",
+    "Turn on always on top": "开启始终置顶",
+    "Always on top turned on": "已开启始终置顶",
+    "Always on top turned off": "已关闭始终置顶",
+    "Turn off entity hotkeys": "关闭实体快捷键",
+    "Turn on entity hotkeys": "开启实体快捷键"
   }
 }

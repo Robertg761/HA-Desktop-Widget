@@ -2,7 +2,7 @@
   "locale": "es",
   "displayName": "Español",
   "englishName": "Spanish",
-  "version": "1.2.115",
+  "version": "1.2.116",
   "minAppVersion": "3.4.1",
   "notes": "Spanish language pack for HA Desktop Widget.",
   "messages": {
@@ -2444,6 +2444,28 @@
     "Hidden from Right now. Restore it in Settings > Dashboard.": "Oculto de Ahora mismo. Restáuralo en Configuración > Panel.",
     "Share computer presence with Home Assistant": "Compartir la presencia del ordenador con Home Assistant",
     "Sends screen lock, active/idle state, battery power, and sleep/wake status from this computer to the optional Companion integration. Off by default and never synced to other devices.": "Envía el bloqueo de pantalla, el estado activo/inactivo, la alimentación por batería y el estado de suspensión/activación de este ordenador a la integración opcional Companion. Desactivado de forma predeterminada y nunca se sincroniza con otros dispositivos.",
-    "Companion integration": "Integración Companion"
+    "Companion integration": "Integración Companion",
+    "Ask Home Assistant Assist": "Preguntar a Home Assistant Assist",
+    "Ask Assist: {{query}}": "Preguntar a Assist: {{query}}",
+    "Assist": "Assist",
+    "Type a sentence like “turn off kitchen lights” and press Enter": "Escribe una frase como «apaga las luces de la cocina» y pulsa Intro",
+    "Home Assistant Assist is not available on this server.": "Home Assistant Assist no está disponible en este servidor.",
+    "Open recent alerts": "Abrir alertas recientes",
+    "Sync profile now": "Sincronizar perfil ahora",
+    "Test alert": "Probar alerta",
+    "Error previewing alert": "Error al previsualizar la alerta",
+    "Snooze for 1 hour": "Posponer 1 hora",
+    "Snooze 1h": "Posponer 1 h",
+    "Unsnooze": "Reanudar",
+    "Snoozed alerts for {{name}} for 1 hour": "Alertas de {{name}} pospuestas durante 1 hora",
+    "Resumed alerts for {{name}}": "Alertas de {{name}} reanudadas",
+    "Snooze alerts for {{name}} for 1 hour": "Posponer alertas de {{name}} durante 1 hora",
+    "Resume alerts for {{name}}": "Reanudar alertas de {{name}}",
+    "Turn off always on top": "Desactivar Siempre visible",
+    "Turn on always on top": "Activar Siempre visible",
+    "Always on top turned on": "Siempre visible activado",
+    "Always on top turned off": "Siempre visible desactivado",
+    "Turn off entity hotkeys": "Desactivar atajos de entidad",
+    "Turn on entity hotkeys": "Activar atajos de entidad"
   }
 }

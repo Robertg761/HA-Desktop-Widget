@@ -2,7 +2,7 @@
   "locale": "fr",
   "displayName": "Français",
   "englishName": "French",
-  "version": "1.2.115",
+  "version": "1.2.116",
   "minAppVersion": "3.4.1",
   "notes": "French language pack for HA Desktop Widget.",
   "messages": {
@@ -2444,6 +2444,28 @@
     "Hidden from Right now. Restore it in Settings > Dashboard.": "Masqué de En ce moment. Restaurez-le dans Paramètres > Tableau de bord.",
     "Share computer presence with Home Assistant": "Partager la présence de l'ordinateur avec Home Assistant",
     "Sends screen lock, active/idle state, battery power, and sleep/wake status from this computer to the optional Companion integration. Off by default and never synced to other devices.": "Envoie le verrouillage d'écran, l'état actif/inactif, l'alimentation sur batterie et la mise en veille/sortie de veille de cet ordinateur à l'intégration Companion facultative. Désactivé par défaut et jamais synchronisé avec d'autres appareils.",
-    "Companion integration": "Intégration Companion"
+    "Companion integration": "Intégration Companion",
+    "Ask Home Assistant Assist": "Demander à Home Assistant Assist",
+    "Ask Assist: {{query}}": "Demander à Assist : {{query}}",
+    "Assist": "Assist",
+    "Type a sentence like “turn off kitchen lights” and press Enter": "Saisissez une phrase comme « éteins les lumières de la cuisine » puis appuyez sur Entrée",
+    "Home Assistant Assist is not available on this server.": "Home Assistant Assist n'est pas disponible sur ce serveur.",
+    "Open recent alerts": "Ouvrir les alertes récentes",
+    "Sync profile now": "Synchroniser le profil maintenant",
+    "Test alert": "Tester l'alerte",
+    "Error previewing alert": "Erreur lors de l'aperçu de l'alerte",
+    "Snooze for 1 hour": "Mettre en pause pendant 1 heure",
+    "Snooze 1h": "Pause 1 h",
+    "Unsnooze": "Reprendre",
+    "Snoozed alerts for {{name}} for 1 hour": "Alertes pour {{name}} mises en pause pendant 1 heure",
+    "Resumed alerts for {{name}}": "Alertes pour {{name}} reprises",
+    "Snooze alerts for {{name}} for 1 hour": "Mettre en pause les alertes de {{name}} pendant 1 heure",
+    "Resume alerts for {{name}}": "Reprendre les alertes de {{name}}",
+    "Turn off always on top": "Désactiver Toujours au premier plan",
+    "Turn on always on top": "Activer Toujours au premier plan",
+    "Always on top turned on": "Toujours au premier plan activé",
+    "Always on top turned off": "Toujours au premier plan désactivé",
+    "Turn off entity hotkeys": "Désactiver les raccourcis d'entité",
+    "Turn on entity hotkeys": "Activer les raccourcis d'entité"
   }
 }

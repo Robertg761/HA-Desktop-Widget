@@ -11,6 +11,7 @@
   "any": [
     "#RRGGBB",
     "Hex",
+    "Assist",
     "Home Assistant",
     "Hyprlang (.conf)",
     "Lua (.lua)",

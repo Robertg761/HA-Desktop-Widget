@@ -3054,9 +3054,106 @@ function reenableSettingsToggle(toggle, hadFocus) {
  * Sets up button clicks, input/change handlers, modal open/close behavior, quick-controls and weather interactions,
  * media controls, hotkeys registration and management, alert toggles, preview hooks for window effects, and focus/trap utilities.
  */
+function getCommandPaletteAppCommands(config = state.CONFIG) {
+  const commands = [
+    {
+      id: 'ask-assist',
+      label: t('Ask Home Assistant Assist'),
+      keywords: 'assist voice conversation chat >',
+      icon: 'sparkles',
+      keepOpen: true,
+      run: ({ setQuery } = {}) => setQuery?.('> '),
+    },
+    {
+      id: 'open-settings',
+      label: t('Open Settings'),
+      keywords: 'settings preferences configuration',
+      icon: 'settings',
+      run: () => openSettingsModal(),
+    },
+    {
+      id: 'reorganize-dashboard',
+      label: t('Reorganize Quick Access'),
+      keywords: 'reorganize edit layout tiles pages',
+      icon: 'sliders-horizontal',
+      run: () => ui.toggleReorganizeMode(),
+    },
+    {
+      id: 'open-recent-alerts',
+      label: t('Open recent alerts'),
+      keywords: 'alerts notifications history bell',
+      icon: 'bell',
+      run: () => notifications.openRecentAlerts(),
+    },
+  ];
+
+  if (!config?.desktopCapabilities?.layerMode) {
+    const isAlwaysOnTop = config?.alwaysOnTop !== false;
+    commands.push({
+      id: 'toggle-always-on-top',
+      label: isAlwaysOnTop ? t('Turn off always on top') : t('Turn on always on top'),
+      keywords: 'always on top float pin window',
+      icon: isAlwaysOnTop ? 'pin-off' : 'pin',
+      run: async () => {
+        const nextValue = !(state.CONFIG?.alwaysOnTop !== false);
+        const res = await window.electronAPI.setAlwaysOnTop(nextValue);
+        if (res?.applied) {
+          await configStore.update((draft) => {
+            draft.alwaysOnTop = nextValue;
+          });
+          dialogs.showToast(
+            nextValue ? t('Always on top turned on') : t('Always on top turned off'),
+            'success',
+            2000
+          );
+        }
+      },
+    });
+  }
+
+  // The Entity hotkeys switch of Settings > Hotkeys, saved as it is there. The tray's Pause Hotkeys
+  // is the one that lasts only until the widget restarts.
+  const hotkeysEnabled = config?.globalHotkeys?.enabled !== false;
+  commands.push({
+    id: 'toggle-hotkeys',
+    label: hotkeysEnabled ? t('Turn off entity hotkeys') : t('Turn on entity hotkeys'),
+    keywords: 'hotkeys shortcuts keyboard pause resume global',
+    icon: 'zap',
+    run: async () => {
+      const nextEnabled = !(state.CONFIG?.globalHotkeys?.enabled !== false);
+      await hotkeys.toggleHotkeys(nextEnabled);
+    },
+  });
+
+  if (config?.profileSync?.enabled && typeof window.electronAPI?.runProfileSync === 'function') {
+    commands.push({
+      id: 'sync-profile-now',
+      label: t('Sync profile now'),
+      keywords: 'sync backup profile cloud',
+      icon: 'refresh-cw',
+      run: async () => {
+        // Both ways, as Sync now in Settings > Advanced does.
+        const result = await window.electronAPI.runProfileSync('auto');
+        if (result?.ok) dialogs.showToast(t('Profile sync complete.'), 'success', 2500);
+        else {
+          dialogs.showToast(
+            t('Profile sync needs attention. Open Settings > Advanced.'),
+            'warning',
+            6000
+          );
+        }
+      },
+    });
+  }
+
+  return commands;
+}
+
 function wireUI() {
   try {
-    commandPalette.initializeCommandPalette();
+    commandPalette.initializeCommandPalette({
+      getAppCommands: getCommandPaletteAppCommands,
+    });
     initializeDashboardTools();
 
     const settingsBtn = document.getElementById('settings-btn');
@@ -3249,6 +3346,11 @@ function wireUI() {
     const saveAlertBtn = document.getElementById('save-alert');
     if (saveAlertBtn) {
       saveAlertBtn.onclick = settings.saveAlert;
+    }
+
+    const testAlertBtn = document.getElementById('test-alert');
+    if (testAlertBtn) {
+      testAlertBtn.onclick = settings.testAlert;
     }
 
     const cancelAlertBtn = document.getElementById('cancel-alert');

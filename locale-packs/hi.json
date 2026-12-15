@@ -2,7 +2,7 @@
   "locale": "hi",
   "displayName": "हिन्दी",
   "englishName": "Hindi",
-  "version": "1.2.116",
+  "version": "1.2.117",
   "minAppVersion": "3.4.1",
   "notes": "Hindi language pack for HA Desktop Widget.",
   "messages": {
@@ -2444,6 +2444,28 @@
     "Hidden from Right now. Restore it in Settings > Dashboard.": "अभी पेज से छिपाया गया। इसे सेटिंग्स > डैशबोर्ड में वापस लाएं।",
     "Share computer presence with Home Assistant": "कंप्यूटर की उपस्थिति Home Assistant के साथ साझा करें",
     "Sends screen lock, active/idle state, battery power, and sleep/wake status from this computer to the optional Companion integration. Off by default and never synced to other devices.": "इस कंप्यूटर से स्क्रीन लॉक, सक्रिय/निष्क्रिय स्थिति, बैटरी पावर और स्लीप/वेक स्थिति वैकल्पिक Companion इंटीग्रेशन को भेजता है। डिफ़ॉल्ट रूप से बंद है और कभी अन्य डिवाइस के साथ सिंक नहीं होता।",
-    "Companion integration": "Companion इंटीग्रेशन"
+    "Companion integration": "Companion इंटीग्रेशन",
+    "Ask Home Assistant Assist": "Home Assistant Assist से पूछें",
+    "Ask Assist: {{query}}": "Assist से पूछें: {{query}}",
+    "Assist": "Assist",
+    "Type a sentence like “turn off kitchen lights” and press Enter": "“रसोई की लाइट बंद करें” जैसा वाक्य लिखें और Enter दबाएँ",
+    "Home Assistant Assist is not available on this server.": "इस सर्वर पर Home Assistant Assist उपलब्ध नहीं है।",
+    "Open recent alerts": "हाल के अलर्ट खोलें",
+    "Sync profile now": "प्रोफ़ाइल अभी सिंक करें",
+    "Test alert": "अलर्ट परीक्षण करें",
+    "Error previewing alert": "अलर्ट पूर्वावलोकन में त्रुटि",
+    "Snooze for 1 hour": "1 घंटे के लिए स्नूज़ करें",
+    "Snooze 1h": "1 घंटा स्नूज़",
+    "Unsnooze": "स्नूज़ हटाएँ",
+    "Snoozed alerts for {{name}} for 1 hour": "{{name}} के अलर्ट 1 घंटे के लिए स्नूज़ किए गए",
+    "Resumed alerts for {{name}}": "{{name}} के अलर्ट फिर से चालू किए गए",
+    "Snooze alerts for {{name}} for 1 hour": "{{name}} के अलर्ट 1 घंटे के लिए स्नूज़ करें",
+    "Resume alerts for {{name}}": "{{name}} के अलर्ट फिर से चालू करें",
+    "Turn off always on top": "हमेशा ऊपर रखें बंद करें",
+    "Turn on always on top": "हमेशा ऊपर रखें चालू करें",
+    "Always on top turned on": "हमेशा ऊपर रखें चालू किया गया",
+    "Always on top turned off": "हमेशा ऊपर रखें बंद किया गया",
+    "Turn off entity hotkeys": "एंटिटी हॉटकी बंद करें",
+    "Turn on entity hotkeys": "एंटिटी हॉटकी चालू करें"
   }
 }
