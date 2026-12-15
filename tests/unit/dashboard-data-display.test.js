@@ -213,20 +213,17 @@ describe('dashboard data display', () => {
       expect(iconOf('jammed')).toBe('lock-alert');
     });
 
-    it('answers a click on an alarm panel with where to arm it, and marks it as pressable', () => {
+    it('opens the arm and disarm dialog on a click on an alarm panel, and sends nothing by itself', () => {
       renderTiles([
         entity('alarm_control_panel.home', 'armed_home', { friendly_name: 'Home alarm' }),
       ]);
       const panel = tile('alarm_control_panel.home');
       expect(panel.dataset.readonly).toBeUndefined();
       expect(panel.getAttribute('role')).toBe('button');
-      expect(panel.title).toBe('Use the command palette to control Home alarm');
+      expect(panel.title).toBe('Click to view Home alarm');
       panel.click();
-      expect(dialogs.showToast).toHaveBeenCalledWith(
-        'Use the command palette to control Home alarm',
-        'info',
-        4000
-      );
+      // The dialog asks which way to arm; the click alone arms and disarms nothing.
+      expect(document.querySelector('.alarm-panel-modal .alarm-panel-actions')).not.toBeNull();
       expect(mockCallService).not.toHaveBeenCalled();
     });
 

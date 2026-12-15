@@ -254,4 +254,59 @@ describe('alerts that go off', () => {
       }),
     ]);
   });
+
+  test('offers Snooze 1h and Unsnooze on recent alerts when an alert rule exists', () => {
+    state.setConfig({
+      ...state.CONFIG,
+      entityAlerts: {
+        enabled: true,
+        alerts: {
+          'binary_sensor.front_door': { onStateChange: true },
+        },
+      },
+    });
+    recentAlerts.record({
+      entityId: 'binary_sensor.front_door',
+      message: 'Front door is now Open',
+    });
+    notifications.openRecentAlerts();
+
+    const snoozeBtn = document.querySelector('#recent-alerts-list .recent-alert-snooze');
+    expect(snoozeBtn).toBeTruthy();
+    expect(snoozeBtn.textContent).toBe('Snooze 1h');
+
+    snoozeBtn.click();
+    const unsnoozeBtn = document.querySelector('#recent-alerts-list .recent-alert-snooze');
+    expect(unsnoozeBtn.textContent).toBe('Unsnooze');
+    expect(unsnoozeBtn.classList.contains('is-snoozed')).toBe(true);
+
+    unsnoozeBtn.click();
+    expect(document.querySelector('#recent-alerts-list .recent-alert-snooze').textContent).toBe(
+      'Snooze 1h'
+    );
+  });
+
+  test('previewAlertRule opens a pop-up preview without polluting recent alerts history', () => {
+    const showAlertPopup = jest.fn().mockResolvedValue({ success: true });
+    window.electronAPI = { showAlertPopup };
+    const alerts = require('../../src/alerts.js');
+    const list = require('../../src/recent-alerts.js').default;
+
+    expect(
+      alerts.previewAlertRule('binary_sensor.front_door', {
+        onSpecificState: true,
+        targetState: 'on',
+        popup: { enabled: true, seconds: 30, actions: ['light.porch'] },
+      })
+    ).toBe(true);
+
+    expect(showAlertPopup).toHaveBeenCalledWith(
+      expect.objectContaining({
+        entityId: 'binary_sensor.front_door',
+        title: 'Front door',
+        seconds: 30,
+      })
+    );
+    expect(list.list()).toEqual([]);
+  });
 });

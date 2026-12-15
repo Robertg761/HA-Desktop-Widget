@@ -205,6 +205,16 @@ const FIELDS = [
     haProfile: true,
     seeded: false,
   },
+  // Entities the user chose to keep off the Right now page (alarms are never hidden).
+  {
+    key: 'rightNowHiddenEntities',
+    shape: ENTITY_LIST,
+    sync: 'quickAccessLayout',
+    file: true,
+    haProfile: true,
+    default: [],
+    seeded: false,
+  },
   {
     key: 'comparisonGraphs',
     shape: listOf(GRAPH),
@@ -331,6 +341,20 @@ const FIELDS = [
     seeded: false,
     control: 'right-now-page',
   },
+  {
+    key: 'ui.rightNowBatteryThreshold',
+    shape: oneOf('10', '15', '20', '25', '30', '40', '50'),
+    default: '20',
+    seeded: false,
+    control: 'right-now-battery-threshold',
+  },
+  {
+    key: 'ui.rightNowIncludeSwitches',
+    shape: 'boolean',
+    default: false,
+    seeded: false,
+    control: 'right-now-include-switches',
+  },
   // Opt-out rather than opt-in: the glow is how a tile shows it is on.
   {
     key: 'ui.activeTileGlow',
@@ -365,6 +389,14 @@ const FIELDS = [
     localOnly: true,
     default: false,
     control: 'enable-interaction-debug-logs',
+  },
+  {
+    key: 'ui.reportPcPresence',
+    shape: 'boolean',
+    localOnly: true,
+    default: false,
+    seeded: false,
+    control: 'report-pc-presence',
   },
   { key: 'ui.scale', shape: 'number', localOnly: true, default: 1, seeded: false },
   // Only takes effect where an Omarchy palette exists.

@@ -335,7 +335,12 @@ const startupScenes = [
     startup: { config: firstInstall },
     setup: async (ctx) => {
       await ctx.waitForSelector('.first-run-onboarding:not(.hidden)');
-      await ctx.expect(HEADER_NOT_SET_UP, 'the header names the widget and says it is not set up');
+      // A settings push that lands while start-up is still loading can open Welcome a moment
+      // before start-up sets the header, so this waits for the header instead of reading it once.
+      await ctx.waitForExpression(
+        HEADER_NOT_SET_UP,
+        'the header names the widget and says it is not set up'
+      );
     },
   },
   // A system language the app has as a pack that is not downloaded: the welcome step offers it,

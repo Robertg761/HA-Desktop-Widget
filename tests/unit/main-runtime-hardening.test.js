@@ -1127,7 +1127,13 @@ describe('profile sync runtime safeguards', () => {
     expect(mainSource).toContain("require('./src/ha-oauth.cjs')");
     expect(mainSource).toContain("!['show', 'hide', 'toggle'].includes(action)");
     expect(mainSource).toContain('config.desktopCompanion.desktopId = nodeCrypto.randomUUID()');
-    expect(mainSource).toContain("capabilities: ['visibility', 'switch_page', 'apply_profile']");
+    expect(mainSource).toContain(
+      "const capabilities = ['visibility', 'switch_page', 'apply_profile'];"
+    );
+    // Computer presence is registered only while its setting is on.
+    expect(mainSource).toMatch(
+      /if \(config\?\.ui\?\.reportPcPresence === true\) \{\s+capabilities\.push\('pc_presence'\);/
+    );
     expect(mainSource).not.toContain('os.hostname');
 
     const snapshotStart = mainSource.indexOf('function encodeConfigForSave');

@@ -55,8 +55,8 @@ describe('what a click on an entity does', () => {
     ['select.mode', 'a', {}, 'dialog', null],
     ['input_select.mode', 'a', {}, 'dialog', null],
     ['vacuum.robot', 'docked', {}, 'dialog', null],
-    // Armed and disarmed by name, where a code can be asked for.
-    ['alarm_control_panel.home', 'disarmed', {}, 'hint', null],
+    // Opens the alarm panel arm/disarm dialog.
+    ['alarm_control_panel.home', 'disarmed', {}, 'dialog', null],
     // Nothing to do.
     ['sun.sun', 'above_horizon', {}, 'none', null],
     ['person.sam', 'home', {}, 'none', null],
@@ -268,8 +268,16 @@ describe('what an entity can do, from its feature flags', () => {
     ['valve.unflagged', {}, { canOpen: true, canClose: true, canStop: false }],
     ['valve.open_only', { supported_features: 1 }, { canOpen: true, canClose: false }],
     [
+      'light.effects',
+      { supported_features: 4, effect_list: ['Rainbow', 'Colorloop'] },
+      { canSetEffect: true, effectList: ['Rainbow', 'Colorloop'] },
+    ],
+    [
       'media_player.full',
-      { supported_features: 1 | 2 | 4 | 8 | 16 | 32 | 16384 },
+      {
+        supported_features: 1 | 2 | 4 | 8 | 16 | 32 | 2048 | 16384 | 32768 | 262144,
+        source_list: ['HDMI 1', 'Spotify'],
+      },
       {
         canPlay: true,
         canPause: true,
@@ -278,9 +286,24 @@ describe('what an entity can do, from its feature flags', () => {
         canSeek: true,
         canSetVolume: true,
         canMute: true,
+        canSelectSource: true,
+        sourceList: ['HDMI 1', 'Spotify'],
+        canShuffle: true,
+        canRepeat: true,
       },
     ],
-    ['media_player.none', {}, { canPlay: false, canPause: false, canSetVolume: false }],
+    [
+      'media_player.none',
+      {},
+      {
+        canPlay: false,
+        canPause: false,
+        canSetVolume: false,
+        canSelectSource: false,
+        canShuffle: false,
+        canRepeat: false,
+      },
+    ],
     ['media_player.power', { supported_features: 256 }, { canTurnOn: false, canTurnOff: true }],
     // A thermostat, water heater or mower older than its on/off flags is tried anyway.
     ['climate.legacy', {}, { canTurnOn: true, canTurnOff: true }],
@@ -495,6 +518,41 @@ describe('running an action', () => {
         'light',
         'turn_on',
         { rgb_color: [255, 0, 10] },
+      ],
+      [
+        entity('light.desk', 'on', { supported_features: 4, effect_list: ['Rainbow'] }),
+        'effect',
+        'Rainbow',
+        'light',
+        'turn_on',
+        { effect: 'Rainbow' },
+      ],
+      [
+        entity('media_player.tv', 'playing', {
+          supported_features: 2048 | 32768 | 262144,
+          source_list: ['HDMI 1', 'Spotify'],
+        }),
+        'select_source',
+        'Spotify',
+        'media_player',
+        'select_source',
+        { source: 'Spotify' },
+      ],
+      [
+        entity('media_player.tv', 'playing', { supported_features: 32768 }),
+        'shuffle',
+        true,
+        'media_player',
+        'shuffle_set',
+        { shuffle: true },
+      ],
+      [
+        entity('media_player.tv', 'playing', { supported_features: 262144 }),
+        'repeat',
+        'all',
+        'media_player',
+        'repeat_set',
+        { repeat: 'all' },
       ],
       [
         entity('fan.attic', 'on', { percentage: 50 }),

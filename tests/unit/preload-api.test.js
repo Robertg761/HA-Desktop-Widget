@@ -151,6 +151,7 @@ describe('preload Electron API', () => {
       ['focusWindow', [], 'focus-window', []],
       ['showWindow', [], 'show-window', []],
       ['publishOmarchyBarTiles', [objectArg], 'publish-omarchy-bar-tiles', [objectArg]],
+      ['publishTrayQuickAccess', [[objectArg]], 'publish-tray-quick-access', [[objectArg]]],
       ['focusDesktopPin', ['light.office'], 'focus-desktop-pin', ['light.office']],
       ['restartApp', [], 'restart-app', []],
       ['quitApp', [], 'quit-app', []],
@@ -250,6 +251,7 @@ describe('preload Electron API', () => {
       ['onAlertPopupUpdate', 'alert-popup-update'],
       ['onEntityTileHotkeyRequested', 'entity-tile-hotkey-requested'],
       ['onEntityTileActionRequested', 'entity-tile-action-requested'],
+      ['onTrayQuickAccessAction', 'tray-quick-access-action'],
       ['onDesktopCompanionStateChanged', 'desktop-companion-state-changed'],
       ['onLocalePacksUpdated', 'locale-packs-updated'],
     ];

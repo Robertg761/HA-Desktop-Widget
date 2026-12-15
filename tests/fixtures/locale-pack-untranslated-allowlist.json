@@ -11,6 +11,7 @@
   "any": [
     "#RRGGBB",
     "Hex",
+    "Assist",
     "Home Assistant",
     "Hyprlang (.conf)",
     "Lua (.lua)",
@@ -59,6 +60,7 @@
     "Problem",
     "Sensor",
     "St. Patrick's Day",
+    "Status",
     "Status:",
     "Still",
     "Thanksgiving",
@@ -133,6 +135,7 @@
     "Position",
     "Rose",
     "Script",
+    "Source",
     "Suggestions",
     "Thanksgiving",
     "Tray: Arming",

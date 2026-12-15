@@ -1,4 +1,5 @@
 import state from './state.js';
+import alertSnooze from './alert-snooze.js';
 import { getHelperActions, getHelperServiceData } from './helper-controls.js';
 import { mountSensorHistoryDetail, summarizeHistory } from './sensor-history-detail.js';
 import { dashboardSnapshot } from './dashboard-history.js';
@@ -106,6 +107,7 @@ import {
   buildRightNowPage,
   classifyRightNowEntity,
   findRightNowAlarms,
+  getRightNowTurnOffIds,
   isRightNowPageEnabled,
   mergeLingeringIds,
 } from './right-now.js';
@@ -744,7 +746,38 @@ function invalidateRightNowRegistry() {
 function computeRightNowPage() {
   return buildRightNowPage(state.STATES, rightNowRegistry, {
     getName: (entity) => utils.getEntityDisplayName(entity),
+    batteryThreshold: state.CONFIG?.ui?.rightNowBatteryThreshold,
+    hiddenEntities: state.CONFIG?.rightNowHiddenEntities,
+    includeSwitches: state.CONFIG?.ui?.rightNowIncludeSwitches === true,
   });
+}
+
+async function hideEntityFromRightNow(entityId) {
+  const normalizedId = typeof entityId === 'string' ? entityId.trim() : '';
+  if (!normalizedId) return false;
+  const current = Array.isArray(state.CONFIG?.rightNowHiddenEntities)
+    ? state.CONFIG.rightNowHiddenEntities
+    : [];
+  if (current.includes(normalizedId)) return true;
+  const nextHidden = [...current, normalizedId];
+  const nextConfig = {
+    ...(state.CONFIG || {}),
+    rightNowHiddenEntities: nextHidden,
+  };
+  try {
+    await configStore.update(nextConfig, { optimistic: true });
+    rightNowLingerUntil.delete(normalizedId);
+    if (isRightNowPageShowing()) renderQuickControls();
+    dialogs.showToast(
+      t('Hidden from Right now. Restore it in Settings > Dashboard.'),
+      'info',
+      4000
+    );
+    return true;
+  } catch (error) {
+    console.error('Failed to hide entity from Right now:', error);
+    return false;
+  }
 }
 
 function scheduleRightNowLingerExpiry(expiry, now) {
@@ -883,9 +916,10 @@ function leaveRightNowPage({ render = true } = {}) {
 
 // Lights and fans that are on, by domain, for the one button that switches them all off.
 async function turnOffRightNowDevices(button) {
-  const entities = (rightNowPage?.groups?.on || [])
-    .map((id) => state.STATES?.[id])
-    .filter((entity) => entity?.state === 'on');
+  // Lights and fans only: see getRightNowTurnOffIds for what the button leaves alone.
+  const entities = getRightNowTurnOffIds(state.STATES, rightNowPage?.groups?.on).map(
+    (id) => state.STATES[id]
+  );
   if (!entities.length) return;
   if (button) button.disabled = true;
   try {
@@ -927,10 +961,13 @@ function syncRightNowSummary(container, showing) {
   }
   const groups = rightNowPage?.groups || {};
   const total = rightNowPage?.entityIds?.length || 0;
-  const onCount = groups.on?.length || 0;
+  // What the button would switch off, which is fewer than the On group once switches, thermostats
+  // or vacuums are in it.
+  const onCount = getRightNowTurnOffIds(state.STATES, groups.on).length;
   const signature = JSON.stringify([
     getLocaleState?.().locale || '',
     RIGHT_NOW_SUMMARY_GROUPS.map(({ group }) => groups[group]?.length || 0),
+    onCount,
   ]);
   if (summary.dataset.signature === signature) return;
   summary.dataset.signature = signature;
@@ -9250,6 +9287,19 @@ function getDesktopPinToggleVerb(entity) {
   return t('Run');
 }
 
+// Whether a toggle pin's power button is lit. A valve reports open and closed, and a water heater
+// its operation mode (eco, electric, performance...) or off, so "on" alone left both dark for ever.
+function isDesktopPinToggleOn(entity) {
+  const domain = getEntityDomain(entity?.entity_id);
+  const entityState = entity?.state;
+  if (domain === 'lock') return entityState === 'locked';
+  if (domain === 'valve') return entityState === 'open' || entityState === 'opening';
+  if (domain === 'water_heater') {
+    return !!entityState && !['off', 'unavailable', 'unknown'].includes(entityState);
+  }
+  return entityState === 'on';
+}
+
 // A lock's button names the action it takes ("Unlock"), so its label says which lock. Other toggles
 // show their state as the label, which is the whole of their name.
 function getDesktopPinToggleActionAriaLabel(entity) {
@@ -9278,7 +9328,7 @@ function createDesktopPinToggleEntityControlElement(entity) {
   const domain = getEntityDomain(entity.entity_id);
   const isSceneLike = domain === 'scene' || domain === 'script';
   const isLock = domain === 'lock';
-  const isOn = isLock ? entity.state === 'locked' : entity.state === 'on';
+  const isOn = isDesktopPinToggleOn(entity);
   const root = createDesktopPinPanelRoot(entity, ['desktop-pin-toggle-control'], {
     domain,
     state: entity.state,
@@ -9321,6 +9371,11 @@ function createDesktopPinToggleEntityControlElement(entity) {
   bindDesktopPinButton(action, () => {
     const live = state.STATES?.[entity.entity_id] || entity;
     if (isLock && live.state === 'locked' && !pinUnlockConfirmation.confirm(action)) return;
+    // A water heater has no toggle of its own: it is switched on or off by name.
+    if (domain === 'water_heater') {
+      void runEntityAction(live, isDesktopPinToggleOn(live) ? 'turn_off' : 'turn_on');
+      return;
+    }
     toggleEntity(live);
   });
 
@@ -9335,7 +9390,7 @@ function updateExistingDesktopPinToggleEntityControl(root, entity) {
   const domain = getEntityDomain(entity.entity_id);
   const isSceneLike = domain === 'scene' || domain === 'script';
   const isLock = domain === 'lock';
-  const isOn = isLock ? entity.state === 'locked' : entity.state === 'on';
+  const isOn = isDesktopPinToggleOn(entity);
   const isSwitch = !isSceneLike && !isLock;
   const displayState = utils.getEntityDisplayState(entity);
 
@@ -11302,6 +11357,18 @@ function handleDesktopPinActionRequest({ entityId, action, payload = {}, request
 
   try {
     const resolvedEntityId = utils.resolveEntityId(entityId, state.STATES) || entityId;
+    if (action === 'snooze-alert') {
+      if (!resolvedEntityId) {
+        sendResponse({ success: false, error: { message: t('Entity is not available') } });
+        return;
+      }
+      alertSnooze.snooze(resolvedEntityId, payload?.durationMs);
+      const targetEntity = state.STATES?.[resolvedEntityId];
+      const name = targetEntity ? utils.getEntityDisplayName(targetEntity) : resolvedEntityId;
+      dialogs.showToast(t('Snoozed alerts for {{name}} for 1 hour', { name }), 'info', 3000);
+      sendResponse({ success: true });
+      return;
+    }
     const entity = state.STATES?.[resolvedEntityId];
     if (!entity) {
       sendResponse({
@@ -11473,10 +11540,14 @@ function createControlElement(entity, options = {}) {
       if (div.dataset.desktopPin === 'true') return;
       event.preventDefault();
       event.stopPropagation();
+      const supportInfo = getDesktopPinSupportInfo(entity);
+      const rightNowContext = isRightNowPageShowing()
+        ? { onRightNowPage: true, isAlarm: classifyRightNowEntity(entity) === 'alarms' }
+        : {};
       Promise.resolve(
         getRendererHost().showEntityContextMenu?.(
           entity.entity_id,
-          getDesktopPinSupportInfo(entity),
+          { ...supportInfo, ...rightNowContext },
           getTileMovePages(div)
         )
       ).catch((error) => {
@@ -12922,6 +12993,121 @@ function requestAlarmCode(entity, { title, submitLabel } = {}) {
   });
 }
 
+const ALARM_ACTION_LABELS = Object.freeze({
+  alarm_arm_home: 'Arm home',
+  alarm_arm_away: 'Arm away',
+  alarm_arm_night: 'Arm night',
+  alarm_arm_vacation: 'Arm vacation',
+  alarm_arm_custom_bypass: 'Arm with bypass',
+  alarm_disarm: 'Disarm',
+});
+
+function alarmCommandNeedsCode(entity, command) {
+  if (!entity?.attributes?.code_format) return false;
+  if (command === 'alarm_disarm') return true;
+  return entity.attributes.code_arm_required !== false;
+}
+
+/**
+ * Interactive control modal for an `alarm_control_panel` entity: displays live status, an inline
+ * code input when required by the panel, and the panel's supported arm/disarm actions.
+ */
+function showAlarmPanelControls(entity) {
+  let unsubscribe = null;
+  let codeInput = null;
+  const modal = createEntityDetailModal({
+    className: 'alarm-panel-modal',
+    title: utils.getEntityDisplayName(entity),
+    onClose: () => {
+      unsubscribe?.();
+      if (codeInput) codeInput.value = '';
+    },
+  });
+  const body = modal.querySelector('.modal-body');
+  const statusEl = document.createElement('p');
+  statusEl.className = 'alarm-panel-status';
+  const codeGroup = document.createElement('div');
+  codeGroup.className = 'form-group';
+  const codeLabel = document.createElement('label');
+  codeLabel.htmlFor = 'alarm-panel-code-input';
+  codeLabel.textContent = t('Alarm code');
+  codeInput = document.createElement('input');
+  codeInput.id = codeLabel.htmlFor;
+  codeInput.className = 'form-control';
+  codeInput.type = 'password';
+  codeInput.maxLength = 128;
+  codeInput.autocomplete = 'off';
+  codeGroup.append(codeLabel, codeInput);
+
+  const actionsEl = document.createElement('div');
+  actionsEl.className = 'alarm-panel-actions';
+  body.append(statusEl, codeGroup, actionsEl);
+
+  const renderPanel = (current) => {
+    const live = current || state.STATES?.[entity.entity_id] || entity;
+    const desc = describeEntity(live, { services: state.SERVICES || {} });
+    statusEl.textContent = `${t('Status')}: ${utils.getEntityDisplayState(live)}`;
+    const hasCodeFormat = !!live.attributes?.code_format;
+    codeGroup.hidden = !hasCodeFormat;
+    if (live.attributes?.code_format === 'number') {
+      codeInput.inputMode = 'numeric';
+      codeInput.pattern = '[0-9]+';
+    } else {
+      codeInput.removeAttribute('inputMode');
+      codeInput.removeAttribute('pattern');
+    }
+
+    actionsEl.replaceChildren();
+    if (!desc.available) {
+      const note = document.createElement('span');
+      note.className = 'control-capability-note';
+      note.textContent = t('Unavailable');
+      actionsEl.append(note);
+      return;
+    }
+
+    desc.commands.forEach((command) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = command === 'alarm_disarm' ? 'btn btn-primary' : 'btn btn-secondary';
+      btn.textContent = t(ALARM_ACTION_LABELS[command] || command);
+      btn.addEventListener('click', async () => {
+        const latest = state.STATES?.[entity.entity_id] || live;
+        const needsCode = alarmCommandNeedsCode(latest, command);
+        const enteredCode = codeInput.value;
+        if (needsCode) {
+          codeInput.required = true;
+          if (!enteredCode || !codeInput.checkValidity()) {
+            codeInput.reportValidity();
+            codeInput.focus();
+            return;
+          }
+        } else {
+          codeInput.required = false;
+        }
+        btn.disabled = true;
+        try {
+          const outcome = await runEntityAction(
+            latest,
+            command,
+            needsCode ? enteredCode : undefined
+          );
+          codeInput.value = '';
+          if (outcome?.ok) modal.querySelector('.close-btn')?.click();
+        } finally {
+          if (btn.isConnected) btn.disabled = false;
+        }
+      });
+      actionsEl.append(btn);
+    });
+  };
+
+  renderPanel(state.STATES?.[entity.entity_id] || entity);
+  unsubscribe = state.subscribeEntity(entity.entity_id, (nextEntity) => {
+    if (modal.isConnected && nextEntity) renderPanel(nextEntity);
+  });
+}
+
 // Callers that can tell the entity was deleted pass `getEntity`, so a late response or a click
 // never falls back to the opening snapshot.
 const liveTodoEntity = (entity) => state.STATES?.[entity.entity_id] || entity;
@@ -13917,6 +14103,48 @@ function showMediaDetail(entity, { replaces = null, focusSelector = null } = {})
         `
         : '';
 
+    const sourceList = Array.isArray(mediaCapabilities.sourceList)
+      ? mediaCapabilities.sourceList
+      : [];
+    const currentSource = typeof mediaAttributes.source === 'string' ? mediaAttributes.source : '';
+    const sourceControlMarkup = mediaCapabilities.canSelectSource
+      ? `
+          <div class="media-source-control">
+            <label class="media-volume-label" for="media-source-select">${utils.escapeHtml(t('Source'))}</label>
+            <select id="media-source-select" class="form-control">
+              <option value="" disabled hidden ${sourceList.includes(currentSource) ? '' : 'selected'}>${utils.escapeHtml(currentSource || '—')}</option>
+              ${sourceList
+                .map(
+                  (source) =>
+                    `<option value="${escapeHtmlAttribute(source)}" ${source === currentSource ? 'selected' : ''}>${utils.escapeHtml(source)}</option>`
+                )
+                .join('')}
+            </select>
+          </div>
+        `
+      : '';
+    const initialShuffle = mediaAttributes.shuffle === true;
+    const initialRepeat = ['off', 'all', 'one'].includes(mediaAttributes.repeat)
+      ? mediaAttributes.repeat
+      : 'off';
+    const playbackModesMarkup =
+      mediaCapabilities.canShuffle || mediaCapabilities.canRepeat
+        ? `
+          <div class="media-playback-modes">
+            ${
+              mediaCapabilities.canShuffle
+                ? `<button type="button" class="btn btn-secondary btn-sm media-mode-btn ${initialShuffle ? 'active' : ''}" id="media-shuffle-btn" aria-pressed="${initialShuffle ? 'true' : 'false'}">${utils.escapeHtml(t('Shuffle'))}</button>`
+                : ''
+            }
+            ${
+              mediaCapabilities.canRepeat
+                ? `<button type="button" class="btn btn-secondary btn-sm media-mode-btn ${initialRepeat !== 'off' ? 'active' : ''}" id="media-repeat-btn" data-repeat="${escapeHtmlAttribute(initialRepeat)}">${utils.escapeHtml(t('Repeat'))}: ${utils.escapeHtml(t(initialRepeat === 'one' ? 'One' : initialRepeat === 'all' ? 'All' : 'Off'))}</button>`
+                : ''
+            }
+          </div>
+        `
+        : '';
+
     const fmt = (s) => utils.formatDuration(Math.max(0, Math.floor(s)) * 1000);
 
     const modal = document.createElement('div');
@@ -13962,6 +14190,8 @@ function showMediaDetail(entity, { replaces = null, focusSelector = null } = {})
                 : ''
             }
           </div>
+          ${playbackModesMarkup}
+          ${sourceControlMarkup}
         </div>
         <div class="modal-footer">
           <button class="btn btn-secondary btn-neutral" id="media-close-footer">${utils.escapeHtml(t('Close'))}</button>
@@ -14150,6 +14380,39 @@ function showMediaDetail(entity, { replaces = null, focusSelector = null } = {})
       });
     }
 
+    const sourceSelect = modal.querySelector('#media-source-select');
+    if (sourceSelect) {
+      sourceSelect.addEventListener('change', () => {
+        const nextSource = sourceSelect.value;
+        if (!nextSource) return;
+        void runEntityAction(liveMedia(), 'select_source', nextSource);
+      });
+    }
+
+    const shuffleBtn = modal.querySelector('#media-shuffle-btn');
+    if (shuffleBtn) {
+      shuffleBtn.addEventListener('click', () => {
+        const nextShuffle = shuffleBtn.getAttribute('aria-pressed') !== 'true';
+        shuffleBtn.classList.toggle('active', nextShuffle);
+        shuffleBtn.setAttribute('aria-pressed', nextShuffle ? 'true' : 'false');
+        void runEntityAction(liveMedia(), 'shuffle', nextShuffle);
+      });
+    }
+
+    const repeatBtn = modal.querySelector('#media-repeat-btn');
+    const formatRepeatLabel = (mode) =>
+      `${t('Repeat')}: ${t(mode === 'one' ? 'One' : mode === 'all' ? 'All' : 'Off')}`;
+    if (repeatBtn) {
+      repeatBtn.addEventListener('click', () => {
+        const current = repeatBtn.dataset.repeat || 'off';
+        const nextRepeat = current === 'off' ? 'all' : current === 'all' ? 'one' : 'off';
+        repeatBtn.dataset.repeat = nextRepeat;
+        repeatBtn.classList.toggle('active', nextRepeat !== 'off');
+        repeatBtn.textContent = formatRepeatLabel(nextRepeat);
+        void runEntityAction(liveMedia(), 'repeat', nextRepeat);
+      });
+    }
+
     const artworkBox = modal.querySelector('.media-detail-artwork');
     const captionEl = modal.querySelector('.media-detail-caption');
     // The picture follows the player's artwork target, so a state change that leaves it alone
@@ -14209,6 +14472,32 @@ function showMediaDetail(entity, { replaces = null, focusSelector = null } = {})
       }
       if (volumeSlider) volumeSlider.disabled = !canPerformMediaAction(currentEntity, 'volume_set');
       if (muteToggle) muteToggle.disabled = !canPerformMediaAction(currentEntity, 'volume_mute');
+      const liveCaps = describeEntity(currentEntity).capabilities;
+      const isUnavailable = currentEntity.state === 'unavailable';
+      if (sourceSelect) {
+        sourceSelect.disabled = isUnavailable || !liveCaps.canSelectSource;
+        // A source the list does not name (or none at all) shows as itself, not as the first entry.
+        const currentSource = typeof attrs.source === 'string' ? attrs.source : '';
+        const listed = [...sourceSelect.options].some(
+          (option) => option.value && option.value === currentSource
+        );
+        if (!listed) sourceSelect.options[0].textContent = currentSource || '—';
+        if (document.activeElement !== sourceSelect)
+          sourceSelect.value = listed ? currentSource : '';
+      }
+      if (shuffleBtn) {
+        const isShuffled = attrs.shuffle === true;
+        shuffleBtn.disabled = isUnavailable || !liveCaps.canShuffle;
+        shuffleBtn.classList.toggle('active', isShuffled);
+        shuffleBtn.setAttribute('aria-pressed', isShuffled ? 'true' : 'false');
+      }
+      if (repeatBtn) {
+        const currentRepeat = ['one', 'all'].includes(attrs.repeat) ? attrs.repeat : 'off';
+        repeatBtn.disabled = isUnavailable || !liveCaps.canRepeat;
+        repeatBtn.dataset.repeat = currentRepeat;
+        repeatBtn.classList.toggle('active', currentRepeat !== 'off');
+        repeatBtn.textContent = formatRepeatLabel(currentRepeat);
+      }
       updatePlayPauseBtn();
       updateVolumeControls();
       updateProgress();
@@ -14489,6 +14778,9 @@ function openEntityControlsDialog(liveEntity) {
     const isTimer = domain === 'timer' || isTimerLikeSensorEntity(liveEntity);
 
     switch (domain) {
+      case 'alarm_control_panel':
+        showAlarmPanelControls(liveEntity);
+        return true;
       case 'camera':
         camera.openCamera(liveEntity.entity_id);
         return true;
@@ -15475,6 +15767,31 @@ function showBrightnessSlider(light, { replaces = null, focusSelector = null } =
         `
       : '';
 
+    const effectList = Array.isArray(lightAttributes.effect_list)
+      ? lightAttributes.effect_list.filter((item) => typeof item === 'string' && item.trim())
+      : [];
+    const currentEffect = typeof lightAttributes.effect === 'string' ? lightAttributes.effect : '';
+    // The light's own list says how to end an effect ("None", "off", "Solid"), so no entry is added
+    // for that. The empty one only shows while no effect of the list is running, and is not offered.
+    const effectControlMarkup = describeEntity(light).capabilities.canSetEffect
+      ? `
+            <div class="light-effect-control">
+              <div class="brightness-control-heading">
+                <label for="light-effect-select">${utils.escapeHtml(t('Effect'))}</label>
+              </div>
+              <select id="light-effect-select" class="form-control">
+                <option value="" disabled hidden ${effectList.includes(currentEffect) ? '' : 'selected'}>${utils.escapeHtml(t('None'))}</option>
+                ${effectList
+                  .map(
+                    (effect) =>
+                      `<option value="${escapeHtmlAttribute(effect)}" ${effect === currentEffect ? 'selected' : ''}>${utils.escapeHtml(effect)}</option>`
+                  )
+                  .join('')}
+              </select>
+            </div>
+        `
+      : '';
+
     const modal = document.createElement('div');
     modal.className = 'modal brightness-modal';
     modal.innerHTML = `
@@ -15501,7 +15818,7 @@ function showBrightnessSlider(light, { replaces = null, focusSelector = null } =
                 id="brightness-slider" 
                 class="brightness-slider" 
                 aria-label="${escapeHtmlAttribute(t('Brightness'))}" 
-                aria-valuetext="${escapeHtmlAttribute(formatPercent(currentBrightness))}" 
+                aria-valuetext="${escapeHtmlAttribute(formatPercent(currentBrightness))}"
               />
             </div>
             <div class="brightness-presets">
@@ -15517,6 +15834,7 @@ function showBrightnessSlider(light, { replaces = null, focusSelector = null } =
             }
             ${colorTempMarkup}
             ${colorControlMarkup}
+            ${effectControlMarkup}
           </div>
         </div>
         <div class="modal-footer">
@@ -15546,6 +15864,7 @@ function showBrightnessSlider(light, { replaces = null, focusSelector = null } =
     const colorTempValue = modal.querySelector('#light-color-temp-value');
     const colorPicker = modal.querySelector('#light-color-picker');
     const colorSwatches = modal.querySelectorAll('.light-color-swatch');
+    const effectSelect = modal.querySelector('#light-effect-select');
     // The big number is also what a screen reader says for the slider: "80%", not "80".
     const setReadout = (text) => {
       if (valueLarge) valueLarge.textContent = text;
@@ -15884,8 +16203,25 @@ function showBrightnessSlider(light, { replaces = null, focusSelector = null } =
         confirmedColorHex = rgbToHex(attributes.rgb_color);
         colorPicker.value = confirmedColorHex;
       }
+      if (effectSelect && document.activeElement !== effectSelect) {
+        const liveEffect = typeof attributes.effect === 'string' ? attributes.effect : '';
+        effectSelect.value = effectList.includes(liveEffect) ? liveEffect : '';
+      }
       updateTurnButton();
     };
+    if (effectSelect) {
+      effectSelect.addEventListener('change', () => {
+        const nextEffect = effectSelect.value;
+        if (!nextEffect) return;
+        lightIsOn = true;
+        updateTurnButton();
+        void callLightService('turn_on', { entity_id: light.entity_id, effect: nextEffect }).then(
+          ({ ok }) => {
+            if (ok) confirmedLightIsOn = true;
+          }
+        );
+      });
+    }
     unsubscribe = state.subscribeEntity(light.entity_id, syncFromEntity);
     // The colour picker's own popup keeps focus while it is open, and is skipped until it closes.
     colorPicker?.addEventListener('blur', catchUp);
@@ -17529,4 +17865,5 @@ export {
   refreshRightNowPage,
   invalidateRightNowRegistry,
   leaveRightNowPage,
+  hideEntityFromRightNow,
 };

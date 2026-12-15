@@ -7145,15 +7145,15 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
     it('disables the reorganize-mode pin button for unsupported domains', () => {
       state.setConfig({
         ...state.CONFIG,
-        favoriteEntities: ['calendar.family'],
+        favoriteEntities: ['update.core'],
         desktopPins: {},
       });
       state.setStates({
-        'calendar.family': {
-          entity_id: 'calendar.family',
-          state: 'on',
+        'update.core': {
+          entity_id: 'update.core',
+          state: 'off',
           attributes: {
-            friendly_name: 'Family Calendar',
+            friendly_name: 'Core Update',
           },
         },
       });
@@ -7162,10 +7162,10 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
       ui.toggleReorganizeMode();
 
       const pinButton = document.querySelector(
-        '.control-item[data-entity-id="calendar.family"] .desktop-pin-quick-toggle'
+        '.control-item[data-entity-id="update.core"] .desktop-pin-quick-toggle'
       );
       expect(pinButton).toBeTruthy();
-      expect(pinButton.getAttribute('aria-label')).toBe('Pin Family Calendar to desktop');
+      expect(pinButton.getAttribute('aria-label')).toBe('Pin Core Update to desktop');
       expect(pinButton.disabled).toBe(true);
       expect(pinButton.title).toContain('does not have a desktop-pin profile yet');
     });
@@ -7184,6 +7184,15 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
             entity_id: 'calendar.family',
             state: 'on',
             attributes: { friendly_name: 'Family Calendar' },
+          },
+          family: 'presence',
+          supported: true,
+        },
+        {
+          entity: {
+            entity_id: 'update.core',
+            state: 'off',
+            attributes: { friendly_name: 'Core Update' },
           },
           family: 'unsupported',
           supported: false,
@@ -7467,11 +7476,11 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
           '[xx] Home Assistant unavailable',
         ]);
 
-        ui.renderDesktopPinnedTile('calendar.work', null, { hasSnapshot: true });
+        ui.renderDesktopPinnedTile('update.core', null, { hasSnapshot: true });
         expect([text('kicker'), text('title'), text('copy')]).toEqual([
           '[xx] Unsupported',
           '[xx] Desktop pin not supported yet',
-          '[xx] The “calendar” domain does not have a desktop-pin profile yet.',
+          '[xx] The “update” domain does not have a desktop-pin profile yet.',
         ]);
 
         ui.renderDesktopPinnedTile('light.missing', null, { hasSnapshot: true });
@@ -8379,6 +8388,34 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
       ui.renderDesktopPinnedTile(lock.entity_id, unlocked);
       expect(action.textContent.trim()).toBe('Lock');
       expect(action.dataset.active).toBe('false');
+    });
+
+    it('lights a valve pin while it is open and a water heater pin while it heats', () => {
+      const active = (entity) => {
+        state.setStates({ [entity.entity_id]: entity });
+        ui.renderDesktopPinnedTile(entity.entity_id, entity);
+        return document.querySelector('#desktop-pin-content .desktop-pin-toggle-action').dataset
+          .active;
+      };
+      const valve = { entity_id: 'valve.garden', attributes: { supported_features: 3 } };
+      expect(active({ ...valve, state: 'open' })).toBe('true');
+      expect(active({ ...valve, state: 'closed' })).toBe('false');
+      // A water heater reports its operation mode, never "on".
+      const heater = { entity_id: 'water_heater.boiler', attributes: {} };
+      expect(active({ ...heater, state: 'eco' })).toBe('true');
+      expect(active({ ...heater, state: 'off' })).toBe('false');
+    });
+
+    it('switches a water heater pin off and on by name, as it has no toggle', async () => {
+      const heater = { entity_id: 'water_heater.boiler', state: 'eco', attributes: {} };
+      state.setStates({ [heater.entity_id]: heater });
+      ui.renderDesktopPinnedTile(heater.entity_id, heater);
+      mockCallService.mockClear();
+      document.querySelector('#desktop-pin-content .desktop-pin-toggle-action').click();
+      await Promise.resolve();
+      expect(mockCallService).toHaveBeenCalledWith('water_heater', 'turn_off', {
+        entity_id: 'water_heater.boiler',
+      });
     });
 
     it('switches a switch pin with the power icon, which names the state, not a third "Off"', () => {
@@ -10752,6 +10789,59 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
       expect(mockCallService).toHaveBeenCalledWith('light', 'turn_off', {
         entity_id: 'light.hall',
       });
+    });
+
+    it('leaves switches, thermostats and vacuums on, however many of them there are', async () => {
+      state.setConfig({
+        ...state.CONFIG,
+        ui: { ...state.CONFIG.ui, rightNowIncludeSwitches: true },
+      });
+      state.setStates({
+        ...homeStates(),
+        'switch.fridge_plug': { entity_id: 'switch.fridge_plug', state: 'on', attributes: {} },
+        'switch.router': { entity_id: 'switch.router', state: 'on', attributes: {} },
+        'climate.hall': {
+          entity_id: 'climate.hall',
+          state: 'heat',
+          attributes: { hvac_action: 'heating' },
+        },
+        'vacuum.robot': { entity_id: 'vacuum.robot', state: 'cleaning', attributes: {} },
+      });
+      ui.renderActiveTab();
+      rightNowTab().click();
+      await flush();
+      document.querySelector('#right-now-summary .right-now-all-off').click();
+      await flush();
+
+      const switchedOff = mockCallService.mock.calls
+        .filter(([, service]) => service === 'turn_off')
+        .map(([, , data]) => data.entity_id)
+        .sort();
+      expect(switchedOff).toEqual(['light.desk', 'light.hall']);
+    });
+
+    it('offers no button when only switches and thermostats are on', async () => {
+      state.setConfig({
+        ...state.CONFIG,
+        ui: { ...state.CONFIG.ui, rightNowIncludeSwitches: true },
+      });
+      state.setStates({
+        'switch.fridge_plug': { entity_id: 'switch.fridge_plug', state: 'on', attributes: {} },
+        'switch.router': { entity_id: 'switch.router', state: 'on', attributes: {} },
+        'climate.hall': {
+          entity_id: 'climate.hall',
+          state: 'heat',
+          attributes: { hvac_action: 'heating' },
+        },
+      });
+      ui.renderActiveTab();
+      rightNowTab().click();
+      await flush();
+
+      expect(
+        document.querySelector('#right-now-summary .right-now-chip[data-group="on"]')
+      ).not.toBeNull();
+      expect(document.querySelector('#right-now-summary .right-now-all-off')).toBeNull();
     });
 
     it('says so when nothing needs attention', async () => {

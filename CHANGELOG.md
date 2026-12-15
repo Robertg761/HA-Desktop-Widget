@@ -9,8 +9,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Switch things from the tray without opening the widget. The tray menu has a **Quick Access** submenu with up to 15 of your favorites, the page you are on first: lights, switches, fans, helpers and humidifiers to switch, scenes, scripts and buttons to run, and players to play or pause. Locks, alarm panels, covers, valves and sirens are left out, because a menu cannot ask before it acts.
+- Make the **Right now** page yours. Right-click a tile there and choose **Hide from Right now** to keep a device that is always on, or always open, off the page; **Settings > Dashboard** lists what you hid, with **Show again** for each. Smoke, gas, leak and other safety alarms are always shown. The same settings choose the level a battery counts as low at (10% to 50%) and whether switches that are on are listed. Thermostats that are heating, cooling or drying and vacuums that are cleaning now appear too. **Turn all off** still switches off lights and fans only.
+- Let Home Assistant know whether you are at your computer, if you choose to. **Settings > Advanced > Companion integration** has **Share computer presence with Home Assistant**, which reports whether the computer is in use or idle, on battery, and going to sleep or waking, through the optional Companion integration. Windows and macOS also report a locked screen; Linux cannot. It is off until you turn it on, stays on this computer's settings only, and needs a version of the integration that knows these readings.
+- Ask Home Assistant's Assist from Command Search. Type `>` and a sentence, such as `> turn off the kitchen lights`, and press Enter; Assist's answer shows in a toast. It needs Assist set up in Home Assistant.
+- Run the widget's own commands from Command Search: open Settings or the recent alerts, reorganize Quick Access, turn always on top or entity hotkeys on or off, and sync your profile now.
+- Try an alert before you save it. **Test alert** in an alert's settings shows the pop-up card or notification the rule would raise, with its camera and buttons, without adding it to the alerts list.
+- Snooze an alert rule for an hour when it keeps going off. A pop-up card has a snooze button, and the bell's **Alerts** tab has **Snooze 1h** beside each alert. A snoozed rule shows **Unsnooze** there and in **Settings > Alerts**, and is not changed in any other way.
+- Arm and disarm an alarm panel from its tile. A click opens a dialog with the ways your panel can be armed (home, away, night, vacation, bypass) and **Disarm**, and asks for the code when the panel needs one.
+- Pick a light's effect in its dialog, when the light has effects.
+- Choose a media player's source and turn shuffle and repeat on or off in its dialog, when the player supports them.
+- Pin more kinds of entity to the desktop: valves, humidifiers, sirens, water heaters, to-do lists, calendars and alarm panels.
 - Give the widget a second address for Home Assistant, for a laptop that leaves the house. **Settings > General** has **Fallback URL (optional)**: when the first address does not answer, the widget connects through the other one, and cameras, media and the sign-in follow it. It goes back to the first address when the network changes or you press **Retry**.
 - Find Home Assistant on your network during first-run setup. The address step lists the servers it finds, each checked to be a Home Assistant, to pick with one click, with **Scan again** beside them.
+
+### Changed
+
+- Live tray values are in every build, no longer only in betas. Right-click a tile and choose **Show in Tray** to give an entity its own tray icon or macOS menu-bar value.
+- Desktop pin windows open with less to load: the weather and seasonal effects and Command Search are loaded only by the main window.
 
 ## [4.2.2] - 2026-12-12
 

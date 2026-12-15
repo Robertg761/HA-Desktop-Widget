@@ -19,7 +19,6 @@ import * as hotkeys from './src/hotkeys.js';
 import * as alerts from './src/alerts.js';
 import * as notifications from './src/notifications.js';
 import * as ui from './src/ui.js';
-import * as commandPalette from './src/command-palette.js';
 import * as settings from './src/settings.js';
 import * as uiUtils from './src/ui-utils.js';
 import * as dialogs from './src/dialogs.js';
@@ -37,9 +36,7 @@ import {
 import { BASE_RECONNECT_DELAY_MS, MAX_RECONNECT_DELAY_MS } from './src/constants.js';
 import { startUpdateStatus } from './src/update-status.js';
 import { noteStartedVersion, showUpdateThanks } from './src/update-thanks.js';
-import { WeatherEffectsManager } from './src/weather-effects.js';
 import { bindWeatherCardPicker } from './src/weather-card.js';
-import { SeasonalEffectsManager } from './src/seasonal-effects.js';
 import { normalizeQuickAccessConfig } from './src/quick-access-tabs.js';
 import { normalizeComparisonGraphsConfig } from './src/comparison-graphs.js';
 import {
@@ -50,6 +47,7 @@ import {
   refreshTrayEntityIcons,
   syncTrayEntityIconsWithConfig,
 } from './src/tray-entity-icons.js';
+import trayQuickAccess from './src/tray-quick-access.cjs';
 import { DesktopCompanionClient } from './src/desktop-companion-client.js';
 import {
   buildConfigPatchFromApplyPayload,
@@ -775,8 +773,29 @@ function checkAlertsForStateChanges(changes) {
   });
 }
 
+let lastPublishedTrayQuickAccessSignature = '';
+
+function publishTrayQuickAccessItems({ clear = false } = {}) {
+  if (IS_DESKTOP_PIN_MODE || typeof window.electronAPI?.publishTrayQuickAccess !== 'function') {
+    return;
+  }
+  const items = clear
+    ? []
+    : trayQuickAccess.buildTrayQuickAccessItems(state.CONFIG, state.STATES, {
+        getDisplayName: utils.getEntityDisplayName,
+        getDisplayState: utils.getEntityDisplayState,
+      });
+  const signature = JSON.stringify(items);
+  if (signature === lastPublishedTrayQuickAccessSignature) return;
+  lastPublishedTrayQuickAccessSignature = signature;
+  window.electronAPI.publishTrayQuickAccess(items)?.catch?.((error) => {
+    log.debug('Failed to publish tray Quick Access items:', error);
+  });
+}
+
 function updateTrayForStateChanges(changes) {
   changes.forEach(({ entityId }) => handleTrayEntityStateChange(entityId));
+  publishTrayQuickAccessItems();
 }
 
 // Hidden dashboard flushes are throttled; tray updates must follow the live event itself.
@@ -2300,6 +2319,7 @@ haSession.on('snapshot', ({ entityIds }) => {
   if (!IS_DESKTOP_PIN_MODE) {
     setTrayEntityConnectionState(true, entityIds);
     refreshTrayEntityIcons({ force: true });
+    publishTrayQuickAccessItems();
   }
 
   const reconciliation = utils.reconcileConfigEntityIds(state.CONFIG, state.STATES);
@@ -2567,6 +2587,7 @@ window.electronAPI.onConfigUpdated(async (nextConfig) => {
     const wasSecureStoragePending = isSecureStoragePending() && !websocket.ws;
     const previousConnection = getConnectionIdentity(state.CONFIG);
     const previousToken = state.CONFIG?.homeAssistant?.token || '';
+    const sharedPcPresence = state.CONFIG?.ui?.reportPcPresence === true;
     const applied = applyRendererConfig(nextConfig);
     if (applied === false) return;
     // A page switch or tile edit echoes back a config the renderer already holds and drew.
@@ -2574,6 +2595,13 @@ window.electronAPI.onConfigUpdated(async (nextConfig) => {
     const change =
       applied && typeof applied === 'object' ? applied : { quickAccess: true, other: true };
     if (!IS_DESKTOP_PIN_MODE && change.other) syncTrayEntityIconsWithConfig();
+    // A favourite added or removed, or another page chosen, changes the tray's Quick Access list.
+    if (!IS_DESKTOP_PIN_MODE) publishTrayQuickAccessItems();
+    // Sharing computer presence is part of what this computer registers with the Companion
+    // integration, so turning it on or off registers again.
+    if ((state.CONFIG?.ui?.reportPcPresence === true) !== sharedPcPresence) {
+      desktopCompanionClient?.restartSession();
+    }
     const nextConnection = getConnectionIdentity(state.CONFIG);
     // Apply the versioned config synchronously before yielding. The preload
     // buffers config echoes while writes are pending, and this avoids an older
@@ -2679,6 +2707,16 @@ window.electronAPI.onEntityTileActionRequested?.(({ entityId, action, pageId } =
     void ui.moveQuickAccessTileToPage(entityId, pageId);
   } else if (action === 'reorganize') ui.enterReorganizeMode();
   else if (action === 'finish-reorganize') ui.exitReorganizeMode();
+  else if (action === 'hide-from-right-now' && entityId) {
+    void ui.hideEntityFromRightNow?.(entityId);
+  }
+});
+
+window.electronAPI.onTrayQuickAccessAction?.(({ entityId } = {}) => {
+  if (IS_DESKTOP_PIN_MODE || !entityId) return;
+  const entity = state.STATES?.[entityId];
+  if (!entity) return;
+  ui.executeEntityPrimaryAction(entity, { source: 'tray-quick-access' });
 });
 
 window.electronAPI.onDesktopCompanionStateChanged?.((nextState) => {
@@ -2894,6 +2932,7 @@ async function init() {
     // window-sized canvas backing store. Every window.weatherEffects consumer already
     // tolerates it being absent.
     try {
+      const { WeatherEffectsManager } = await import('./src/weather-effects.js');
       window.weatherEffects = new WeatherEffectsManager('weather-effects-canvas');
     } catch (e) {
       log.error('Failed to initialize weather background effects:', e);
@@ -2902,6 +2941,7 @@ async function init() {
     // Seasonal themes follow every applyUiPreferences call, which covers the first config,
     // Settings previews and saves. Pin windows skip them with the weather canvas above.
     try {
+      const { SeasonalEffectsManager } = await import('./src/seasonal-effects.js');
       window.seasonalEffects = new SeasonalEffectsManager('seasonal-effects-canvas', {
         isHeld: holdsSeasonalTheme,
       });
@@ -3023,18 +3063,120 @@ function reenableSettingsToggle(toggle, hadFocus) {
  * Sets up button clicks, input/change handlers, modal open/close behavior, quick-controls and weather interactions,
  * media controls, hotkeys registration and management, alert toggles, preview hooks for window effects, and focus/trap utilities.
  */
+function getCommandPaletteAppCommands(config = state.CONFIG) {
+  const commands = [
+    {
+      id: 'ask-assist',
+      label: t('Ask Home Assistant Assist'),
+      keywords: 'assist voice conversation chat >',
+      icon: 'sparkles',
+      keepOpen: true,
+      run: ({ setQuery } = {}) => setQuery?.('> '),
+    },
+    {
+      id: 'open-settings',
+      label: t('Open Settings'),
+      keywords: 'settings preferences configuration',
+      icon: 'settings',
+      run: () => openSettingsModal(),
+    },
+    {
+      id: 'reorganize-dashboard',
+      label: t('Reorganize Quick Access'),
+      keywords: 'reorganize edit layout tiles pages',
+      icon: 'sliders-horizontal',
+      run: () => ui.toggleReorganizeMode(),
+    },
+    {
+      id: 'open-recent-alerts',
+      label: t('Open recent alerts'),
+      keywords: 'alerts notifications history bell',
+      icon: 'bell',
+      run: () => notifications.openRecentAlerts(),
+    },
+  ];
+
+  if (!config?.desktopCapabilities?.layerMode) {
+    const isAlwaysOnTop = config?.alwaysOnTop !== false;
+    commands.push({
+      id: 'toggle-always-on-top',
+      label: isAlwaysOnTop ? t('Turn off always on top') : t('Turn on always on top'),
+      keywords: 'always on top float pin window',
+      icon: isAlwaysOnTop ? 'pin-off' : 'pin',
+      run: async () => {
+        const nextValue = !(state.CONFIG?.alwaysOnTop !== false);
+        const res = await window.electronAPI.setAlwaysOnTop(nextValue);
+        if (res?.applied) {
+          await configStore.update((draft) => {
+            draft.alwaysOnTop = nextValue;
+          });
+          dialogs.showToast(
+            nextValue ? t('Always on top turned on') : t('Always on top turned off'),
+            'success',
+            2000
+          );
+        }
+      },
+    });
+  }
+
+  // The Entity hotkeys switch of Settings > Hotkeys, saved as it is there. The tray's Pause Hotkeys
+  // is the one that lasts only until the widget restarts.
+  const hotkeysEnabled = config?.globalHotkeys?.enabled !== false;
+  commands.push({
+    id: 'toggle-hotkeys',
+    label: hotkeysEnabled ? t('Turn off entity hotkeys') : t('Turn on entity hotkeys'),
+    keywords: 'hotkeys shortcuts keyboard pause resume global',
+    icon: 'zap',
+    run: async () => {
+      const nextEnabled = !(state.CONFIG?.globalHotkeys?.enabled !== false);
+      await hotkeys.toggleHotkeys(nextEnabled);
+    },
+  });
+
+  if (config?.profileSync?.enabled && typeof window.electronAPI?.runProfileSync === 'function') {
+    commands.push({
+      id: 'sync-profile-now',
+      label: t('Sync profile now'),
+      keywords: 'sync backup profile cloud',
+      icon: 'refresh-cw',
+      run: async () => {
+        // Both ways, as Sync now in Settings > Advanced does.
+        const result = await window.electronAPI.runProfileSync('auto');
+        if (result?.ok) dialogs.showToast(t('Profile sync complete.'), 'success', 2500);
+        else {
+          dialogs.showToast(
+            t('Profile sync needs attention. Open Settings > Advanced.'),
+            'warning',
+            6000
+          );
+        }
+      },
+    });
+  }
+
+  return commands;
+}
+
 function wireUI() {
   try {
-    commandPalette.initializeCommandPalette();
     initializeDashboardTools();
+    if (!IS_DESKTOP_PIN_MODE) {
+      void import('./src/command-palette.js')
+        .then((commandPalette) => {
+          commandPalette.initializeCommandPalette({
+            getAppCommands: getCommandPaletteAppCommands,
+          });
+          const paletteBtn = document.getElementById('command-palette-btn');
+          if (paletteBtn) paletteBtn.onclick = commandPalette.openCommandPaletteFromButton;
+        })
+        .catch((error) => log.error('Failed to load command palette:', error));
+    }
 
     const settingsBtn = document.getElementById('settings-btn');
     if (settingsBtn) {
       settingsBtn.onclick = openSettingsModal;
     }
-
-    const paletteBtn = document.getElementById('command-palette-btn');
-    if (paletteBtn) paletteBtn.onclick = commandPalette.openCommandPaletteFromButton;
 
     const closeSettingsBtn = document.getElementById('close-settings');
     if (closeSettingsBtn) closeSettingsBtn.onclick = settings.closeSettings;
@@ -3218,6 +3360,11 @@ function wireUI() {
     const saveAlertBtn = document.getElementById('save-alert');
     if (saveAlertBtn) {
       saveAlertBtn.onclick = settings.saveAlert;
+    }
+
+    const testAlertBtn = document.getElementById('test-alert');
+    if (testAlertBtn) {
+      testAlertBtn.onclick = settings.testAlert;
     }
 
     const cancelAlertBtn = document.getElementById('cancel-alert');

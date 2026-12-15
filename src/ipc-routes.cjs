@@ -72,6 +72,7 @@ const IPC_ROUTES = deepFreeze({
   'publish-ha-snapshot': { roles: MAIN },
   'publish-ha-entity-update': { roles: MAIN },
   'publish-omarchy-bar-tiles': { roles: MAIN },
+  'publish-tray-quick-access': { roles: MAIN },
   'update-tray-entity-icon': { roles: MAIN },
   'show-entity-tile-menu': { roles: MAIN },
 

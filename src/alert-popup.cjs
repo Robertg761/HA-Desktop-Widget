@@ -410,6 +410,8 @@ function sanitizeAlertPopupRequest(request) {
     actions,
     seconds: ALERT_POPUP_DURATIONS.includes(seconds) ? seconds : DEFAULT_ALERT_POPUP_SECONDS,
     at: Number.isFinite(Number(request.at)) ? Number(request.at) : Date.now(),
+    // A card shown by Test alert. It has no Snooze: that would silence the saved rule for an hour.
+    ...(request.preview === true ? { preview: true } : {}),
   };
 }
 
