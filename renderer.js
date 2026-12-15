@@ -775,7 +775,9 @@ function checkAlertsForStateChanges(changes) {
 
 let lastPublishedTrayQuickAccessSignature = '';
 
-function publishTrayQuickAccessItems({ clear = false } = {}) {
+// force sends the list even when it matches the last one sent: main empties its copy when the
+// computer sleeps or the window stops answering, without the renderer hearing of it.
+function publishTrayQuickAccessItems({ clear = false, force = false } = {}) {
   if (IS_DESKTOP_PIN_MODE || typeof window.electronAPI?.publishTrayQuickAccess !== 'function') {
     return;
   }
@@ -786,7 +788,7 @@ function publishTrayQuickAccessItems({ clear = false } = {}) {
         getDisplayState: utils.getEntityDisplayState,
       });
   const signature = JSON.stringify(items);
-  if (signature === lastPublishedTrayQuickAccessSignature) return;
+  if (!force && signature === lastPublishedTrayQuickAccessSignature) return;
   lastPublishedTrayQuickAccessSignature = signature;
   window.electronAPI.publishTrayQuickAccess(items)?.catch?.((error) => {
     log.debug('Failed to publish tray Quick Access items:', error);
@@ -2319,7 +2321,7 @@ haSession.on('snapshot', ({ entityIds }) => {
   if (!IS_DESKTOP_PIN_MODE) {
     setTrayEntityConnectionState(true, entityIds);
     refreshTrayEntityIcons({ force: true });
-    publishTrayQuickAccessItems();
+    publishTrayQuickAccessItems({ force: true });
   }
 
   const reconciliation = utils.reconcileConfigEntityIds(state.CONFIG, state.STATES);
