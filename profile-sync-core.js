@@ -347,7 +347,10 @@ function computeSectionHash(sectionKey, data) {
   // version stored matches neither side on the first sync after the update, and data nobody
   // touched reads as edited on both.
   HASH_FIELDS_LEFT_OUT_WHEN_UNSET.forEach((key) => {
-    if (projected[key] === null) delete projected[key];
+    // An empty list hides nothing, so it is the same as no list: the first Settings save after
+    // an update writes [] for rightNowHiddenEntities, which must not read as a layout edit.
+    const value = projected[key];
+    if (value === null || (Array.isArray(value) && value.length === 0)) delete projected[key];
   });
   return computeProfileHash({ section: sectionKey, data: projected });
 }
