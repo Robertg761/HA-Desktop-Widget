@@ -2,7 +2,7 @@
   "locale": "zh",
   "displayName": "简体中文",
   "englishName": "Chinese (Simplified)",
-  "version": "1.2.116",
+  "version": "1.2.117",
   "minAppVersion": "3.4.1",
   "notes": "Simplified Chinese language pack for HA Desktop Widget.",
   "messages": {
@@ -1306,7 +1306,6 @@
     "Calm and refined": "沉静而雅致",
     "Light and airy": "轻盈而通透",
     "Neutral and understated": "中性而低调",
-    "All": "全部",
     "Passphrase is required for encryption": "加密需要密码短语",
     "Passphrase is required to decrypt profile payload": "解密配置文件数据需要密码短语",
     "Unsupported encrypted payload format": "不支持的加密数据格式",
@@ -2466,6 +2465,18 @@
     "Always on top turned on": "已开启始终置顶",
     "Always on top turned off": "已关闭始终置顶",
     "Turn off entity hotkeys": "关闭实体快捷键",
-    "Turn on entity hotkeys": "开启实体快捷键"
+    "Turn on entity hotkeys": "开启实体快捷键",
+    "Arm home": "在家布防",
+    "Arm away": "离家布防",
+    "Arm night": "夜间布防",
+    "Arm vacation": "度假布防",
+    "Arm with bypass": "旁路布防",
+    "Status": "状态",
+    "Source": "输入源",
+    "Shuffle": "随机播放",
+    "Repeat": "循环",
+    "One": "单曲",
+    "All": "全部",
+    "Effect": "效果"
   }
 }

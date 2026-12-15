@@ -36,10 +36,10 @@ describe('Renderer stale favorite state handling', () => {
   let now;
   let dateNowSpy;
 
+  // Start-up awaits the lazily loaded weather and seasonal effects, each a few turns of the
+  // microtask queue, before it reaches the first tick.
   const flushPromises = async () => {
-    await Promise.resolve();
-    await Promise.resolve();
-    await Promise.resolve();
+    for (let turn = 0; turn < 12; turn += 1) await Promise.resolve();
   };
 
   const createConfig = (overrides = {}) => ({

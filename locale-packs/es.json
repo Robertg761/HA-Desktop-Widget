@@ -2,7 +2,7 @@
   "locale": "es",
   "displayName": "Español",
   "englishName": "Spanish",
-  "version": "1.2.116",
+  "version": "1.2.117",
   "minAppVersion": "3.4.1",
   "notes": "Spanish language pack for HA Desktop Widget.",
   "messages": {
@@ -1306,7 +1306,6 @@
     "Calm and refined": "Sereno y refinado",
     "Light and airy": "Luminoso y ligero",
     "Neutral and understated": "Neutro y discreto",
-    "All": "Todo",
     "Passphrase is required for encryption": "Se necesita una frase de contraseña para el cifrado",
     "Passphrase is required to decrypt profile payload": "Se necesita una frase de contraseña para descifrar los datos del perfil",
     "Unsupported encrypted payload format": "Formato de datos cifrados no compatible",
@@ -2466,6 +2465,18 @@
     "Always on top turned on": "Siempre visible activado",
     "Always on top turned off": "Siempre visible desactivado",
     "Turn off entity hotkeys": "Desactivar atajos de entidad",
-    "Turn on entity hotkeys": "Activar atajos de entidad"
+    "Turn on entity hotkeys": "Activar atajos de entidad",
+    "Arm home": "Armar en casa",
+    "Arm away": "Armar ausente",
+    "Arm night": "Armar de noche",
+    "Arm vacation": "Armar vacaciones",
+    "Arm with bypass": "Armar con omisión",
+    "Status": "Estado",
+    "Source": "Fuente",
+    "Shuffle": "Aleatorio",
+    "Repeat": "Repetir",
+    "One": "Uno",
+    "All": "Todos",
+    "Effect": "Efecto"
   }
 }

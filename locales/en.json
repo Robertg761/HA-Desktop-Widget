@@ -1955,5 +1955,17 @@
   "Always on top turned on": "Always on top turned on",
   "Always on top turned off": "Always on top turned off",
   "Turn off entity hotkeys": "Turn off entity hotkeys",
-  "Turn on entity hotkeys": "Turn on entity hotkeys"
+  "Turn on entity hotkeys": "Turn on entity hotkeys",
+  "Arm home": "Arm home",
+  "Arm away": "Arm away",
+  "Arm night": "Arm night",
+  "Arm vacation": "Arm vacation",
+  "Arm with bypass": "Arm with bypass",
+  "Status": "Status",
+  "Source": "Source",
+  "Shuffle": "Shuffle",
+  "Repeat": "Repeat",
+  "One": "One",
+  "All": "All",
+  "Effect": "Effect"
 }

@@ -16,10 +16,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Run the widget's own commands from Command Search: open Settings or the recent alerts, reorganize Quick Access, turn always on top or entity hotkeys on or off, and sync your profile now.
 - Try an alert before you save it. **Test alert** in an alert's settings shows the pop-up card or notification the rule would raise, with its camera and buttons, without adding it to the alerts list.
 - Snooze an alert rule for an hour when it keeps going off. A pop-up card has a snooze button, and the bell's **Alerts** tab has **Snooze 1h** beside each alert. A snoozed rule shows **Unsnooze** there and in **Settings > Alerts**, and is not changed in any other way.
+- Arm and disarm an alarm panel from its tile. A click opens a dialog with the ways your panel can be armed (home, away, night, vacation, bypass) and **Disarm**, and asks for the code when the panel needs one.
+- Pick a light's effect in its dialog, when the light has effects.
+- Choose a media player's source and turn shuffle and repeat on or off in its dialog, when the player supports them.
+- Pin more kinds of entity to the desktop: valves, humidifiers, sirens, water heaters, to-do lists, calendars and alarm panels.
 
 ### Changed
 
 - Live tray values are in every build, no longer only in betas. Right-click a tile and choose **Show in Tray** to give an entity its own tray icon or macOS menu-bar value.
+- Desktop pin windows open with less to load: the weather and seasonal effects and Command Search are loaded only by the main window.
 
 ## [4.2.2] - 2026-12-12
 

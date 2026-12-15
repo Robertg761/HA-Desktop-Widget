@@ -1955,5 +1955,17 @@
   "Always on top turned on": "Immer im Vordergrund aktiviert",
   "Always on top turned off": "Immer im Vordergrund deaktiviert",
   "Turn off entity hotkeys": "Entitäts-Tastenkürzel ausschalten",
-  "Turn on entity hotkeys": "Entitäts-Tastenkürzel einschalten"
+  "Turn on entity hotkeys": "Entitäts-Tastenkürzel einschalten",
+  "Arm home": "Zuhause scharfschalten",
+  "Arm away": "Abwesend scharfschalten",
+  "Arm night": "Nacht scharfschalten",
+  "Arm vacation": "Urlaub scharfschalten",
+  "Arm with bypass": "Mit Überbrückung scharfschalten",
+  "Status": "Status",
+  "Source": "Quelle",
+  "Shuffle": "Zufallswiedergabe",
+  "Repeat": "Wiederholen",
+  "One": "Einzel",
+  "All": "Alle",
+  "Effect": "Effekt"
 }

@@ -2,7 +2,7 @@
   "locale": "fr",
   "displayName": "Français",
   "englishName": "French",
-  "version": "1.2.116",
+  "version": "1.2.117",
   "minAppVersion": "3.4.1",
   "notes": "French language pack for HA Desktop Widget.",
   "messages": {
@@ -1306,7 +1306,6 @@
     "Calm and refined": "Calme et raffiné",
     "Light and airy": "Léger et aérien",
     "Neutral and understated": "Neutre et sobre",
-    "All": "Tout",
     "Passphrase is required for encryption": "Une phrase secrète est requise pour le chiffrement",
     "Passphrase is required to decrypt profile payload": "Une phrase secrète est requise pour déchiffrer les données du profil",
     "Unsupported encrypted payload format": "Format de données chiffrées non pris en charge",
@@ -2466,6 +2465,18 @@
     "Always on top turned on": "Toujours au premier plan activé",
     "Always on top turned off": "Toujours au premier plan désactivé",
     "Turn off entity hotkeys": "Désactiver les raccourcis d'entité",
-    "Turn on entity hotkeys": "Activer les raccourcis d'entité"
+    "Turn on entity hotkeys": "Activer les raccourcis d'entité",
+    "Arm home": "Armer à domicile",
+    "Arm away": "Armer en absence",
+    "Arm night": "Armer nuit",
+    "Arm vacation": "Armer vacances",
+    "Arm with bypass": "Armer avec contournement",
+    "Status": "État",
+    "Source": "Source",
+    "Shuffle": "Aléatoire",
+    "Repeat": "Répéter",
+    "One": "Un",
+    "All": "Tout",
+    "Effect": "Effet"
   }
 }

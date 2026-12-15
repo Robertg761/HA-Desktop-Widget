@@ -10651,6 +10651,41 @@ body.first-run-active .modal {
   font-weight: var(--font-weight-medium);
 }
 
+.alarm-panel-status {
+  margin-bottom: 12px;
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.alarm-panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.light-effect-control,
+.media-source-control {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  margin-top: 12px;
+}
+
+.media-playback-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  margin-top: 10px;
+}
+
+.media-mode-btn.active {
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
 .right-now-hidden-header {
   display: flex;
   align-items: center;

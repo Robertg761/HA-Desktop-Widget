@@ -2,7 +2,7 @@
   "locale": "de",
   "displayName": "Deutsch",
   "englishName": "German",
-  "version": "1.2.116",
+  "version": "1.2.117",
   "minAppVersion": "3.4.1",
   "notes": "German language pack for HA Desktop Widget.",
   "messages": {
@@ -1306,7 +1306,6 @@
     "Calm and refined": "Ruhig und elegant",
     "Light and airy": "Hell und luftig",
     "Neutral and understated": "Neutral und zurückhaltend",
-    "All": "Alle",
     "Passphrase is required for encryption": "Für die Verschlüsselung ist eine Passphrase erforderlich",
     "Passphrase is required to decrypt profile payload": "Zum Entschlüsseln der Profildaten ist eine Passphrase erforderlich",
     "Unsupported encrypted payload format": "Nicht unterstütztes Format verschlüsselter Daten",
@@ -2466,6 +2465,18 @@
     "Always on top turned on": "Immer im Vordergrund aktiviert",
     "Always on top turned off": "Immer im Vordergrund deaktiviert",
     "Turn off entity hotkeys": "Entitäts-Tastenkürzel ausschalten",
-    "Turn on entity hotkeys": "Entitäts-Tastenkürzel einschalten"
+    "Turn on entity hotkeys": "Entitäts-Tastenkürzel einschalten",
+    "Arm home": "Zuhause scharfschalten",
+    "Arm away": "Abwesend scharfschalten",
+    "Arm night": "Nacht scharfschalten",
+    "Arm vacation": "Urlaub scharfschalten",
+    "Arm with bypass": "Mit Überbrückung scharfschalten",
+    "Status": "Status",
+    "Source": "Quelle",
+    "Shuffle": "Zufallswiedergabe",
+    "Repeat": "Wiederholen",
+    "One": "Einzel",
+    "All": "Alle",
+    "Effect": "Effekt"
   }
 }

@@ -2,7 +2,7 @@
   "locale": "hi",
   "displayName": "हिन्दी",
   "englishName": "Hindi",
-  "version": "1.2.117",
+  "version": "1.2.118",
   "minAppVersion": "3.4.1",
   "notes": "Hindi language pack for HA Desktop Widget.",
   "messages": {
@@ -1306,7 +1306,6 @@
     "Calm and refined": "शांत और परिष्कृत",
     "Light and airy": "हल्का और खुला",
     "Neutral and understated": "तटस्थ और सादा",
-    "All": "सभी",
     "Passphrase is required for encryption": "एन्क्रिप्शन के लिए पासफ़्रेज़ आवश्यक है",
     "Passphrase is required to decrypt profile payload": "प्रोफ़ाइल पेलोड डिक्रिप्ट करने के लिए पासफ़्रेज़ आवश्यक है",
     "Unsupported encrypted payload format": "असमर्थित एन्क्रिप्टेड पेलोड प्रारूप",
@@ -2466,6 +2465,18 @@
     "Always on top turned on": "हमेशा ऊपर रखें चालू किया गया",
     "Always on top turned off": "हमेशा ऊपर रखें बंद किया गया",
     "Turn off entity hotkeys": "एंटिटी हॉटकी बंद करें",
-    "Turn on entity hotkeys": "एंटिटी हॉटकी चालू करें"
+    "Turn on entity hotkeys": "एंटिटी हॉटकी चालू करें",
+    "Arm home": "घर मोड आर्म करें",
+    "Arm away": "बाहर मोड आर्म करें",
+    "Arm night": "रात्रि मोड आर्म करें",
+    "Arm vacation": "छुट्टी मोड आर्म करें",
+    "Arm with bypass": "बायपास के साथ आर्म करें",
+    "Status": "स्थिति",
+    "Source": "स्रोत",
+    "Shuffle": "शफ़ल",
+    "Repeat": "दोहराएं",
+    "One": "एक",
+    "All": "सभी",
+    "Effect": "इफ़ेक्ट"
   }
 }

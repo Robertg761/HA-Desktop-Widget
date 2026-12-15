@@ -2,7 +2,7 @@
   "locale": "ar",
   "displayName": "العربية",
   "englishName": "Arabic",
-  "version": "1.2.117",
+  "version": "1.2.118",
   "minAppVersion": "3.4.1",
   "notes": "Arabic language pack for HA Desktop Widget.",
   "messages": {
@@ -1306,7 +1306,6 @@
     "Calm and refined": "هادئ وراقٍ",
     "Light and airy": "فاتح ومنعش",
     "Neutral and understated": "محايد وهادئ",
-    "All": "الكل",
     "Passphrase is required for encryption": "يلزم إدخال عبارة مرور للتشفير",
     "Passphrase is required to decrypt profile payload": "يلزم إدخال عبارة مرور لفك تشفير بيانات الملف الشخصي",
     "Unsupported encrypted payload format": "تنسيق البيانات المشفرة غير مدعوم",
@@ -2466,6 +2465,18 @@
     "Always on top turned on": "تم تفعيل التثبيت في المقدمة دائمًا",
     "Always on top turned off": "تم إيقاف التثبيت في المقدمة دائمًا",
     "Turn off entity hotkeys": "إيقاف اختصارات الكيانات",
-    "Turn on entity hotkeys": "تشغيل اختصارات الكيانات"
+    "Turn on entity hotkeys": "تشغيل اختصارات الكيانات",
+    "Arm home": "تفعيل وضع المنزل",
+    "Arm away": "تفعيل وضع الخروج",
+    "Arm night": "تفعيل الوضع الليلي",
+    "Arm vacation": "تفعيل وضع الإجازة",
+    "Arm with bypass": "تفعيل مع التجاوز",
+    "Status": "الحالة",
+    "Source": "المصدر",
+    "Shuffle": "تشغيل عشوائي",
+    "Repeat": "تكرار",
+    "One": "واحد",
+    "All": "الكل",
+    "Effect": "التأثير"
   }
 }
