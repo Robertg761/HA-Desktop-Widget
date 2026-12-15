@@ -7875,9 +7875,25 @@ ipcRoutes.handle('show-entity-tile-menu', (sender, entityId, supportInfo = null,
       });
     }
   );
+  const rightNowItems =
+    supportInfo?.onRightNowPage && !supportInfo?.isAlarm
+      ? [
+          {
+            label: mainT('Hide from Right now'),
+            click: () => {
+              senderWindow.focus();
+              senderWindow.webContents.send('entity-tile-action-requested', {
+                entityId: normalizedEntityId,
+                action: 'hide-from-right-now',
+              });
+            },
+          },
+        ]
+      : [];
   const menu = Menu.buildFromTemplate([
     ...editItems,
     ...moveItems,
+    ...rightNowItems,
     { type: 'separator' },
     ...hotkeyItems,
     ...(hotkeyItems.length ? [{ type: 'separator' }] : []),

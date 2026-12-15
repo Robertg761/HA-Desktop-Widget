@@ -2,7 +2,7 @@
   "locale": "es",
   "displayName": "Español",
   "englishName": "Spanish",
-  "version": "1.2.113",
+  "version": "1.2.114",
   "minAppVersion": "3.4.1",
   "notes": "Spanish language pack for HA Desktop Widget.",
   "messages": {
@@ -2432,6 +2432,15 @@
     "Your popup hotkey is {{hotkey}}: hold it down to bring the widget in front of other windows.": "Tu atajo emergente es {{hotkey}}: mantenlo pulsado para traer el widget por delante de las demás ventanas.",
     "A popup hotkey brings the widget in front of other windows from anywhere, for as long as you hold it down.": "Un atajo emergente trae el widget por delante de las demás ventanas desde cualquier lugar, mientras lo mantienes pulsado.",
     "Closing the window leaves the widget running in the notification area, by the clock or under the ^ arrow there.": "Al cerrar la ventana, el widget sigue funcionando en el área de notificación, junto al reloj o bajo la flecha ^.",
-    "On Hyprland the widget sits underneath normal windows. A popup hotkey, set in Settings > Hotkeys, brings it forward.": "En Hyprland el widget queda por debajo de las ventanas normales. Un atajo emergente, que defines en Configuración > Atajos, lo trae al frente."
+    "On Hyprland the widget sits underneath normal windows. A popup hotkey, set in Settings > Hotkeys, brings it forward.": "En Hyprland el widget queda por debajo de las ventanas normales. Un atajo emergente, que defines en Configuración > Atajos, lo trae al frente.",
+    "Low battery threshold": "Umbral de batería baja",
+    "Batteries at or below this level appear on the Right now page.": "Las baterías en este nivel o por debajo aparecen en la página Ahora mismo.",
+    "Include turned-on switches": "Incluir interruptores encendidos",
+    "Show switches that are on alongside lights, fans, active climate and vacuums.": "Muestra los interruptores encendidos junto con luces, ventiladores, climatización activa y aspiradoras.",
+    "Hidden from Right now": "Oculto de Ahora mismo",
+    "Show all": "Mostrar todo",
+    "Show again": "Mostrar de nuevo",
+    "Hide from Right now": "Ocultar de Ahora mismo",
+    "Hidden from Right now. Restore it in Settings > Dashboard.": "Oculto de Ahora mismo. Restáuralo en Configuración > Panel."
   }
 }
