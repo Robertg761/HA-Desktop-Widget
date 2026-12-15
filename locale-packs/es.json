@@ -2,7 +2,7 @@
   "locale": "es",
   "displayName": "Español",
   "englishName": "Spanish",
-  "version": "1.2.114",
+  "version": "1.2.115",
   "minAppVersion": "3.4.1",
   "notes": "Spanish language pack for HA Desktop Widget.",
   "messages": {
@@ -2441,6 +2441,9 @@
     "Show all": "Mostrar todo",
     "Show again": "Mostrar de nuevo",
     "Hide from Right now": "Ocultar de Ahora mismo",
-    "Hidden from Right now. Restore it in Settings > Dashboard.": "Oculto de Ahora mismo. Restáuralo en Configuración > Panel."
+    "Hidden from Right now. Restore it in Settings > Dashboard.": "Oculto de Ahora mismo. Restáuralo en Configuración > Panel.",
+    "Share computer presence with Home Assistant": "Compartir la presencia del ordenador con Home Assistant",
+    "Sends screen lock, active/idle state, battery power, and sleep/wake status from this computer to the optional Companion integration. Off by default and never synced to other devices.": "Envía el bloqueo de pantalla, el estado activo/inactivo, la alimentación por batería y el estado de suspensión/activación de este ordenador a la integración opcional Companion. Desactivado de forma predeterminada y nunca se sincroniza con otros dispositivos.",
+    "Companion integration": "Integración Companion"
   }
 }

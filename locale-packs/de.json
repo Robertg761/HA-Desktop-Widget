@@ -2,7 +2,7 @@
   "locale": "de",
   "displayName": "Deutsch",
   "englishName": "German",
-  "version": "1.2.114",
+  "version": "1.2.115",
   "minAppVersion": "3.4.1",
   "notes": "German language pack for HA Desktop Widget.",
   "messages": {
@@ -2441,6 +2441,9 @@
     "Show all": "Alle anzeigen",
     "Show again": "Wieder anzeigen",
     "Hide from Right now": "Aus „Gerade aktiv“ ausblenden",
-    "Hidden from Right now. Restore it in Settings > Dashboard.": "Aus „Gerade aktiv“ ausgeblendet. In Einstellungen > Dashboard wiederherstellbar."
+    "Hidden from Right now. Restore it in Settings > Dashboard.": "Aus „Gerade aktiv“ ausgeblendet. In Einstellungen > Dashboard wiederherstellbar.",
+    "Share computer presence with Home Assistant": "Computer-Anwesenheit mit Home Assistant teilen",
+    "Sends screen lock, active/idle state, battery power, and sleep/wake status from this computer to the optional Companion integration. Off by default and never synced to other devices.": "Sendet Bildschirmsperre, Aktiv-/Inaktiv-Status, Akkubetrieb und Ruhezustand dieses Computers an die optionale Companion-Integration. Standardmäßig deaktiviert und nie auf andere Geräte synchronisiert.",
+    "Companion integration": "Companion-Integration"
   }
 }

@@ -2,7 +2,7 @@
   "locale": "ar",
   "displayName": "العربية",
   "englishName": "Arabic",
-  "version": "1.2.115",
+  "version": "1.2.116",
   "minAppVersion": "3.4.1",
   "notes": "Arabic language pack for HA Desktop Widget.",
   "messages": {
@@ -2441,6 +2441,9 @@
     "Show all": "إظهار الكل",
     "Show again": "إظهار مجددًا",
     "Hide from Right now": "إخفاء من صفحة الآن",
-    "Hidden from Right now. Restore it in Settings > Dashboard.": "تم الإخفاء من صفحة الآن. يمكنك استعادته من الإعدادات > لوحة التحكم."
+    "Hidden from Right now. Restore it in Settings > Dashboard.": "تم الإخفاء من صفحة الآن. يمكنك استعادته من الإعدادات > لوحة التحكم.",
+    "Share computer presence with Home Assistant": "مشاركة حالة حضور الكمبيوتر مع Home Assistant",
+    "Sends screen lock, active/idle state, battery power, and sleep/wake status from this computer to the optional Companion integration. Off by default and never synced to other devices.": "يرسل حالة قفل الشاشة والنشاط/الخمول وطاقة البطارية والسكون/الاستيقاظ من هذا الكمبيوتر إلى تكامل Companion الاختياري. متوقف افتراضيًا ولا تتم مزامنته أبدًا مع الأجهزة الأخرى.",
+    "Companion integration": "تكامل Companion"
   }
 }

@@ -390,6 +390,14 @@ const FIELDS = [
     default: false,
     control: 'enable-interaction-debug-logs',
   },
+  {
+    key: 'ui.reportPcPresence',
+    shape: 'boolean',
+    localOnly: true,
+    default: false,
+    seeded: false,
+    control: 'report-pc-presence',
+  },
   { key: 'ui.scale', shape: 'number', localOnly: true, default: 1, seeded: false },
   // Only takes effect where an Omarchy palette exists.
   { key: 'ui.followOmarchy', shape: 'boolean', localOnly: true, default: true },

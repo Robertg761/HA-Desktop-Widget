@@ -2,7 +2,7 @@
   "locale": "fr",
   "displayName": "Français",
   "englishName": "French",
-  "version": "1.2.114",
+  "version": "1.2.115",
   "minAppVersion": "3.4.1",
   "notes": "French language pack for HA Desktop Widget.",
   "messages": {
@@ -2441,6 +2441,9 @@
     "Show all": "Tout afficher",
     "Show again": "Afficher à nouveau",
     "Hide from Right now": "Masquer de En ce moment",
-    "Hidden from Right now. Restore it in Settings > Dashboard.": "Masqué de En ce moment. Restaurez-le dans Paramètres > Tableau de bord."
+    "Hidden from Right now. Restore it in Settings > Dashboard.": "Masqué de En ce moment. Restaurez-le dans Paramètres > Tableau de bord.",
+    "Share computer presence with Home Assistant": "Partager la présence de l'ordinateur avec Home Assistant",
+    "Sends screen lock, active/idle state, battery power, and sleep/wake status from this computer to the optional Companion integration. Off by default and never synced to other devices.": "Envoie le verrouillage d'écran, l'état actif/inactif, l'alimentation sur batterie et la mise en veille/sortie de veille de cet ordinateur à l'intégration Companion facultative. Désactivé par défaut et jamais synchronisé avec d'autres appareils.",
+    "Companion integration": "Intégration Companion"
   }
 }

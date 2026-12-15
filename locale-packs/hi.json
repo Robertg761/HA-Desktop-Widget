@@ -2,7 +2,7 @@
   "locale": "hi",
   "displayName": "हिन्दी",
   "englishName": "Hindi",
-  "version": "1.2.115",
+  "version": "1.2.116",
   "minAppVersion": "3.4.1",
   "notes": "Hindi language pack for HA Desktop Widget.",
   "messages": {
@@ -2441,6 +2441,9 @@
     "Show all": "सभी दिखाएं",
     "Show again": "फिर से दिखाएं",
     "Hide from Right now": "अभी पेज से छिपाएं",
-    "Hidden from Right now. Restore it in Settings > Dashboard.": "अभी पेज से छिपाया गया। इसे सेटिंग्स > डैशबोर्ड में वापस लाएं।"
+    "Hidden from Right now. Restore it in Settings > Dashboard.": "अभी पेज से छिपाया गया। इसे सेटिंग्स > डैशबोर्ड में वापस लाएं।",
+    "Share computer presence with Home Assistant": "कंप्यूटर की उपस्थिति Home Assistant के साथ साझा करें",
+    "Sends screen lock, active/idle state, battery power, and sleep/wake status from this computer to the optional Companion integration. Off by default and never synced to other devices.": "इस कंप्यूटर से स्क्रीन लॉक, सक्रिय/निष्क्रिय स्थिति, बैटरी पावर और स्लीप/वेक स्थिति वैकल्पिक Companion इंटीग्रेशन को भेजता है। डिफ़ॉल्ट रूप से बंद है और कभी अन्य डिवाइस के साथ सिंक नहीं होता।",
+    "Companion integration": "Companion इंटीग्रेशन"
   }
 }

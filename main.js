@@ -62,6 +62,7 @@ let initialLaunchRaise =
   !process.env.HA_WIDGET_LAUNCH_VISIBILITY &&
   (process.argv.includes('--show') || process.argv.includes('--toggle'));
 const { createOmarchyThemeWatcher } = require('./src/omarchy-theme.cjs');
+const { createPcPresenceMonitor } = require('./src/pc-presence.cjs');
 const { createHyprlandBlurController } = require('./src/hyprland-blur.cjs');
 const hyprlandBlur = createHyprlandBlurController();
 const { watchForStatusNotifierWatcher } = require('./src/linux-tray-host.cjs');
@@ -3606,6 +3607,19 @@ function pushConfigToRenderer(extra = {}) {
   });
 }
 
+const pcPresenceMonitor = createPcPresenceMonitor({
+  powerMonitor,
+  onChange: () => notifyDesktopCompanionStateChanged(),
+  log,
+});
+
+function syncPcPresenceMonitorWithConfig() {
+  const enabled = config?.ui?.reportPcPresence === true;
+  if (pcPresenceMonitor.setEnabled(enabled)) {
+    notifyDesktopCompanionStateChanged();
+  }
+}
+
 function getDesktopCompanionState() {
   const state = {
     visible: !!mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible(),
@@ -3629,6 +3643,10 @@ function getDesktopCompanionState() {
       state.profile_revision = haProfile.revision;
     }
   }
+  if (config?.ui?.reportPcPresence === true) {
+    const presence = pcPresenceMonitor.getSnapshot();
+    if (presence) Object.assign(state, presence);
+  }
   return state;
 }
 
@@ -3645,13 +3663,17 @@ function getDesktopCompanionRegistration() {
     linux: 'Linux',
     win32: 'Windows',
   };
+  const capabilities = ['visibility', 'switch_page', 'apply_profile'];
+  if (config?.ui?.reportPcPresence === true) {
+    capabilities.push('pc_presence');
+  }
   return {
     desktop_id: desktopId,
     name: `HA Desktop Widget (${platformNames[process.platform] || 'Desktop'})`,
     platform: process.platform,
     architecture: process.arch,
     app_version: app.getVersion(),
-    capabilities: ['visibility', 'switch_page', 'apply_profile'],
+    capabilities,
   };
 }
 
@@ -4853,6 +4875,9 @@ subscribeConfigChangeEffect('pinBroadcast', 'desktop pin config broadcast', () =
 );
 subscribeConfigChangeEffect('syncStatus', 'profile sync status broadcast', () =>
   profileSyncEngine.emitStatus()
+);
+subscribeConfigChangeEffect('pcPresence', 'PC presence monitor', () =>
+  syncPcPresenceMonitorWithConfig()
 );
 // End of config change effects.
 
@@ -6490,6 +6515,7 @@ function schedulePostWindowStartupTasks() {
     }
 
     setupProfileSyncWakeTriggers();
+    syncPcPresenceMonitorWithConfig();
     void profileSyncEngine.start().catch((error) => {
       log.warn('Profile sync startup initialization failed:', error.message);
     });
@@ -10830,6 +10856,7 @@ function shutDownRuntimeAfterConfigFlush() {
   stopOmarchyBarIntegration();
   kwinWindowRaiser?.close();
   portalColorSchemeWatcher?.close();
+  pcPresenceMonitor.dispose();
 }
 
 // A logout or shutdown cannot wait out the bounded save a user's quit waits on, and must never

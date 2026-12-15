@@ -1930,5 +1930,8 @@
   "Show all": "Show all",
   "Show again": "Show again",
   "Hide from Right now": "Hide from Right now",
-  "Hidden from Right now. Restore it in Settings > Dashboard.": "Hidden from Right now. Restore it in Settings > Dashboard."
+  "Hidden from Right now. Restore it in Settings > Dashboard.": "Hidden from Right now. Restore it in Settings > Dashboard.",
+  "Share computer presence with Home Assistant": "Share computer presence with Home Assistant",
+  "Sends screen lock, active/idle state, battery power, and sleep/wake status from this computer to the optional Companion integration. Off by default and never synced to other devices.": "Sends screen lock, active/idle state, battery power, and sleep/wake status from this computer to the optional Companion integration. Off by default and never synced to other devices.",
+  "Companion integration": "Companion integration"
 }

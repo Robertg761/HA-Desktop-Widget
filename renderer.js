@@ -2580,6 +2580,7 @@ window.electronAPI.onConfigUpdated(async (nextConfig) => {
     const wasSecureStoragePending = isSecureStoragePending() && !websocket.ws;
     const previousConnection = getConnectionIdentity(state.CONFIG);
     const previousToken = state.CONFIG?.homeAssistant?.token || '';
+    const sharedPcPresence = state.CONFIG?.ui?.reportPcPresence === true;
     const applied = applyRendererConfig(nextConfig);
     if (applied === false) return;
     // A page switch or tile edit echoes back a config the renderer already holds and drew.
@@ -2589,6 +2590,11 @@ window.electronAPI.onConfigUpdated(async (nextConfig) => {
     if (!IS_DESKTOP_PIN_MODE && change.other) syncTrayEntityIconsWithConfig();
     // A favourite added or removed, or another page chosen, changes the tray's Quick Access list.
     if (!IS_DESKTOP_PIN_MODE) publishTrayQuickAccessItems();
+    // Sharing computer presence is part of what this computer registers with the Companion
+    // integration, so turning it on or off registers again.
+    if ((state.CONFIG?.ui?.reportPcPresence === true) !== sharedPcPresence) {
+      desktopCompanionClient?.restartSession();
+    }
     const nextConnection = getConnectionIdentity(state.CONFIG);
     // Apply the versioned config synchronously before yielding. The preload
     // buffers config echoes while writes are pending, and this avoids an older
