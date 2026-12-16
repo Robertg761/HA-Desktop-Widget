@@ -63,10 +63,22 @@ import {
 } from './format.js';
 import { applyCloseButtonIcons, setIconContent } from './icons.js';
 import {
+  createWeatherIcon,
   getWeatherConditionLabel,
   normalizeWeatherCondition,
   renderWeatherIcon,
 } from './weather-icons.js';
+import {
+  computeDailyTemperatureBounds,
+  formatDailyDateLabel,
+  formatForecastPrecipitation,
+  formatForecastPrecipitationProbability,
+  formatForecastTemperature,
+  formatForecastWindSpeed,
+  formatHourlyTimeLabel,
+  resolveWeatherUnits,
+  subscribeWeatherForecasts,
+} from './weather-forecast.js';
 import {
   createLineIcon,
   entityIconMarkup,
@@ -2968,7 +2980,7 @@ function renderPrimaryCard(cardEl, selection, slotIndex) {
   if (selection === 'weather') {
     cardEl.dataset.primaryType = 'weather';
     cardEl.classList.add('weather-card');
-    cardEl.title = t('Click to configure weather');
+    cardEl.title = t('Click to view weather forecast');
     cardEl.innerHTML = weatherCardTemplate || '';
     // Keyboard users open the weather picker with Enter, Space, Shift+Enter or the menu key.
     cardEl.tabIndex = 0;
@@ -14915,7 +14927,10 @@ function updateWeatherFromHA() {
   try {
     const selectedWeatherEntityId = resolveSelectedWeatherEntityId();
     const weatherEntity = selectedWeatherEntityId ? state.STATES?.[selectedWeatherEntityId] : null;
-    if (!weatherEntity) return;
+    if (!weatherEntity) {
+      syncOpenWeatherForecastDialog();
+      return;
+    }
 
     const tempEl = document.getElementById('weather-temp');
     const conditionEl = document.getElementById('weather-condition');
@@ -14978,9 +14993,525 @@ function updateWeatherFromHA() {
     }
 
     updateWeatherEffects();
+    syncOpenWeatherForecastDialog();
   } catch (error) {
     console.error('Error updating weather:', error);
   }
+}
+
+const wiredWeatherForecastModals = new WeakSet();
+const weatherForecastDialogState = {
+  open: false,
+  entityId: null,
+  activeTab: 'hourly',
+  userSelectedTab: false,
+  dispose: null,
+  onOpenPicker: null,
+  hourly: { status: 'loading', entries: [], source: 'none', error: null },
+  daily: { status: 'loading', entries: [], source: 'none', error: null },
+};
+
+function createPrecipDropletIcon() {
+  const span = document.createElement('span');
+  span.className = 'weather-forecast-precip-icon';
+  span.setAttribute('aria-hidden', 'true');
+  setLineIconContent(span, 'droplet');
+  return span;
+}
+
+function stopWeatherForecastSubscription() {
+  const dispose = weatherForecastDialogState.dispose;
+  weatherForecastDialogState.dispose = null;
+  if (typeof dispose === 'function') {
+    dispose();
+  }
+}
+
+function setActiveWeatherForecastTab(tab, { userInitiated = false } = {}) {
+  const nextTab = tab === 'daily' ? 'daily' : 'hourly';
+  weatherForecastDialogState.activeTab = nextTab;
+  if (userInitiated) {
+    weatherForecastDialogState.userSelectedTab = true;
+  }
+
+  const hourlyTab = document.getElementById('weather-forecast-tab-hourly');
+  const dailyTab = document.getElementById('weather-forecast-tab-daily');
+  const hourlyPanel = document.getElementById('weather-forecast-panel-hourly');
+  const dailyPanel = document.getElementById('weather-forecast-panel-daily');
+
+  const isHourly = nextTab === 'hourly';
+  if (hourlyTab) {
+    hourlyTab.classList.toggle('active', isHourly);
+    hourlyTab.setAttribute('aria-selected', isHourly ? 'true' : 'false');
+  }
+  if (dailyTab) {
+    dailyTab.classList.toggle('active', !isHourly);
+    dailyTab.setAttribute('aria-selected', !isHourly ? 'true' : 'false');
+  }
+  const tabs = [hourlyTab, dailyTab].filter(Boolean);
+  if (tabs.length) {
+    syncRovingTabIndex(tabs, isHourly ? hourlyTab : dailyTab);
+  }
+  if (hourlyPanel) {
+    hourlyPanel.classList.toggle('hidden', !isHourly);
+    hourlyPanel.hidden = !isHourly;
+  }
+  if (dailyPanel) {
+    dailyPanel.classList.toggle('hidden', isHourly);
+    dailyPanel.hidden = isHourly;
+  }
+}
+
+function updateWeatherForecastCurrentSummary(entity) {
+  const entityNameEl = document.getElementById('weather-forecast-entity-name');
+  const iconEl = document.getElementById('weather-forecast-current-icon');
+  const tempEl = document.getElementById('weather-forecast-current-temp');
+  const conditionEl = document.getElementById('weather-forecast-current-condition');
+  const humidityEl = document.getElementById('weather-forecast-current-humidity');
+  const windEl = document.getElementById('weather-forecast-current-wind');
+
+  if (!entity) {
+    if (entityNameEl) {
+      entityNameEl.textContent = '';
+      entityNameEl.hidden = true;
+    }
+    if (iconEl) {
+      renderWeatherIcon(iconEl, 'unknown', { size: 48 });
+      iconEl.className =
+        'weather-icon weather-forecast-current-icon weather-icon-svg weather-icon-unknown';
+    }
+    if (tempEl) tempEl.textContent = '--°';
+    if (conditionEl) conditionEl.textContent = '--';
+    if (humidityEl) humidityEl.textContent = '--';
+    if (windEl) windEl.textContent = '--';
+    return;
+  }
+
+  const units = resolveWeatherUnits(entity, state.UNIT_SYSTEM);
+  const temperature = readWeatherNumber(entity.attributes?.temperature);
+  const humidity = readWeatherNumber(entity.attributes?.humidity);
+  const normalizedCondition = normalizeWeatherCondition(entity.state);
+
+  if (entityNameEl) {
+    entityNameEl.textContent = utils.getEntityDisplayName(entity);
+    entityNameEl.hidden = false;
+  }
+  if (iconEl) {
+    renderWeatherIcon(iconEl, normalizedCondition, { size: 48 });
+    iconEl.className = `weather-icon weather-forecast-current-icon weather-icon-svg weather-icon-${normalizedCondition}`;
+  }
+  if (tempEl) {
+    tempEl.textContent =
+      temperature === null ? '--°' : formatForecastTemperature(temperature, units.temperature);
+  }
+  if (conditionEl) {
+    conditionEl.textContent = getWeatherConditionLabel(entity.state);
+  }
+  if (humidityEl) {
+    humidityEl.textContent = humidity === null ? '--' : formatPercent(humidity);
+  }
+  if (windEl) {
+    windEl.textContent = formatForecastWindSpeed(
+      entity.attributes?.wind_speed,
+      entity,
+      state.UNIT_SYSTEM
+    );
+  }
+}
+
+function buildForecastStatusElement(message, { loading = false, showRetry = false } = {}) {
+  const wrapper = document.createElement('div');
+  wrapper.className = 'weather-forecast-state';
+  if (loading) wrapper.setAttribute('role', 'status');
+
+  if (loading) {
+    const spinner = document.createElement('span');
+    spinner.className = 'weather-forecast-spinner';
+    spinner.setAttribute('aria-hidden', 'true');
+    wrapper.appendChild(spinner);
+  }
+
+  const text = document.createElement('p');
+  text.className = 'weather-forecast-state-text';
+  text.textContent = message;
+  wrapper.appendChild(text);
+
+  if (showRetry) {
+    const retryBtn = document.createElement('button');
+    retryBtn.type = 'button';
+    retryBtn.className = 'btn btn-secondary btn-sm weather-forecast-retry-btn';
+    retryBtn.dataset.focusKey = 'weather-forecast-retry';
+    retryBtn.textContent = t('Retry');
+    retryBtn.addEventListener('click', () => {
+      startWeatherForecastSubscription(weatherForecastDialogState.entityId);
+    });
+    wrapper.appendChild(retryBtn);
+  }
+
+  return wrapper;
+}
+
+function buildForecastPrecipNode(entry, precipUnit) {
+  const probText =
+    entry.precipitationProbability !== null && entry.precipitationProbability > 0
+      ? formatForecastPrecipitationProbability(entry.precipitationProbability)
+      : '';
+  const amountText =
+    !probText && entry.precipitation !== null && entry.precipitation > 0
+      ? formatForecastPrecipitation(entry.precipitation, precipUnit)
+      : '';
+  const valueText = probText || amountText;
+  if (!valueText) return null;
+
+  const badge = document.createElement('span');
+  badge.className = 'weather-forecast-precip';
+  badge.appendChild(createPrecipDropletIcon());
+  const value = document.createElement('span');
+  value.className = 'weather-forecast-precip-value';
+  value.textContent = valueText;
+  badge.appendChild(value);
+  return badge;
+}
+
+function renderWeatherForecastPanel(type) {
+  const panelEl = document.getElementById(
+    type === 'hourly' ? 'weather-forecast-panel-hourly' : 'weather-forecast-panel-daily'
+  );
+  if (!panelEl) return;
+
+  const entityId = weatherForecastDialogState.entityId;
+  const entity = entityId ? state.STATES?.[entityId] : null;
+  const slot = weatherForecastDialogState[type];
+
+  dialogs.renderKeepingFocus(panelEl, () => {
+    if (!entity) {
+      panelEl.replaceChildren(
+        buildForecastStatusElement(
+          t('No weather entity available. Choose a weather source to view forecasts.')
+        )
+      );
+      return;
+    }
+
+    if (slot.status === 'loading') {
+      panelEl.replaceChildren(
+        buildForecastStatusElement(t('Loading forecast...'), { loading: true })
+      );
+      return;
+    }
+
+    if (slot.status === 'offline') {
+      panelEl.replaceChildren(
+        buildForecastStatusElement(t('Connect to Home Assistant to view weather forecasts.'), {
+          showRetry: true,
+        })
+      );
+      return;
+    }
+
+    if (slot.status === 'unsupported') {
+      panelEl.replaceChildren(
+        buildForecastStatusElement(
+          type === 'hourly'
+            ? t('Hourly forecast is not available for this weather source.')
+            : t('Daily forecast is not available for this weather source.')
+        )
+      );
+      return;
+    }
+
+    if (slot.status === 'error') {
+      panelEl.replaceChildren(
+        buildForecastStatusElement(t('Could not load weather forecast.'), { showRetry: true })
+      );
+      return;
+    }
+
+    if (slot.status !== 'ready' || !slot.entries.length) {
+      panelEl.replaceChildren(
+        buildForecastStatusElement(t('No forecast data available for this weather source.'))
+      );
+      return;
+    }
+
+    const units = resolveWeatherUnits(entity, state.UNIT_SYSTEM);
+
+    if (type === 'hourly') {
+      const list = document.createElement('div');
+      list.className = 'weather-forecast-hourly-list';
+      list.setAttribute('role', 'list');
+
+      slot.entries.forEach((entry) => {
+        const item = document.createElement('div');
+        item.className = 'weather-forecast-hourly-item';
+        item.setAttribute('role', 'listitem');
+        if (entry.conditionLabel && entry.conditionLabel !== '--') {
+          item.title = entry.conditionLabel;
+        }
+
+        const timeEl = document.createElement('span');
+        timeEl.className = 'weather-forecast-hourly-time';
+        timeEl.textContent = formatHourlyTimeLabel(entry.datetime);
+
+        const iconWrap = document.createElement('span');
+        iconWrap.className = `weather-icon weather-icon-svg weather-icon-${entry.normalizedCondition} weather-forecast-entry-icon`;
+        iconWrap.setAttribute('aria-hidden', 'true');
+        iconWrap.appendChild(createWeatherIcon(entry.normalizedCondition, { size: 28 }));
+
+        const tempEl = document.createElement('span');
+        tempEl.className = 'weather-forecast-hourly-temp';
+        tempEl.textContent = formatForecastTemperature(entry.temperature, units.temperature);
+
+        item.append(timeEl, iconWrap, tempEl);
+
+        const precipNode = buildForecastPrecipNode(entry, units.precipitation);
+        if (precipNode) {
+          item.appendChild(precipNode);
+        }
+
+        list.appendChild(item);
+      });
+
+      panelEl.replaceChildren(list);
+      return;
+    }
+
+    const list = document.createElement('div');
+    list.className = 'weather-forecast-daily-list';
+    list.setAttribute('role', 'list');
+
+    const bounds = computeDailyTemperatureBounds(slot.entries);
+    const totalSpan = bounds ? bounds.max - bounds.min : 0;
+
+    slot.entries.forEach((entry) => {
+      const row = document.createElement('div');
+      row.className = 'weather-forecast-daily-row';
+      row.setAttribute('role', 'listitem');
+
+      const dayEl = document.createElement('span');
+      dayEl.className = 'weather-forecast-daily-day';
+      dayEl.textContent = formatDailyDateLabel(entry.datetime);
+
+      const condWrap = document.createElement('span');
+      condWrap.className = 'weather-forecast-daily-condition';
+      const iconWrap = document.createElement('span');
+      iconWrap.className = `weather-icon weather-icon-svg weather-icon-${entry.normalizedCondition} weather-forecast-entry-icon`;
+      iconWrap.setAttribute('aria-hidden', 'true');
+      iconWrap.appendChild(createWeatherIcon(entry.normalizedCondition, { size: 24 }));
+      const condLabel = document.createElement('span');
+      condLabel.className = 'weather-forecast-daily-condition-label';
+      condLabel.textContent = entry.conditionLabel;
+      condWrap.append(iconWrap, condLabel);
+
+      const precipSlot = document.createElement('span');
+      precipSlot.className = 'weather-forecast-daily-precip';
+      const precipNode = buildForecastPrecipNode(entry, units.precipitation);
+      if (precipNode) precipSlot.appendChild(precipNode);
+
+      const tempsWrap = document.createElement('span');
+      tempsWrap.className = 'weather-forecast-daily-temps';
+
+      if (entry.templow !== null && entry.temperature !== null) {
+        const lowValue = Math.min(entry.templow, entry.temperature);
+        const highValue = Math.max(entry.templow, entry.temperature);
+
+        const lowEl = document.createElement('span');
+        lowEl.className = 'weather-forecast-daily-low';
+        lowEl.textContent = formatForecastTemperature(lowValue, units.temperature);
+
+        const track = document.createElement('span');
+        track.className = 'weather-forecast-temp-track';
+        track.setAttribute('aria-hidden', 'true');
+        const fill = document.createElement('span');
+        fill.className = 'weather-forecast-temp-fill';
+        if (bounds && totalSpan > 0) {
+          const startPct = Math.max(0, Math.min(100, ((lowValue - bounds.min) / totalSpan) * 100));
+          const widthPct = Math.max(
+            12,
+            Math.min(100 - startPct, ((highValue - lowValue) / totalSpan) * 100)
+          );
+          fill.style.insetInlineStart = `${startPct.toFixed(1)}%`;
+          fill.style.width = `${widthPct.toFixed(1)}%`;
+        } else {
+          fill.style.insetInlineStart = '0%';
+          fill.style.width = '100%';
+        }
+        track.appendChild(fill);
+
+        const highEl = document.createElement('span');
+        highEl.className = 'weather-forecast-daily-high';
+        highEl.textContent = formatForecastTemperature(highValue, units.temperature);
+
+        tempsWrap.append(lowEl, track, highEl);
+      } else {
+        const singleTemp = document.createElement('span');
+        singleTemp.className = 'weather-forecast-daily-high';
+        singleTemp.textContent = formatForecastTemperature(
+          entry.temperature ?? entry.templow,
+          units.temperature
+        );
+        tempsWrap.appendChild(singleTemp);
+      }
+
+      row.append(dayEl, condWrap, precipSlot, tempsWrap);
+      list.appendChild(row);
+    });
+
+    panelEl.replaceChildren(list);
+  });
+}
+
+function maybeAutoSwitchWeatherForecastTab() {
+  if (weatherForecastDialogState.userSelectedTab) return;
+  const active = weatherForecastDialogState.activeTab;
+  const other = active === 'hourly' ? 'daily' : 'hourly';
+  const activeStatus = weatherForecastDialogState[active].status;
+  const otherStatus = weatherForecastDialogState[other].status;
+  const activeUnavailable =
+    activeStatus === 'unsupported' || activeStatus === 'empty' || activeStatus === 'error';
+  if (activeUnavailable && otherStatus === 'ready') {
+    setActiveWeatherForecastTab(other, { userInitiated: false });
+  }
+}
+
+function startWeatherForecastSubscription(entityId) {
+  stopWeatherForecastSubscription();
+  weatherForecastDialogState.entityId = entityId || null;
+  const entity = entityId ? state.STATES?.[entityId] : null;
+
+  updateWeatherForecastCurrentSummary(entity);
+
+  if (!entityId || !entity) {
+    weatherForecastDialogState.hourly = {
+      status: 'empty',
+      entries: [],
+      source: 'none',
+      error: null,
+    };
+    weatherForecastDialogState.daily = {
+      status: 'empty',
+      entries: [],
+      source: 'none',
+      error: null,
+    };
+    renderWeatherForecastPanel('hourly');
+    renderWeatherForecastPanel('daily');
+    return;
+  }
+
+  weatherForecastDialogState.hourly = {
+    status: 'loading',
+    entries: [],
+    source: 'none',
+    error: null,
+  };
+  weatherForecastDialogState.daily = {
+    status: 'loading',
+    entries: [],
+    source: 'none',
+    error: null,
+  };
+  renderWeatherForecastPanel('hourly');
+  renderWeatherForecastPanel('daily');
+
+  weatherForecastDialogState.dispose = subscribeWeatherForecasts(entityId, {
+    websocket,
+    entity,
+    onUpdate: (update) => {
+      if (!weatherForecastDialogState.open || weatherForecastDialogState.entityId !== entityId) {
+        return;
+      }
+      if (update.type === 'hourly' || update.type === 'daily') {
+        weatherForecastDialogState[update.type] = {
+          status: update.status,
+          entries: update.entries || [],
+          source: update.source || 'none',
+          error: update.error || null,
+        };
+        renderWeatherForecastPanel(update.type);
+        maybeAutoSwitchWeatherForecastTab();
+      }
+    },
+  });
+}
+
+function syncOpenWeatherForecastDialog() {
+  if (!weatherForecastDialogState.open) return;
+  const nextEntityId = resolveSelectedWeatherEntityId();
+  if (nextEntityId !== weatherForecastDialogState.entityId) {
+    weatherForecastDialogState.userSelectedTab = false;
+    startWeatherForecastSubscription(nextEntityId);
+    return;
+  }
+  const entity = nextEntityId ? state.STATES?.[nextEntityId] : null;
+  updateWeatherForecastCurrentSummary(entity);
+}
+
+function ensureWeatherForecastControlsWired(modal) {
+  if (!modal || wiredWeatherForecastModals.has(modal)) return;
+  wiredWeatherForecastModals.add(modal);
+
+  const closeHeaderBtn = document.getElementById('close-weather-forecast');
+  if (closeHeaderBtn) {
+    closeHeaderBtn.addEventListener('click', () => closeWeatherForecastDialog());
+  }
+  const closeFooterBtn = document.getElementById('weather-forecast-close-footer');
+  if (closeFooterBtn) {
+    closeFooterBtn.addEventListener('click', () => closeWeatherForecastDialog());
+  }
+  const changeSourceBtn = document.getElementById('weather-forecast-change-source');
+  if (changeSourceBtn) {
+    changeSourceBtn.addEventListener('click', () => {
+      if (typeof weatherForecastDialogState.onOpenPicker === 'function') {
+        weatherForecastDialogState.onOpenPicker();
+        return;
+      }
+      const configModal = document.getElementById('weather-config-modal');
+      if (!configModal) return;
+      populateWeatherEntitiesList();
+      dialogs.openDialog(configModal);
+    });
+  }
+
+  const tabsEl = document.getElementById('weather-forecast-tabs');
+  if (tabsEl) {
+    bindTabListKeyboard(tabsEl, '[role="tab"]', { orientation: 'horizontal' });
+    tabsEl.addEventListener('click', (event) => {
+      const tabBtn = event.target?.closest?.('[role="tab"]');
+      if (!tabBtn) return;
+      const tabName = tabBtn.dataset.forecastTab;
+      if (tabName === 'hourly' || tabName === 'daily') {
+        setActiveWeatherForecastTab(tabName, { userInitiated: true });
+      }
+    });
+  }
+}
+
+function closeWeatherForecastDialog() {
+  stopWeatherForecastSubscription();
+  weatherForecastDialogState.open = false;
+  weatherForecastDialogState.entityId = null;
+  const modal = document.getElementById('weather-forecast-modal');
+  if (modal) {
+    void dialogs.closeDialog(modal);
+  }
+}
+
+function openWeatherForecastDialog({ onOpenPicker = null } = {}) {
+  const modal = document.getElementById('weather-forecast-modal');
+  if (!modal) return;
+  ensureWeatherForecastControlsWired(modal);
+  weatherForecastDialogState.open = true;
+  weatherForecastDialogState.onOpenPicker = onOpenPicker;
+  weatherForecastDialogState.userSelectedTab = false;
+  setActiveWeatherForecastTab('hourly', { userInitiated: false });
+
+  const entityId = resolveSelectedWeatherEntityId();
+  startWeatherForecastSubscription(entityId);
+
+  dialogs.openDialog(modal, {
+    dismiss: () => closeWeatherForecastDialog(),
+  });
 }
 
 function getWeatherEffectForState(condition) {
@@ -17818,6 +18349,8 @@ export {
   isEntityInTray,
   updateWeatherFromHA,
   updateWeatherEffects,
+  openWeatherForecastDialog,
+  closeWeatherForecastDialog,
   populateWeatherEntitiesList,
   selectWeatherEntity,
   initUpdateUI,

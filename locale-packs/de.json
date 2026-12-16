@@ -2,7 +2,7 @@
   "locale": "de",
   "displayName": "Deutsch",
   "englishName": "German",
-  "version": "1.2.118",
+  "version": "1.2.119",
   "minAppVersion": "3.4.1",
   "notes": "German language pack for HA Desktop Widget.",
   "messages": {
@@ -2484,6 +2484,19 @@
     "Scanning local network...": "Lokales Netzwerk wird durchsucht...",
     "Scan again": "Erneut suchen",
     "No local Home Assistant servers found.": "Keine lokalen Home-Assistant-Server gefunden.",
-    "Found on your local network:": "In deinem lokalen Netzwerk gefunden:"
+    "Found on your local network:": "In deinem lokalen Netzwerk gefunden:",
+    "Click to view weather forecast": "Zum Anzeigen der Wettervorhersage klicken",
+    "Weather forecast": "Wettervorhersage",
+    "Forecast view": "Vorhersageansicht",
+    "Hourly": "Stündlich",
+    "Daily": "Täglich",
+    "Change weather source": "Wetterquelle ändern",
+    "Loading forecast...": "Vorhersage wird geladen…",
+    "No weather entity available. Choose a weather source to view forecasts.": "Keine Wetter-Entität verfügbar. Wähle eine Wetterquelle, um Vorhersagen anzuzeigen.",
+    "Connect to Home Assistant to view weather forecasts.": "Verbinde dich mit Home Assistant, um Wettervorhersagen anzuzeigen.",
+    "Hourly forecast is not available for this weather source.": "Für diese Wetterquelle ist keine stündliche Vorhersage verfügbar.",
+    "Daily forecast is not available for this weather source.": "Für diese Wetterquelle ist keine tägliche Vorhersage verfügbar.",
+    "Could not load weather forecast.": "Wettervorhersage konnte nicht geladen werden.",
+    "No forecast data available for this weather source.": "Für diese Wetterquelle sind keine Vorhersagedaten verfügbar."
   }
 }

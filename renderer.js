@@ -3327,23 +3327,32 @@ function wireUI() {
       reorganizeQuickControlsBtn.onclick = ui.toggleReorganizeMode;
     }
 
-    // Wire up weather card long press
+    // Wire up weather card click (forecast dialog) and long-press / context menu (source picker)
     const statusCards = [
       document.getElementById('weather-card'),
       document.getElementById('time-card'),
     ];
-    // The picker's focus trap returns focus to the card when it closes.
+    // The dialog's focus trap returns focus to the card when it closes.
     const openWeatherPicker = () => {
       const modal = document.getElementById('weather-config-modal');
       if (!modal) return;
       ui.populateWeatherEntitiesList();
       dialogs.openDialog(modal);
     };
+    const openWeatherForecast = () => {
+      const modal = document.getElementById('weather-forecast-modal');
+      if (!modal || typeof ui.openWeatherForecastDialog !== 'function') {
+        openWeatherPicker();
+        return;
+      }
+      ui.openWeatherForecastDialog({ onOpenPicker: openWeatherPicker });
+    };
     statusCards.forEach((card) => {
       if (!card) return;
       bindWeatherCardPicker(card, {
         isWeatherCard: () =>
           card.dataset.primaryType === 'weather' || card.classList.contains('weather-card'),
+        openForecast: openWeatherForecast,
         openPicker: openWeatherPicker,
       });
     });

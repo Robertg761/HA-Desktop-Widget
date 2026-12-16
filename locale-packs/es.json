@@ -2,7 +2,7 @@
   "locale": "es",
   "displayName": "Español",
   "englishName": "Spanish",
-  "version": "1.2.118",
+  "version": "1.2.119",
   "minAppVersion": "3.4.1",
   "notes": "Spanish language pack for HA Desktop Widget.",
   "messages": {
@@ -2484,6 +2484,19 @@
     "Scanning local network...": "Buscando en la red local...",
     "Scan again": "Buscar de nuevo",
     "No local Home Assistant servers found.": "No se encontraron servidores locales de Home Assistant.",
-    "Found on your local network:": "Encontrado en tu red local:"
+    "Found on your local network:": "Encontrado en tu red local:",
+    "Click to view weather forecast": "Haz clic para ver el pronóstico del tiempo",
+    "Weather forecast": "Pronóstico del tiempo",
+    "Forecast view": "Vista del pronóstico",
+    "Hourly": "Por horas",
+    "Daily": "Diario",
+    "Change weather source": "Cambiar fuente meteorológica",
+    "Loading forecast...": "Cargando pronóstico...",
+    "No weather entity available. Choose a weather source to view forecasts.": "No hay ninguna entidad meteorológica disponible. Elige una fuente meteorológica para ver los pronósticos.",
+    "Connect to Home Assistant to view weather forecasts.": "Conéctate a Home Assistant para ver los pronósticos del tiempo.",
+    "Hourly forecast is not available for this weather source.": "El pronóstico por horas no está disponible para esta fuente meteorológica.",
+    "Daily forecast is not available for this weather source.": "El pronóstico diario no está disponible para esta fuente meteorológica.",
+    "Could not load weather forecast.": "No se pudo cargar el pronóstico del tiempo.",
+    "No forecast data available for this weather source.": "No hay datos de pronóstico disponibles para esta fuente meteorológica."
   }
 }

@@ -2,7 +2,7 @@
   "locale": "ar",
   "displayName": "العربية",
   "englishName": "Arabic",
-  "version": "1.2.119",
+  "version": "1.2.120",
   "minAppVersion": "3.4.1",
   "notes": "Arabic language pack for HA Desktop Widget.",
   "messages": {
@@ -2484,6 +2484,19 @@
     "Scanning local network...": "جارٍ فحص الشبكة المحلية...",
     "Scan again": "إعادة الفحص",
     "No local Home Assistant servers found.": "لم يتم العثور على خوادم Home Assistant محلية.",
-    "Found on your local network:": "تم العثور عليه في شبكتك المحلية:"
+    "Found on your local network:": "تم العثور عليه في شبكتك المحلية:",
+    "Click to view weather forecast": "انقر لعرض توقعات الطقس",
+    "Weather forecast": "توقعات الطقس",
+    "Forecast view": "عرض التوقعات",
+    "Hourly": "كل ساعة",
+    "Daily": "يومي",
+    "Change weather source": "تغيير مصدر الطقس",
+    "Loading forecast...": "جارٍ تحميل التوقعات...",
+    "No weather entity available. Choose a weather source to view forecasts.": "لا يوجد كيان طقس متاح. اختر مصدر الطقس لعرض التوقعات.",
+    "Connect to Home Assistant to view weather forecasts.": "اتصل بـ Home Assistant لعرض توقعات الطقس.",
+    "Hourly forecast is not available for this weather source.": "التوقعات بالساعة غير متوفرة لمصدر الطقس هذا.",
+    "Daily forecast is not available for this weather source.": "التوقعات اليومية غير متوفرة لمصدر الطقس هذا.",
+    "Could not load weather forecast.": "تعذر تحميل توقعات الطقس.",
+    "No forecast data available for this weather source.": "لا تتوفر بيانات توقعات لمصدر الطقس هذا."
   }
 }

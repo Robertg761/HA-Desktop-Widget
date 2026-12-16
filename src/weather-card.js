@@ -1,9 +1,10 @@
 /**
- * What opens the weather picker from the weather card: a click, a long press, or the keyboard.
+ * What opens from the weather card: a click (or Enter/Space) opens the live weather forecast
+ * dialog when provided, while a long press or context menu key (ContextMenu, Shift+F10) opens
+ * the weather source picker directly.
  *
- * The card is a button, so a click opens the picker, which is also what an assistive technology's
- * "activate" sends. The long press that used to be the only way stays as a shortcut, and the
- * keyboard (Enter, Space, the menu key, Shift+F10) opens it as it always has.
+ * When `openForecast` is omitted, plain clicks and Enter/Space fall back to `openPicker` so
+ * callers that only wire the picker keep working unchanged.
  */
 
 const LONG_PRESS_MS = 500;
@@ -14,11 +15,14 @@ const LONG_PRESS_MS = 500;
  * @param {HTMLElement} card
  * @param {Object} options
  * @param {() => boolean} options.isWeatherCard
- * @param {() => void} options.openPicker
+ * @param {() => void} [options.openForecast]
+ * @param {() => void} [options.openPicker]
  */
-function bindWeatherCardPicker(card, { isWeatherCard, openPicker }) {
+function bindWeatherCardPicker(card, { isWeatherCard, openForecast, openPicker }) {
+  const activatePrimary = typeof openForecast === 'function' ? openForecast : openPicker;
+  const activatePicker = typeof openPicker === 'function' ? openPicker : activatePrimary;
   let pressTimer = null;
-  // A press that already opened the picker must not open it again with its click.
+  // A press that already opened the picker must not open the forecast with its trailing click.
   let longPressOpened = false;
   const cancelPress = () => clearTimeout(pressTimer);
 
@@ -27,7 +31,7 @@ function bindWeatherCardPicker(card, { isWeatherCard, openPicker }) {
     longPressOpened = false;
     pressTimer = setTimeout(() => {
       longPressOpened = true;
-      openPicker();
+      activatePicker?.();
     }, LONG_PRESS_MS);
   });
   card.addEventListener('mouseup', cancelPress);
@@ -40,15 +44,20 @@ function bindWeatherCardPicker(card, { isWeatherCard, openPicker }) {
       longPressOpened = false;
       return;
     }
-    openPicker();
+    activatePrimary?.();
   });
   card.addEventListener('keydown', (event) => {
     if (event.target !== card || !isWeatherCard()) return;
-    const opensPicker =
-      ['Enter', ' ', 'ContextMenu'].includes(event.key) || (event.key === 'F10' && event.shiftKey);
-    if (!opensPicker || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const opensPrimary = event.key === 'Enter' || event.key === ' ';
+    const opensPicker = event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey);
+    if (!opensPrimary && !opensPicker) return;
     event.preventDefault();
-    openPicker();
+    if (opensPicker) {
+      activatePicker?.();
+    } else {
+      activatePrimary?.();
+    }
   });
 }
 
