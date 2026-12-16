@@ -2,7 +2,7 @@
   "locale": "fr",
   "displayName": "Français",
   "englishName": "French",
-  "version": "1.2.118",
+  "version": "1.2.119",
   "minAppVersion": "3.4.1",
   "notes": "French language pack for HA Desktop Widget.",
   "messages": {
@@ -2484,6 +2484,12 @@
     "Scanning local network...": "Analyse du réseau local...",
     "Scan again": "Analyser à nouveau",
     "No local Home Assistant servers found.": "Aucun serveur Home Assistant local trouvé.",
-    "Found on your local network:": "Trouvé sur votre réseau local :"
+    "Found on your local network:": "Trouvé sur votre réseau local :",
+    "Open in Home Assistant": "Ouvrir dans Home Assistant",
+    "Edit in Home Assistant": "Modifier dans Home Assistant",
+    "Open Home Assistant in browser": "Ouvrir Home Assistant dans le navigateur",
+    "Open {{name}} in Home Assistant": "Ouvrir {{name}} dans Home Assistant",
+    "Home Assistant URL is not configured.": "L'URL Home Assistant n'est pas configurée.",
+    "Could not open Home Assistant in your browser.": "Impossible d'ouvrir Home Assistant dans votre navigateur."
   }
 }

@@ -1,6 +1,12 @@
 const HOME_ASSISTANT_TOKEN_PLACEHOLDER = 'YOUR_LONG_LIVED_ACCESS_TOKEN';
 const HOME_ASSISTANT_URL_PLACEHOLDERS = new Set(['YOUR_HOME_ASSISTANT_URL', 'HOME_ASSISTANT_URL']);
-const DESKTOP_PIN_ALLOWED_ACTIONS = new Set(['focus-main', 'open-details', 'service-call']);
+const DESKTOP_PIN_ALLOWED_ACTIONS = new Set([
+  'focus-main',
+  'open-details',
+  'open-in-home-assistant',
+  'show-context-menu',
+  'service-call',
+]);
 // A pin may ask the main window to open an entity's details only for the family whose control is
 // that: a camera pin's Open button opens the viewer there instead of inside a 168x148 window.
 const DESKTOP_PIN_OPEN_DETAILS_DOMAINS = new Set(['camera']);
@@ -74,12 +80,22 @@ function normalizeDesktopPinActionRequest(entityId, action, payload = {}) {
     return { success: false, error: 'Unauthorized desktop pin action' };
   }
 
-  if (normalizedAction === 'focus-main') {
+  if (normalizedAction === 'focus-main' || normalizedAction === 'show-context-menu') {
     return {
       success: true,
       entityId: normalizedEntityId,
       action: normalizedAction,
       payload: {},
+    };
+  }
+
+  if (normalizedAction === 'open-in-home-assistant') {
+    const mode = isPlainObject(payload) && payload.mode === 'edit' ? 'edit' : 'view';
+    return {
+      success: true,
+      entityId: normalizedEntityId,
+      action: normalizedAction,
+      payload: { mode },
     };
   }
 

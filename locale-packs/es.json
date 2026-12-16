@@ -2,7 +2,7 @@
   "locale": "es",
   "displayName": "Español",
   "englishName": "Spanish",
-  "version": "1.2.118",
+  "version": "1.2.119",
   "minAppVersion": "3.4.1",
   "notes": "Spanish language pack for HA Desktop Widget.",
   "messages": {
@@ -2484,6 +2484,12 @@
     "Scanning local network...": "Buscando en la red local...",
     "Scan again": "Buscar de nuevo",
     "No local Home Assistant servers found.": "No se encontraron servidores locales de Home Assistant.",
-    "Found on your local network:": "Encontrado en tu red local:"
+    "Found on your local network:": "Encontrado en tu red local:",
+    "Open in Home Assistant": "Abrir en Home Assistant",
+    "Edit in Home Assistant": "Editar en Home Assistant",
+    "Open Home Assistant in browser": "Abrir Home Assistant en el navegador",
+    "Open {{name}} in Home Assistant": "Abrir {{name}} en Home Assistant",
+    "Home Assistant URL is not configured.": "La URL de Home Assistant no está configurada.",
+    "Could not open Home Assistant in your browser.": "No se pudo abrir Home Assistant en tu navegador."
   }
 }

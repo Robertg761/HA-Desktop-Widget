@@ -1974,5 +1974,11 @@
   "Scanning local network...": "Lokales Netzwerk wird durchsucht...",
   "Scan again": "Erneut suchen",
   "No local Home Assistant servers found.": "Keine lokalen Home-Assistant-Server gefunden.",
-  "Found on your local network:": "In deinem lokalen Netzwerk gefunden:"
+  "Found on your local network:": "In deinem lokalen Netzwerk gefunden:",
+  "Open in Home Assistant": "In Home Assistant öffnen",
+  "Edit in Home Assistant": "In Home Assistant bearbeiten",
+  "Open Home Assistant in browser": "Home Assistant im Browser öffnen",
+  "Open {{name}} in Home Assistant": "{{name}} in Home Assistant öffnen",
+  "Home Assistant URL is not configured.": "Die Home-Assistant-URL ist nicht eingerichtet.",
+  "Could not open Home Assistant in your browser.": "Home Assistant konnte nicht in deinem Browser geöffnet werden."
 }

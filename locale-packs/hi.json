@@ -2,7 +2,7 @@
   "locale": "hi",
   "displayName": "हिन्दी",
   "englishName": "Hindi",
-  "version": "1.2.119",
+  "version": "1.2.120",
   "minAppVersion": "3.4.1",
   "notes": "Hindi language pack for HA Desktop Widget.",
   "messages": {
@@ -2484,6 +2484,12 @@
     "Scanning local network...": "स्थानीय नेटवर्क स्कैन किया जा रहा है...",
     "Scan again": "फिर से स्कैन करें",
     "No local Home Assistant servers found.": "कोई स्थानीय Home Assistant सर्वर नहीं मिला।",
-    "Found on your local network:": "आपके स्थानीय नेटवर्क पर मिला:"
+    "Found on your local network:": "आपके स्थानीय नेटवर्क पर मिला:",
+    "Open in Home Assistant": "Home Assistant में खोलें",
+    "Edit in Home Assistant": "Home Assistant में संपादित करें",
+    "Open Home Assistant in browser": "ब्राउज़र में Home Assistant खोलें",
+    "Open {{name}} in Home Assistant": "{{name}} को Home Assistant में खोलें",
+    "Home Assistant URL is not configured.": "Home Assistant URL कॉन्फ़िगर नहीं किया गया है।",
+    "Could not open Home Assistant in your browser.": "आपके ब्राउज़र में Home Assistant नहीं खोला जा सका।"
   }
 }

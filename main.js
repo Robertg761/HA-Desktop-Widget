@@ -414,6 +414,11 @@ const {
   getHomeAssistantUrls,
   resolveActiveHomeAssistantUrl,
 } = require('./src/ha-endpoints.cjs');
+const {
+  buildDesktopPinContextMenuTemplate,
+  buildEntityHomeAssistantMenuItems,
+  buildHomeAssistantEntityUrl,
+} = require('./src/ha-deep-links.cjs');
 const { discoverHomeAssistantServers } = require('./src/ha-discovery.cjs');
 const {
   LINUX_PASSWORD_STORE_ENV_OVERRIDE,
@@ -7774,6 +7779,60 @@ ipcRoutes.handle('request-desktop-pin-action', (sender, entityId, action, payloa
     return { success: true, forwarded: true };
   }
 
+  if (normalizedAction === 'open-in-home-assistant') {
+    const mode = normalizedPayload?.mode === 'edit' ? 'edit' : 'view';
+    const haEntity = latestEntityStates.get(normalizedEntityId) || normalizedEntityId;
+    const url = buildHomeAssistantEntityUrl(getActiveHomeAssistantUrl(), haEntity, { mode });
+    if (!url) {
+      return { success: false, error: 'Home Assistant URL is not configured' };
+    }
+    const opened = routeExternalHttpLink(url);
+    return opened
+      ? { success: true, url }
+      : { success: false, error: 'Failed to open Home Assistant URL' };
+  }
+
+  if (normalizedAction === 'show-context-menu') {
+    const targetWindow =
+      sender?.window && !sender.window.isDestroyed?.()
+        ? sender.window
+        : desktopPinWindows.get(normalizedEntityId);
+    if (!targetWindow || targetWindow.isDestroyed?.()) {
+      return { success: false, error: 'Desktop pin window is not available' };
+    }
+    const haEntity = latestEntityStates.get(normalizedEntityId) || normalizedEntityId;
+    const template = buildDesktopPinContextMenuTemplate({
+      baseUrl: getActiveHomeAssistantUrl(),
+      entity: haEntity,
+      t: mainT,
+      openUrl: (url) => routeExternalHttpLink(url),
+      onFocusMain: () => focusMainWindow(),
+      onUnpin: () => {
+        void runSerializedConfigMutation(() => unpinEntityFromDesktopInternal(normalizedEntityId))
+          .then((result) => {
+            if (result?.success === false) {
+              log.warn(`Desktop pin menu unpin failed: ${result.error}`);
+            }
+          })
+          .catch((error) => {
+            log.warn('Desktop pin menu unpin failed:', error.message);
+          });
+      },
+    });
+    if (!template.length) {
+      return { success: false, error: 'Desktop pin menu is empty' };
+    }
+    const menu = Menu.buildFromTemplate(template);
+    const resumeAutoHide = windowAutoHide.suspend();
+    try {
+      menu.popup({ window: targetWindow, callback: resumeAutoHide });
+    } catch (error) {
+      resumeAutoHide();
+      throw error;
+    }
+    return { success: true };
+  }
+
   if (normalizedAction === 'open-details' || normalizedAction === 'focus-main') {
     focusMainWindow();
   }
@@ -7969,10 +8028,29 @@ ipcRoutes.handle('show-entity-tile-menu', (sender, entityId, supportInfo = null,
           },
         ]
       : [];
+  const cachedHaEntity = latestEntityStates.get(normalizedEntityId);
+  const rawHaEditId =
+    cachedHaEntity?.attributes?.id ??
+    (typeof supportInfo?.haEditId === 'string' || typeof supportInfo?.haEditId === 'number'
+      ? supportInfo.haEditId
+      : null);
+  const haEntityForLink = {
+    entity_id: normalizedEntityId,
+    ...(rawHaEditId !== null && rawHaEditId !== undefined && String(rawHaEditId).trim()
+      ? { attributes: { id: String(rawHaEditId).trim() } }
+      : {}),
+  };
+  const haItems = buildEntityHomeAssistantMenuItems({
+    baseUrl: getActiveHomeAssistantUrl(),
+    entity: haEntityForLink,
+    t: mainT,
+    openUrl: (url) => routeExternalHttpLink(url),
+  });
   const menu = Menu.buildFromTemplate([
     ...editItems,
     ...moveItems,
     ...rightNowItems,
+    ...(haItems.length ? [{ type: 'separator' }, ...haItems] : []),
     { type: 'separator' },
     ...hotkeyItems,
     ...(hotkeyItems.length ? [{ type: 'separator' }] : []),

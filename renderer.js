@@ -55,6 +55,8 @@ import {
 } from './src/profile-schema.js';
 import { createElectronHost } from '@hadw/renderer/electron-host.js';
 import { setRendererHost, getRendererHost, hasRendererHost } from '@hadw/renderer/host.js';
+import { openHomeAssistantDashboard } from './src/ha-open-link.js';
+import haDeepLinks from './src/ha-deep-links.cjs';
 import {
   installClimateDemo,
   isClimateDemoConfig,
@@ -3098,6 +3100,22 @@ function getCommandPaletteAppCommands(config = state.CONFIG) {
     },
   ];
 
+  const activeHaBaseUrl =
+    (typeof websocket?.getActiveUrl === 'function' ? websocket.getActiveUrl() : '') ||
+    config?.homeAssistant?.url ||
+    '';
+  if (haDeepLinks.buildHomeAssistantDashboardUrl(activeHaBaseUrl)) {
+    commands.push({
+      id: 'open-home-assistant',
+      label: t('Open Home Assistant in browser'),
+      keywords: 'home assistant browser web dashboard url open',
+      icon: 'external-link',
+      run: async () => {
+        await openHomeAssistantDashboard('/');
+      },
+    });
+  }
+
   if (!config?.desktopCapabilities?.layerMode) {
     const isAlwaysOnTop = config?.alwaysOnTop !== false;
     commands.push({
@@ -3623,6 +3641,19 @@ function wireUI() {
 
 function wireDesktopPinUI() {
   try {
+    const pinShell = document.getElementById('desktop-pin-app');
+    if (pinShell && !pinShell.dataset.contextMenuBound) {
+      pinShell.dataset.contextMenuBound = 'true';
+      pinShell.addEventListener('contextmenu', (event) => {
+        event.preventDefault();
+        window.electronAPI
+          ?.requestDesktopPinAction?.(DESKTOP_PIN_ENTITY_ID, 'show-context-menu')
+          ?.catch?.((error) => {
+            log.error('Failed to open desktop pin menu:', error);
+          });
+      });
+    }
+
     const focusBtn = document.getElementById('desktop-pin-focus-btn');
     if (focusBtn) {
       focusBtn.onclick = () => {
