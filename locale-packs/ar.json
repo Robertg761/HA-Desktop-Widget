@@ -2,7 +2,7 @@
   "locale": "ar",
   "displayName": "العربية",
   "englishName": "Arabic",
-  "version": "1.2.119",
+  "version": "1.2.120",
   "minAppVersion": "3.4.1",
   "notes": "Arabic language pack for HA Desktop Widget.",
   "messages": {
@@ -2484,6 +2484,28 @@
     "Scanning local network...": "جارٍ فحص الشبكة المحلية...",
     "Scan again": "إعادة الفحص",
     "No local Home Assistant servers found.": "لم يتم العثور على خوادم Home Assistant محلية.",
-    "Found on your local network:": "تم العثور عليه في شبكتك المحلية:"
+    "Found on your local network:": "تم العثور عليه في شبكتك المحلية:",
+    "Include pending updates": "تضمين التحديثات المعلّقة",
+    "Show pending Home Assistant and device firmware updates on the Right now page.": "اعرض تحديثات Home Assistant والبرامج الثابتة للأجهزة المعلّقة في صفحة الآن.",
+    "Updates": "التحديثات",
+    "Installing...": "جارٍ التثبيت...",
+    "Up to date": "محدّث",
+    "Skipped": "تم التخطي",
+    "Installing ({{percent}})": "جارٍ التثبيت ({{percent}})",
+    "Installing update...": "جارٍ تثبيت التحديث...",
+    "Release notes": "ملاحظات الإصدار",
+    "Create backup before installing": "إنشاء نسخة احتياطية قبل التثبيت",
+    "Skip": "تخطي",
+    "Install": "تثبيت",
+    "Update skipped": "تم تخطي التحديث",
+    "Install update?": "تثبيت التحديث؟",
+    "Install {{name}} ({{version}})?": "تثبيت {{name}} ({{version}})؟",
+    "Install the pending update for {{name}}?": "تثبيت التحديث المعلّق لـ {{name}}؟",
+    "Update started": "بدأ التحديث",
+    "Repairs": "الإصلاحات",
+    "Open Repairs in Home Assistant": "فتح الإصلاحات في Home Assistant",
+    "Repair issue": "مشكلة إصلاح",
+    "Critical": "حرج",
+    "Breaks in {{version}}": "يتوقف العمل في {{version}}"
   }
 }
