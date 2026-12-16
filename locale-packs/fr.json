@@ -2,7 +2,7 @@
   "locale": "fr",
   "displayName": "Français",
   "englishName": "French",
-  "version": "1.2.118",
+  "version": "1.2.119",
   "minAppVersion": "3.4.1",
   "notes": "French language pack for HA Desktop Widget.",
   "messages": {
@@ -2484,6 +2484,13 @@
     "Scanning local network...": "Analyse du réseau local...",
     "Scan again": "Analyser à nouveau",
     "No local Home Assistant servers found.": "Aucun serveur Home Assistant local trouvé.",
-    "Found on your local network:": "Trouvé sur votre réseau local :"
+    "Found on your local network:": "Trouvé sur votre réseau local :",
+    "View activity history": "Afficher l'historique d'activité",
+    "Activity timeline": "Chronologie d'activité",
+    "No recorded activity in this period.": "Aucune activité enregistrée sur cette période.",
+    "Events: {{count}}": "Événements : {{count}}",
+    "Loading activity...": "Chargement de l'activité…",
+    "Could not load activity. Check your connection and recorder, then retry.": "Impossible de charger l'activité. Vérifiez votre connexion et le recorder, puis réessayez.",
+    "Click to view activity for {{name}}": "Cliquez pour afficher l'activité de {{name}}"
   }
 }

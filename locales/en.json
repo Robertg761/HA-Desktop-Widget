@@ -1974,5 +1974,12 @@
   "Scanning local network...": "Scanning local network...",
   "Scan again": "Scan again",
   "No local Home Assistant servers found.": "No local Home Assistant servers found.",
-  "Found on your local network:": "Found on your local network:"
+  "Found on your local network:": "Found on your local network:",
+  "View activity history": "View activity history",
+  "Activity timeline": "Activity timeline",
+  "No recorded activity in this period.": "No recorded activity in this period.",
+  "Events: {{count}}": "Events: {{count}}",
+  "Loading activity...": "Loading activity...",
+  "Could not load activity. Check your connection and recorder, then retry.": "Could not load activity. Check your connection and recorder, then retry.",
+  "Click to view activity for {{name}}": "Click to view activity for {{name}}"
 }

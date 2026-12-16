@@ -2,7 +2,7 @@
   "locale": "de",
   "displayName": "Deutsch",
   "englishName": "German",
-  "version": "1.2.118",
+  "version": "1.2.119",
   "minAppVersion": "3.4.1",
   "notes": "German language pack for HA Desktop Widget.",
   "messages": {
@@ -2484,6 +2484,13 @@
     "Scanning local network...": "Lokales Netzwerk wird durchsucht...",
     "Scan again": "Erneut suchen",
     "No local Home Assistant servers found.": "Keine lokalen Home-Assistant-Server gefunden.",
-    "Found on your local network:": "In deinem lokalen Netzwerk gefunden:"
+    "Found on your local network:": "In deinem lokalen Netzwerk gefunden:",
+    "View activity history": "Aktivitätsverlauf anzeigen",
+    "Activity timeline": "Aktivitätszeitachse",
+    "No recorded activity in this period.": "Keine aufgezeichnete Aktivität in diesem Zeitraum.",
+    "Events: {{count}}": "Ereignisse: {{count}}",
+    "Loading activity...": "Aktivität wird geladen…",
+    "Could not load activity. Check your connection and recorder, then retry.": "Aktivität konnte nicht geladen werden. Prüfe deine Verbindung und den Recorder und versuche es erneut.",
+    "Click to view activity for {{name}}": "Klicken, um Aktivität für {{name}} anzuzeigen"
   }
 }

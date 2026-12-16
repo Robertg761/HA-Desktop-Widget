@@ -2,7 +2,7 @@
   "locale": "hi",
   "displayName": "हिन्दी",
   "englishName": "Hindi",
-  "version": "1.2.119",
+  "version": "1.2.120",
   "minAppVersion": "3.4.1",
   "notes": "Hindi language pack for HA Desktop Widget.",
   "messages": {
@@ -2484,6 +2484,13 @@
     "Scanning local network...": "स्थानीय नेटवर्क स्कैन किया जा रहा है...",
     "Scan again": "फिर से स्कैन करें",
     "No local Home Assistant servers found.": "कोई स्थानीय Home Assistant सर्वर नहीं मिला।",
-    "Found on your local network:": "आपके स्थानीय नेटवर्क पर मिला:"
+    "Found on your local network:": "आपके स्थानीय नेटवर्क पर मिला:",
+    "View activity history": "गतिविधि इतिहास देखें",
+    "Activity timeline": "गतिविधि समयरेखा",
+    "No recorded activity in this period.": "इस अवधि में कोई दर्ज गतिविधि नहीं है।",
+    "Events: {{count}}": "इवेंट: {{count}}",
+    "Loading activity...": "गतिविधि लोड हो रही है…",
+    "Could not load activity. Check your connection and recorder, then retry.": "गतिविधि लोड नहीं हो सकी। अपना कनेक्शन और recorder जाँचें, फिर दोबारा कोशिश करें।",
+    "Click to view activity for {{name}}": "{{name}} की गतिविधि देखने के लिए क्लिक करें"
   }
 }

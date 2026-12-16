@@ -7969,8 +7969,21 @@ ipcRoutes.handle('show-entity-tile-menu', (sender, entityId, supportInfo = null,
           },
         ]
       : [];
+  const activityItems = [
+    {
+      label: mainT('View activity history'),
+      click: () => {
+        senderWindow.focus();
+        senderWindow.webContents.send('entity-tile-action-requested', {
+          entityId: normalizedEntityId,
+          action: 'view-activity',
+        });
+      },
+    },
+  ];
   const menu = Menu.buildFromTemplate([
     ...editItems,
+    ...activityItems,
     ...moveItems,
     ...rightNowItems,
     { type: 'separator' },

@@ -4931,6 +4931,10 @@ body.first-run-active .widget-content > * {
   cursor: default;
 }
 
+#quick-controls:not(.reorganize-mode) .control-item[data-timeline-clickable='true'] {
+  cursor: pointer;
+}
+
 .control-item:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
@@ -9335,6 +9339,242 @@ button.recent-alert-item:focus-visible {
   stroke: currentcolor;
   stroke-width: 6px;
   vector-effect: non-scaling-stroke;
+}
+
+/* Subtle Activity button in entity adjust/detail dialog headers */
+.modal-header-activity-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: none;
+  margin-inline-start: auto;
+  height: 28px;
+  padding-inline: var(--space-2);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--glass-surface);
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  transition: var(--transition-base);
+}
+
+.modal-header-activity-btn:hover {
+  color: var(--text-primary);
+  border-color: var(--tile-border-hover);
+  background: var(--tile-bg-hover);
+}
+
+.modal-header-activity-btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.modal-header-activity-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+.modal-header-activity-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* Entity Activity Timeline Modal */
+.entity-timeline-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding-block: var(--space-1) var(--space-3);
+}
+
+.entity-timeline-summary-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+  background: var(--glass-surface);
+  color: var(--accent-text);
+  font-size: var(--font-size-xl);
+}
+
+.entity-timeline-summary-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.entity-timeline-summary-state {
+  color: var(--text-primary);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.entity-timeline-summary-type {
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs);
+  line-height: 1.3;
+}
+
+.entity-timeline-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  max-height: 320px;
+  overflow-y: auto;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--glass-surface);
+  transition: opacity var(--transition-base);
+}
+
+.entity-timeline-list[hidden] {
+  display: none;
+}
+
+.entity-timeline-list.is-loading {
+  opacity: 0.4;
+}
+
+.entity-timeline-item {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: var(--space-3);
+  padding-block: var(--space-3);
+  padding-inline: var(--space-3) var(--space-4);
+  position: relative;
+}
+
+.entity-timeline-item + .entity-timeline-item {
+  border-top: 1px solid var(--border-color);
+}
+
+.entity-timeline-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+  padding-top: 5px;
+}
+
+.entity-timeline-rail::after {
+  content: '';
+  position: absolute;
+  top: 18px;
+  bottom: calc(-1 * var(--space-3));
+  inset-inline-start: 50%;
+  width: 2px;
+  transform: translateX(calc(-50% * var(--inline-sign, 1)));
+  background: var(--border-color);
+}
+
+.entity-timeline-item:last-child .entity-timeline-rail::after {
+  display: none;
+}
+
+.entity-timeline-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--text-secondary);
+  border: 2px solid var(--border-color);
+  flex: none;
+  z-index: 1;
+}
+
+.entity-timeline-item[data-tone='active'] .entity-timeline-dot {
+  background: var(--accent-text);
+  border-color: rgba(var(--accent-rgb), 0.35);
+}
+
+.entity-timeline-item[data-tone='warning'] .entity-timeline-dot {
+  background: var(--warning-text);
+  border-color: var(--warning-text);
+}
+
+.entity-timeline-item[data-tone='danger'] .entity-timeline-dot {
+  background: var(--error-text);
+  border-color: var(--error-text);
+}
+
+.entity-timeline-item[data-tone='muted'] .entity-timeline-dot {
+  background: transparent;
+  border-color: var(--text-secondary);
+}
+
+.entity-timeline-item-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.entity-timeline-item-main {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.entity-timeline-state {
+  color: var(--text-primary);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.entity-timeline-relative {
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+  flex: none;
+}
+
+.entity-timeline-item-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs);
+  line-height: 1.4;
+}
+
+.entity-timeline-message {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.entity-timeline-time {
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex: none;
+}
+
+body.high-contrast .modal-header-activity-btn,
+body.high-contrast .entity-timeline-summary-icon,
+body.high-contrast .entity-timeline-list {
+  border-color: var(--text-primary);
+}
+
+body.high-contrast .entity-timeline-dot {
+  border-color: var(--text-primary);
 }
 
 /* In a long list the add field used to scroll away with the first rows, and adding is what this
@@ -19292,7 +19532,10 @@ body:is(.high-contrast, .opaque-panels) #settings-modal .seasonal-option.is-disa
     .calendar-next-event-title,
     .calendar-next-event-when,
     .command-palette-result-name,
-    .command-palette-result-state
+    .command-palette-result-state,
+    .entity-timeline-summary-state,
+    .entity-timeline-state,
+    .entity-timeline-message
   ) {
   unicode-bidi: plaintext;
 }
@@ -19312,7 +19555,10 @@ body:is(.high-contrast, .opaque-panels) #settings-modal .seasonal-option.is-disa
     .todo-item-summary,
     .calendar-event-summary,
     .calendar-event-description,
-    .command-palette-result-name
+    .command-palette-result-name,
+    .entity-timeline-summary-state,
+    .entity-timeline-state,
+    .entity-timeline-message
   ) {
   text-align: right;
 }

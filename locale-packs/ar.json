@@ -2,7 +2,7 @@
   "locale": "ar",
   "displayName": "العربية",
   "englishName": "Arabic",
-  "version": "1.2.119",
+  "version": "1.2.120",
   "minAppVersion": "3.4.1",
   "notes": "Arabic language pack for HA Desktop Widget.",
   "messages": {
@@ -2484,6 +2484,13 @@
     "Scanning local network...": "جارٍ فحص الشبكة المحلية...",
     "Scan again": "إعادة الفحص",
     "No local Home Assistant servers found.": "لم يتم العثور على خوادم Home Assistant محلية.",
-    "Found on your local network:": "تم العثور عليه في شبكتك المحلية:"
+    "Found on your local network:": "تم العثور عليه في شبكتك المحلية:",
+    "View activity history": "عرض سجل النشاط",
+    "Activity timeline": "الجدول الزمني للنشاط",
+    "No recorded activity in this period.": "لا يوجد نشاط مسجل في هذه الفترة.",
+    "Events: {{count}}": "الأحداث: {{count}}",
+    "Loading activity...": "جارٍ تحميل النشاط…",
+    "Could not load activity. Check your connection and recorder, then retry.": "تعذّر تحميل النشاط. تحقق من اتصالك ومن recorder، ثم أعد المحاولة.",
+    "Click to view activity for {{name}}": "انقر لعرض نشاط {{name}}"
   }
 }
