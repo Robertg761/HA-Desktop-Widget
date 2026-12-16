@@ -2,7 +2,7 @@
   "locale": "fr",
   "displayName": "Français",
   "englishName": "French",
-  "version": "1.2.118",
+  "version": "1.2.119",
   "minAppVersion": "3.4.1",
   "notes": "French language pack for HA Desktop Widget.",
   "messages": {
@@ -2484,6 +2484,26 @@
     "Scanning local network...": "Analyse du réseau local...",
     "Scan again": "Analyser à nouveau",
     "No local Home Assistant servers found.": "Aucun serveur Home Assistant local trouvé.",
-    "Found on your local network:": "Trouvé sur votre réseau local :"
+    "Found on your local network:": "Trouvé sur votre réseau local :",
+    "Areas": "Zones",
+    "Floors": "Étages",
+    "Labels": "Étiquettes",
+    "Start with a room, floor, or label": "Commencer par une pièce, un étage ou une étiquette",
+    "Keep in sync with Home Assistant": "Garder synchronisée avec Home Assistant",
+    "Entities added or removed in Home Assistant will update this page automatically.": "Les entités ajoutées ou supprimées dans Home Assistant mettront cette page à jour automatiquement.",
+    "No available entities on this floor.": "Aucune entité disponible à cet étage.",
+    "No available entities with this label.": "Aucune entité disponible avec cette étiquette.",
+    "No matching entities found in Home Assistant.": "Aucune entité correspondante trouvée dans Home Assistant.",
+    "Synced with area: {{name}}": "Synchronisée avec la zone : {{name}}",
+    "Synced with floor: {{name}}": "Synchronisée avec l'étage : {{name}}",
+    "Synced with label: {{name}}": "Synchronisée avec l'étiquette : {{name}}",
+    "Edit page sync": "Modifier la synchronisation de la page",
+    "Edit source": "Modifier la source",
+    "Page sync": "Synchronisation de la page",
+    "Sync source": "Source de synchronisation",
+    "Convert to manual": "Convertir en manuelle",
+    "Convert to manual page": "Convertir en page manuelle",
+    "Page converted to manual": "Page convertie en manuelle",
+    "Page sync updated": "Synchronisation de la page mise à jour"
   }
 }

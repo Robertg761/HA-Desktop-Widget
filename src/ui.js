@@ -9,6 +9,7 @@ import {
   STARTER_PAGE_SIZE,
   entitiesForArea,
   entityAreaIds,
+  loadOptionalPageSources,
   loadRoomRegistry,
   orderForPage,
   pickerRowDescriber,
@@ -18,6 +19,13 @@ import {
   starterQuickPicks,
   waitForRoomConnection,
 } from './room-dashboard.js';
+import {
+  describeDynamicPageSource,
+  entitiesForFloor,
+  entitiesForLabel,
+  isDynamicPage,
+  resolveDynamicPageEntities,
+} from './dynamic-pages.js';
 import * as utils from './utils.js';
 import websocket from './websocket.js';
 import * as camera from './camera.js';
@@ -123,12 +131,14 @@ import {
   moveQuickAccessStripItem,
   moveQuickAccessView,
   moveTileToQuickAccessView,
+  normalizePageSource,
   normalizeQuickAccessConfig,
   removeEntityFromQuickAccessView,
   renameQuickAccessView,
   reorderQuickAccessView,
   RIGHT_NOW_STRIP_ID,
   setActiveQuickAccessView,
+  setQuickAccessViewSource,
 } from './quick-access-tabs.js';
 import {
   getFittedSensorValueFontSize,
@@ -1025,12 +1035,113 @@ function syncRightNowSummary(container, showing) {
   summary.replaceChildren(...children);
 }
 
+function formatDynamicPageSourceLabel(source) {
+  const info = describeDynamicPageSource(source, {
+    areas: state.AREAS,
+    floors: state.FLOORS,
+    labels: state.LABELS,
+  });
+  if (!info) return '';
+  if (info.kind === 'floor') return t('Synced with floor: {{name}}', { name: info.name });
+  if (info.kind === 'label') return t('Synced with label: {{name}}', { name: info.name });
+  return t('Synced with area: {{name}}', { name: info.name });
+}
+
+function getResolvedQuickAccessTabEntityIds(tab, config = state.CONFIG) {
+  if (!tab) return [];
+  if (!isDynamicPage(tab)) return tab.entityIds || [];
+  return resolveDynamicPageEntities(tab, {
+    states: state.STATES,
+    areas: state.AREAS,
+    floors: state.FLOORS,
+    labels: state.LABELS,
+    entityRegistry: state.ENTITY_REGISTRY,
+    deviceRegistry: state.DEVICE_REGISTRY,
+    customEntityNames: config?.customEntityNames,
+  });
+}
+
+function syncDynamicPageBanner(container, activeTab, showingRightNow, resolvedCount) {
+  let banner = document.getElementById('dynamic-page-banner');
+  if (showingRightNow || !isDynamicPage(activeTab)) {
+    banner?.remove();
+    container.classList.remove('dynamic-page');
+    return;
+  }
+  container.classList.add('dynamic-page');
+  if (!banner) {
+    banner = document.createElement('div');
+    banner.id = 'dynamic-page-banner';
+    banner.className = 'dynamic-page-banner';
+    container.before(banner);
+  }
+  const sourceLabel = formatDynamicPageSourceLabel(activeTab.source);
+  const isEmpty = resolvedCount === 0;
+  const signature = JSON.stringify([
+    getLocaleState?.().locale || '',
+    activeTab.id,
+    activeTab.source?.kind || '',
+    activeTab.source?.id || '',
+    sourceLabel,
+    isReorganizeMode,
+    isEmpty,
+  ]);
+  if (banner.dataset.signature === signature) return;
+  banner.dataset.signature = signature;
+  banner.classList.toggle('is-empty', isEmpty);
+
+  const headerRow = document.createElement('div');
+  headerRow.className = 'dynamic-page-banner-row';
+
+  const badge = document.createElement('span');
+  badge.className = 'dynamic-page-badge';
+  const badgeIcon = document.createElement('span');
+  badgeIcon.className = 'dynamic-page-badge-icon';
+  badgeIcon.setAttribute('aria-hidden', 'true');
+  setLineIconContent(badgeIcon, 'refresh-cw');
+  const badgeText = document.createElement('span');
+  badgeText.className = 'dynamic-page-badge-text';
+  badgeText.dir = 'auto';
+  badgeText.textContent = sourceLabel;
+  badge.append(badgeIcon, badgeText);
+  headerRow.appendChild(badge);
+
+  if (isReorganizeMode) {
+    const actions = document.createElement('div');
+    actions.className = 'dynamic-page-actions';
+
+    const editBtn = document.createElement('button');
+    editBtn.type = 'button';
+    editBtn.className = 'btn btn-secondary btn-sm dynamic-page-edit-btn';
+    editBtn.textContent = t('Edit source');
+    editBtn.addEventListener('click', () => showEditPageSourceModal(activeTab.id));
+
+    const unlinkBtn = document.createElement('button');
+    unlinkBtn.type = 'button';
+    unlinkBtn.className = 'btn btn-secondary btn-sm dynamic-page-unlink-btn';
+    unlinkBtn.textContent = t('Convert to manual');
+    unlinkBtn.addEventListener('click', () => void convertDynamicPageToManual(activeTab.id));
+
+    actions.append(editBtn, unlinkBtn);
+    headerRow.appendChild(actions);
+  }
+
+  const children = [headerRow];
+  if (isEmpty) {
+    const emptyMessage = document.createElement('p');
+    emptyMessage.className = 'dynamic-page-empty';
+    emptyMessage.textContent = t('No matching entities found in Home Assistant.');
+    children.push(emptyMessage);
+  }
+  banner.replaceChildren(...children);
+}
+
 function getActiveQuickAccessEntityIds() {
   const config = ensureQuickAccessConfig();
   // What the page drew; only a render works it out again (see getRightNowEntityIds).
   if (isRightNowPageShowing(config))
     return rightNowPage ? rightNowShownIds : getRightNowEntityIds();
-  const entityIds = getActiveQuickAccessTab(config)?.entityIds || [];
+  const entityIds = getResolvedQuickAccessTabEntityIds(getActiveQuickAccessTab(config), config);
   if (isClimateDemoOverlayConfig(config) && !entityIds.includes(DEV_CLIMATE_DEMO_ENTITY_ID)) {
     return [DEV_CLIMATE_DEMO_ENTITY_ID, ...entityIds];
   }
@@ -1249,6 +1360,7 @@ function syncQuickAccessPageSorting(scroller, reorganizing) {
 const QUICK_ACCESS_TAB_CONTROLS = [
   'quick-access-tab-link',
   'qa-tab-rename',
+  'qa-tab-sync',
   'qa-tab-duplicate',
   'qa-tab-delete',
 ];
@@ -1374,10 +1486,13 @@ function renderQuickAccessTabs(config = ensureQuickAccessConfig()) {
       scroller.appendChild(createRightNowTab({ active: rightNowShowing, stopId, panel, asTabs }));
     }
     const isActive = tab.id === config.activeTabId && !rightNowShowing;
+    const isSynced = isDynamicPage(tab);
+    const syncLabel = isSynced ? formatDynamicPageSourceLabel(tab.source) : '';
 
     const tabEl = document.createElement('div');
     tabEl.className = 'quick-access-tab';
     tabEl.classList.toggle('active', isActive);
+    tabEl.classList.toggle('is-dynamic', isSynced);
     tabEl.dataset.tab = tab.id;
 
     const button = document.createElement('button');
@@ -1387,6 +1502,13 @@ function renderQuickAccessTabs(config = ensureQuickAccessConfig()) {
     button.id = `quick-access-tab-${index}`;
     button.dataset.tab = tab.id;
     button.tabIndex = !asTabs || tab.id === stopId ? 0 : -1;
+    if (isSynced) {
+      const syncIcon = document.createElement('span');
+      syncIcon.className = 'quick-access-tab-sync-icon';
+      syncIcon.setAttribute('aria-hidden', 'true');
+      setLineIconContent(syncIcon, 'refresh-cw');
+      button.appendChild(syncIcon);
+    }
     const label = document.createElement('span');
     label.className = 'quick-access-tab-label';
     // A name is in whatever script the person typed, which need not be the interface's: it is
@@ -1403,9 +1525,10 @@ function renderQuickAccessTabs(config = ensureQuickAccessConfig()) {
       button.setAttribute('aria-current', 'page');
     }
     // A long name is cut short with an ellipsis; the tooltip has all of it.
+    const baseTitle = syncLabel ? `${tab.name}\n${syncLabel}` : tab.name;
     button.title = reorganizing
-      ? `${tab.name}\n${t('Double-click to rename')}\n${t('Drag to move')}`
-      : tab.name;
+      ? `${baseTitle}\n${t('Double-click to rename')}\n${t('Drag to move')}`
+      : baseTitle;
     button.addEventListener('click', () => switchQuickAccessPage(tab.id));
 
     if (reorganizing) {
@@ -1431,6 +1554,21 @@ function renderQuickAccessTabs(config = ensureQuickAccessConfig()) {
         beginInlineTabRename(tab.id, button);
       });
       tabEl.appendChild(renameBtn);
+
+      if (isSynced) {
+        const syncBtn = document.createElement('button');
+        syncBtn.type = 'button';
+        syncBtn.className = 'qa-tab-btn qa-tab-sync';
+        syncBtn.title = t('Edit page sync');
+        syncBtn.setAttribute('aria-label', t('Edit page sync'));
+        setChipIcon(syncBtn, 'refresh-cw', 12);
+        syncBtn.addEventListener('click', (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          showEditPageSourceModal(tab.id);
+        });
+        tabEl.appendChild(syncBtn);
+      }
 
       const duplicateBtn = document.createElement('button');
       duplicateBtn.type = 'button';
@@ -1525,7 +1663,8 @@ function createRightNowTab({ active, stopId, panel, asTabs = true }) {
 
 function beginInlineTabRename(tabId, buttonEl) {
   if (!buttonEl || buttonEl.dataset.renaming === 'true') return;
-  const currentName = buttonEl.textContent || '';
+  const currentName =
+    buttonEl.querySelector('.quick-access-tab-label')?.textContent || buttonEl.textContent || '';
   buttonEl.dataset.renaming = 'true';
 
   const input = document.createElement('input');
@@ -1662,13 +1801,20 @@ function createQuickAccessPages(pages, { fillEmptyPage = false } = {}) {
   const fillsOnePageOfMany = fillsActivePage && (state.CONFIG.customTabs?.length ?? 0) > 1;
   let nextConfig = state.CONFIG;
   let firstPageId = null;
-  pages.forEach(({ name, entityIds }, index) => {
+  pages.forEach(({ name, entityIds, source }, index) => {
     const fills = index === 0 && fillsActivePage;
+    const normalizedSource = normalizePageSource(source);
     nextConfig = fills
       ? renameQuickAccessView(nextConfig, activePage.id, name)
-      : addQuickAccessView(nextConfig, name, { idFactory: generateQuickAccessViewId });
+      : addQuickAccessView(nextConfig, name, {
+          idFactory: generateQuickAccessViewId,
+          ...(normalizedSource ? { source: normalizedSource } : {}),
+        });
     const pageId = fills ? activePage.id : nextConfig.activeTabId;
-    nextConfig.customTabs.find((tab) => tab.id === pageId).entityIds = entityIds;
+    const targetTab = nextConfig.customTabs.find((tab) => tab.id === pageId);
+    targetTab.entityIds = entityIds;
+    if (normalizedSource) targetTab.source = normalizedSource;
+    else delete targetTab.source;
     firstPageId ??= pageId;
   });
   nextConfig.activeTabId = firstPageId;
@@ -1709,9 +1855,282 @@ function filterEntityRows(rows, query, getName, getEntityId, getDetail = null) {
   );
 }
 
+function populatePageSourceSelect(
+  selectEl,
+  registry,
+  { includeEmptyOption = false, emptyLabel = '', currentSource = null } = {}
+) {
+  selectEl.replaceChildren();
+  if (includeEmptyOption) {
+    selectEl.add(new Option(emptyLabel, ''));
+  }
+  const areas = [...(registry?.areas || [])].sort((a, b) => compareNames(a.name, b.name));
+  const floors = [...(registry?.floors || [])].sort((a, b) => compareNames(a.name, b.name));
+  const labels = [...(registry?.labels || [])].sort((a, b) => compareNames(a.name, b.name));
+  const useGroups =
+    floors.length > 0 ||
+    labels.length > 0 ||
+    currentSource?.kind === 'floor' ||
+    currentSource?.kind === 'label';
+
+  const makeOption = (name, value, kind, id) => {
+    const option = new Option(name, value);
+    option.dataset.sourceKind = kind;
+    option.dataset.sourceId = id;
+    return option;
+  };
+
+  if (!useGroups) {
+    areas.forEach((area) => {
+      selectEl.add(makeOption(area.name, area.area_id, 'area', area.area_id));
+    });
+  } else {
+    if (areas.length) {
+      const group = document.createElement('optgroup');
+      group.label = t('Areas');
+      areas.forEach((area) => {
+        group.appendChild(makeOption(area.name, area.area_id, 'area', area.area_id));
+      });
+      selectEl.appendChild(group);
+    }
+    if (floors.length) {
+      const group = document.createElement('optgroup');
+      group.label = t('Floors');
+      floors.forEach((floor) => {
+        group.appendChild(
+          makeOption(floor.name, `floor:${floor.floor_id}`, 'floor', floor.floor_id)
+        );
+      });
+      selectEl.appendChild(group);
+    }
+    if (labels.length) {
+      const group = document.createElement('optgroup');
+      group.label = t('Labels');
+      labels.forEach((label) => {
+        group.appendChild(
+          makeOption(label.name, `label:${label.label_id}`, 'label', label.label_id)
+        );
+      });
+      selectEl.appendChild(group);
+    }
+  }
+
+  if (currentSource?.kind && currentSource?.id) {
+    const expectedValue =
+      currentSource.kind === 'area'
+        ? currentSource.id
+        : `${currentSource.kind}:${currentSource.id}`;
+    const hasOption = [...selectEl.options].some(
+      (option) =>
+        option.dataset.sourceKind === currentSource.kind &&
+        option.dataset.sourceId === currentSource.id
+    );
+    if (!hasOption) {
+      const info = describeDynamicPageSource(currentSource, {
+        areas: registry?.areas || state.AREAS,
+        floors: registry?.floors || state.FLOORS,
+        labels: registry?.labels || state.LABELS,
+      });
+      selectEl.add(
+        makeOption(
+          info?.name || currentSource.id,
+          expectedValue,
+          currentSource.kind,
+          currentSource.id
+        )
+      );
+    }
+    selectEl.value = expectedValue;
+  }
+}
+
+function readSelectedPageSource(selectEl, registry) {
+  const value = selectEl?.value || '';
+  if (!value) return null;
+  const selectedOption = selectEl.selectedOptions?.[0];
+  if (selectedOption?.dataset?.sourceKind && selectedOption?.dataset?.sourceId) {
+    return normalizePageSource({
+      kind: selectedOption.dataset.sourceKind,
+      id: selectedOption.dataset.sourceId,
+    });
+  }
+  if (value.startsWith('floor:')) {
+    return normalizePageSource({ kind: 'floor', id: value.slice('floor:'.length) });
+  }
+  if (value.startsWith('label:')) {
+    return normalizePageSource({ kind: 'label', id: value.slice('label:'.length) });
+  }
+  if (registry?.areas?.some((entry) => entry.area_id === value) || state.AREAS?.[value]) {
+    return normalizePageSource({ kind: 'area', id: value });
+  }
+  return null;
+}
+
+async function convertDynamicPageToManual(tabId) {
+  const config = ensureQuickAccessConfig();
+  const tab = config.customTabs.find((entry) => entry.id === tabId);
+  if (!tab || !isDynamicPage(tab)) return { success: false };
+  const resolvedIds = getResolvedQuickAccessTabEntityIds(tab, config);
+  const nextConfig = setQuickAccessViewSource(config, tabId, null, { entityIds: resolvedIds });
+  const result = await setQuickAccessConfig(nextConfig);
+  if (result.success) {
+    dialogs.showToast(t('Page converted to manual'), 'info', 1800);
+  }
+  return result;
+}
+
+function closeEditPageSourceModal() {
+  const modal = document.getElementById('edit-page-source-modal');
+  if (modal) void dialogs.closeDialog(modal, { remove: true, animate: false });
+}
+
+function showEditPageSourceModal(tabId) {
+  closeEditPageSourceModal();
+  const config = ensureQuickAccessConfig();
+  const tab = config.customTabs.find((entry) => entry.id === tabId);
+  if (!tab) return;
+
+  const modal = document.createElement('div');
+  modal.id = 'edit-page-source-modal';
+  modal.className = 'modal edit-page-source-modal';
+  modal.setAttribute('aria-labelledby', 'edit-page-source-title');
+  modal.innerHTML = `
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="edit-page-source-title">${utils.escapeHtml(t('Page sync'))}</h2>
+        <button class="close-btn" aria-label="${escapeHtmlAttribute(t('Close'))}">×</button>
+      </div>
+      <div class="modal-body">
+        <p class="workflow-description">${utils.escapeHtml(
+          t('Entities added or removed in Home Assistant will update this page automatically.')
+        )}</p>
+        <div class="form-group">
+          <label for="edit-page-source-select">${utils.escapeHtml(t('Sync source'))}</label>
+          <select id="edit-page-source-select" class="form-control"></select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="edit-page-source-unlink-btn" type="button" class="btn btn-secondary">${utils.escapeHtml(t('Convert to manual page'))}</button>
+        <button id="edit-page-source-cancel-btn" type="button" class="btn btn-secondary btn-neutral">${utils.escapeHtml(t('Cancel'))}</button>
+        <button id="edit-page-source-save-btn" type="button" class="btn btn-primary">${utils.escapeHtml(t('Save'))}</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(modal);
+  applyCloseButtonIcons(modal);
+
+  const selectEl = modal.querySelector('#edit-page-source-select');
+  const unlinkBtn = modal.querySelector('#edit-page-source-unlink-btn');
+  const cancelBtn = modal.querySelector('#edit-page-source-cancel-btn');
+  const saveBtn = modal.querySelector('#edit-page-source-save-btn');
+  const closeBtn = modal.querySelector('.close-btn');
+
+  let registry = {
+    areas: Object.values(state.AREAS || {}),
+    floors: Object.values(state.FLOORS || {}),
+    labels: Object.values(state.LABELS || {}),
+    entities: state.ENTITY_REGISTRY || [],
+    devices: state.DEVICE_REGISTRY || [],
+  };
+  populatePageSourceSelect(selectEl, registry, { currentSource: tab.source || null });
+
+  let inFlight = false;
+  const setInFlight = (busy) => {
+    inFlight = busy;
+    [...modal.querySelectorAll('select, button')].forEach((control) => {
+      control.disabled = busy;
+    });
+  };
+  const close = () => {
+    if (!inFlight) void dialogs.closeDialog(modal, { remove: true });
+  };
+
+  unlinkBtn.onclick = async () => {
+    if (inFlight) return;
+    setInFlight(true);
+    const result = await convertDynamicPageToManual(tabId);
+    if (result.success) {
+      void dialogs.closeDialog(modal, { remove: true });
+      return;
+    }
+    if (modal.isConnected) setInFlight(false);
+  };
+
+  saveBtn.onclick = async () => {
+    if (inFlight) return;
+    const nextSource = readSelectedPageSource(selectEl, registry);
+    if (!nextSource) return;
+    setInFlight(true);
+    const latestConfig = ensureQuickAccessConfig();
+    const latestTab = latestConfig.customTabs.find((entry) => entry.id === tabId);
+    const resolvedIds = resolveDynamicPageEntities(
+      { ...(latestTab || tab), source: nextSource },
+      {
+        states: state.STATES,
+        areas: registry.areas,
+        floors: registry.floors,
+        labels: registry.labels,
+        entityRegistry: registry.entities,
+        deviceRegistry: registry.devices,
+        customEntityNames: latestConfig?.customEntityNames,
+      }
+    );
+    const nextConfig = setQuickAccessViewSource(latestConfig, tabId, nextSource, {
+      entityIds: resolvedIds,
+    });
+    const result = await setQuickAccessConfig(nextConfig);
+    if (result.success) {
+      dialogs.showToast(t('Page sync updated'), 'success', 1600);
+      void dialogs.closeDialog(modal, { remove: true });
+      return;
+    }
+    if (modal.isConnected) setInFlight(false);
+  };
+  cancelBtn.onclick = close;
+  closeBtn.onclick = close;
+
+  dialogs.openDialog(modal, {
+    display: null,
+    initialFocus: selectEl,
+    dismiss: close,
+  });
+
+  if (websocket.isConnected?.()) {
+    Promise.all([
+      loadRoomRegistry(websocket).catch(() => null),
+      loadOptionalPageSources(websocket, {
+        floors: registry.floors,
+        labels: registry.labels,
+      }),
+    ])
+      .then(([roomRegistry, optional]) => {
+        if (!modal.isConnected) return;
+        const selectedBefore = readSelectedPageSource(selectEl, registry) || tab.source || null;
+        if (roomRegistry) {
+          registry = {
+            areas: roomRegistry.areas,
+            entities: roomRegistry.entities,
+            devices: roomRegistry.devices,
+            floors: optional.floors,
+            labels: optional.labels,
+          };
+        } else {
+          registry = {
+            ...registry,
+            floors: optional.floors,
+            labels: optional.labels,
+          };
+        }
+        populatePageSourceSelect(selectEl, registry, { currentSource: selectedBefore });
+      })
+      .catch(() => {});
+  }
+}
+
 // Teardown rather than a user-facing dismissal: this runs before re-opening the dialog and when
 // reorganize mode exits, so it detaches immediately instead of animating out over a replacement.
 function closeAddPageModal() {
+  closeEditPageSourceModal();
   const modal = document.getElementById('add-page-modal');
   if (modal) void dialogs.closeDialog(modal, { remove: true, animate: false });
 }
@@ -1802,6 +2221,22 @@ function showAddPageModal({ starter = false, firstRun = false } = {}) {
   roomChecks.setAttribute('aria-labelledby', roomsLabel.id);
   roomChecks.setAttribute('aria-describedby', roomsHelp.id);
   roomChecks.hidden = true;
+  const syncSourceLabel = document.createElement('label');
+  syncSourceLabel.className = 'room-sync-source';
+  const syncSourceCheckbox = document.createElement('input');
+  syncSourceCheckbox.type = 'checkbox';
+  syncSourceCheckbox.id = 'add-page-sync-source';
+  const syncSourceText = document.createElement('span');
+  syncSourceText.className = 'room-sync-source-text';
+  syncSourceText.textContent = t('Keep in sync with Home Assistant');
+  syncSourceLabel.append(syncSourceCheckbox, syncSourceText);
+  syncSourceLabel.hidden = true;
+  const syncSourceHint = document.createElement('p');
+  syncSourceHint.className = 'room-sync-hint';
+  syncSourceHint.textContent = t(
+    'Entities added or removed in Home Assistant will update this page automatically.'
+  );
+  syncSourceHint.hidden = true;
   roomGroup.append(
     roomLabel,
     roomSelect,
@@ -1809,6 +2244,8 @@ function showAddPageModal({ starter = false, firstRun = false } = {}) {
     roomsHelp,
     roomChecks,
     loadRooms,
+    syncSourceLabel,
+    syncSourceHint,
     roomStatus,
     roomEntities
   );
@@ -1944,12 +2381,41 @@ function showAddPageModal({ starter = false, firstRun = false } = {}) {
       : [...roomChecks.querySelectorAll('input:checked')].map((box) =>
           starterPlan.rooms.find((room) => room.areaId === box.value)
         );
+  const getSelectedSource = () => readSelectedPageSource(roomSelect, registry);
+  const getSyncedPreviewIds = (source) => {
+    if (!source || !registry) return [];
+    return resolveDynamicPageEntities(
+      { source, entityIds: [] },
+      {
+        states: availableStates,
+        areas: registry.areas,
+        floors: registry.floors || [],
+        labels: registry.labels || [],
+        entityRegistry: registry.entities,
+        deviceRegistry: registry.devices,
+        customEntityNames: state.CONFIG?.customEntityNames,
+      }
+    );
+  };
   const roomPages = () => {
     const rooms = tickedRooms();
     if (rooms.length < 2) return [];
+    const syncRooms = syncSourceCheckbox.checked && !syncSourceLabel.hidden;
     return rooms.map((room) => {
+      const source = syncRooms ? { kind: 'area', id: room.areaId } : null;
       if (keptPage?.areaId === room.areaId) {
-        return { name: keptPage.name || room.name, entityIds: keptPage.ids };
+        return {
+          name: keptPage.name || room.name,
+          entityIds: source ? getSyncedPreviewIds(source) : keptPage.ids,
+          ...(source ? { source } : {}),
+        };
+      }
+      if (source) {
+        return {
+          name: room.name,
+          entityIds: getSyncedPreviewIds(source),
+          source,
+        };
       }
       const ids = entitiesForArea(room.areaId, registry.entities, registry.devices, availableStates)
         .map((id) => ({ id, name: utils.getEntityDisplayName(availableStates[id]) }))
@@ -1978,7 +2444,9 @@ function showAddPageModal({ starter = false, firstRun = false } = {}) {
       });
       return;
     }
-    const selected = selectedIds();
+    const activeSource =
+      syncSourceCheckbox.checked && !syncSourceLabel.hidden ? getSelectedSource() : null;
+    const selected = activeSource ? getSyncedPreviewIds(activeSource) : selectedIds();
     title.textContent =
       selected.length === 1
         ? t('Page preview: 1 entity')
@@ -2001,6 +2469,21 @@ function showAddPageModal({ starter = false, firstRun = false } = {}) {
       preview.appendChild(more);
     }
   };
+  const syncManualListVisibility = () => {
+    const several = tickedRooms().length > 1;
+    const syncedSingle = !several && syncSourceCheckbox.checked && !syncSourceLabel.hidden;
+    syncSourceHint.hidden = !syncSourceCheckbox.checked || syncSourceLabel.hidden;
+    if (several) return;
+    roomEntities.hidden = syncedSingle;
+    roomListNote.hidden = syncedSingle;
+    roomStatus.hidden = syncedSingle;
+    deviceSearch.hidden = syncedSingle || !listRows.length;
+    if (syncedSingle) showAllLabel.hidden = true;
+  };
+  syncSourceCheckbox.addEventListener('change', () => {
+    syncManualListVisibility();
+    updatePreview();
+  });
   roomEntities.addEventListener('change', (event) => {
     const box = event.target;
     if (box?.type !== 'checkbox') return;
@@ -2053,16 +2536,46 @@ function showAddPageModal({ starter = false, firstRun = false } = {}) {
         registry = { areas: [], entities: [], devices: [] };
         registryUnavailable = true;
       }
+      const optionalSources = registryUnavailable
+        ? { floors: [], labels: [] }
+        : await loadOptionalPageSources(websocket, {
+            floors: Object.values(state.FLOORS || {}),
+            labels: Object.values(state.LABELS || {}),
+          });
+      registry.floors = optionalSources.floors;
+      registry.labels = optionalSources.labels;
       if (!modal.isConnected) return;
+      if (!registryUnavailable) {
+        if (registry.areas.length && !Object.keys(state.AREAS || {}).length) {
+          state.setAreas(Object.fromEntries(registry.areas.map((a) => [a.area_id, a])));
+        }
+        if (registry.floors.length && !Object.keys(state.FLOORS || {}).length) {
+          state.setFloors(Object.fromEntries(registry.floors.map((f) => [f.floor_id, f])));
+        }
+        if (registry.labels.length && !Object.keys(state.LABELS || {}).length) {
+          state.setLabels(Object.fromEntries(registry.labels.map((l) => [l.label_id, l])));
+        }
+        if (registry.entities.length && !state.ENTITY_REGISTRY?.length) {
+          state.setEntityRegistry(registry.entities);
+        }
+        if (registry.devices.length && !state.DEVICE_REGISTRY?.length) {
+          state.setDeviceRegistry(registry.devices);
+        }
+      }
       if (!starter) availableStates = state.STATES;
-      roomSelect.replaceChildren(new Option(starter ? t('All entities') : t('Empty page'), ''));
+      registry.areas.sort((a, b) => compareNames(a.name, b.name));
+      const hasExtraSources = registry.floors.length > 0 || registry.labels.length > 0;
+      roomLabel.textContent = hasExtraSources
+        ? t('Start with a room, floor, or label')
+        : t('Start with a room');
+      populatePageSourceSelect(roomSelect, registry, {
+        includeEmptyOption: true,
+        emptyLabel: starter ? t('All entities') : t('Empty page'),
+      });
       roomEntities.replaceChildren();
-      registry.areas
-        .sort((a, b) => compareNames(a.name, b.name))
-        .forEach((area) => {
-          roomSelect.add(new Option(area.name, area.area_id));
-        });
-      roomStatus.textContent = registry.areas.length ? '' : t('No rooms found in Home Assistant.');
+      const hasAnySource =
+        registry.areas.length > 0 || registry.floors.length > 0 || registry.labels.length > 0;
+      roomStatus.textContent = hasAnySource ? '' : t('No rooms found in Home Assistant.');
       loadRooms.hidden = true;
       if (starter) {
         starterPlan = planStarter(
@@ -2166,25 +2679,63 @@ function showAddPageModal({ starter = false, firstRun = false } = {}) {
     if ((!roomSelect.value && !starter) || !registry) {
       roomStatus.textContent = '';
       deviceSearch.hidden = true;
+      syncSourceLabel.hidden = true;
+      syncSourceHint.hidden = true;
+      roomEntities.hidden = false;
+      roomListNote.hidden = false;
+      roomStatus.hidden = false;
       return;
     }
-    const area = registry.areas.find((entry) => entry.area_id === roomSelect.value);
+    const selectedSource = getSelectedSource();
+    syncSourceLabel.hidden = !selectedSource;
+    const sourceInfo = selectedSource
+      ? describeDynamicPageSource(selectedSource, {
+          areas: registry.areas,
+          floors: registry.floors || [],
+          labels: registry.labels || [],
+        })
+      : null;
     if (!input.value.trim() || input.value === autoFilledName) {
-      setPageName(area?.name || (starter ? t('My entities') : ''));
+      setPageName(sourceInfo?.name || (starter ? t('My entities') : ''));
       autoFilledName = input.value;
     }
-    const unscoped = !roomSelect.value && starter;
-    let ids = unscoped
-      ? selectableEntityIds(availableStates, registry.entities)
-      : entitiesForArea(roomSelect.value, registry.entities, registry.devices, availableStates);
+    const unscoped = !selectedSource && starter;
+    let ids = [];
+    if (unscoped) {
+      ids = selectableEntityIds(availableStates, registry.entities);
+    } else if (selectedSource?.kind === 'floor') {
+      ids = entitiesForFloor(selectedSource.id, {
+        areas: registry.areas,
+        entityRegistry: registry.entities,
+        deviceRegistry: registry.devices,
+        states: availableStates,
+      });
+    } else if (selectedSource?.kind === 'label') {
+      ids = entitiesForLabel(selectedSource.id, {
+        entityRegistry: registry.entities,
+        deviceRegistry: registry.devices,
+        states: availableStates,
+      });
+    } else if (selectedSource?.kind === 'area') {
+      ids = entitiesForArea(
+        selectedSource.id,
+        registry.entities,
+        registry.devices,
+        availableStates
+      );
+    }
     // Only the controllable kinds, unless asked for more or there is nothing else to show.
     // The kinds of entity a first page is made of (room-dashboard.js) are listed first.
     const controllableIds = ids.filter((id) => PAGE_CONTROL_DOMAINS.includes(getEntityDomain(id)));
     showAllLabel.hidden = !unscoped || controllableIds.length === ids.length;
     if (unscoped && !showAll.checked && controllableIds.length) ids = controllableIds;
-    roomStatus.textContent = ids.length
-      ? t('Choose the entities to include.')
-      : t('No available entities in this room.');
+    let emptySourceMessage = t('No available entities in this room.');
+    if (selectedSource?.kind === 'floor') {
+      emptySourceMessage = t('No available entities on this floor.');
+    } else if (selectedSource?.kind === 'label') {
+      emptySourceMessage = t('No available entities with this label.');
+    }
+    roomStatus.textContent = ids.length ? t('Choose the entities to include.') : emptySourceMessage;
     // Each name is worked out once: sorting asked for it again at every comparison.
     listRows = ids
       .map((id) => {
@@ -2195,7 +2746,10 @@ function showAddPageModal({ starter = false, firstRun = false } = {}) {
     // Under each name: its room and what kind of entity it is. One room's list leaves the room
     // out, which every row of it would repeat.
     const areaNames = new Map(registry.areas.map((entry) => [entry.area_id, entry.name]));
-    const areaIds = unscoped ? entityAreaIds(registry.entities, registry.devices) : new Map();
+    const includeRoomInDetail = unscoped || selectedSource?.kind !== 'area';
+    const areaIds = includeRoomInDetail
+      ? entityAreaIds(registry.entities, registry.devices)
+      : new Map();
     describeRow = pickerRowDescriber(listRows, {
       roomOf: (id) => areaNames.get(areaIds.get(id)),
       kindOf: (id) => utils.getEntityTypeDescription(availableStates[id]),
@@ -2222,6 +2776,7 @@ function showAddPageModal({ starter = false, firstRun = false } = {}) {
     ];
     deviceSearch.hidden = !ids.length;
     renderRoomRows();
+    syncManualListVisibility();
     updatePreview();
   };
   const input = modal.querySelector('#add-page-name');
@@ -2280,10 +2835,12 @@ function showAddPageModal({ starter = false, firstRun = false } = {}) {
       roomChecks.scrollTop += offset - (roomChecks.clientHeight - startRow.offsetHeight) / 2;
     }
   }
+  let showingSeveralRooms = false;
   const syncRoomTicks = () => {
     const rooms = tickedRooms();
     const several = rooms.length > 1;
-    const wasSeveral = roomEntities.hidden;
+    const wasSeveral = showingSeveralRooms;
+    showingSeveralRooms = several;
     if (several && !wasSeveral) {
       const typedName = input.value.trim() !== autoFilledName.trim() ? input.value.trim() : '';
       keptPage = roomSelect.value
@@ -2301,6 +2858,8 @@ function showAddPageModal({ starter = false, firstRun = false } = {}) {
       clearNameError();
       deviceSearch.hidden = true;
       showAllLabel.hidden = true;
+      syncSourceLabel.hidden = false;
+      syncSourceHint.hidden = !syncSourceCheckbox.checked;
       updatePreview();
       return;
     }
@@ -2361,10 +2920,27 @@ function showAddPageModal({ starter = false, firstRun = false } = {}) {
     }
     setSubmissionInFlight(true);
     const pages = roomPages();
-    const result = await createQuickAccessPages(
-      pages.length ? pages : [{ name, entityIds: selectedIds() }],
-      { fillEmptyPage: starter }
-    );
+    let payloadPages = pages;
+    if (!payloadPages.length) {
+      const source =
+        syncSourceCheckbox.checked && !syncSourceLabel.hidden ? getSelectedSource() : null;
+      const entityIds = source
+        ? resolveDynamicPageEntities(
+            { source, entityIds: selectedIds() },
+            {
+              states: availableStates,
+              areas: registry?.areas || [],
+              floors: registry?.floors || [],
+              labels: registry?.labels || [],
+              entityRegistry: registry?.entities || [],
+              deviceRegistry: registry?.devices || [],
+              customEntityNames: state.CONFIG?.customEntityNames,
+            }
+          )
+        : selectedIds();
+      payloadPages = [{ name, entityIds, ...(source ? { source } : {}) }];
+    }
+    const result = await createQuickAccessPages(payloadPages, { fillEmptyPage: starter });
     if (result.success) {
       void dialogs.closeDialog(modal, closeOptions);
       return;
@@ -3120,9 +3696,16 @@ function toggleReorganizeMode() {
       quickAccessOrderChanged = false;
     }
 
-    // Refresh the tab bar so page-management affordances (or the plain tabs)
+    // Refresh the tab bar and dynamic page banner so page-management affordances
     // reflect the new reorganize state.
-    renderQuickAccessTabs();
+    const config = ensureQuickAccessConfig();
+    renderQuickAccessTabs(config);
+    syncDynamicPageBanner(
+      container,
+      getActiveQuickAccessTab(config),
+      isRightNowPageShowing(config),
+      getActiveQuickAccessEntityIds().length
+    );
   } catch (error) {
     console.error('Error toggling reorganize mode:', error);
   }
@@ -3228,8 +3811,9 @@ function addButtonsToElement(item) {
       item.appendChild(renameBtn);
     }
 
-    // Add remove button
-    if (!item.querySelector('.remove-btn')) {
+    // Add remove button (synced pages follow Home Assistant membership, so tiles are not removed individually)
+    const activeTabIsDynamic = isDynamicPage(getActiveQuickAccessTab(state.CONFIG));
+    if (!activeTabIsDynamic && !item.querySelector('.remove-btn')) {
       const removeBtn = document.createElement('button');
       removeBtn.className = 'remove-btn';
       setChipIcon(removeBtn, 'x', 16);
@@ -10876,6 +11460,12 @@ function renderQuickControls() {
         : null;
     const favorites = showingRightNow ? getRightNowEntityIds() : getActiveQuickAccessEntityIds();
     syncRightNowSummary(container, showingRightNow);
+    syncDynamicPageBanner(
+      container,
+      getActiveQuickAccessTab(config),
+      showingRightNow,
+      favorites.length
+    );
     // One recorder request for every chart on the page. The per-tile fetches issued while the
     // tiles mount then join this in-flight request instead of each sending their own.
     prefetchQuickAccessSensorHistory(favorites);
@@ -17808,6 +18398,10 @@ export {
   closeAllEntityDetailDialogs,
   ensureEntityCacheScope,
   showAddPageModal,
+  showEditPageSourceModal,
+  convertDynamicPageToManual,
+  getActiveQuickAccessEntityIds,
+  renderQuickControls,
   restoreDashboard,
   renderActiveTab,
   updateEntityInUI,
