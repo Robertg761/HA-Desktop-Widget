@@ -75,6 +75,9 @@ import {
   stripSummaryPrefix,
 } from './src/connection-status.js';
 import oauthAccessToken from './src/oauth-access-token.cjs';
+import alertPopup from './src/alert-popup.cjs';
+import { inQuietHours } from './src/alert-rules.js';
+import alertSnooze from './src/alert-snooze.js';
 import { initializeAlertPopup } from './src/alert-popup-view.js';
 import { createFirstRunWizard } from './src/first-run-wizard.js';
 import { createNextStepsCard } from './src/next-steps-card.js';
@@ -1452,7 +1455,45 @@ function refreshSeasonalTheme() {
   }
 }
 
+const { buildCompanionPopupRequest, shouldSuppressCompanionPopup } = alertPopup;
+
 async function executeDesktopCompanionCommand({ action, payload }) {
+  if (action === 'show_popup') {
+    const request = buildCompanionPopupRequest(payload, {
+      states: state.STATES || {},
+      getEntityName: utils.getEntityDisplayName,
+      getTileColor: (entityId) => {
+        const color = state.CONFIG?.quickAccessTileOptions?.[entityId]?.color;
+        return typeof color === 'string' ? color : '';
+      },
+      translateLabel: (label, context) => {
+        if (!context) return t(label);
+        const translated = t(context);
+        return translated === context ? t(label) : translated;
+      },
+    });
+    const mainState = await window.electronAPI.getDesktopCompanionState();
+    const suppression = shouldSuppressCompanionPopup({
+      entityId: request.entityId,
+      config: state.CONFIG,
+      isSnoozed: (entityId) => alertSnooze.isSnoozed(entityId),
+      isInQuietHours: inQuietHours,
+      mainState,
+    });
+    if (suppression.suppressed) {
+      log.info(`Suppressed Companion pop-up card (${suppression.reason})`);
+      return mainState;
+    }
+    if (typeof window.electronAPI?.showAlertPopup !== 'function') {
+      throw new Error('Pop-up cards are unavailable in this runtime');
+    }
+    const popupResult = await window.electronAPI.showAlertPopup(request);
+    if (popupResult?.success === false) {
+      throw new Error(popupResult.error || 'Failed to open pop-up card');
+    }
+    return mainState;
+  }
+
   if (action === 'apply_profile') {
     const patch = buildConfigPatchFromApplyPayload(payload, state.CONFIG);
     // A profile can replace every page, span, name and icon. Keep the layout it replaced, as a
@@ -2590,6 +2631,7 @@ window.electronAPI.onConfigUpdated(async (nextConfig) => {
     const previousConnection = getConnectionIdentity(state.CONFIG);
     const previousToken = state.CONFIG?.homeAssistant?.token || '';
     const sharedPcPresence = state.CONFIG?.ui?.reportPcPresence === true;
+    const sharedPcMediaDevices = state.CONFIG?.ui?.reportPcMediaDevices === true;
     const applied = applyRendererConfig(nextConfig);
     if (applied === false) return;
     // A page switch or tile edit echoes back a config the renderer already holds and drew.
@@ -2601,7 +2643,10 @@ window.electronAPI.onConfigUpdated(async (nextConfig) => {
     if (!IS_DESKTOP_PIN_MODE) publishTrayQuickAccessItems();
     // Sharing computer presence is part of what this computer registers with the Companion
     // integration, so turning it on or off registers again.
-    if ((state.CONFIG?.ui?.reportPcPresence === true) !== sharedPcPresence) {
+    if (
+      (state.CONFIG?.ui?.reportPcPresence === true) !== sharedPcPresence ||
+      (state.CONFIG?.ui?.reportPcMediaDevices === true) !== sharedPcMediaDevices
+    ) {
       desktopCompanionClient?.restartSession();
     }
     const nextConnection = getConnectionIdentity(state.CONFIG);

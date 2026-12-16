@@ -398,6 +398,14 @@ const FIELDS = [
     seeded: false,
     control: 'report-pc-presence',
   },
+  {
+    key: 'ui.reportPcMediaDevices',
+    shape: 'boolean',
+    localOnly: true,
+    default: false,
+    seeded: false,
+    control: 'report-pc-media-devices',
+  },
   { key: 'ui.scale', shape: 'number', localOnly: true, default: 1, seeded: false },
   // Only takes effect where an Omarchy palette exists.
   { key: 'ui.followOmarchy', shape: 'boolean', localOnly: true, default: true },

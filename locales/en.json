@@ -1974,5 +1974,7 @@
   "Scanning local network...": "Scanning local network...",
   "Scan again": "Scan again",
   "No local Home Assistant servers found.": "No local Home Assistant servers found.",
-  "Found on your local network:": "Found on your local network:"
+  "Found on your local network:": "Found on your local network:",
+  "Share microphone and camera activity": "Share microphone and camera activity",
+  "Also reports whether a microphone or camera is currently in use on this computer while computer presence sharing is turned on. Off by default and never synced to other devices.": "Also reports whether a microphone or camera is currently in use on this computer while computer presence sharing is turned on. Off by default and never synced to other devices."
 }

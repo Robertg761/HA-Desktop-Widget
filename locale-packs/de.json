@@ -2,7 +2,7 @@
   "locale": "de",
   "displayName": "Deutsch",
   "englishName": "German",
-  "version": "1.2.118",
+  "version": "1.2.119",
   "minAppVersion": "3.4.1",
   "notes": "German language pack for HA Desktop Widget.",
   "messages": {
@@ -2484,6 +2484,8 @@
     "Scanning local network...": "Lokales Netzwerk wird durchsucht...",
     "Scan again": "Erneut suchen",
     "No local Home Assistant servers found.": "Keine lokalen Home-Assistant-Server gefunden.",
-    "Found on your local network:": "In deinem lokalen Netzwerk gefunden:"
+    "Found on your local network:": "In deinem lokalen Netzwerk gefunden:",
+    "Share microphone and camera activity": "Mikrofon- und Kameraaktivität teilen",
+    "Also reports whether a microphone or camera is currently in use on this computer while computer presence sharing is turned on. Off by default and never synced to other devices.": "Meldet außerdem, ob ein Mikrofon oder eine Kamera auf diesem Computer gerade verwendet wird, solange das Teilen der Computer-Anwesenheit eingeschaltet ist. Standardmäßig deaktiviert und nie auf andere Geräte synchronisiert."
   }
 }

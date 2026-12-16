@@ -2,7 +2,7 @@
   "locale": "hi",
   "displayName": "हिन्दी",
   "englishName": "Hindi",
-  "version": "1.2.119",
+  "version": "1.2.120",
   "minAppVersion": "3.4.1",
   "notes": "Hindi language pack for HA Desktop Widget.",
   "messages": {
@@ -2484,6 +2484,8 @@
     "Scanning local network...": "स्थानीय नेटवर्क स्कैन किया जा रहा है...",
     "Scan again": "फिर से स्कैन करें",
     "No local Home Assistant servers found.": "कोई स्थानीय Home Assistant सर्वर नहीं मिला।",
-    "Found on your local network:": "आपके स्थानीय नेटवर्क पर मिला:"
+    "Found on your local network:": "आपके स्थानीय नेटवर्क पर मिला:",
+    "Share microphone and camera activity": "माइक्रोफ़ोन और कैमरा गतिविधि साझा करें",
+    "Also reports whether a microphone or camera is currently in use on this computer while computer presence sharing is turned on. Off by default and never synced to other devices.": "कंप्यूटर की उपस्थिति साझा करना चालू होने पर यह भी बताता है कि इस कंप्यूटर पर अभी माइक्रोफ़ोन या कैमरा उपयोग में है या नहीं। डिफ़ॉल्ट रूप से बंद है और कभी अन्य डिवाइस के साथ सिंक नहीं होता।"
   }
 }

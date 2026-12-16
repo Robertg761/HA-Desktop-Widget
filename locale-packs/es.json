@@ -2,7 +2,7 @@
   "locale": "es",
   "displayName": "Español",
   "englishName": "Spanish",
-  "version": "1.2.118",
+  "version": "1.2.119",
   "minAppVersion": "3.4.1",
   "notes": "Spanish language pack for HA Desktop Widget.",
   "messages": {
@@ -2484,6 +2484,8 @@
     "Scanning local network...": "Buscando en la red local...",
     "Scan again": "Buscar de nuevo",
     "No local Home Assistant servers found.": "No se encontraron servidores locales de Home Assistant.",
-    "Found on your local network:": "Encontrado en tu red local:"
+    "Found on your local network:": "Encontrado en tu red local:",
+    "Share microphone and camera activity": "Compartir la actividad del micrófono y la cámara",
+    "Also reports whether a microphone or camera is currently in use on this computer while computer presence sharing is turned on. Off by default and never synced to other devices.": "También informa si un micrófono o una cámara está en uso actualmente en este ordenador mientras esté activado compartir la presencia del ordenador. Desactivado de forma predeterminada y nunca se sincroniza con otros dispositivos."
   }
 }

@@ -88,6 +88,7 @@ const SAMPLES = {
   'ui.personalizationSectionsCollapsed': { colors: true },
   'ui.enableInteractionDebugLogs': true,
   'ui.reportPcPresence': true,
+  'ui.reportPcMediaDevices': true,
   'ui.scale': 1.3,
   'ui.followOmarchy': false,
 };
