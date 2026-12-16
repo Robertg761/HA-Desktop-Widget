@@ -7936,8 +7936,17 @@ body.density-compact #quick-controls .camera-preview-tile .camera-tile-preview-s
 
 .camera-expanded-preview-footer {
   min-height: 40px;
+  gap: 10px;
   padding: 8px 16px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.camera-expanded-preview-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
 }
 
 .camera-expanded-preview-status {
@@ -7950,6 +7959,7 @@ body.density-compact #quick-controls .camera-preview-tile .camera-tile-preview-s
   white-space: nowrap;
 }
 
+.camera-expanded-preview-mute,
 .camera-expanded-preview-reconnect {
   flex: 0 0 auto;
   padding: 5px 9px;
@@ -7968,6 +7978,18 @@ body.density-compact #quick-controls .camera-preview-tile .camera-tile-preview-s
   cursor: pointer;
 }
 
+.camera-expanded-preview-mute[hidden] {
+  display: none;
+}
+
+.camera-expanded-preview-mute.active {
+  border-color: rgba(var(--accent-rgb), 0.48);
+  background: rgba(var(--accent-rgb), 0.18);
+  color: #fff;
+}
+
+.camera-expanded-preview-mute:hover,
+.camera-expanded-preview-mute:focus-visible,
 .camera-expanded-preview-reconnect:hover,
 .camera-expanded-preview-reconnect:focus-visible {
   border-color: rgba(var(--accent-rgb), 0.42);
@@ -7976,6 +7998,7 @@ body.density-compact #quick-controls .camera-preview-tile .camera-tile-preview-s
 }
 
 .camera-expanded-preview-close:focus-visible,
+.camera-expanded-preview-mute:focus-visible,
 .camera-expanded-preview-reconnect:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
