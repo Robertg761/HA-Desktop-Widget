@@ -882,7 +882,7 @@ function openQuickAccessModal() {
 
 function hasDashboardEntities() {
   return normalizeQuickAccessConfig(state.CONFIG || {}).customTabs.some(
-    (tab) => Array.isArray(tab.entityIds) && tab.entityIds.length > 0
+    (tab) => (Array.isArray(tab.entityIds) && tab.entityIds.length > 0) || Boolean(tab.source)
   );
 }
 
@@ -898,6 +898,9 @@ function getActiveQuickAccessPage() {
 
 function getActiveQuickAccessCount() {
   const { page } = getActiveQuickAccessPage();
+  if (page?.source && typeof ui.getActiveQuickAccessEntityIds === 'function') {
+    return ui.getActiveQuickAccessEntityIds().length;
+  }
   return Array.isArray(page?.entityIds) ? page.entityIds.length : 0;
 }
 
@@ -1371,11 +1374,12 @@ function renderMainStatePanel() {
     return;
   }
 
-  // The Right now page fills itself, and says so itself when there is nothing on it.
+  // The Right now page and synced pages fill themselves, and say so themselves when empty.
   if (
     mainConnectionState === 'connected' &&
     getActiveQuickAccessCount() === 0 &&
-    !ui.isRightNowPageShowing?.()
+    !ui.isRightNowPageShowing?.() &&
+    !getActiveQuickAccessPage().page?.source
   ) {
     // Beside other pages it is this page that is empty, not Quick Access as a whole.
     const { page, pageCount } = getActiveQuickAccessPage();
@@ -2294,6 +2298,15 @@ haSession.on('auth-rejected', () => {
 
 haSession.on('entity-registry-updated', queueEntityRegistryRename);
 haSession.on('entity-registry-updated', () => ui.invalidateRightNowRegistry?.());
+haSession.on('registries-updated', ({ kind } = {}) => {
+  if (kind === 'entity' || kind === 'device' || kind === 'area') {
+    ui.invalidateRightNowRegistry?.();
+  }
+  if (!IS_SPECIAL_PIN_MODE && getActiveQuickAccessPage().page?.source) {
+    ui.renderQuickControls?.();
+    renderMainWidgetState();
+  }
+});
 
 haSession.on('snapshot', ({ entityIds }) => {
   // Home Assistant replaces the full state map after authentication. Restore

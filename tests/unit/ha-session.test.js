@@ -133,8 +133,16 @@ describe('Home Assistant session', () => {
         { type: 'get_states' },
         { type: 'get_services' },
         { type: 'config/area_registry/list' },
+        { type: 'config/floor_registry/list' },
+        { type: 'config/label_registry/list' },
+        { type: 'config/entity_registry/list' },
+        { type: 'config/device_registry/list' },
         { type: 'get_config' },
         { type: 'subscribe_events', event_type: 'entity_registry_updated' },
+        { type: 'subscribe_events', event_type: 'area_registry_updated' },
+        { type: 'subscribe_events', event_type: 'floor_registry_updated' },
+        { type: 'subscribe_events', event_type: 'label_registry_updated' },
+        { type: 'subscribe_events', event_type: 'device_registry_updated' },
       ]);
       expect(debug).toHaveBeenCalledWith(
         'ws.auth_ok',
@@ -147,7 +155,15 @@ describe('Home Assistant session', () => {
       transport.logIn();
       expect(transport.latest('get_states').options).toEqual({ timeoutMs: 90000 });
       // What Home Assistant answers after the snapshot waits behind it, so it gets the same time.
-      for (const type of ['get_services', 'config/area_registry/list', 'get_config']) {
+      for (const type of [
+        'get_services',
+        'config/area_registry/list',
+        'config/floor_registry/list',
+        'config/label_registry/list',
+        'config/entity_registry/list',
+        'config/device_registry/list',
+        'get_config',
+      ]) {
         expect(transport.latest(type).options).toEqual({ timeoutMs: 90000 });
       }
       // The subscriptions are answered before the snapshot.
@@ -156,18 +172,39 @@ describe('Home Assistant session', () => {
         .forEach(({ options }) => expect(options).toBeUndefined());
     });
 
-    it('stores the services, the areas by id, and Home Assistant time zone and units', () => {
+    it('stores the services, registries, and Home Assistant time zone and units', () => {
       start();
       const configs = [];
+      const registryUpdates = [];
       session.on('ha-config', (config) => configs.push(config));
+      session.on('registries-updated', (info) => registryUpdates.push(info.kind));
       transport.logIn();
       transport.answer('get_services', { light: { turn_on: {} } });
-      transport.answer('config/area_registry/list', [{ area_id: 'kitchen', name: 'Kitchen' }]);
+      transport.answer('config/area_registry/list', [
+        { area_id: 'kitchen', name: 'Kitchen', floor_id: 'ground' },
+      ]);
+      transport.answer('config/floor_registry/list', [
+        { floor_id: 'ground', name: 'Ground Floor' },
+      ]);
+      transport.answer('config/label_registry/list', [{ label_id: 'desktop', name: 'Desktop' }]);
+      transport.answer('config/entity_registry/list', [
+        { entity_id: 'light.kitchen', area_id: 'kitchen', labels: ['desktop'] },
+      ]);
+      transport.answer('config/device_registry/list', [{ id: 'dev1', area_id: 'kitchen' }]);
       const units = { temperature: '°F', wind_speed: 'mph' };
       transport.answer('get_config', { time_zone: 'America/Halifax', unit_system: units });
 
       expect(state.SERVICES).toEqual({ light: { turn_on: {} } });
-      expect(state.AREAS).toEqual({ kitchen: { area_id: 'kitchen', name: 'Kitchen' } });
+      expect(state.AREAS).toEqual({
+        kitchen: { area_id: 'kitchen', name: 'Kitchen', floor_id: 'ground' },
+      });
+      expect(state.FLOORS).toEqual({ ground: { floor_id: 'ground', name: 'Ground Floor' } });
+      expect(state.LABELS).toEqual({ desktop: { label_id: 'desktop', name: 'Desktop' } });
+      expect(state.ENTITY_REGISTRY).toEqual([
+        { entity_id: 'light.kitchen', area_id: 'kitchen', labels: ['desktop'] },
+      ]);
+      expect(state.DEVICE_REGISTRY).toEqual([{ id: 'dev1', area_id: 'kitchen' }]);
+      expect(registryUpdates).toEqual(['area', 'floor', 'label', 'entity', 'device']);
       expect(state.TIME_ZONE).toBe('America/Halifax');
       expect(state.UNIT_SYSTEM).toEqual(units);
       expect(configs).toEqual([{ timeZoneChanged: true, unitSystem: units }]);
@@ -177,6 +214,74 @@ describe('Home Assistant session', () => {
       transport.answer('get_config', { time_zone: 'America/Halifax' });
       expect(configs[1]).toEqual({ timeZoneChanged: false, unitSystem: null });
       expect(state.UNIT_SYSTEM).toEqual(units);
+    });
+
+    it('tolerates unauthorized or unavailable registries without failing the connection', async () => {
+      start();
+      transport.logIn();
+      for (const type of [
+        'config/floor_registry/list',
+        'config/label_registry/list',
+        'config/entity_registry/list',
+        'config/device_registry/list',
+      ]) {
+        transport.answer(type, null, { success: false });
+      }
+      transport.requests
+        .filter(({ payload }) => payload.type === 'subscribe_events')
+        .forEach((req) =>
+          req.resolve({
+            type: 'result',
+            success: false,
+            error: { code: 'unauthorized', message: 'Unauthorized' },
+          })
+        );
+      await settle();
+
+      expect(transport.failConnection).not.toHaveBeenCalled();
+      expect(state.FLOORS).toEqual({});
+      expect(state.LABELS).toEqual({});
+      expect(state.ENTITY_REGISTRY).toEqual([]);
+      expect(state.DEVICE_REGISTRY).toEqual([]);
+    });
+
+    it('refreshes the corresponding registry when a registry updated event arrives', async () => {
+      start();
+      const updated = [];
+      session.on('registries-updated', ({ kind }) => updated.push(kind));
+      transport.logIn();
+      // Complete initial bootstrap registry fetches so they are no longer in flight.
+      transport.answer('config/area_registry/list', [{ area_id: 'office', name: 'Office' }]);
+      transport.answer('config/floor_registry/list', [{ floor_id: 'first', name: 'First' }]);
+      transport.answer('config/label_registry/list', [{ label_id: 'desktop', name: 'Desktop' }]);
+      transport.answer('config/entity_registry/list', []);
+      transport.answer('config/device_registry/list', []);
+      await settle();
+      updated.length = 0;
+
+      transport.event({ event_type: 'label_registry_updated', data: { action: 'create' } });
+      transport.answer('config/label_registry/list', [
+        { label_id: 'desktop', name: 'Desktop' },
+        { label_id: 'lights', name: 'Lights' },
+      ]);
+      transport.event({ event_type: 'floor_registry_updated', data: { action: 'update' } });
+      transport.answer('config/floor_registry/list', [{ floor_id: 'first', name: 'Ground' }]);
+      transport.event({ event_type: 'area_registry_updated', data: { action: 'update' } });
+      transport.answer('config/area_registry/list', [{ area_id: 'office', name: 'Study' }]);
+      transport.event({ event_type: 'device_registry_updated', data: { action: 'update' } });
+      transport.answer('config/device_registry/list', [{ id: 'd2', labels: ['desktop'] }]);
+      transport.event({ event_type: 'entity_registry_updated', data: { action: 'update' } });
+      transport.answer('config/entity_registry/list', [
+        { entity_id: 'light.new', labels: ['desktop'] },
+      ]);
+      await settle();
+
+      expect(Object.keys(state.LABELS)).toEqual(['desktop', 'lights']);
+      expect(state.FLOORS.first.name).toBe('Ground');
+      expect(state.AREAS.office.name).toBe('Study');
+      expect(state.DEVICE_REGISTRY).toEqual([{ id: 'd2', labels: ['desktop'] }]);
+      expect(state.ENTITY_REGISTRY).toEqual([{ entity_id: 'light.new', labels: ['desktop'] }]);
+      expect(updated).toEqual(['label', 'floor', 'area', 'device', 'entity']);
     });
 
     it('takes an answer to an earlier connection for no answer at all', () => {
@@ -201,11 +306,13 @@ describe('Home Assistant session', () => {
     it('says when Home Assistant does not let this account follow entity renames', async () => {
       start();
       transport.logIn();
-      transport.latest('subscribe_events').resolve({
-        type: 'result',
-        success: false,
-        error: { code: 'unauthorized', message: 'Unauthorized' },
-      });
+      transport.requests
+        .find(({ payload }) => payload.event_type === 'entity_registry_updated')
+        .resolve({
+          type: 'result',
+          success: false,
+          error: { code: 'unauthorized', message: 'Unauthorized' },
+        });
       await settle();
 
       expect(log.info).toHaveBeenCalledWith(

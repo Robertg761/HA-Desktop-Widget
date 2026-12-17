@@ -12,7 +12,7 @@ const LOW_BATTERY_PERCENT = 20;
 
 // The groups in the order the page shows them: an alarm first, as nothing else matters while one
 // is going off, then what can be switched off, then what is open, then what needs a hand (a
-// device reporting a problem, a battery to change, a device to bring back). See
+// device reporting a problem, a battery to change, pending updates, a device to bring back). See
 // docs/adr/0003-right-now-alarms-and-problems.md.
 const RIGHT_NOW_GROUPS = [
   'alarms',
@@ -23,6 +23,7 @@ const RIGHT_NOW_GROUPS = [
   'unlocked',
   'problems',
   'battery',
+  'updates',
   'offline',
 ];
 
@@ -38,9 +39,9 @@ const ALARM_SENSOR_CLASSES = new Set([
 ]);
 // Binary sensors whose "on" means a device wants a look: a fault, or someone opening its case.
 const PROBLEM_SENSOR_CLASSES = new Set(['problem', 'tamper']);
-// Groups that keep a device's diagnostic entities. A battery level is diagnostic in most
-// integrations, and so are many problem and tamper sensors; an alarm is never left out.
-const DIAGNOSTIC_GROUPS = new Set(['alarms', 'problems', 'battery']);
+// Groups that keep a device's diagnostic or config entities. A battery level is diagnostic in most
+// integrations, and so are many problem, tamper and update entities; an alarm is never left out.
+const DIAGNOSTIC_GROUPS = new Set(['alarms', 'problems', 'battery', 'updates']);
 
 const OPENING_SENSOR_CLASSES = new Set(['door', 'garage_door', 'opening', 'window']);
 const OPENING_COVER_CLASSES = new Set(['door', 'garage', 'gate', 'window']);
@@ -128,13 +129,25 @@ function parseBatteryThreshold(value) {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : LOW_BATTERY_PERCENT;
 }
 
+function isPendingUpdate(entity) {
+  if (getDomain(entity.entity_id) !== 'update') return false;
+  if (entity.state !== 'on') return false;
+  const attributes = entity.attributes || {};
+  const skipped = attributes.skipped_version;
+  const latest = attributes.latest_version;
+  if (skipped != null && skipped !== '' && latest != null && String(skipped) === String(latest)) {
+    return false;
+  }
+  return true;
+}
+
 /**
  * The group an entity belongs to on the page, or null when it has nothing to say right now.
  * Unavailable entities are handled apart (see the offline group), as one device can have many.
  */
 function classifyRightNowEntity(
   entity,
-  { now = Date.now(), batteryThreshold, includeSwitches = false } = {}
+  { now = Date.now(), batteryThreshold, includeSwitches = false, includeUpdates = true } = {}
 ) {
   if (!entity?.entity_id || typeof entity.state !== 'string') return null;
   const domain = getDomain(entity.entity_id);
@@ -178,6 +191,7 @@ function classifyRightNowEntity(
     return 'problems';
   }
   if (isLowBattery(entity, threshold)) return 'battery';
+  if (includeUpdates && isPendingUpdate(entity)) return 'updates';
   return null;
 }
 
@@ -241,6 +255,7 @@ function buildRightNowPage(states, registry = null, options = {}) {
       now,
       batteryThreshold: options.batteryThreshold,
       includeSwitches: options.includeSwitches === true,
+      includeUpdates: options.includeUpdates !== false,
     });
     if (!group) return;
     // Safety alarms are never suppressed by per-entity hiding.
