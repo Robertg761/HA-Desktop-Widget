@@ -14819,7 +14819,8 @@ function attachEntityTimelineHeaderButton(modal, entity) {
   btn.addEventListener('click', () => {
     openEntityActivityTimeline(state.STATES?.[entity.entity_id] || entity);
   });
-  header.insertBefore(btn, closeBtn);
+  // The close button may sit in a wrapper inside the header, so insert beside it, wherever it is.
+  closeBtn.parentNode.insertBefore(btn, closeBtn);
 }
 
 function openEntityActivityTimeline(entityOrId) {
