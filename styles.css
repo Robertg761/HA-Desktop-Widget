@@ -11338,6 +11338,77 @@ body.first-run-active .modal {
   text-wrap: balance;
 }
 
+/* Dynamic pages synced to a Home Assistant area, floor, or label. */
+.quick-access-tab-sync-icon {
+  display: inline-flex;
+  flex: none;
+  margin-inline-end: var(--space-1);
+  color: var(--accent-text);
+  font-size: 0.9em;
+}
+
+.dynamic-page-banner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-block: 0 var(--space-3);
+}
+
+.dynamic-page-banner-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.dynamic-page-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding-block: 3px;
+  padding-inline: 10px;
+  border: 1px solid var(--tile-border);
+  border-radius: var(--radius-full);
+  background: var(--tile-bg);
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs-plus);
+}
+
+.dynamic-page-badge-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--accent-text);
+}
+
+.dynamic-page-badge-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dynamic-page-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+
+.dynamic-page-empty {
+  margin: 0;
+  padding-block: var(--space-5);
+  padding-inline: var(--space-4);
+  border: 1px dashed rgba(var(--accent-rgb), 0.35);
+  border-radius: var(--radius-tile);
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+  text-align: center;
+}
+
 /* The server being reached, how the last Retry went, and the waiting bar sit under the copy. */
 .widget-state-host,
 .widget-state-note {

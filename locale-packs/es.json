@@ -2,7 +2,7 @@
   "locale": "es",
   "displayName": "Español",
   "englishName": "Spanish",
-  "version": "1.2.119",
+  "version": "1.2.120",
   "minAppVersion": "3.4.1",
   "notes": "Spanish language pack for HA Desktop Widget.",
   "messages": {
@@ -2506,6 +2506,26 @@
     "Open Repairs in Home Assistant": "Abrir Reparaciones en Home Assistant",
     "Repair issue": "Problema de reparación",
     "Critical": "Crítico",
-    "Breaks in {{version}}": "Deja de funcionar en {{version}}"
+    "Breaks in {{version}}": "Deja de funcionar en {{version}}",
+    "Areas": "Áreas",
+    "Floors": "Plantas",
+    "Labels": "Etiquetas",
+    "Start with a room, floor, or label": "Empezar con una habitación, planta o etiqueta",
+    "Keep in sync with Home Assistant": "Mantener sincronizada con Home Assistant",
+    "Entities added or removed in Home Assistant will update this page automatically.": "Las entidades añadidas o eliminadas en Home Assistant actualizarán esta página automáticamente.",
+    "No available entities on this floor.": "No hay entidades disponibles en esta planta.",
+    "No available entities with this label.": "No hay entidades disponibles con esta etiqueta.",
+    "No matching entities found in Home Assistant.": "No se encontraron entidades coincidentes en Home Assistant.",
+    "Synced with area: {{name}}": "Sincronizada con el área: {{name}}",
+    "Synced with floor: {{name}}": "Sincronizada con la planta: {{name}}",
+    "Synced with label: {{name}}": "Sincronizada con la etiqueta: {{name}}",
+    "Edit page sync": "Editar sincronización de página",
+    "Edit source": "Editar origen",
+    "Page sync": "Sincronización de página",
+    "Sync source": "Origen de sincronización",
+    "Convert to manual": "Convertir a manual",
+    "Convert to manual page": "Convertir a página manual",
+    "Page converted to manual": "Página convertida a manual",
+    "Page sync updated": "Sincronización de página actualizada"
   }
 }

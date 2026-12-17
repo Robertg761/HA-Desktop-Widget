@@ -2,7 +2,7 @@
   "locale": "hi",
   "displayName": "हिन्दी",
   "englishName": "Hindi",
-  "version": "1.2.120",
+  "version": "1.2.121",
   "minAppVersion": "3.4.1",
   "notes": "Hindi language pack for HA Desktop Widget.",
   "messages": {
@@ -2506,6 +2506,26 @@
     "Open Repairs in Home Assistant": "Home Assistant में मरम्मत खोलें",
     "Repair issue": "मरम्मत समस्या",
     "Critical": "गंभीर",
-    "Breaks in {{version}}": "{{version}} में बंद हो जाएगा"
+    "Breaks in {{version}}": "{{version}} में बंद हो जाएगा",
+    "Areas": "क्षेत्र",
+    "Floors": "मंज़िलें",
+    "Labels": "लेबल",
+    "Start with a room, floor, or label": "किसी कमरे, मंज़िल या लेबल से शुरू करें",
+    "Keep in sync with Home Assistant": "Home Assistant के साथ सिंक रखें",
+    "Entities added or removed in Home Assistant will update this page automatically.": "Home Assistant में जोड़ी या हटाई गई एंटिटी इस पेज को अपने आप अपडेट करेंगी।",
+    "No available entities on this floor.": "इस मंज़िल पर कोई उपलब्ध एंटिटी नहीं है।",
+    "No available entities with this label.": "इस लेबल के साथ कोई उपलब्ध एंटिटी नहीं है।",
+    "No matching entities found in Home Assistant.": "Home Assistant में कोई मेल खाने वाली एंटिटी नहीं मिली।",
+    "Synced with area: {{name}}": "क्षेत्र के साथ सिंक: {{name}}",
+    "Synced with floor: {{name}}": "मंज़िल के साथ सिंक: {{name}}",
+    "Synced with label: {{name}}": "लेबल के साथ सिंक: {{name}}",
+    "Edit page sync": "पेज सिंक संपादित करें",
+    "Edit source": "स्रोत संपादित करें",
+    "Page sync": "पेज सिंक",
+    "Sync source": "सिंक स्रोत",
+    "Convert to manual": "मैनुअल में बदलें",
+    "Convert to manual page": "मैनुअल पेज में बदलें",
+    "Page converted to manual": "पेज को मैनुअल में बदला गया",
+    "Page sync updated": "पेज सिंक अपडेट किया गया"
   }
 }

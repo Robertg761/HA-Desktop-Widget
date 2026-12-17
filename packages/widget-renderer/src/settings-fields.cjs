@@ -79,8 +79,12 @@ const LEAVES = {
 
 const SINGLE_ENTITY_ID = 'entityId?';
 const ENTITY_LIST = listOf('entityId', { unique: true });
+const PAGE_SOURCE = {
+  kind: oneOf('area', 'floor', 'label'),
+  id: 'string',
+};
 const PAGE = withLegacyKeys(
-  { id: 'string', name: 'text', entityIds: ENTITY_LIST },
+  { id: 'string', name: 'text', entityIds: ENTITY_LIST, source: PAGE_SOURCE },
   {
     entities: 'entityIds',
   }

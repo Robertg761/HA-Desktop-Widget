@@ -2,7 +2,7 @@
   "locale": "ar",
   "displayName": "العربية",
   "englishName": "Arabic",
-  "version": "1.2.120",
+  "version": "1.2.121",
   "minAppVersion": "3.4.1",
   "notes": "Arabic language pack for HA Desktop Widget.",
   "messages": {
@@ -2506,6 +2506,26 @@
     "Open Repairs in Home Assistant": "فتح الإصلاحات في Home Assistant",
     "Repair issue": "مشكلة إصلاح",
     "Critical": "حرج",
-    "Breaks in {{version}}": "يتوقف العمل في {{version}}"
+    "Breaks in {{version}}": "يتوقف العمل في {{version}}",
+    "Areas": "المناطق",
+    "Floors": "الطوابق",
+    "Labels": "التسميات",
+    "Start with a room, floor, or label": "ابدأ بغرفة أو طابق أو تسمية",
+    "Keep in sync with Home Assistant": "إبقاء المزامنة مع Home Assistant",
+    "Entities added or removed in Home Assistant will update this page automatically.": "ستُحدِّث الكيانات المضافة أو المُزالة في Home Assistant هذه الصفحة تلقائياً.",
+    "No available entities on this floor.": "لا توجد كيانات متاحة في هذا الطابق.",
+    "No available entities with this label.": "لا توجد كيانات متاحة بهذه التسمية.",
+    "No matching entities found in Home Assistant.": "لم يتم العثور على كيانات مطابقة في Home Assistant.",
+    "Synced with area: {{name}}": "متزامنة مع المنطقة: {{name}}",
+    "Synced with floor: {{name}}": "متزامنة مع الطابق: {{name}}",
+    "Synced with label: {{name}}": "متزامنة مع التسمية: {{name}}",
+    "Edit page sync": "تعديل مزامنة الصفحة",
+    "Edit source": "تعديل المصدر",
+    "Page sync": "مزامنة الصفحة",
+    "Sync source": "مصدر المزامنة",
+    "Convert to manual": "تحويل إلى يدوية",
+    "Convert to manual page": "تحويل إلى صفحة يدوية",
+    "Page converted to manual": "تم تحويل الصفحة إلى يدوية",
+    "Page sync updated": "تم تحديث مزامنة الصفحة"
   }
 }
