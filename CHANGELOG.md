@@ -22,6 +22,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Pin more kinds of entity to the desktop: valves, humidifiers, sirens, water heaters, to-do lists, calendars and alarm panels.
 - Give the widget a second address for Home Assistant, for a laptop that leaves the house. **Settings > General** has **Fallback URL (optional)**: when the first address does not answer, the widget connects through the other one, and cameras, media and the sign-in follow it. It goes back to the first address when the network changes or you press **Retry**.
 - Find Home Assistant on your network during first-run setup. The address step lists the servers it finds, each checked to be a Home Assistant, to pick with one click, with **Scan again** beside them.
+- Look further back in a sensor's history. The detail view has 30 and 90 days from Home Assistant's long-term statistics, its average now weighs each reading by how long it held, and energy sensors show a total.
+- Choose a time range for each comparison graph: 6 hours, 24 hours, 7 days or 30 days.
+- Show an **Energy** card in place of a primary card, with your solar, grid, battery and home sensors, chosen in **Settings > Dashboard**.
 
 ### Changed
 
