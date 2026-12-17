@@ -1974,5 +1974,22 @@
   "Scanning local network...": "Lokales Netzwerk wird durchsucht...",
   "Scan again": "Erneut suchen",
   "No local Home Assistant servers found.": "Keine lokalen Home-Assistant-Server gefunden.",
-  "Found on your local network:": "In deinem lokalen Netzwerk gefunden:"
+  "Found on your local network:": "In deinem lokalen Netzwerk gefunden:",
+  "30 days": "30 Tage",
+  "90 days": "90 Tage",
+  "Average {{value}}": "Durchschnitt {{value}}",
+  "Total {{value}}": "Gesamt {{value}}",
+  "Time range": "Zeitraum",
+  "6h": "6 Std.",
+  "7d": "7 T.",
+  "30d": "30 T.",
+  "Energy": "Energie",
+  "Energy card sensors": "Sensoren der Energiekarte",
+  "Choose the sensors the Energy card shows. Matching power sensors are suggested.": "Wähle die Sensoren, die die Energiekarte anzeigt. Passende Leistungssensoren werden vorgeschlagen.",
+  "Choose energy sensors in Settings.": "Wähle die Energiesensoren in den Einstellungen.",
+  "Solar": "Solarstrom",
+  "Grid": "Netz",
+  "Battery": "Batterie",
+  "Importing": "Bezug",
+  "Exporting": "Einspeisung"
 }

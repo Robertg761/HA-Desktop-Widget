@@ -21,6 +21,8 @@ const {
   readGraphSeriesValue,
   removeComparisonGraph,
   updateComparisonGraph,
+  normalizeComparisonGraphHours,
+  sliceSeriesToWindow,
 } = require('../../src/comparison-graphs.js');
 
 const HOUR = 60 * 60 * 1000;
@@ -695,5 +697,62 @@ describe('computeValueDomain with a very long series', () => {
 
     expect(domain.min).toBeLessThan(0);
     expect(domain.max).toBeGreaterThan(999);
+  });
+});
+
+describe('comparison graph ranges', () => {
+  const graphOf = (config) => config.comparisonGraphs[0];
+
+  test('a graph without a range stays as it was saved', () => {
+    const config = configWithGraph();
+    expect(graphOf(config)).not.toHaveProperty('hours');
+    expect(normalizeComparisonGraphsConfig(config).comparisonGraphs).toEqual(
+      config.comparisonGraphs
+    );
+  });
+
+  test('only the offered ranges are kept, and the default is not stored', () => {
+    expect(
+      [6, 24, 168, 720, 12, '168', null].map((hours) => normalizeComparisonGraphHours(hours))
+    ).toEqual([6, 24, 168, 720, 24, 168, 24]);
+    const config = configWithGraph();
+    const weekly = updateComparisonGraph(config, graphOf(config).id, { hours: 168 });
+    expect(graphOf(weekly).hours).toBe(168);
+    expect(graphOf(normalizeComparisonGraphsConfig(weekly)).hours).toBe(168);
+    expect(
+      graphOf(updateComparisonGraph(weekly, graphOf(weekly).id, { hours: 24 }))
+    ).not.toHaveProperty('hours');
+    expect(graphOf(updateComparisonGraph(weekly, graphOf(weekly).id, { hours: 5 })).hours).toBe(
+      168
+    );
+    expect(
+      graphOf(updateComparisonGraph(weekly, graphOf(weekly).id, { name: 'Renamed' })).hours
+    ).toBe(168);
+  });
+
+  test('a graph can be added with a range', () => {
+    const base = { customTabs: [{ id: 'home', name: 'Home', entityIds: [] }] };
+    const added = addComparisonGraph(base, {
+      name: 'Month',
+      entityIds: [],
+      hours: 720,
+      idFactory: () => 'graph:m',
+    });
+    expect(graphOf(added)).toMatchObject({ id: 'graph:m', hours: 720 });
+    expect(graphOf(addComparisonGraph(base, { entityIds: [], hours: 24 }))).not.toHaveProperty(
+      'hours'
+    );
+  });
+
+  test('slicing a series keeps the reading the window opened with', () => {
+    const series = [
+      { value: 1, timestamp: NOW - 30 * HOUR },
+      { value: 2, timestamp: NOW - 10 * HOUR },
+      { value: 3, timestamp: NOW - 2 * HOUR },
+    ];
+    expect(sliceSeriesToWindow(series, 6 * HOUR, NOW)).toEqual([series[1], series[2]]);
+    expect(sliceSeriesToWindow(series, 1 * HOUR, NOW)).toEqual([series[2]]);
+    expect(sliceSeriesToWindow(series, 100 * HOUR, NOW)).toEqual(series);
+    expect(sliceSeriesToWindow(null, HOUR, NOW)).toEqual([]);
   });
 });

@@ -85,7 +85,8 @@ import {
   pulse,
   syncSlidingIndicator,
 } from './motion.js';
-import { normalizePrimaryCards, PRIMARY_CARD_NONE } from './primary-cards.js';
+import { normalizePrimaryCards, PRIMARY_CARD_ENERGY, PRIMARY_CARD_NONE } from './primary-cards.js';
+import { getEnergyCardRows, hasEnergyCardEntities, normalizeEnergyCard } from './energy-card.js';
 import { appendHistoryPoint, buildSparklinePoints, compactHistorySeries } from './sparklines.js';
 import {
   SENSOR_TILE_CHART_OPTIONS,
@@ -150,10 +151,13 @@ import { releasePageUrl } from './update-thanks.js';
 import { createPressConfirmation } from './press-confirmation.js';
 import { getRendererHost } from '@hadw/renderer/host.js';
 import {
+  COMPARISON_GRAPH_HOURS_OPTIONS,
   COMPARISON_GRAPH_SPAN_OPTIONS,
   MAX_COMPARISON_GRAPH_SERIES,
   addComparisonGraph,
+  normalizeComparisonGraphHours,
   normalizeComparisonGraphSpan,
+  sliceSeriesToWindow,
   buildTimeSeriesPoints,
   computeTimeDomain,
   computeValueDomainsByUnit,
@@ -173,6 +177,11 @@ import {
   removeComparisonGraph,
   updateComparisonGraph,
 } from './comparison-graphs.js';
+import {
+  fetchLongTermStatistics,
+  getStatisticsPeriod,
+  statisticsToSeries,
+} from './sensor-statistics.js';
 import Sortable from 'sortablejs';
 
 const { getDefaultTemperatureStep } = climateControls;
@@ -295,6 +304,8 @@ const DESKTOP_PIN_FAN_PRESETS_TIGHT = [
 const { resolveDesktopPinProfile } = desktopPinSupport;
 const { describeEntity, getEntityDomain } = entityActionsModule;
 const sensorHistoryCache = new Map();
+// Series for graphs that look back further than a day, keyed `${hours}|${entityId}`.
+const graphRangeCache = new Map();
 
 function pruneExpiredArtworkRetryEntries(now = Date.now()) {
   failedMediaArtworkRetryAtByUrl.forEach((retryAt, key) => {
@@ -544,6 +555,7 @@ function ensureEntityCacheScope({ force = false } = {}) {
   entityCacheIdentity = identity;
   entityCacheGeneration += 1;
   sensorHistoryCache.clear();
+  graphRangeCache.clear();
   todoItemsCacheByEntity.clear();
   todoItemsPendingByEntity.clear();
   entityActions.reset();
@@ -2848,11 +2860,17 @@ function refreshVisibleEntityCache() {
         selection &&
         selection !== PRIMARY_CARD_NONE &&
         selection !== 'weather' &&
-        selection !== 'time'
+        selection !== 'time' &&
+        selection !== PRIMARY_CARD_ENERGY
       ) {
         addVisibleEntityCandidate(nextVisibleIds, selection);
       }
     });
+    if ([slotOne, slotTwo].includes(PRIMARY_CARD_ENERGY)) {
+      Object.values(normalizeEnergyCard(state.CONFIG?.energyCard)).forEach((entityId) => {
+        if (entityId) addVisibleEntityCandidate(nextVisibleIds, entityId);
+      });
+    }
     isTimeCardVisible = slotOne === 'time' || slotTwo === 'time';
 
     const selectedWeatherEntity = resolveSelectedWeatherEntityId();
@@ -2948,12 +2966,13 @@ function renderPrimaryCard(cardEl, selection, slotIndex) {
     'entity-card',
     'primary-entity-card',
     'primary-light-card',
+    'energy-card',
     'unavailable-entity',
     'primary-card-hidden'
   );
   cardEl.removeAttribute('data-entity-id');
   cardEl.removeAttribute('data-state');
-  ['tabindex', 'role', 'aria-haspopup', 'aria-keyshortcuts'].forEach((name) =>
+  ['tabindex', 'role', 'aria-label', 'aria-haspopup', 'aria-keyshortcuts'].forEach((name) =>
     cardEl.removeAttribute(name)
   );
   cardEl.title = '';
@@ -2989,7 +3008,85 @@ function renderPrimaryCard(cardEl, selection, slotIndex) {
     return;
   }
 
+  if (selection === PRIMARY_CARD_ENERGY) {
+    renderEnergyCard(cardEl);
+    return;
+  }
+
   renderPrimaryEntityCard(cardEl, selection);
+}
+
+/**
+ * Draws the Energy card: one row per sensor chosen in Settings, in a fixed order. The card is
+ * redrawn from state whenever one of its sensors reports (see refreshEnergyCards).
+ */
+function renderEnergyCard(cardEl) {
+  cardEl.dataset.primaryType = PRIMARY_CARD_ENERGY;
+  cardEl.classList.add('energy-card');
+  cardEl.setAttribute('role', 'group');
+  cardEl.setAttribute('aria-label', t('Energy'));
+  cardEl.textContent = '';
+
+  const content = document.createElement('div');
+  content.className = 'energy-card-content';
+  const title = document.createElement('span');
+  title.className = 'energy-card-title';
+  title.textContent = t('Energy');
+  content.appendChild(title);
+
+  const rows = getEnergyCardRows(state.CONFIG?.energyCard, state.STATES);
+  if (!rows.length) {
+    const empty = document.createElement('span');
+    empty.className = 'energy-card-empty';
+    empty.textContent = t('Choose energy sensors in Settings.');
+    content.appendChild(empty);
+    cardEl.appendChild(content);
+    return;
+  }
+
+  const labels = {
+    solarEntity: t('Solar'),
+    gridEntity: t('Grid'),
+    batteryEntity: t('Battery'),
+    homeEntity: t('Home'),
+  };
+  const list = document.createElement('dl');
+  list.className = 'energy-card-rows';
+  rows.forEach((row) => {
+    const entity = state.STATES?.[row.entityId];
+    const item = document.createElement('div');
+    item.className = 'energy-card-row';
+    item.dataset.role = row.role;
+    if (entity) item.title = utils.getEntityDisplayName(entity);
+
+    const label = document.createElement('dt');
+    label.className = 'energy-card-label';
+    label.textContent = labels[row.role];
+    const value = document.createElement('dd');
+    value.className = 'energy-card-value';
+    value.textContent = row.text ?? t('No data');
+    item.append(label, value);
+
+    if (row.direction) {
+      const direction = document.createElement('span');
+      direction.className = 'energy-card-direction';
+      direction.dataset.direction = row.direction;
+      direction.textContent = row.direction === 'import' ? t('Importing') : t('Exporting');
+      value.appendChild(direction);
+    }
+    list.appendChild(item);
+  });
+  content.appendChild(list);
+  cardEl.appendChild(content);
+}
+
+/** Redraws an Energy card when one of its sensors changes. */
+function refreshEnergyCards(entityId) {
+  if (!hasEnergyCardEntities(state.CONFIG?.energyCard)) return;
+  if (!Object.values(normalizeEnergyCard(state.CONFIG.energyCard)).includes(entityId)) return;
+  document
+    .querySelectorAll('.status-card[data-primary-type="energy"]')
+    .forEach((cardEl) => renderEnergyCard(cardEl));
 }
 
 function renderPrimaryCards() {
@@ -4145,6 +4242,7 @@ function updateEntityInUI(entity, options = {}) {
 
     // A sensor plotted in a graph usually has no tile of its own, so repaint the graph directly.
     refreshComparisonGraphTiles(renderEntity);
+    refreshEnergyCards(renderEntity.entity_id);
 
     const items = document.querySelectorAll(
       `.control-item[data-entity-id="${renderEntity.entity_id}"]`
@@ -5613,6 +5711,7 @@ function getComparisonGraphById(graphId) {
  * repaints the others.
  */
 function getComparisonGraphSeries(graph) {
+  const hours = normalizeComparisonGraphHours(graph?.hours);
   const entityIds = Array.isArray(graph?.entityIds) ? graph.entityIds : [];
   const fallbackTemperatureUnit = state.UNIT_SYSTEM?.temperature || '';
 
@@ -5625,9 +5724,85 @@ function getComparisonGraphSeries(graph) {
       name: entity ? utils.getEntityDisplayName(entity) : entityId,
       unit: readGraphSeriesUnit(entity, { fallbackTemperatureUnit }),
       value: readGraphSeriesValue(entity),
-      series: sensorHistoryCache.get(entityId)?.series || [],
+      series: getGraphRangeSeries(entityId, hours),
     };
   });
+}
+
+/**
+ * The series a graph draws for one entity over its range. A day or less comes from the shared
+ * 24 hour history, cut to the range; a week or a month comes from the statistics cache.
+ */
+function getGraphRangeSeries(entityId, hours) {
+  if (hours > 24) return graphRangeCache.get(`${hours}|${entityId}`)?.series || [];
+  const series = sensorHistoryCache.get(entityId)?.series || [];
+  return hours === 24 ? series : sliceSeriesToWindow(series, hours * 3600000);
+}
+
+/**
+ * Fills graphRangeCache for a graph that looks back a week or more. Long-term statistics answer
+ * first (hourly for a week, daily beyond); an entity with none (a weather entity, a sensor the
+ * recorder does not keep statistics for, a new recorder) is read from the recorder history for the
+ * same window instead.
+ *
+ * @param {string[]} entityIds
+ * @param {number} hours - 168 or 720.
+ * @returns {Promise<void>}
+ */
+async function fetchGraphRangeBatch(entityIds, hours) {
+  const generation = ensureEntityCacheScope();
+  if (typeof websocket.request !== 'function') return;
+  if (typeof websocket.isConnected === 'function' && !websocket.isConnected()) return;
+  const now = Date.now();
+  const stale = [...new Set(entityIds)].filter((entityId) => {
+    const entry = graphRangeCache.get(`${hours}|${entityId}`);
+    return !entry?.lastFetchAt || now - entry.lastFetchAt >= SENSOR_HISTORY_REFRESH_THROTTLE_MS;
+  });
+  if (!stale.length) return;
+
+  const start = now - hours * 3600000;
+  const store = (entityId, series) => {
+    graphRangeCache.set(`${hours}|${entityId}`, {
+      series: compactHistorySeries(series),
+      lastFetchAt: Date.now(),
+    });
+  };
+  try {
+    const rows = await fetchLongTermStatistics(websocket, {
+      statisticIds: stale.filter((entityId) => !getGraphSeriesAttribute(entityId)),
+      startTime: start,
+      endTime: now,
+      period: getStatisticsPeriod(hours),
+    });
+    if (generation !== ensureEntityCacheScope()) return;
+    const missing = [];
+    stale.forEach((entityId) => {
+      const series = statisticsToSeries(rows[entityId]);
+      if (series.length) store(entityId, series);
+      else missing.push(entityId);
+    });
+    for (const entityId of missing) {
+      const withAttributes = !!getGraphSeriesAttribute(entityId);
+      const response = assertSuccessfulWebSocketResponse(
+        await websocket.request({
+          type: 'history/history_during_period',
+          start_time: new Date(start).toISOString(),
+          end_time: new Date(now).toISOString(),
+          entity_ids: [entityId],
+          minimal_response: !withAttributes,
+          no_attributes: !withAttributes,
+          include_start_time_state: true,
+          significant_changes_only: false,
+        }),
+        'Home Assistant history request failed'
+      );
+      if (generation !== ensureEntityCacheScope()) return;
+      store(entityId, normalizeSensorHistoryResponse(response, entityId));
+    }
+  } catch (error) {
+    // Keep what is cached and leave the throttle alone, so the next render tries again.
+    console.warn('Comparison graph range request failed:', error);
+  }
 }
 
 /**
@@ -5674,10 +5849,10 @@ function createSvgDot(cx, cy, className, attributes = {}) {
  * @returns {?{svg: SVGElement, crosshair: SVGElement, timeDomain: Object, plotWidth: number}}
  *   Null when there is nothing plottable yet.
  */
-function buildComparisonGraphPlot(entries) {
+function buildComparisonGraphPlot(entries, windowMs = SENSOR_HISTORY_WINDOW_MS) {
   const plotWidth = COMPARISON_GRAPH_WIDTH - COMPARISON_GRAPH_INSET * 2;
   const plotHeight = COMPARISON_GRAPH_HEIGHT - COMPARISON_GRAPH_INSET * 2;
-  const timeDomain = computeTimeDomain({ now: Date.now(), windowMs: SENSOR_HISTORY_WINDOW_MS });
+  const timeDomain = computeTimeDomain({ now: Date.now(), windowMs });
   if (!timeDomain) return null;
 
   // Sensors report at different times, so a line's samples rarely reach either edge. Split each
@@ -5995,7 +6170,10 @@ function renderComparisonGraphBody(tile, graph) {
   if (!body) return;
 
   const entries = getComparisonGraphSeries(graph);
-  const plot = buildComparisonGraphPlot(entries);
+  const plot = buildComparisonGraphPlot(
+    entries,
+    normalizeComparisonGraphHours(graph?.hours) * 3600000
+  );
 
   if (!plot) {
     // Hold whatever is already drawn rather than blanking the chart on a refresh that returned
@@ -6044,7 +6222,15 @@ function renderComparisonGraphBody(tile, graph) {
  * @returns {string}
  */
 function getComparisonGraphSignature(graph) {
-  return `graph|${graph.id}|${graph.name}|${graph.span}|${(graph.entityIds || []).join(',')}`;
+  return `graph|${graph.id}|${graph.name}|${graph.span}|${normalizeComparisonGraphHours(graph.hours)}|${(graph.entityIds || []).join(',')}`;
+}
+
+function getComparisonGraphRangeLabel(hours) {
+  const value = normalizeComparisonGraphHours(hours);
+  if (value === 6) return t('6h');
+  if (value === 168) return t('7d');
+  if (value === 720) return t('30d');
+  return t('24h');
 }
 
 /**
@@ -6084,7 +6270,7 @@ function createComparisonGraphTile(graphId) {
 
   const range = document.createElement('span');
   range.className = 'comparison-graph-range';
-  range.textContent = t('24h');
+  range.textContent = getComparisonGraphRangeLabel(graph.hours);
 
   header.appendChild(title);
   header.appendChild(range);
@@ -6120,7 +6306,9 @@ async function hydrateComparisonGraphTile(tile, graphId, { renderNow = true } = 
   if (renderNow) renderComparisonGraphBody(tile, graph);
 
   try {
-    await fetchSensorHistoryBatch(graph.entityIds);
+    const hours = normalizeComparisonGraphHours(graph.hours);
+    if (hours > 24) await fetchGraphRangeBatch(graph.entityIds, hours);
+    else await fetchSensorHistoryBatch(graph.entityIds);
   } catch (error) {
     console.error('Error loading comparison graph history:', error);
     return;
@@ -6353,6 +6541,27 @@ function showComparisonGraphModal(graphId) {
   widthGroup.appendChild(widthSelect);
   body.appendChild(widthGroup);
 
+  const rangeGroup = document.createElement('div');
+  rangeGroup.className = 'form-group';
+  const rangeLabel = document.createElement('label');
+  rangeLabel.textContent = t('Time range');
+  rangeLabel.htmlFor = `comparison-graph-range-${graphId}`;
+  const rangeSelect = document.createElement('select');
+  rangeSelect.id = rangeLabel.htmlFor;
+  rangeSelect.className = 'form-control';
+  COMPARISON_GRAPH_HOURS_OPTIONS.forEach((option) => {
+    const optionEl = document.createElement('option');
+    optionEl.value = String(option);
+    optionEl.textContent = t(
+      { 6: '6 hours', 24: '24 hours', 168: '7 days', 720: '30 days' }[option]
+    );
+    rangeSelect.appendChild(optionEl);
+  });
+  rangeSelect.value = String(normalizeComparisonGraphHours(initial.hours));
+  rangeGroup.appendChild(rangeLabel);
+  rangeGroup.appendChild(rangeSelect);
+  body.appendChild(rangeGroup);
+
   const warning = document.createElement('div');
   warning.className = 'comparison-graph-warning';
   warning.hidden = true;
@@ -6421,6 +6630,7 @@ function showComparisonGraphModal(graphId) {
     }
     nameInput.value = current.name;
     widthSelect.value = String(normalizeComparisonGraphSpan(current.span));
+    rangeSelect.value = String(normalizeComparisonGraphHours(current.hours));
   };
 
   const persistEditorConfig = async (nextConfig, { reconcileOnFailure = true } = {}) => {
@@ -6649,6 +6859,9 @@ function showComparisonGraphModal(graphId) {
   });
   widthSelect.addEventListener('change', async () => {
     await save({ span: Number(widthSelect.value) });
+  });
+  rangeSelect.addEventListener('change', async () => {
+    await save({ hours: Number(rangeSelect.value) });
   });
   search.addEventListener('input', renderList);
 

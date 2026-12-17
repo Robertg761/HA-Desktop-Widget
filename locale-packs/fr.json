@@ -2,7 +2,7 @@
   "locale": "fr",
   "displayName": "Français",
   "englishName": "French",
-  "version": "1.2.118",
+  "version": "1.2.119",
   "minAppVersion": "3.4.1",
   "notes": "French language pack for HA Desktop Widget.",
   "messages": {
@@ -2484,6 +2484,23 @@
     "Scanning local network...": "Analyse du réseau local...",
     "Scan again": "Analyser à nouveau",
     "No local Home Assistant servers found.": "Aucun serveur Home Assistant local trouvé.",
-    "Found on your local network:": "Trouvé sur votre réseau local :"
+    "Found on your local network:": "Trouvé sur votre réseau local :",
+    "30 days": "30 jours",
+    "90 days": "90 jours",
+    "Average {{value}}": "Moyenne {{value}}",
+    "Total {{value}}": "Total {{value}}",
+    "Time range": "Plage de temps",
+    "6h": "6 h",
+    "7d": "7 j",
+    "30d": "30 j",
+    "Energy": "Énergie",
+    "Energy card sensors": "Capteurs de la carte Énergie",
+    "Choose the sensors the Energy card shows. Matching power sensors are suggested.": "Choisissez les capteurs affichés par la carte Énergie. Les capteurs de puissance correspondants sont proposés.",
+    "Choose energy sensors in Settings.": "Choisissez les capteurs d'énergie dans les réglages.",
+    "Solar": "Solaire",
+    "Grid": "Réseau",
+    "Battery": "Batterie",
+    "Importing": "Import",
+    "Exporting": "Export"
   }
 }

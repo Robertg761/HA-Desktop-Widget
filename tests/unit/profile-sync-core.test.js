@@ -252,6 +252,29 @@ describe('profile-sync-core', () => {
       ).not.toBe(hashIn421);
     });
 
+    test('hashes an Energy card with no sensor chosen as no Energy card', () => {
+      const layout = {
+        favoriteEntities: ['light.a'],
+        customTabs: [{ id: 'default', name: '', entityIds: ['light.a'] }],
+      };
+      const hashIn421 = '896a38bf64dbe87aaf955b57abc19571e9d192c654e4635033bdcd06eb1bc31d';
+      expect(computeSectionHash('quickAccessLayout', { ...layout, energyCard: {} })).toBe(
+        hashIn421
+      );
+      expect(
+        computeSectionHash('quickAccessLayout', {
+          ...layout,
+          energyCard: { solarEntity: null, gridEntity: null },
+        })
+      ).toBe(hashIn421);
+      expect(
+        computeSectionHash('quickAccessLayout', {
+          ...layout,
+          energyCard: { solarEntity: 'sensor.solar' },
+        })
+      ).not.toBe(hashIn421);
+    });
+
     test('treats undefined values as absent, as they are once written', () => {
       const cleared = { selectedWeatherEntity: undefined, primaryMediaPlayer: 'media_player.tv' };
       const roundTripped = JSON.parse(JSON.stringify(cleared));

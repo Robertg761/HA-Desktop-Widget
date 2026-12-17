@@ -322,7 +322,11 @@ function computeProfileHash(profile) {
 
 // Fields that joined a section after 4.2.1 (see computeSectionHash). A field added to a section
 // later belongs here too.
-const HASH_FIELDS_LEFT_OUT_WHEN_UNSET = ['rightNowPageAfter', 'rightNowHiddenEntities'];
+const HASH_FIELDS_LEFT_OUT_WHEN_UNSET = [
+  'rightNowPageAfter',
+  'rightNowHiddenEntities',
+  'energyCard',
+];
 
 /**
  * Hashes only the fields this version knows, so fields a newer version adds to a
@@ -350,7 +354,13 @@ function computeSectionHash(sectionKey, data) {
     // An empty list hides nothing, so it is the same as no list: the first Settings save after
     // an update writes [] for rightNowHiddenEntities, which must not read as a layout edit.
     const value = projected[key];
-    if (value === null || (Array.isArray(value) && value.length === 0)) delete projected[key];
+    // The same goes for a record with nothing set in it: energyCard before a sensor is chosen.
+    const emptyRecord =
+      isObject(value) &&
+      Object.values(value).every((field) => field === null || field === undefined);
+    if (value === null || emptyRecord || (Array.isArray(value) && value.length === 0)) {
+      delete projected[key];
+    }
   });
   return computeProfileHash({ section: sectionKey, data: projected });
 }

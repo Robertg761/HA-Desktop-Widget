@@ -95,7 +95,8 @@
     "Sensor",
     "Tray: Arming",
     "Tray: Closing",
-    "error"
+    "error",
+    "Total {{value}}"
   ],
   "fr": [
     "1 minute",
@@ -147,7 +148,8 @@
     "Vibration",
     "Violet",
     "Volume",
-    "{{count}} notifications"
+    "{{count}} notifications",
+    "Total {{value}}"
   ],
   "hi": ["DevTools", "Home Assistant URL"],
   "zh": []

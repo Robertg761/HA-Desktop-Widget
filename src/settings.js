@@ -68,9 +68,16 @@ import {
 } from './entity-icons.js';
 import {
   PRIMARY_CARD_DEFAULTS,
+  PRIMARY_CARD_ENERGY,
   PRIMARY_CARD_NONE,
   normalizePrimaryCards,
 } from './primary-cards.js';
+import {
+  ENERGY_CARD_ROLES,
+  getEnergyCardCandidates,
+  normalizeEnergyCard,
+  suggestEnergyCardEntities,
+} from './energy-card.js';
 import {
   formatDate,
   formatDateTime,
@@ -160,6 +167,7 @@ let activeColorTarget = COLOR_TARGETS.accent;
 let themeTooltip = null;
 let themeTooltipScrollBound = false;
 let pendingPrimaryCards = null;
+let pendingEnergyCard = null;
 let pendingCustomEntityIcons = {};
 let activeCustomEntityIconPickerEntityId = null;
 let customEntityIconPickerQueryByEntityId = {};
@@ -2672,6 +2680,7 @@ function getPrimaryCardEntityOptions(filter = '') {
 // so after swapping them neither card claims it.
 function getPrimaryCardDisplay(selection, slotIndex) {
   if (selection === PRIMARY_CARD_NONE) return t('Hidden');
+  if (selection === PRIMARY_CARD_ENERGY) return t('Energy');
   if (selection === 'weather') return slotIndex === 0 ? t('Weather (default)') : t('Weather');
   if (selection === 'time') return slotIndex === 1 ? t('Time (default)') : t('Time');
   const entity = state.STATES?.[selection];
@@ -2805,10 +2814,55 @@ function renderPrimaryCardsEntityRows() {
   syncPersonalizationSectionHeight(document.getElementById('primary-cards-section'));
 }
 
+function getPendingEnergyCard() {
+  return normalizeEnergyCard(pendingEnergyCard || state.CONFIG?.energyCard);
+}
+
+// Fills the roles that have no sensor with the ones that look like they fit, the first time the
+// Energy card is chosen. Roles that already have a sensor are left alone.
+function suggestPendingEnergyCard() {
+  const current = getPendingEnergyCard();
+  const suggestions = suggestEnergyCardEntities(state.STATES);
+  const next = Object.fromEntries(
+    ENERGY_CARD_ROLES.map((role) => [role, current[role] || suggestions[role] || null])
+  );
+  if (JSON.stringify(next) === JSON.stringify(current)) return;
+  pendingEnergyCard = next;
+  markSettingsTouched('energyCard');
+}
+
+// The sensor pickers show only while a card is set to Energy.
+function renderEnergyCardSettings() {
+  const group = document.getElementById('energy-card-settings');
+  if (!group) return;
+  group.hidden = !getPendingPrimaryCards().includes(PRIMARY_CARD_ENERGY);
+  if (group.hidden) return;
+  const current = getPendingEnergyCard();
+  const candidates = getEnergyCardCandidates(state.STATES).sort((a, b) =>
+    compareNames(utils.getEntityDisplayName(a), utils.getEntityDisplayName(b))
+  );
+  group.querySelectorAll('select[data-energy-role]').forEach((select) => {
+    const role = select.dataset.energyRole;
+    const chosen = current[role];
+    select.replaceChildren(new Option(t('Not set'), ''));
+    const ids = new Set();
+    candidates.forEach((entity) => {
+      ids.add(entity.entity_id);
+      select.add(
+        new Option(`${utils.getEntityDisplayName(entity)} (${entity.entity_id})`, entity.entity_id)
+      );
+    });
+    // A sensor that is chosen but not in the list (gone, or not a power sensor) stays selectable.
+    if (chosen && !ids.has(chosen)) select.add(new Option(chosen, chosen));
+    select.value = chosen || '';
+  });
+}
+
 function setPendingPrimaryCards(value, options = {}) {
   pendingPrimaryCards = normalizePrimaryCards(value);
   updatePrimaryCardSummary();
   updatePrimaryCardActionButtons();
+  renderEnergyCardSettings();
   const shouldRenderList = options.renderList !== false;
   if (shouldRenderList) {
     renderPrimaryCardsEntityList();
@@ -2839,6 +2893,7 @@ function initPrimaryCardsUI() {
       const selections = getPendingPrimaryCards();
       selections[cardIndex] = value;
       markSettingsTouched('primaryCards');
+      if (value === PRIMARY_CARD_ENERGY) suggestPendingEnergyCard();
       setPendingPrimaryCards(selections);
       return;
     }
@@ -2853,6 +2908,16 @@ function initPrimaryCardsUI() {
       markSettingsTouched('primaryCards');
       setPendingPrimaryCards(selections);
     }
+  });
+
+  document.querySelectorAll('#energy-card-settings select[data-energy-role]').forEach((select) => {
+    select.addEventListener('change', () => {
+      pendingEnergyCard = {
+        ...getPendingEnergyCard(),
+        [select.dataset.energyRole]: select.value || null,
+      };
+      markSettingsTouched('energyCard');
+    });
   });
 
   const searchInput = document.getElementById('primary-cards-search');
@@ -6405,6 +6470,7 @@ async function openSettings(uiHooks) {
     settingsUiHooks = uiHooks || null;
     settingsFormBaseConfig = cloneConfigValue(state.CONFIG || {});
     settingsTouchedKeys = new Set();
+    pendingEnergyCard = null;
     settingsLocaleSignature = getSettingsLocaleSignature();
     observeSettingsLocale();
     hydratedPersonalizationSections.clear();
@@ -6769,6 +6835,7 @@ function closeSettings() {
     restoreSavedThemeMode();
     restoreFollowOmarchyPreview();
     pendingPrimaryCards = null;
+    pendingEnergyCard = null;
     pendingCustomEntityIcons = {};
     activeCustomEntityIconPickerEntityId = null;
     customEntityIconPickerQueryByEntityId = {};
@@ -7433,6 +7500,9 @@ async function persistSettings() {
     nextConfig.primaryMediaPlayer = document.getElementById('primary-media-player')?.value || null;
 
     nextConfig.primaryCards = getPendingPrimaryCards();
+    // Only written once a sensor was chosen, so a config that never used the Energy card is left
+    // without the key.
+    if (settingsTouchedKeys.has('energyCard')) nextConfig.energyCard = getPendingEnergyCard();
     nextConfig.customEntityIcons = getPendingCustomEntityIconsForSave();
 
     const nextProfileSync = ensureProfileSyncConfig(nextConfig);

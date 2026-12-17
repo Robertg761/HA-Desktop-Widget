@@ -2,7 +2,7 @@
   "locale": "ar",
   "displayName": "العربية",
   "englishName": "Arabic",
-  "version": "1.2.119",
+  "version": "1.2.120",
   "minAppVersion": "3.4.1",
   "notes": "Arabic language pack for HA Desktop Widget.",
   "messages": {
@@ -2484,6 +2484,23 @@
     "Scanning local network...": "جارٍ فحص الشبكة المحلية...",
     "Scan again": "إعادة الفحص",
     "No local Home Assistant servers found.": "لم يتم العثور على خوادم Home Assistant محلية.",
-    "Found on your local network:": "تم العثور عليه في شبكتك المحلية:"
+    "Found on your local network:": "تم العثور عليه في شبكتك المحلية:",
+    "30 days": "30 يومًا",
+    "90 days": "90 يومًا",
+    "Average {{value}}": "المتوسط {{value}}",
+    "Total {{value}}": "الإجمالي {{value}}",
+    "Time range": "النطاق الزمني",
+    "6h": "6 س",
+    "7d": "7 أيام",
+    "30d": "30 يومًا",
+    "Energy": "الطاقة",
+    "Energy card sensors": "مستشعرات بطاقة الطاقة",
+    "Choose the sensors the Energy card shows. Matching power sensors are suggested.": "اختر المستشعرات التي تعرضها بطاقة الطاقة. تُقترح مستشعرات الطاقة المناسبة.",
+    "Choose energy sensors in Settings.": "اختر مستشعرات الطاقة في الإعدادات.",
+    "Solar": "الطاقة الشمسية",
+    "Grid": "الشبكة",
+    "Battery": "البطارية",
+    "Importing": "استيراد",
+    "Exporting": "تصدير"
   }
 }

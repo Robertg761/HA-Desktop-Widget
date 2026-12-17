@@ -90,10 +90,12 @@ function historyResponse(byEntity) {
   return { result };
 }
 
-function setupConfig(entityIds, span) {
+function setupConfig(entityIds, span, hours) {
   state.setConfig({
     homeAssistant: { url: 'http://ha.local', token: 'x' },
-    comparisonGraphs: [{ id: 'graph:temps', name: 'Temperatures', span, entityIds }],
+    comparisonGraphs: [
+      { id: 'graph:temps', name: 'Temperatures', span, entityIds, ...(hours ? { hours } : {}) },
+    ],
     customTabs: [{ id: 'default', name: 'All', entityIds: ['graph:temps'] }],
     activeTabId: 'default',
     favoriteEntities: ['graph:temps'],
@@ -987,5 +989,197 @@ describe('comparison graph tile', () => {
       expect((await hover(260)).crosshair.getAttribute('x1')).toBe('252');
       expect((await hover(65)).crosshair.getAttribute('x1')).toBe('61');
     });
+  });
+});
+
+describe('comparison graph ranges', () => {
+  beforeEach(() => {
+    mockRequest.mockReset();
+    document.body.innerHTML = '<div id="quick-controls"></div>';
+    state.setServices({});
+    state.setAreas({});
+    state.setUnitSystem({});
+  });
+
+  const rangeLabel = () => document.querySelector('.comparison-graph-range').textContent;
+
+  it('labels the range and keeps a day as the default', async () => {
+    const { warmId } = makeScenario();
+    mockRequest.mockResolvedValue(historyResponse({}));
+    setupConfig([warmId], 2);
+    ui.renderActiveTab();
+    await flush();
+    expect(rangeLabel()).toBe('24h');
+  });
+
+  it('draws a short range from the day of history it already fetched', async () => {
+    const { warmId } = makeScenario();
+    mockRequest.mockResolvedValue(
+      historyResponse({
+        [warmId]: [
+          [18, NOW - 20 * HOUR],
+          [20, NOW - 2 * HOUR],
+          [21.4, NOW],
+        ],
+      })
+    );
+    setupConfig([warmId], 2, 6);
+    ui.renderActiveTab();
+    await flush();
+
+    expect(rangeLabel()).toBe('6h');
+    expect(mockRequest.mock.calls.map(([payload]) => payload.type)).toEqual([
+      'history/history_during_period',
+    ]);
+    const line = solidLines(document)[0];
+    // The 20 hour old reading is outside six hours: only the boundary and the two newer remain.
+    expect(line.getAttribute('points').split(' ')).toHaveLength(2);
+  });
+
+  it.each([
+    [168, '7d', 'hour'],
+    [720, '30d', 'day'],
+  ])('reads %i hours from long-term statistics', async (hours, label, period) => {
+    const { warmId } = makeScenario();
+    mockRequest.mockResolvedValue({
+      [warmId]: [
+        { start: NOW - 3 * 24 * HOUR, mean: 19 },
+        { start: NOW - 24 * HOUR, mean: 20.5 },
+      ],
+    });
+    setupConfig([warmId], 2, hours);
+    ui.renderActiveTab();
+    await flush();
+
+    expect(rangeLabel()).toBe(label);
+    const calls = mockRequest.mock.calls.map(([payload]) => payload);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({
+      type: 'recorder/statistics_during_period',
+      statistic_ids: [warmId],
+      period,
+    });
+    expect(solidLines(document)).toHaveLength(1);
+  });
+
+  it('falls back to recorder history for a sensor that has no statistics', async () => {
+    const { warmId, coldId } = makeScenario();
+    mockRequest.mockImplementation(async (payload) => {
+      if (payload.type === 'recorder/statistics_during_period') {
+        return {
+          [warmId]: [
+            { start: NOW - 48 * HOUR, mean: 19 },
+            { start: NOW - 24 * HOUR, mean: 20 },
+          ],
+        };
+      }
+      return historyResponse({
+        [coldId]: [
+          [5, NOW - 3 * 24 * HOUR],
+          [8.3, NOW - HOUR],
+        ],
+      });
+    });
+    setupConfig([warmId, coldId], 2, 168);
+    ui.renderActiveTab();
+    await flush();
+    await flush();
+
+    const calls = mockRequest.mock.calls.map(([payload]) => payload);
+    expect(calls.map((payload) => payload.type)).toEqual([
+      'recorder/statistics_during_period',
+      'history/history_during_period',
+    ]);
+    expect(calls[1].entity_ids).toEqual([coldId]);
+    expect(solidLines(document)).toHaveLength(2);
+  });
+
+  it('keeps the chart empty and tries again later when the statistics request fails', async () => {
+    const { warmId } = makeScenario();
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    mockRequest.mockRejectedValue(new Error('offline'));
+    setupConfig([warmId], 2, 720);
+    ui.renderActiveTab();
+    await flush();
+    expect(solidLines(document)).toHaveLength(0);
+    expect(document.querySelector('.comparison-graph-empty')).not.toBeNull();
+    warn.mockRestore();
+  });
+});
+
+describe('Energy primary card', () => {
+  beforeEach(() => {
+    mockRequest.mockReset();
+    document.body.innerHTML = `
+      <div class="status-grid">
+        <div class="status-card weather-card" id="weather-card"></div>
+        <div class="status-card time-card" id="time-card"></div>
+      </div>
+      <div id="quick-controls"></div>`;
+    state.setServices({});
+    state.setAreas({});
+    state.setUnitSystem({});
+  });
+
+  const power = (entityId, value, name) => ({
+    entity_id: entityId,
+    state: String(value),
+    attributes: { friendly_name: name, device_class: 'power', unit_of_measurement: 'W' },
+  });
+
+  function setupEnergy(energyCard) {
+    state.setStates({
+      'sensor.solar': power('sensor.solar', 1800, 'Solar'),
+      'sensor.grid': power('sensor.grid', -600, 'Grid'),
+    });
+    state.setConfig({
+      homeAssistant: { url: 'http://ha.local', token: 'x' },
+      customTabs: [{ id: 'default', name: 'All', entityIds: [] }],
+      activeTabId: 'default',
+      favoriteEntities: [],
+      primaryCards: ['energy', 'time'],
+      energyCard,
+      ui: {},
+    });
+  }
+
+  it('shows a row per chosen sensor, with the grid direction', () => {
+    setupEnergy({ solarEntity: 'sensor.solar', gridEntity: 'sensor.grid' });
+    ui.renderPrimaryCards();
+    const card = document.getElementById('weather-card');
+    expect(card.dataset.primaryType).toBe('energy');
+    expect(card.classList.contains('energy-card')).toBe(true);
+    const rows = [...card.querySelectorAll('.energy-card-row')].map((row) => row.dataset.role);
+    expect(rows).toEqual(['solarEntity', 'gridEntity']);
+    expect(card.querySelector('[data-direction="export"]').textContent).toBe('Exporting');
+    expect(card.querySelector('[data-role="gridEntity"] .energy-card-value').textContent).toContain(
+      '600'
+    );
+    expect(document.getElementById('time-card').dataset.primaryType).toBe('time');
+  });
+
+  it('asks for sensors when none is chosen, and follows a live change', () => {
+    setupEnergy(undefined);
+    ui.renderPrimaryCards();
+    const card = document.getElementById('weather-card');
+    expect(card.querySelector('.energy-card-empty')).not.toBeNull();
+
+    setupEnergy({ solarEntity: 'sensor.solar' });
+    ui.renderPrimaryCards();
+    expect(card.querySelector('.energy-card-value').textContent).toContain('1,800');
+    state.setStates({ ...state.STATES, 'sensor.solar': power('sensor.solar', 2400, 'Solar') });
+    ui.updateEntityInUI(state.STATES['sensor.solar']);
+    expect(card.querySelector('.energy-card-value').textContent).toContain('2,400');
+  });
+
+  it('is replaced cleanly when the slot goes back to weather', () => {
+    setupEnergy({ solarEntity: 'sensor.solar' });
+    ui.renderPrimaryCards();
+    state.setConfig({ ...state.CONFIG, primaryCards: ['time', 'weather'] });
+    ui.renderPrimaryCards();
+    const card = document.getElementById('weather-card');
+    expect(card.classList.contains('energy-card')).toBe(false);
+    expect(card.hasAttribute('aria-label')).toBe(false);
+    expect(card.querySelector('.energy-card-content')).toBeNull();
   });
 });

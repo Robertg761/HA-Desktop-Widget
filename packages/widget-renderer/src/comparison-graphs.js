@@ -9,6 +9,12 @@ const MAX_COMPARISON_GRAPH_SERIES = 7;
 const COMPARISON_GRAPH_SPAN_OPTIONS = [2, 3, 4];
 const DEFAULT_COMPARISON_GRAPH_SPAN = 2;
 
+// How far back a graph looks, in hours: 6 hours, a day, a week or 30 days. A graph saved before
+// the range existed has no `hours` and reads as the day; only a different range is stored, so
+// those graphs are written back unchanged.
+const COMPARISON_GRAPH_HOURS_OPTIONS = [6, 24, 168, 720];
+const DEFAULT_COMPARISON_GRAPH_HOURS = 24;
+
 // Some entities carry the number you want to plot in an attribute rather than in their state — a
 // weather entity's state is "partlycloudy" and its temperature is an attribute. Without this, the
 // outside temperature (the whole point of a comparison graph) would not be graphable at all.
@@ -108,6 +114,18 @@ function normalizeGraphSpan(span, fallback = DEFAULT_COMPARISON_GRAPH_SPAN) {
   return COMPARISON_GRAPH_SPAN_OPTIONS.includes(value) ? value : fallback;
 }
 
+function normalizeGraphHours(hours, fallback = DEFAULT_COMPARISON_GRAPH_HOURS) {
+  const value = Number(hours);
+  return COMPARISON_GRAPH_HOURS_OPTIONS.includes(value) ? value : fallback;
+}
+
+/** A graph with `hours` set when it is not the default range, and without it when it is. */
+function withGraphHours(graph, hours) {
+  const { hours: _previous, ...rest } = graph;
+  const value = normalizeGraphHours(hours);
+  return value === DEFAULT_COMPARISON_GRAPH_HOURS ? rest : { ...rest, hours: value };
+}
+
 // Where each id's numbering got to in a set of used ids, so many graphs sharing one id are
 // numbered in a single pass instead of each counting up from 2 past all the earlier ones.
 // Ids are only ever added to a set, so everything below the remembered number stays taken.
@@ -150,12 +168,17 @@ function normalizeComparisonGraphsConfig(config, options = {}) {
 
   const graphs = rawGraphs.reduce((acc, rawGraph, index) => {
     if (!isObject(rawGraph)) return acc;
-    acc.push({
-      id: normalizeGraphId(rawGraph.id, index, usedIds),
-      name: normalizeGraphName(rawGraph.name),
-      span: normalizeGraphSpan(rawGraph.span),
-      entityIds: normalizeEntityIds(rawGraph.entityIds).slice(0, MAX_COMPARISON_GRAPH_SERIES),
-    });
+    acc.push(
+      withGraphHours(
+        {
+          id: normalizeGraphId(rawGraph.id, index, usedIds),
+          name: normalizeGraphName(rawGraph.name),
+          span: normalizeGraphSpan(rawGraph.span),
+          entityIds: normalizeEntityIds(rawGraph.entityIds).slice(0, MAX_COMPARISON_GRAPH_SERIES),
+        },
+        rawGraph.hours
+      )
+    );
     return acc;
   }, []);
 
@@ -221,7 +244,7 @@ function getComparisonGraphEntityIds(config) {
   }, []);
 }
 
-function addComparisonGraph(config, { name, entityIds, span, tabId, idFactory } = {}) {
+function addComparisonGraph(config, { name, entityIds, span, hours, tabId, idFactory } = {}) {
   const source = isObject(config) ? config : {};
   const graphs = getComparisonGraphs(source);
   const usedIds = new Set(graphs.map((graph) => graph.id));
@@ -231,12 +254,15 @@ function addComparisonGraph(config, { name, entityIds, span, tabId, idFactory } 
       : () => `${COMPARISON_GRAPH_ID_PREFIX}${Date.now().toString(36)}`;
   const id = makeUniqueGraphId(normalizeGraphId(mintId(), graphs.length, new Set()), usedIds);
 
-  const graph = {
-    id,
-    name: normalizeGraphName(name),
-    span: normalizeGraphSpan(span),
-    entityIds: normalizeEntityIds(entityIds).slice(0, MAX_COMPARISON_GRAPH_SERIES),
-  };
+  const graph = withGraphHours(
+    {
+      id,
+      name: normalizeGraphName(name),
+      span: normalizeGraphSpan(span),
+      entityIds: normalizeEntityIds(entityIds).slice(0, MAX_COMPARISON_GRAPH_SERIES),
+    },
+    hours
+  );
 
   const rawTabs = Array.isArray(source.customTabs) ? source.customTabs : [];
   const targetTabId = rawTabs.some((tab) => isObject(tab) && tab.id === tabId)
@@ -265,7 +291,7 @@ function updateComparisonGraph(config, graphId, changes = {}) {
     ...source,
     comparisonGraphs: graphs.map((graph) => {
       if (graph.id !== graphId) return graph;
-      return {
+      const updated = {
         ...graph,
         name: Object.prototype.hasOwnProperty.call(changes, 'name')
           ? normalizeGraphName(changes.name, graph.name)
@@ -277,6 +303,12 @@ function updateComparisonGraph(config, graphId, changes = {}) {
           ? normalizeEntityIds(changes.entityIds).slice(0, MAX_COMPARISON_GRAPH_SERIES)
           : graph.entityIds,
       };
+      return withGraphHours(
+        updated,
+        Object.prototype.hasOwnProperty.call(changes, 'hours')
+          ? normalizeGraphHours(changes.hours, graph.hours)
+          : graph.hours
+      );
     }),
   });
 }
@@ -294,6 +326,20 @@ function removeComparisonGraph(config, graphId) {
         : tab
     ),
   });
+}
+
+/**
+ * The part of a series inside the last `windowMs` before `now`, keeping the newest sample before
+ * the window: it is what the sensor read when the window opened, and the chart draws from it.
+ */
+function sliceSeriesToWindow(series, windowMs, now = Date.now()) {
+  const cutoff = now - windowMs;
+  const points = toFinitePoints(series)
+    .slice()
+    .sort((a, b) => Number(a.timestamp) - Number(b.timestamp));
+  const inside = points.filter((point) => Number(point.timestamp) >= cutoff);
+  const boundary = points.filter((point) => Number(point.timestamp) < cutoff).pop();
+  return boundary ? [boundary, ...inside] : inside;
 }
 
 /**
@@ -573,7 +619,9 @@ function buildTimeSeriesPoints(series, { timeDomain, valueDomain, width, height,
 
 export {
   COMPARISON_GRAPH_ID_PREFIX,
+  COMPARISON_GRAPH_HOURS_OPTIONS,
   COMPARISON_GRAPH_SPAN_OPTIONS,
+  DEFAULT_COMPARISON_GRAPH_HOURS,
   MAX_RENDERED_POINTS_PER_SERIES,
   decimatePoints,
   DEFAULT_COMPARISON_GRAPH_NAME,
@@ -592,6 +640,7 @@ export {
   findSampleAtOrBefore,
   toFiniteNumber,
   splitSeriesAtWindow,
+  sliceSeriesToWindow,
   getComparisonGraph,
   getComparisonGraphEntityIds,
   getComparisonGraphs,
@@ -600,6 +649,7 @@ export {
   isComparisonGraphId,
   normalizeComparisonGraphsConfig,
   normalizeGraphSpan as normalizeComparisonGraphSpan,
+  normalizeGraphHours as normalizeComparisonGraphHours,
   removeComparisonGraph,
   updateComparisonGraph,
 };

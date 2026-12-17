@@ -2,7 +2,7 @@
   "locale": "zh",
   "displayName": "简体中文",
   "englishName": "Chinese (Simplified)",
-  "version": "1.2.118",
+  "version": "1.2.119",
   "minAppVersion": "3.4.1",
   "notes": "Simplified Chinese language pack for HA Desktop Widget.",
   "messages": {
@@ -2484,6 +2484,23 @@
     "Scanning local network...": "正在扫描局域网...",
     "Scan again": "重新扫描",
     "No local Home Assistant servers found.": "未找到本地 Home Assistant 服务器。",
-    "Found on your local network:": "在你的局域网中找到："
+    "Found on your local network:": "在你的局域网中找到：",
+    "30 days": "30 天",
+    "90 days": "90 天",
+    "Average {{value}}": "平均值 {{value}}",
+    "Total {{value}}": "总计 {{value}}",
+    "Time range": "时间范围",
+    "6h": "6 小时",
+    "7d": "7 天",
+    "30d": "30 天",
+    "Energy": "能源",
+    "Energy card sensors": "能源卡片的传感器",
+    "Choose the sensors the Energy card shows. Matching power sensors are suggested.": "选择能源卡片显示的传感器。系统会建议匹配的功率传感器。",
+    "Choose energy sensors in Settings.": "请在设置中选择能源传感器。",
+    "Solar": "太阳能",
+    "Grid": "电网",
+    "Battery": "电池",
+    "Importing": "取电",
+    "Exporting": "馈电"
   }
 }

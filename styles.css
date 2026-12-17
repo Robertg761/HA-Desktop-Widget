@@ -5696,6 +5696,71 @@ body.theme-light:not(.high-contrast, .desktop-pin-mode) .weather-glyph {
   text-wrap: balance;
 }
 
+/* Energy primary card: a title and one row per sensor, label then value. */
+.status-card.energy-card {
+  min-height: 104px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.energy-card-content {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+
+.energy-card-title {
+  font-size: var(--font-size-xs-plus);
+  color: var(--accent-text);
+  font-weight: var(--font-weight-semibold);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.energy-card-empty {
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+}
+
+.energy-card-rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 4px 12px;
+  margin: 0;
+}
+
+.energy-card-row {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.energy-card-label {
+  font-size: var(--font-size-xs-plus);
+  color: var(--text-secondary);
+}
+
+.energy-card-value {
+  margin: 0;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.energy-card-direction {
+  margin-inline-start: 6px;
+  font-size: var(--font-size-xs-plus);
+  font-weight: var(--font-weight-normal);
+  color: var(--text-secondary);
+}
+
 /* Primary Entity Card Styles */
 .status-card.primary-entity-card {
   padding: 0;
