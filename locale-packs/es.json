@@ -2,7 +2,7 @@
   "locale": "es",
   "displayName": "Español",
   "englishName": "Spanish",
-  "version": "1.2.122",
+  "version": "1.2.123",
   "minAppVersion": "3.4.1",
   "notes": "Spanish language pack for HA Desktop Widget.",
   "messages": {
@@ -2539,6 +2539,19 @@
     "Open Home Assistant in browser": "Abrir Home Assistant en el navegador",
     "Open {{name}} in Home Assistant": "Abrir {{name}} en Home Assistant",
     "Home Assistant URL is not configured.": "La URL de Home Assistant no está configurada.",
-    "Could not open Home Assistant in your browser.": "No se pudo abrir Home Assistant en tu navegador."
+    "Could not open Home Assistant in your browser.": "No se pudo abrir Home Assistant en tu navegador.",
+    "Click to view weather forecast": "Haz clic para ver el pronóstico del tiempo",
+    "Weather forecast": "Pronóstico del tiempo",
+    "Forecast view": "Vista del pronóstico",
+    "Hourly": "Por horas",
+    "Daily": "Diario",
+    "Change weather source": "Cambiar fuente meteorológica",
+    "Loading forecast...": "Cargando pronóstico...",
+    "No weather entity available. Choose a weather source to view forecasts.": "No hay ninguna entidad meteorológica disponible. Elige una fuente meteorológica para ver los pronósticos.",
+    "Connect to Home Assistant to view weather forecasts.": "Conéctate a Home Assistant para ver los pronósticos del tiempo.",
+    "Hourly forecast is not available for this weather source.": "El pronóstico por horas no está disponible para esta fuente meteorológica.",
+    "Daily forecast is not available for this weather source.": "El pronóstico diario no está disponible para esta fuente meteorológica.",
+    "Could not load weather forecast.": "No se pudo cargar el pronóstico del tiempo.",
+    "No forecast data available for this weather source.": "No hay datos de pronóstico disponibles para esta fuente meteorológica."
   }
 }

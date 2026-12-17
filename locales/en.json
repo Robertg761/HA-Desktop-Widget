@@ -1375,7 +1375,6 @@
   "Gauge range": "Gauge range",
   "Page name": "Page name",
   "Quick picks": "Quick picks",
-  "Click to configure weather": "Click to configure weather",
   "Activated {{name}}": "Activated {{name}}",
   "Range {{min}} to {{max}}, step {{step}}": "Range {{min}} to {{max}}, step {{step}}",
   "Use the command palette to control {{name}}": "Use the command palette to control {{name}}",
@@ -2029,5 +2028,18 @@
   "Open Home Assistant in browser": "Open Home Assistant in browser",
   "Open {{name}} in Home Assistant": "Open {{name}} in Home Assistant",
   "Home Assistant URL is not configured.": "Home Assistant URL is not configured.",
-  "Could not open Home Assistant in your browser.": "Could not open Home Assistant in your browser."
+  "Could not open Home Assistant in your browser.": "Could not open Home Assistant in your browser.",
+  "Click to view weather forecast": "Click to view weather forecast",
+  "Weather forecast": "Weather forecast",
+  "Forecast view": "Forecast view",
+  "Hourly": "Hourly",
+  "Daily": "Daily",
+  "Change weather source": "Change weather source",
+  "Loading forecast...": "Loading forecast...",
+  "No weather entity available. Choose a weather source to view forecasts.": "No weather entity available. Choose a weather source to view forecasts.",
+  "Connect to Home Assistant to view weather forecasts.": "Connect to Home Assistant to view weather forecasts.",
+  "Hourly forecast is not available for this weather source.": "Hourly forecast is not available for this weather source.",
+  "Daily forecast is not available for this weather source.": "Daily forecast is not available for this weather source.",
+  "Could not load weather forecast.": "Could not load weather forecast.",
+  "No forecast data available for this weather source.": "No forecast data available for this weather source."
 }

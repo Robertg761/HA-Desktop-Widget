@@ -1375,7 +1375,6 @@
   "Gauge range": "Skalenbereich",
   "Page name": "Seitenname",
   "Quick picks": "Schnellauswahl",
-  "Click to configure weather": "Zum Einstellen des Wetters klicken",
   "Activated {{name}}": "{{name}} ausgeführt",
   "Range {{min}} to {{max}}, step {{step}}": "Bereich {{min}} bis {{max}}, Schritt {{step}}",
   "Use the command palette to control {{name}}": "Nutze die Befehlspalette, um {{name}} zu steuern",
@@ -2029,5 +2028,18 @@
   "Open Home Assistant in browser": "Home Assistant im Browser öffnen",
   "Open {{name}} in Home Assistant": "{{name}} in Home Assistant öffnen",
   "Home Assistant URL is not configured.": "Die Home-Assistant-URL ist nicht eingerichtet.",
-  "Could not open Home Assistant in your browser.": "Home Assistant konnte nicht in deinem Browser geöffnet werden."
+  "Could not open Home Assistant in your browser.": "Home Assistant konnte nicht in deinem Browser geöffnet werden.",
+  "Click to view weather forecast": "Zum Anzeigen der Wettervorhersage klicken",
+  "Weather forecast": "Wettervorhersage",
+  "Forecast view": "Vorhersageansicht",
+  "Hourly": "Stündlich",
+  "Daily": "Täglich",
+  "Change weather source": "Wetterquelle ändern",
+  "Loading forecast...": "Vorhersage wird geladen…",
+  "No weather entity available. Choose a weather source to view forecasts.": "Keine Wetter-Entität verfügbar. Wähle eine Wetterquelle, um Vorhersagen anzuzeigen.",
+  "Connect to Home Assistant to view weather forecasts.": "Verbinde dich mit Home Assistant, um Wettervorhersagen anzuzeigen.",
+  "Hourly forecast is not available for this weather source.": "Für diese Wetterquelle ist keine stündliche Vorhersage verfügbar.",
+  "Daily forecast is not available for this weather source.": "Für diese Wetterquelle ist keine tägliche Vorhersage verfügbar.",
+  "Could not load weather forecast.": "Wettervorhersage konnte nicht geladen werden.",
+  "No forecast data available for this weather source.": "Für diese Wetterquelle sind keine Vorhersagedaten verfügbar."
 }

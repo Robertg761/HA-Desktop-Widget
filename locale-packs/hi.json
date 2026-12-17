@@ -2,7 +2,7 @@
   "locale": "hi",
   "displayName": "हिन्दी",
   "englishName": "Hindi",
-  "version": "1.2.123",
+  "version": "1.2.124",
   "minAppVersion": "3.4.1",
   "notes": "Hindi language pack for HA Desktop Widget.",
   "messages": {
@@ -2539,6 +2539,19 @@
     "Open Home Assistant in browser": "ब्राउज़र में Home Assistant खोलें",
     "Open {{name}} in Home Assistant": "{{name}} को Home Assistant में खोलें",
     "Home Assistant URL is not configured.": "Home Assistant URL कॉन्फ़िगर नहीं किया गया है।",
-    "Could not open Home Assistant in your browser.": "आपके ब्राउज़र में Home Assistant नहीं खोला जा सका।"
+    "Could not open Home Assistant in your browser.": "आपके ब्राउज़र में Home Assistant नहीं खोला जा सका।",
+    "Click to view weather forecast": "मौसम पूर्वानुमान देखने के लिए क्लिक करें",
+    "Weather forecast": "मौसम पूर्वानुमान",
+    "Forecast view": "पूर्वानुमान दृश्य",
+    "Hourly": "प्रति घंटा",
+    "Daily": "दैनिक",
+    "Change weather source": "मौसम स्रोत बदलें",
+    "Loading forecast...": "पूर्वानुमान लोड हो रहा है...",
+    "No weather entity available. Choose a weather source to view forecasts.": "कोई मौसम इकाई उपलब्ध नहीं है। पूर्वानुमान देखने के लिए एक मौसम स्रोत चुनें।",
+    "Connect to Home Assistant to view weather forecasts.": "मौसम पूर्वानुमान देखने के लिए Home Assistant से कनेक्ट करें।",
+    "Hourly forecast is not available for this weather source.": "इस मौसम स्रोत के लिए प्रति घंटा पूर्वानुमान उपलब्ध नहीं है।",
+    "Daily forecast is not available for this weather source.": "इस मौसम स्रोत के लिए दैनिक पूर्वानुमान उपलब्ध नहीं है।",
+    "Could not load weather forecast.": "मौसम पूर्वानुमान लोड नहीं किया जा सका।",
+    "No forecast data available for this weather source.": "इस मौसम स्रोत के लिए कोई पूर्वानुमान डेटा उपलब्ध नहीं है।"
   }
 }

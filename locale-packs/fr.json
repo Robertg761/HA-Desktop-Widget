@@ -2,7 +2,7 @@
   "locale": "fr",
   "displayName": "Français",
   "englishName": "French",
-  "version": "1.2.122",
+  "version": "1.2.123",
   "minAppVersion": "3.4.1",
   "notes": "French language pack for HA Desktop Widget.",
   "messages": {
@@ -2539,6 +2539,19 @@
     "Open Home Assistant in browser": "Ouvrir Home Assistant dans le navigateur",
     "Open {{name}} in Home Assistant": "Ouvrir {{name}} dans Home Assistant",
     "Home Assistant URL is not configured.": "L'URL Home Assistant n'est pas configurée.",
-    "Could not open Home Assistant in your browser.": "Impossible d'ouvrir Home Assistant dans votre navigateur."
+    "Could not open Home Assistant in your browser.": "Impossible d'ouvrir Home Assistant dans votre navigateur.",
+    "Click to view weather forecast": "Cliquez pour voir les prévisions météo",
+    "Weather forecast": "Prévisions météo",
+    "Forecast view": "Vue des prévisions",
+    "Hourly": "Par heure",
+    "Daily": "Par jour",
+    "Change weather source": "Changer de source météo",
+    "Loading forecast...": "Chargement des prévisions...",
+    "No weather entity available. Choose a weather source to view forecasts.": "Aucune entité météo disponible. Choisissez une source météo pour afficher les prévisions.",
+    "Connect to Home Assistant to view weather forecasts.": "Connectez-vous à Home Assistant pour afficher les prévisions météo.",
+    "Hourly forecast is not available for this weather source.": "Les prévisions par heure ne sont pas disponibles pour cette source météo.",
+    "Daily forecast is not available for this weather source.": "Les prévisions par jour ne sont pas disponibles pour cette source météo.",
+    "Could not load weather forecast.": "Impossible de charger les prévisions météo.",
+    "No forecast data available for this weather source.": "Aucune donnée de prévision n'est disponible pour cette source météo."
   }
 }

@@ -250,8 +250,8 @@
         <div
           class="status-card weather-card"
           id="weather-card"
-          data-i18n-title="Click to configure weather"
-          title="Click to configure weather"
+          data-i18n-title="Click to view weather forecast"
+          title="Click to view weather forecast"
         >
           <div class="weather-icon weather-icon-unknown" id="weather-icon" aria-hidden="true"></div>
           <div class="weather-content">
@@ -3585,6 +3585,142 @@
             data-i18n="Donate on GitHub"
           >
             Donate on GitHub
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Weather Forecast Modal -->
+    <div
+      id="weather-forecast-modal"
+      class="modal weather-forecast-modal hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="weather-forecast-title"
+    >
+      <div class="modal-content">
+        <div class="modal-header">
+          <div class="weather-forecast-header-title">
+            <h2 id="weather-forecast-title" data-i18n="Weather forecast">Weather forecast</h2>
+            <span id="weather-forecast-entity-name" class="weather-forecast-entity-name"></span>
+          </div>
+          <button
+            id="close-weather-forecast"
+            class="close-btn"
+            type="button"
+            data-i18n-aria-label="Close"
+            aria-label="Close"
+          >
+            ×
+          </button>
+        </div>
+        <div class="modal-body weather-forecast-body">
+          <div id="weather-forecast-current" class="weather-forecast-current">
+            <div
+              id="weather-forecast-current-icon"
+              class="weather-icon weather-forecast-current-icon"
+              aria-hidden="true"
+            ></div>
+            <div class="weather-forecast-current-main">
+              <div id="weather-forecast-current-temp" class="weather-forecast-current-temp">
+                --°
+              </div>
+              <div
+                id="weather-forecast-current-condition"
+                class="weather-forecast-current-condition"
+              >
+                --
+              </div>
+            </div>
+            <div class="weather-forecast-current-metrics">
+              <div
+                class="weather-forecast-metric"
+                role="group"
+                aria-label="Humidity"
+                data-i18n-aria-label="Humidity"
+              >
+                <span class="weather-forecast-metric-label" data-i18n="Humidity">Humidity</span>
+                <span id="weather-forecast-current-humidity" class="weather-forecast-metric-value"
+                  >--</span
+                >
+              </div>
+              <div
+                class="weather-forecast-metric"
+                role="group"
+                aria-label="Wind"
+                data-i18n-aria-label="Wind"
+              >
+                <span class="weather-forecast-metric-label" data-i18n="Wind">Wind</span>
+                <span id="weather-forecast-current-wind" class="weather-forecast-metric-value"
+                  >--</span
+                >
+              </div>
+            </div>
+          </div>
+
+          <div
+            id="weather-forecast-tabs"
+            class="weather-forecast-tabs"
+            role="tablist"
+            aria-label="Forecast view"
+            data-i18n-aria-label="Forecast view"
+          >
+            <button
+              id="weather-forecast-tab-hourly"
+              class="weather-forecast-tab active"
+              type="button"
+              role="tab"
+              aria-selected="true"
+              aria-controls="weather-forecast-panel-hourly"
+              data-forecast-tab="hourly"
+              data-i18n="Hourly"
+            >
+              Hourly
+            </button>
+            <button
+              id="weather-forecast-tab-daily"
+              class="weather-forecast-tab"
+              type="button"
+              role="tab"
+              aria-selected="false"
+              aria-controls="weather-forecast-panel-daily"
+              data-forecast-tab="daily"
+              data-i18n="Daily"
+            >
+              Daily
+            </button>
+          </div>
+
+          <div
+            id="weather-forecast-panel-hourly"
+            class="weather-forecast-panel weather-forecast-panel-hourly"
+            role="tabpanel"
+            aria-labelledby="weather-forecast-tab-hourly"
+          ></div>
+          <div
+            id="weather-forecast-panel-daily"
+            class="weather-forecast-panel weather-forecast-panel-daily hidden"
+            role="tabpanel"
+            aria-labelledby="weather-forecast-tab-daily"
+            hidden
+          ></div>
+        </div>
+        <div class="modal-footer weather-forecast-footer">
+          <button
+            id="weather-forecast-change-source"
+            class="btn btn-secondary"
+            type="button"
+            data-i18n="Change weather source"
+          >
+            Change weather source
+          </button>
+          <button
+            id="weather-forecast-close-footer"
+            class="btn btn-primary"
+            type="button"
+            data-i18n="Close"
+          >
+            Close
           </button>
         </div>
       </div>

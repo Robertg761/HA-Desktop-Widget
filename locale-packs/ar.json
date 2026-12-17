@@ -2,7 +2,7 @@
   "locale": "ar",
   "displayName": "العربية",
   "englishName": "Arabic",
-  "version": "1.2.123",
+  "version": "1.2.124",
   "minAppVersion": "3.4.1",
   "notes": "Arabic language pack for HA Desktop Widget.",
   "messages": {
@@ -2539,6 +2539,19 @@
     "Open Home Assistant in browser": "فتح Home Assistant في المتصفح",
     "Open {{name}} in Home Assistant": "فتح {{name}} في Home Assistant",
     "Home Assistant URL is not configured.": "لم يتم إعداد عنوان Home Assistant.",
-    "Could not open Home Assistant in your browser.": "تعذر فتح Home Assistant في المتصفح."
+    "Could not open Home Assistant in your browser.": "تعذر فتح Home Assistant في المتصفح.",
+    "Click to view weather forecast": "انقر لعرض توقعات الطقس",
+    "Weather forecast": "توقعات الطقس",
+    "Forecast view": "عرض التوقعات",
+    "Hourly": "كل ساعة",
+    "Daily": "يومي",
+    "Change weather source": "تغيير مصدر الطقس",
+    "Loading forecast...": "جارٍ تحميل التوقعات...",
+    "No weather entity available. Choose a weather source to view forecasts.": "لا يوجد كيان طقس متاح. اختر مصدر الطقس لعرض التوقعات.",
+    "Connect to Home Assistant to view weather forecasts.": "اتصل بـ Home Assistant لعرض توقعات الطقس.",
+    "Hourly forecast is not available for this weather source.": "التوقعات بالساعة غير متوفرة لمصدر الطقس هذا.",
+    "Daily forecast is not available for this weather source.": "التوقعات اليومية غير متوفرة لمصدر الطقس هذا.",
+    "Could not load weather forecast.": "تعذر تحميل توقعات الطقس.",
+    "No forecast data available for this weather source.": "لا تتوفر بيانات توقعات لمصدر الطقس هذا."
   }
 }
