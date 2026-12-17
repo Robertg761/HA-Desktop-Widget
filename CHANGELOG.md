@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - See pending updates on the **Right now** page. A click opens the update with its versions, release notes link and progress, and **Install** (asked first) or **Skip**. **Settings > Dashboard** can leave updates off the page.
 - See Home Assistant's open Repairs behind the bell, in the **Home Assistant** tab, with **Open Repairs in Home Assistant**.
 - Keep a page in step with Home Assistant. **Add page** can follow an area, a floor or a label with **Keep in sync with Home Assistant**: tiles appear and leave as entities are added, moved or labelled there. Your own tile order is kept, and a synced page can be turned back into a normal one while reorganizing.
+- Watch cameras with less delay. Live previews and the camera viewer use Home Assistant's WebRTC stream when the camera has one, and go back to the stream they used before when it does not start or stalls. The enlarged preview has **Unmute** when the stream carries sound.
 
 ### Changed
 
