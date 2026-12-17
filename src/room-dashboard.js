@@ -393,6 +393,30 @@ async function loadRoomRegistry(websocket) {
   };
 }
 
+/**
+ * Loads Home Assistant's optional floor and label registries. Non-admin accounts and older
+ * Home Assistant instances may refuse or omit these commands, so failures return the provided
+ * fallback lists instead of blocking page creation.
+ */
+async function loadOptionalPageSources(websocket, { floors = [], labels = [] } = {}) {
+  const fetchList = async (type, fallbackList) => {
+    try {
+      const response = await websocket.request({ type });
+      if (response?.success !== false && Array.isArray(response?.result)) {
+        return response.result;
+      }
+      return fallbackList;
+    } catch {
+      return fallbackList;
+    }
+  };
+  const [loadedFloors, loadedLabels] = await Promise.all([
+    fetchList('config/floor_registry/list', floors),
+    fetchList('config/label_registry/list', labels),
+  ]);
+  return { floors: loadedFloors, labels: loadedLabels };
+}
+
 // Registry entries can omit state-only entities. Exclude known hidden/disabled entries
 // without dropping those state-only entities or requiring administrator access.
 function selectableEntityIds(states, entities = []) {
@@ -422,6 +446,7 @@ export {
   defaultPageEntityIds,
   entitiesForArea,
   entityAreaIds,
+  loadOptionalPageSources,
   loadRoomRegistry,
   orderForPage,
   pickStarterArea,

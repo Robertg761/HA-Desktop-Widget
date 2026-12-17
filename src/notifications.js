@@ -1,6 +1,6 @@
 import websocket from './websocket.js';
 import state from './state.js';
-import { formatClockDateTime, formatRelativeTime as formatAge } from './format.js';
+import { compareNames, formatClockDateTime, formatRelativeTime as formatAge } from './format.js';
 import { formatNumber, t } from './i18n.js';
 import {
   notificationMarkdownToPlainText,
@@ -16,9 +16,17 @@ const DEFAULT_NOTIFICATION_TITLE = 'Home Assistant';
 const MAX_BELL_COUNT = 99;
 // How long an open panel goes before it says "5 min. ago" where it said "4 min. ago".
 const RELATIVE_TIME_REFRESH_MS = 60000;
+const REPAIR_SEVERITY_RANK = Object.freeze({
+  critical: 3,
+  error: 2,
+  warning: 1,
+});
 
 let activeNotifications = new Map();
+let activeRepairs = [];
+let repairsRequestInFlight = null;
 let unsubscribePersistentNotifications = null;
+let repairsListenerAttached = false;
 let notificationUiInitialized = false;
 let relativeTimeTimer = null;
 // The panel's tab: 'alerts' (recent alerts) or 'home-assistant' (Home Assistant's notifications).
@@ -28,6 +36,141 @@ let openEntity = () => false;
 
 function toSafeString(value) {
   return typeof value === 'string' ? value : '';
+}
+
+function normalizeRepairSeverity(value) {
+  const normalized = toSafeString(value).trim().toLowerCase();
+  if (normalized === 'critical' || normalized === 'error' || normalized === 'warning') {
+    return normalized;
+  }
+  return 'warning';
+}
+
+function humanizeRepairKey(value) {
+  const spaced = toSafeString(value).trim().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!spaced) return '';
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
+
+function normalizeRepairIssue(issue) {
+  if (!issue || typeof issue !== 'object') return null;
+  if (issue.ignored === true || issue.active === false) return null;
+  const rawDomain = toSafeString(issue.domain).trim();
+  const domain = toSafeString(issue.issue_domain).trim() || rawDomain;
+  const issueId = toSafeString(issue.issue_id).trim();
+  const translationKey = toSafeString(issue.translation_key).trim();
+  if (!issueId && !domain && !translationKey) return null;
+
+  return {
+    domain,
+    rawDomain,
+    issue_id: issueId,
+    severity: normalizeRepairSeverity(issue.severity),
+    translation_key: translationKey,
+    title:
+      humanizeRepairKey(translationKey) ||
+      humanizeRepairKey(issueId) ||
+      humanizeRepairKey(domain) ||
+      t('Repair issue'),
+    created: toSafeString(issue.created).trim(),
+    breaks_in_ha_version: toSafeString(issue.breaks_in_ha_version).trim(),
+  };
+}
+
+function normalizeRepairsIssues(response) {
+  const rawList = Array.isArray(response)
+    ? response
+    : Array.isArray(response?.result?.issues)
+      ? response.result.issues
+      : Array.isArray(response?.issues)
+        ? response.issues
+        : [];
+  const seen = new Set();
+  const issues = [];
+  rawList.forEach((raw) => {
+    const normalized = normalizeRepairIssue(raw);
+    if (!normalized) return;
+    const dedupeKey = `${normalized.rawDomain || normalized.domain}:${normalized.issue_id || normalized.translation_key}`;
+    if (seen.has(dedupeKey)) return;
+    seen.add(dedupeKey);
+    issues.push(normalized);
+  });
+  return issues.sort((a, b) => {
+    const severityDelta =
+      (REPAIR_SEVERITY_RANK[b.severity] || 0) - (REPAIR_SEVERITY_RANK[a.severity] || 0);
+    if (severityDelta !== 0) return severityDelta;
+    const bTime = Date.parse(b.created);
+    const aTime = Date.parse(a.created);
+    const safeBTime = Number.isFinite(bTime) ? bTime : 0;
+    const safeATime = Number.isFinite(aTime) ? aTime : 0;
+    if (safeBTime !== safeATime) return safeBTime - safeATime;
+    return compareNames(`${a.domain}:${a.title}`, `${b.domain}:${b.title}`);
+  });
+}
+
+function resolveRepairsUrl() {
+  const baseUrl = String(
+    websocket.getActiveUrl?.() || state.CONFIG?.homeAssistant?.url || ''
+  ).trim();
+  if (!baseUrl) return null;
+  try {
+    const url = new URL('/config/repairs', baseUrl);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
+function getRepairSeverityLabel(severity) {
+  switch (severity) {
+    case 'critical':
+      return t('Critical');
+    case 'error':
+      return t('Error');
+    default:
+      return t('Warning');
+  }
+}
+
+function isUnsupportedOrUnauthorizedRepairsError(error) {
+  const code = toSafeString(error?.code || error?.error?.code).toLowerCase();
+  return code === 'unknown_command' || code === 'unauthorized';
+}
+
+function fetchRepairsIssues() {
+  if (typeof websocket.request !== 'function') return Promise.resolve(activeRepairs);
+  if (typeof websocket.isConnected === 'function' && !websocket.isConnected()) {
+    return Promise.resolve(activeRepairs);
+  }
+  if (repairsRequestInFlight) return repairsRequestInFlight;
+
+  repairsRequestInFlight = Promise.resolve()
+    .then(() => websocket.request({ type: 'repairs/list_issues' }))
+    .then((response) => {
+      if (!response || response.success === false) {
+        if (isUnsupportedOrUnauthorizedRepairsError(response)) {
+          activeRepairs = [];
+          renderPersistentNotifications();
+        }
+        return activeRepairs;
+      }
+      activeRepairs = normalizeRepairsIssues(response);
+      renderPersistentNotifications();
+      return activeRepairs;
+    })
+    .catch((error) => {
+      if (isUnsupportedOrUnauthorizedRepairsError(error)) {
+        activeRepairs = [];
+        renderPersistentNotifications();
+      }
+      return activeRepairs;
+    })
+    .finally(() => {
+      repairsRequestInFlight = null;
+    });
+
+  return repairsRequestInFlight;
 }
 
 function normalizePersistentNotification(notification, fallbackId = '') {
@@ -156,7 +299,7 @@ function isPanelOpen() {
  */
 function chooseOpeningTab() {
   if (recentAlerts.unseenCount() > 0) return 'alerts';
-  return activeNotifications.size > 0 ? 'home-assistant' : 'alerts';
+  return activeNotifications.size > 0 || activeRepairs.length > 0 ? 'home-assistant' : 'alerts';
 }
 
 /**
@@ -169,14 +312,20 @@ function openPersistentNotificationsPanel({ tab, held = false } = {}) {
   const wasOpen = isPanelOpen();
   selectTab(tab === 'alerts' || tab === 'home-assistant' ? tab : chooseOpeningTab());
   renderAll();
-  // The first Dismiss on Home Assistant's tab, as before there were tabs; the tab itself on Alerts,
-  // whose rows only open an entity.
+  void fetchRepairsIssues();
+  // The first Dismiss on Home Assistant's tab, as before there were tabs; the Open Repairs button
+  // when only repairs are shown; the tab itself on Alerts, whose rows only open an entity.
   modal.querySelectorAll('[data-initial-focus]').forEach((element) => {
     element.removeAttribute('data-initial-focus');
   });
+  const openRepairsButton = document.getElementById('open-ha-repairs-btn');
   const initialFocus =
     (activeTab === 'home-assistant' &&
-      document.querySelector('#persistent-notifications-list .persistent-notification-dismiss')) ||
+      (document.querySelector('#persistent-notifications-list .persistent-notification-dismiss') ||
+        (activeRepairs.length > 0 &&
+          openRepairsButton &&
+          !openRepairsButton.classList.contains('hidden') &&
+          openRepairsButton))) ||
     getTabButtons().find((button) => button.dataset.notificationTab === activeTab);
   initialFocus?.setAttribute('data-initial-focus', '');
   if (!wasOpen) {
@@ -382,10 +531,12 @@ function setTabCount(id, count) {
  */
 function renderBell() {
   const notificationCount = activeNotifications.size;
+  const repairCount = activeRepairs.length;
+  const haCount = notificationCount + repairCount;
   const unseen = recentAlerts.unseenCount();
   const hasAlerts = recentAlerts.list().length > 0;
-  const visible = notificationCount > 0 || hasAlerts;
-  const count = notificationCount + unseen;
+  const visible = haCount > 0 || hasAlerts;
+  const count = haCount + unseen;
   const { button, count: countElement } = getBellElements();
 
   if (button) {
@@ -399,7 +550,85 @@ function renderBell() {
   }
 
   setTabCount('recent-alerts-unseen', unseen);
-  setTabCount('persistent-notifications-tab-count', notificationCount);
+  setTabCount('persistent-notifications-tab-count', haCount);
+}
+
+function createRepairIssueItem(issue) {
+  const item = document.createElement('div');
+  item.className = 'ha-repair-item';
+
+  const header = document.createElement('div');
+  header.className = 'ha-repair-item-header';
+
+  const severity = document.createElement('span');
+  severity.className = `ha-repair-severity severity-${issue.severity}`;
+  severity.textContent = getRepairSeverityLabel(issue.severity);
+  header.appendChild(severity);
+
+  if (issue.domain) {
+    const domain = document.createElement('span');
+    domain.className = 'ha-repair-domain';
+    domain.textContent = issue.domain;
+    header.appendChild(domain);
+  }
+
+  const title = document.createElement('div');
+  title.className = 'ha-repair-title';
+  title.textContent = issue.title;
+
+  item.append(header, title);
+
+  const metaItems = [];
+  if (issue.created) {
+    const age = formatRelativeTime(issue.created);
+    if (age) {
+      const time = document.createElement('span');
+      time.className = 'persistent-notification-time ha-repair-time';
+      time.dataset.createdAt = issue.created;
+      time.textContent = age;
+      const createdAt = new Date(issue.created);
+      if (Number.isFinite(createdAt.getTime())) {
+        time.title = formatClockDateTime(createdAt);
+      }
+      metaItems.push(time);
+    }
+  }
+  if (issue.breaks_in_ha_version) {
+    const breaks = document.createElement('span');
+    breaks.className = 'ha-repair-breaks';
+    breaks.textContent = t('Breaks in {{version}}', { version: issue.breaks_in_ha_version });
+    metaItems.push(breaks);
+  }
+  if (metaItems.length > 0) {
+    const meta = document.createElement('div');
+    meta.className = 'ha-repair-meta';
+    meta.append(...metaItems);
+    item.appendChild(meta);
+  }
+
+  return item;
+}
+
+function renderRepairs() {
+  const section = document.getElementById('ha-repairs-section');
+  const list = document.getElementById('ha-repairs-list');
+  if (!section || !list) return;
+
+  const hasRepairs = activeRepairs.length > 0;
+  section.classList.toggle('hidden', !hasRepairs);
+  section.classList.toggle('has-separator', hasRepairs && activeNotifications.size > 0);
+
+  const openButton = document.getElementById('open-ha-repairs-btn');
+  if (openButton) {
+    openButton.classList.toggle('hidden', !resolveRepairsUrl());
+  }
+
+  if (!hasRepairs) {
+    list.replaceChildren();
+    return;
+  }
+
+  list.replaceChildren(...activeRepairs.map(createRepairIssueItem));
 }
 
 // One recent alert: the entity's icon, what happened and how long ago. Clicking it opens the
@@ -525,6 +754,7 @@ function renderAll() {
 function renderPersistentNotifications() {
   const notifications = getSortedNotifications();
   const count = notifications.length;
+  const repairCount = activeRepairs.length;
   renderBell();
 
   // A long backlog gets its size and one way to clear it; one or two notifications do not need either.
@@ -543,7 +773,8 @@ function renderPersistentNotifications() {
   // notification's button rather than to the page behind the panel.
   renderKeepingFocus(list, () => {
     list.replaceChildren();
-    empty.classList.toggle('hidden', count !== 0);
+    list.classList.toggle('hidden', count === 0 && repairCount > 0);
+    empty.classList.toggle('hidden', count !== 0 || repairCount !== 0);
     notifications.forEach((notification) => {
       list.appendChild(createNotificationListItem(notification));
     });
@@ -552,8 +783,10 @@ function renderPersistentNotifications() {
     list.querySelector('.persistent-notification-dismiss')?.setAttribute('data-initial-focus', '');
   });
 
+  renderRepairs();
+
   // Nothing left on either tab: the bell goes, and so does its panel.
-  if (count === 0 && recentAlerts.list().length === 0) {
+  if (count === 0 && repairCount === 0 && recentAlerts.list().length === 0) {
     closePersistentNotificationsPanel();
   }
 }
@@ -587,13 +820,31 @@ function wirePersistentNotificationsUI() {
   recentAlerts.subscribe(() => {
     renderRecentAlerts();
     renderBell();
-    if (!isPanelOpen() || recentAlerts.list().length > 0 || activeNotifications.size > 0) return;
+    if (
+      !isPanelOpen() ||
+      recentAlerts.list().length > 0 ||
+      activeNotifications.size > 0 ||
+      activeRepairs.length > 0
+    ) {
+      return;
+    }
     closePersistentNotificationsPanel();
   });
 
   alertSnooze.subscribe(() => {
     if (isPanelOpen()) renderRecentAlerts();
   });
+
+  const openRepairsButton = document.getElementById('open-ha-repairs-btn');
+  if (openRepairsButton) {
+    openRepairsButton.addEventListener('click', () => {
+      const repairsUrl = resolveRepairsUrl();
+      if (!repairsUrl) return;
+      window.electronAPI?.openExternal?.(repairsUrl)?.catch?.((error) => {
+        console.error('Error opening Home Assistant Repairs:', error);
+      });
+    });
+  }
 
   const closeButton = document.getElementById('close-persistent-notifications');
   if (closeButton) {
@@ -608,6 +859,12 @@ function wirePersistentNotificationsUI() {
   }
 }
 
+function handleWebSocketMessage(msg) {
+  if (msg?.type === 'auth_ok') {
+    void fetchRepairsIssues();
+  }
+}
+
 /**
  * @param {{ openEntity?: (entity: object) => boolean }} [options] - `openEntity` opens an entity's
  *   controls from a recent alert and says whether it had any.
@@ -616,6 +873,14 @@ function initializePersistentNotifications({ openEntity: open } = {}) {
   if (typeof open === 'function') openEntity = open;
   wirePersistentNotificationsUI();
   renderAll();
+
+  if (!repairsListenerAttached && typeof websocket.on === 'function') {
+    repairsListenerAttached = true;
+    websocket.on('message', handleWebSocketMessage);
+  }
+  if (typeof websocket.isConnected === 'function' && websocket.isConnected()) {
+    void fetchRepairsIssues();
+  }
 
   if (unsubscribePersistentNotifications || typeof websocket.subscribeMessage !== 'function') {
     return;
@@ -629,7 +894,10 @@ function initializePersistentNotifications({ openEntity: open } = {}) {
 
 export {
   applyPersistentNotificationEvent,
+  fetchRepairsIssues,
   formatRelativeTime,
   initializePersistentNotifications,
+  normalizeRepairsIssues,
   openRecentAlerts,
+  resolveRepairsUrl,
 };
