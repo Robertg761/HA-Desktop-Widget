@@ -2,7 +2,7 @@
   "locale": "ar",
   "displayName": "العربية",
   "englishName": "Arabic",
-  "version": "1.2.119",
+  "version": "1.2.120",
   "minAppVersion": "3.4.1",
   "notes": "Arabic language pack for HA Desktop Widget.",
   "messages": {
@@ -2484,6 +2484,28 @@
     "Scanning local network...": "جارٍ فحص الشبكة المحلية...",
     "Scan again": "إعادة الفحص",
     "No local Home Assistant servers found.": "لم يتم العثور على خوادم Home Assistant محلية.",
-    "Found on your local network:": "تم العثور عليه في شبكتك المحلية:"
+    "Found on your local network:": "تم العثور عليه في شبكتك المحلية:",
+    "Tilt": "الإمالة",
+    "Cover tilt": "إمالة الستارة",
+    "Open tilt": "فتح الإمالة",
+    "Close tilt": "إغلاق الإمالة",
+    "Stop tilt": "إيقاف الإمالة",
+    "Swing": "التأرجح",
+    "Target humidity": "الرطوبة المستهدفة",
+    "Vertical": "عمودي",
+    "Horizontal": "أفقي",
+    "Both": "كلاهما",
+    "Sound mode": "وضع الصوت",
+    "Speaker group": "مجموعة السماعات",
+    "No other speakers can be grouped with this one.": "لا يمكن تجميع سماعات أخرى مع هذه السماعة.",
+    "Group speakers": "تجميع السماعات",
+    "Leave group": "مغادرة المجموعة",
+    "Group members ({{count}})": "أعضاء المجموعة ({{count}})",
+    "{{name}} date": "تاريخ {{name}}",
+    "{{name}} time": "وقت {{name}}",
+    "{{min}} to {{max}} characters": "من {{min}} إلى {{max}} حرفًا",
+    "This field is required": "هذا الحقل مطلوب",
+    "Must be at least {{min}}": "يجب ألا تقل القيمة عن {{min}}",
+    "Must be at most {{max}}": "يجب ألا تزيد القيمة عن {{max}}"
   }
 }

@@ -2,7 +2,7 @@
   "locale": "hi",
   "displayName": "हिन्दी",
   "englishName": "Hindi",
-  "version": "1.2.119",
+  "version": "1.2.120",
   "minAppVersion": "3.4.1",
   "notes": "Hindi language pack for HA Desktop Widget.",
   "messages": {
@@ -2484,6 +2484,28 @@
     "Scanning local network...": "स्थानीय नेटवर्क स्कैन किया जा रहा है...",
     "Scan again": "फिर से स्कैन करें",
     "No local Home Assistant servers found.": "कोई स्थानीय Home Assistant सर्वर नहीं मिला।",
-    "Found on your local network:": "आपके स्थानीय नेटवर्क पर मिला:"
+    "Found on your local network:": "आपके स्थानीय नेटवर्क पर मिला:",
+    "Tilt": "झुकाव",
+    "Cover tilt": "कवर का झुकाव",
+    "Open tilt": "झुकाव खोलें",
+    "Close tilt": "झुकाव बंद करें",
+    "Stop tilt": "झुकाव रोकें",
+    "Swing": "स्विंग",
+    "Target humidity": "लक्षित आर्द्रता",
+    "Vertical": "ऊर्ध्वाधर",
+    "Horizontal": "क्षैतिज",
+    "Both": "दोनों",
+    "Sound mode": "साउंड मोड",
+    "Speaker group": "स्पीकर समूह",
+    "No other speakers can be grouped with this one.": "इस स्पीकर के साथ कोई अन्य स्पीकर समूहित नहीं किया जा सकता।",
+    "Group speakers": "स्पीकर समूहित करें",
+    "Leave group": "समूह छोड़ें",
+    "Group members ({{count}})": "समूह के सदस्य ({{count}})",
+    "{{name}} date": "{{name}} की तारीख",
+    "{{name}} time": "{{name}} का समय",
+    "{{min}} to {{max}} characters": "{{min}} से {{max}} अक्षर",
+    "This field is required": "यह फ़ील्ड आवश्यक है",
+    "Must be at least {{min}}": "कम से कम {{min}} होना चाहिए",
+    "Must be at most {{max}}": "अधिकतम {{max}} होना चाहिए"
   }
 }

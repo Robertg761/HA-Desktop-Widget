@@ -2,7 +2,7 @@
   "locale": "es",
   "displayName": "Español",
   "englishName": "Spanish",
-  "version": "1.2.118",
+  "version": "1.2.119",
   "minAppVersion": "3.4.1",
   "notes": "Spanish language pack for HA Desktop Widget.",
   "messages": {
@@ -2484,6 +2484,28 @@
     "Scanning local network...": "Buscando en la red local...",
     "Scan again": "Buscar de nuevo",
     "No local Home Assistant servers found.": "No se encontraron servidores locales de Home Assistant.",
-    "Found on your local network:": "Encontrado en tu red local:"
+    "Found on your local network:": "Encontrado en tu red local:",
+    "Tilt": "Inclinación",
+    "Cover tilt": "Inclinación de la cubierta",
+    "Open tilt": "Abrir inclinación",
+    "Close tilt": "Cerrar inclinación",
+    "Stop tilt": "Detener inclinación",
+    "Swing": "Oscilación",
+    "Target humidity": "Humedad objetivo",
+    "Vertical": "Vertical",
+    "Horizontal": "Horizontal",
+    "Both": "Ambos",
+    "Sound mode": "Modo de sonido",
+    "Speaker group": "Grupo de altavoces",
+    "No other speakers can be grouped with this one.": "No hay otros altavoces que se puedan agrupar con este.",
+    "Group speakers": "Agrupar altavoces",
+    "Leave group": "Salir del grupo",
+    "Group members ({{count}})": "Miembros del grupo ({{count}})",
+    "{{name}} date": "Fecha de {{name}}",
+    "{{name}} time": "Hora de {{name}}",
+    "{{min}} to {{max}} characters": "De {{min}} a {{max}} caracteres",
+    "This field is required": "Este campo es obligatorio",
+    "Must be at least {{min}}": "Debe ser al menos {{min}}",
+    "Must be at most {{max}}": "Debe ser como máximo {{max}}"
   }
 }
