@@ -4931,6 +4931,10 @@ body.first-run-active .widget-content > * {
   cursor: default;
 }
 
+#quick-controls:not(.reorganize-mode) .control-item[data-timeline-clickable='true'] {
+  cursor: pointer;
+}
+
 .control-item:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
@@ -5619,6 +5623,370 @@ body.theme-light:not(.high-contrast, .desktop-pin-mode) .weather-glyph {
 .detail-value {
   font-weight: var(--font-weight-medium);
   color: color-mix(in srgb, var(--text-primary) 72%, transparent);
+}
+
+/* Weather Forecast Dialog */
+.weather-forecast-modal .modal-content {
+  width: min(460px, 92vw);
+}
+
+.weather-forecast-header-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.weather-forecast-entity-name {
+  font-size: var(--font-size-xs-plus);
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.weather-forecast-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.weather-forecast-current {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding-block: var(--space-4);
+  padding-inline: var(--space-4);
+  background: var(--tile-bg);
+  border: 1px solid var(--tile-border);
+  border-radius: var(--radius-lg);
+}
+
+.weather-forecast-current-icon {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+}
+
+.weather-forecast-current-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.weather-forecast-current-temp {
+  font-family: var(--font-display);
+  font-size: var(--font-size-3xl);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+  line-height: 1;
+}
+
+.weather-forecast-current-condition {
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+  line-height: var(--line-height-tight);
+}
+
+.weather-forecast-current-metrics {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  flex-shrink: 0;
+  text-align: end;
+}
+
+.weather-forecast-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.weather-forecast-metric-label {
+  font-size: var(--font-size-xs);
+  color: var(--text-tertiary);
+}
+
+.weather-forecast-metric-value {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+.weather-forecast-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  padding: var(--space-1);
+  background: var(--tile-bg);
+  border: 1px solid var(--tile-border);
+  border-radius: var(--radius-md);
+}
+
+.weather-forecast-tab {
+  appearance: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  padding-block: var(--space-2);
+  padding-inline: var(--space-3);
+  cursor: pointer;
+  transition:
+    background var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+}
+
+.weather-forecast-tab:hover {
+  color: var(--text-primary);
+  background: var(--tile-bg-hover);
+}
+
+.weather-forecast-tab.active {
+  background: var(--accent-bg);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  color: var(--accent-text);
+}
+
+.weather-forecast-tab:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.weather-forecast-panel {
+  min-height: 120px;
+}
+
+.weather-forecast-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding-block: var(--space-6);
+  padding-inline: var(--space-4);
+  text-align: center;
+  background: var(--tile-bg);
+  border: 1px solid var(--tile-border);
+  border-radius: var(--radius-lg);
+}
+
+.weather-forecast-state-text {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+  line-height: var(--line-height-normal);
+}
+
+.weather-forecast-spinner {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid var(--border-color);
+  border-block-start-color: var(--accent);
+  animation: weatherForecastSpin 0.8s linear infinite;
+}
+
+@keyframes weatherForecastSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.weather-forecast-entry-icon {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+}
+
+.weather-forecast-hourly-list {
+  display: flex;
+  gap: var(--space-2);
+  overflow-x: auto;
+  padding-block-end: var(--space-2);
+  scroll-snap-type: x proximity;
+}
+
+.weather-forecast-hourly-item {
+  flex: 0 0 auto;
+  min-width: 68px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding-block: var(--space-3);
+  padding-inline: var(--space-2);
+  background: var(--tile-bg);
+  border: 1px solid var(--tile-border);
+  border-radius: var(--radius-md);
+  scroll-snap-align: start;
+}
+
+.weather-forecast-hourly-time {
+  font-size: var(--font-size-xs-plus);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.weather-forecast-hourly-temp {
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.weather-forecast-precip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: var(--font-size-xs);
+  color: var(--accent-text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.weather-forecast-precip-icon {
+  display: inline-flex;
+  font-size: var(--font-size-xs-plus);
+}
+
+.weather-forecast-daily-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.weather-forecast-daily-row {
+  display: grid;
+  grid-template-columns: minmax(64px, 0.9fr) minmax(0, 1.3fr) auto auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding-block: var(--space-2);
+  padding-inline: var(--space-3);
+  background: var(--tile-bg);
+  border: 1px solid var(--tile-border);
+  border-radius: var(--radius-md);
+}
+
+.weather-forecast-daily-day {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.weather-forecast-daily-condition {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.weather-forecast-daily-condition .weather-forecast-entry-icon {
+  width: 24px;
+  height: 24px;
+}
+
+.weather-forecast-daily-condition-label {
+  font-size: var(--font-size-xs-plus);
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.weather-forecast-daily-precip {
+  min-width: 38px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.weather-forecast-daily-temps {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.weather-forecast-daily-low {
+  font-size: var(--font-size-xs-plus);
+  color: var(--text-secondary);
+  min-width: 34px;
+  text-align: end;
+}
+
+.weather-forecast-daily-high {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-primary);
+  min-width: 34px;
+  text-align: start;
+}
+
+.weather-forecast-temp-track {
+  position: relative;
+  width: 48px;
+  height: 4px;
+  border-radius: var(--radius-full);
+  background: var(--border-color);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.weather-forecast-temp-fill {
+  position: absolute;
+  inset-block: 0;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+}
+
+.weather-forecast-footer {
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+@media (max-width: 420px) {
+  .weather-forecast-current {
+    flex-wrap: wrap;
+  }
+
+  .weather-forecast-current-metrics {
+    flex-direction: row;
+    gap: var(--space-4);
+    text-align: start;
+    width: 100%;
+  }
+
+  .weather-forecast-daily-row {
+    grid-template-columns: minmax(56px, 0.85fr) auto auto auto;
+    gap: var(--space-2);
+  }
+
+  .weather-forecast-daily-condition-label,
+  .weather-forecast-temp-track {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .weather-forecast-spinner {
+    animation: none;
+  }
 }
 
 /* Enhanced Time Card Styles */
@@ -7936,8 +8304,17 @@ body.density-compact #quick-controls .camera-preview-tile .camera-tile-preview-s
 
 .camera-expanded-preview-footer {
   min-height: 40px;
+  gap: 10px;
   padding: 8px 16px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.camera-expanded-preview-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
 }
 
 .camera-expanded-preview-status {
@@ -7950,6 +8327,7 @@ body.density-compact #quick-controls .camera-preview-tile .camera-tile-preview-s
   white-space: nowrap;
 }
 
+.camera-expanded-preview-mute,
 .camera-expanded-preview-reconnect {
   flex: 0 0 auto;
   padding: 5px 9px;
@@ -7968,6 +8346,18 @@ body.density-compact #quick-controls .camera-preview-tile .camera-tile-preview-s
   cursor: pointer;
 }
 
+.camera-expanded-preview-mute[hidden] {
+  display: none;
+}
+
+.camera-expanded-preview-mute.active {
+  border-color: rgba(var(--accent-rgb), 0.48);
+  background: rgba(var(--accent-rgb), 0.18);
+  color: #fff;
+}
+
+.camera-expanded-preview-mute:hover,
+.camera-expanded-preview-mute:focus-visible,
 .camera-expanded-preview-reconnect:hover,
 .camera-expanded-preview-reconnect:focus-visible {
   border-color: rgba(var(--accent-rgb), 0.42);
@@ -7976,6 +8366,7 @@ body.density-compact #quick-controls .camera-preview-tile .camera-tile-preview-s
 }
 
 .camera-expanded-preview-close:focus-visible,
+.camera-expanded-preview-mute:focus-visible,
 .camera-expanded-preview-reconnect:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
@@ -8943,6 +9334,56 @@ body.theme-light:not(.high-contrast)
   box-shadow: var(--shadow-sm), var(--glow-focus);
 }
 
+.modal-header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: none;
+}
+
+.modal-ha-link {
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  flex: none;
+  border: 1px solid var(--border-color);
+  background: var(--glass-surface);
+  color: var(--text-secondary);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  transition: var(--transition-base);
+  box-shadow:
+    var(--shadow-sm),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.modal-ha-link svg {
+  width: 15px;
+  height: 15px;
+}
+
+.modal-ha-link:hover {
+  background: var(--accent-bg);
+  border-color: var(--accent);
+  color: var(--accent-text);
+  transform: scale(1.05);
+  box-shadow: var(--shadow-md), var(--glow-focus);
+}
+
+.modal-ha-link:active {
+  transform: scale(0.95);
+}
+
+.modal-ha-link:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  box-shadow: var(--shadow-sm), var(--glow-focus);
+}
+
 .modal-body {
   /* Named so what sticks to the body's edges (the to-do add field) can take the padding back by the
      same amount at every window height. A dialog that wants other padding sets the inset. */
@@ -9223,6 +9664,276 @@ button.recent-alert-item:focus-visible {
   display: block;
 }
 
+/* Home Assistant Repairs section inside the bell panel's Home Assistant tab. */
+.ha-repairs-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.ha-repairs-section.hidden {
+  display: none;
+}
+
+.ha-repairs-section.has-separator {
+  margin-block-start: var(--space-4);
+  padding-block-start: var(--space-4);
+  border-block-start: 1px solid var(--border-color);
+}
+
+.ha-repairs-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.ha-repairs-heading {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+}
+
+.ha-repairs-open-btn {
+  flex: 0 1 auto;
+}
+
+.ha-repairs-open-btn.hidden {
+  display: none;
+}
+
+.ha-repairs-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.ha-repair-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--glass-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.ha-repair-item-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.ha-repair-severity {
+  display: inline-flex;
+  align-items: center;
+  padding-block: 2px;
+  padding-inline: var(--space-2);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-full);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.4;
+}
+
+.ha-repair-severity.severity-warning {
+  border-color: color-mix(in srgb, var(--warning-text) 40%, transparent);
+  background: color-mix(in srgb, var(--warning-text) 12%, transparent);
+  color: var(--warning-text);
+}
+
+.ha-repair-severity.severity-error,
+.ha-repair-severity.severity-critical {
+  border-color: color-mix(in srgb, var(--error-text) 45%, transparent);
+  background: color-mix(in srgb, var(--error-text) 14%, transparent);
+  color: var(--error-text);
+}
+
+.ha-repair-domain {
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs-plus);
+  font-family: var(--font-mono, monospace);
+  overflow-wrap: anywhere;
+}
+
+.ha-repair-title {
+  color: var(--text-primary);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+  overflow-wrap: anywhere;
+}
+
+.ha-repair-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.ha-repair-time {
+  margin-block-start: 0;
+}
+
+.ha-repair-breaks {
+  color: var(--warning-text);
+  font-size: var(--font-size-xs-plus);
+}
+
+/* Home Assistant update.* entity detail and control dialog. */
+.update-detail-modal .modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.update-detail-subtitle {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.update-detail-subtitle.hidden,
+.update-detail-progress.hidden,
+.update-detail-summary.hidden,
+.update-detail-release-notes.hidden,
+.update-detail-backup.hidden,
+.update-detail-actions.hidden,
+.update-action-skip.hidden,
+.update-action-install.hidden {
+  display: none;
+}
+
+.update-detail-versions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.update-version-badge {
+  display: inline-flex;
+  align-items: center;
+  padding-block: var(--space-1);
+  padding-inline: var(--space-3);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-full);
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  font-family: var(--font-mono, monospace);
+  font-size: var(--font-size-sm);
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.update-version-latest {
+  border-color: rgba(var(--accent-rgb), 0.45);
+  background: rgba(var(--accent-rgb), 0.14);
+  color: var(--text-primary);
+  font-weight: var(--font-weight-semibold);
+}
+
+.update-version-arrow {
+  color: var(--text-tertiary);
+  font-size: var(--font-size-sm);
+}
+
+.update-version-status {
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.update-detail-progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.update-progress-label {
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.update-progress-track {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--surface-2);
+}
+
+.update-progress-fill {
+  height: 100%;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+}
+
+.update-progress-fill.is-indeterminate {
+  width: 40%;
+  animation: update-progress-slide 1.2s ease-in-out infinite;
+}
+
+@keyframes update-progress-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+
+  100% {
+    transform: translateX(300%);
+  }
+}
+
+.update-detail-summary {
+  padding: var(--space-3);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--glass-surface);
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.update-detail-release-notes {
+  display: flex;
+  align-items: center;
+}
+
+.update-release-notes-link {
+  color: var(--accent-text);
+  font-size: var(--font-size-sm);
+  text-decoration: underline;
+}
+
+.update-detail-backup {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+.update-backup-checkbox {
+  flex: 0 0 auto;
+}
+
+.update-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
 .recent-alert-item .persistent-notification-time {
   display: inline-block;
 }
@@ -9335,6 +10046,242 @@ button.recent-alert-item:focus-visible {
   stroke: currentcolor;
   stroke-width: 6px;
   vector-effect: non-scaling-stroke;
+}
+
+/* Subtle Activity button in entity adjust/detail dialog headers */
+.modal-header-activity-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: none;
+  margin-inline-start: auto;
+  height: 28px;
+  padding-inline: var(--space-2);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--glass-surface);
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  transition: var(--transition-base);
+}
+
+.modal-header-activity-btn:hover {
+  color: var(--text-primary);
+  border-color: var(--tile-border-hover);
+  background: var(--tile-bg-hover);
+}
+
+.modal-header-activity-btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.modal-header-activity-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+.modal-header-activity-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* Entity Activity Timeline Modal */
+.entity-timeline-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding-block: var(--space-1) var(--space-3);
+}
+
+.entity-timeline-summary-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+  background: var(--glass-surface);
+  color: var(--accent-text);
+  font-size: var(--font-size-xl);
+}
+
+.entity-timeline-summary-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.entity-timeline-summary-state {
+  color: var(--text-primary);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.entity-timeline-summary-type {
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs);
+  line-height: 1.3;
+}
+
+.entity-timeline-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  max-height: 320px;
+  overflow-y: auto;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--glass-surface);
+  transition: opacity var(--transition-base);
+}
+
+.entity-timeline-list[hidden] {
+  display: none;
+}
+
+.entity-timeline-list.is-loading {
+  opacity: 0.4;
+}
+
+.entity-timeline-item {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: var(--space-3);
+  padding-block: var(--space-3);
+  padding-inline: var(--space-3) var(--space-4);
+  position: relative;
+}
+
+.entity-timeline-item + .entity-timeline-item {
+  border-top: 1px solid var(--border-color);
+}
+
+.entity-timeline-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+  padding-top: 5px;
+}
+
+.entity-timeline-rail::after {
+  content: '';
+  position: absolute;
+  top: 18px;
+  bottom: calc(-1 * var(--space-3));
+  inset-inline-start: 50%;
+  width: 2px;
+  transform: translateX(calc(-50% * var(--inline-sign, 1)));
+  background: var(--border-color);
+}
+
+.entity-timeline-item:last-child .entity-timeline-rail::after {
+  display: none;
+}
+
+.entity-timeline-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--text-secondary);
+  border: 2px solid var(--border-color);
+  flex: none;
+  z-index: 1;
+}
+
+.entity-timeline-item[data-tone='active'] .entity-timeline-dot {
+  background: var(--accent-text);
+  border-color: rgba(var(--accent-rgb), 0.35);
+}
+
+.entity-timeline-item[data-tone='warning'] .entity-timeline-dot {
+  background: var(--warning-text);
+  border-color: var(--warning-text);
+}
+
+.entity-timeline-item[data-tone='danger'] .entity-timeline-dot {
+  background: var(--error-text);
+  border-color: var(--error-text);
+}
+
+.entity-timeline-item[data-tone='muted'] .entity-timeline-dot {
+  background: transparent;
+  border-color: var(--text-secondary);
+}
+
+.entity-timeline-item-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.entity-timeline-item-main {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.entity-timeline-state {
+  color: var(--text-primary);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.entity-timeline-relative {
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+  flex: none;
+}
+
+.entity-timeline-item-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs);
+  line-height: 1.4;
+}
+
+.entity-timeline-message {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.entity-timeline-time {
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex: none;
+}
+
+body.high-contrast .modal-header-activity-btn,
+body.high-contrast .entity-timeline-summary-icon,
+body.high-contrast .entity-timeline-list {
+  border-color: var(--text-primary);
+}
+
+body.high-contrast .entity-timeline-dot {
+  border-color: var(--text-primary);
 }
 
 /* In a long list the add field used to scroll away with the first rows, and adding is what this
@@ -11021,7 +11968,8 @@ body.first-run-active .modal {
     [data-group='battery'],
     [data-group='offline'],
     [data-group='unlocked'],
-    [data-group='problems']
+    [data-group='problems'],
+    [data-group='updates']
   )
   .right-now-chip-icon {
   color: var(--warning-text);
@@ -11065,6 +12013,77 @@ body.first-run-active .modal {
   font-size: var(--font-size-sm);
   line-height: 1.5;
   text-wrap: balance;
+}
+
+/* Dynamic pages synced to a Home Assistant area, floor, or label. */
+.quick-access-tab-sync-icon {
+  display: inline-flex;
+  flex: none;
+  margin-inline-end: var(--space-1);
+  color: var(--accent-text);
+  font-size: 0.9em;
+}
+
+.dynamic-page-banner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-block: 0 var(--space-3);
+}
+
+.dynamic-page-banner-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.dynamic-page-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding-block: 3px;
+  padding-inline: 10px;
+  border: 1px solid var(--tile-border);
+  border-radius: var(--radius-full);
+  background: var(--tile-bg);
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs-plus);
+}
+
+.dynamic-page-badge-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--accent-text);
+}
+
+.dynamic-page-badge-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dynamic-page-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+
+.dynamic-page-empty {
+  margin: 0;
+  padding-block: var(--space-5);
+  padding-inline: var(--space-4);
+  border: 1px dashed rgba(var(--accent-rgb), 0.35);
+  border-radius: var(--radius-tile);
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+  text-align: center;
 }
 
 /* The server being reached, how the last Retry went, and the waiting bar sit under the copy. */
@@ -14010,6 +15029,35 @@ label.disabled {
 /* A page row has no state. Its empty item would still take a flex gap and inset the type chip. */
 .command-palette-result-state:empty {
   display: none;
+}
+
+.command-palette-result-ha-link {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  color: var(--text-dim);
+  opacity: 0.65;
+  transition: var(--transition-base);
+}
+
+.command-palette-result-ha-link svg {
+  width: 14px;
+  height: 14px;
+}
+
+.command-palette-result:hover .command-palette-result-ha-link,
+.command-palette-result.highlighted .command-palette-result-ha-link {
+  opacity: 1;
+  color: var(--text-secondary);
+}
+
+.command-palette-result-ha-link:hover {
+  background: var(--accent-bg);
+  color: var(--accent-text);
 }
 
 .command-palette-empty {
@@ -19246,6 +20294,13 @@ body:is(.high-contrast, .opaque-panels) #settings-modal .seasonal-option.is-disa
   :is(
     .weather-temp,
     .detail-value,
+    .weather-forecast-entity-name,
+    .weather-forecast-current-temp,
+    .weather-forecast-metric-value,
+    .weather-forecast-hourly-temp,
+    .weather-forecast-daily-low,
+    .weather-forecast-daily-high,
+    .weather-forecast-precip-value,
     .control-name,
     .control-state,
     .brightness-value-large,
@@ -19292,7 +20347,14 @@ body:is(.high-contrast, .opaque-panels) #settings-modal .seasonal-option.is-disa
     .calendar-next-event-title,
     .calendar-next-event-when,
     .command-palette-result-name,
-    .command-palette-result-state
+    .command-palette-result-state,
+    .entity-timeline-summary-state,
+    .entity-timeline-state,
+    .entity-timeline-message,
+    .ha-repair-domain,
+    .ha-repair-title,
+    .update-detail-subtitle,
+    .update-detail-summary
   ) {
   unicode-bidi: plaintext;
 }
@@ -19312,7 +20374,13 @@ body:is(.high-contrast, .opaque-panels) #settings-modal .seasonal-option.is-disa
     .todo-item-summary,
     .calendar-event-summary,
     .calendar-event-description,
-    .command-palette-result-name
+    .command-palette-result-name,
+    .entity-timeline-summary-state,
+    .entity-timeline-state,
+    .entity-timeline-message,
+    .ha-repair-title,
+    .update-detail-subtitle,
+    .update-detail-summary
   ) {
   text-align: right;
 }

@@ -97,3 +97,59 @@ describe('the weather card opens the picker', () => {
     expect(openPicker).not.toHaveBeenCalled();
   });
 });
+
+describe('the weather card opens the forecast on click and the picker on long press', () => {
+  let card;
+  let openForecast;
+  let openPicker;
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    document.body.innerHTML = '<div id="card" tabindex="0"></div>';
+    card = document.getElementById('card');
+    openForecast = jest.fn();
+    openPicker = jest.fn();
+    bindWeatherCardPicker(card, {
+      isWeatherCard: () => true,
+      openForecast,
+      openPicker,
+    });
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  const press = (type, init = {}) =>
+    card.dispatchEvent(new MouseEvent(type, { bubbles: true, button: 0, ...init }));
+
+  it('opens the forecast on plain click, Enter, and Space', () => {
+    press('click');
+    card.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    card.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+    expect(openForecast).toHaveBeenCalledTimes(3);
+    expect(openPicker).not.toHaveBeenCalled();
+  });
+
+  it('opens the picker on long press without firing the forecast on the trailing click', () => {
+    press('mousedown');
+    jest.advanceTimersByTime(LONG_PRESS_MS);
+    press('mouseup');
+    press('click');
+    expect(openPicker).toHaveBeenCalledTimes(1);
+    expect(openForecast).not.toHaveBeenCalled();
+
+    // Subsequent plain click opens the forecast normally.
+    press('click');
+    expect(openForecast).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['ContextMenu', {}],
+    ['F10', { shiftKey: true }],
+  ])('opens the picker directly on %s', (key, init) => {
+    card.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, ...init }));
+    expect(openPicker).toHaveBeenCalledTimes(1);
+    expect(openForecast).not.toHaveBeenCalled();
+  });
+});

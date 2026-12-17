@@ -41,6 +41,10 @@ function createElectronHost(
         : null,
     onConfigUpdated: (callback) => electronAPI.onConfigUpdated(callback),
     debugLog: (...args) => electronAPI.debugLog?.(...args),
+    openExternal:
+      typeof electronAPI.openExternal === 'function'
+        ? (url) => electronAPI.openExternal(url)
+        : null,
     showEntityContextMenu: (entityId, supportInfo, movePages) =>
       electronAPI.showEntityTileMenu(entityId, supportInfo, movePages),
     resolveMediaUrl(spec) {

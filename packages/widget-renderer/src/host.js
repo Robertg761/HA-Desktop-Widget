@@ -31,6 +31,7 @@ function createNullHost() {
     replaceConfigEntityId: async () => ({ success: true }),
     onConfigUpdated: () => () => {},
     debugLog: () => {},
+    openExternal: null,
     showEntityContextMenu: null,
     resolveMediaUrl: () => '',
   };

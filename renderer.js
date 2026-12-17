@@ -55,6 +55,8 @@ import {
 } from './src/profile-schema.js';
 import { createElectronHost } from '@hadw/renderer/electron-host.js';
 import { setRendererHost, getRendererHost, hasRendererHost } from '@hadw/renderer/host.js';
+import { openHomeAssistantDashboard } from './src/ha-open-link.js';
+import haDeepLinks from './src/ha-deep-links.cjs';
 import {
   installClimateDemo,
   isClimateDemoConfig,
@@ -885,7 +887,7 @@ function openQuickAccessModal() {
 
 function hasDashboardEntities() {
   return normalizeQuickAccessConfig(state.CONFIG || {}).customTabs.some(
-    (tab) => Array.isArray(tab.entityIds) && tab.entityIds.length > 0
+    (tab) => (Array.isArray(tab.entityIds) && tab.entityIds.length > 0) || Boolean(tab.source)
   );
 }
 
@@ -901,6 +903,9 @@ function getActiveQuickAccessPage() {
 
 function getActiveQuickAccessCount() {
   const { page } = getActiveQuickAccessPage();
+  if (page?.source && typeof ui.getActiveQuickAccessEntityIds === 'function') {
+    return ui.getActiveQuickAccessEntityIds().length;
+  }
   return Array.isArray(page?.entityIds) ? page.entityIds.length : 0;
 }
 
@@ -1374,11 +1379,12 @@ function renderMainStatePanel() {
     return;
   }
 
-  // The Right now page fills itself, and says so itself when there is nothing on it.
+  // The Right now page and synced pages fill themselves, and say so themselves when empty.
   if (
     mainConnectionState === 'connected' &&
     getActiveQuickAccessCount() === 0 &&
-    !ui.isRightNowPageShowing?.()
+    !ui.isRightNowPageShowing?.() &&
+    !getActiveQuickAccessPage().page?.source
   ) {
     // Beside other pages it is this page that is empty, not Quick Access as a whole.
     const { page, pageCount } = getActiveQuickAccessPage();
@@ -2335,6 +2341,15 @@ haSession.on('auth-rejected', () => {
 
 haSession.on('entity-registry-updated', queueEntityRegistryRename);
 haSession.on('entity-registry-updated', () => ui.invalidateRightNowRegistry?.());
+haSession.on('registries-updated', ({ kind } = {}) => {
+  if (kind === 'entity' || kind === 'device' || kind === 'area') {
+    ui.invalidateRightNowRegistry?.();
+  }
+  if (!IS_SPECIAL_PIN_MODE && getActiveQuickAccessPage().page?.source) {
+    ui.renderQuickControls?.();
+    renderMainWidgetState();
+  }
+});
 
 haSession.on('snapshot', ({ entityIds }) => {
   // Home Assistant replaces the full state map after authentication. Restore
@@ -2756,6 +2771,8 @@ window.electronAPI.onEntityTileActionRequested?.(({ entityId, action, pageId } =
   else if (action === 'finish-reorganize') ui.exitReorganizeMode();
   else if (action === 'hide-from-right-now' && entityId) {
     void ui.hideEntityFromRightNow?.(entityId);
+  } else if (action === 'view-activity' && entityId) {
+    ui.openEntityActivityTimeline?.(entityId);
   }
 });
 
@@ -3143,6 +3160,22 @@ function getCommandPaletteAppCommands(config = state.CONFIG) {
     },
   ];
 
+  const activeHaBaseUrl =
+    (typeof websocket?.getActiveUrl === 'function' ? websocket.getActiveUrl() : '') ||
+    config?.homeAssistant?.url ||
+    '';
+  if (haDeepLinks.buildHomeAssistantDashboardUrl(activeHaBaseUrl)) {
+    commands.push({
+      id: 'open-home-assistant',
+      label: t('Open Home Assistant in browser'),
+      keywords: 'home assistant browser web dashboard url open',
+      icon: 'external-link',
+      run: async () => {
+        await openHomeAssistantDashboard('/');
+      },
+    });
+  }
+
   if (!config?.desktopCapabilities?.layerMode) {
     const isAlwaysOnTop = config?.alwaysOnTop !== false;
     commands.push({
@@ -3372,23 +3405,32 @@ function wireUI() {
       reorganizeQuickControlsBtn.onclick = ui.toggleReorganizeMode;
     }
 
-    // Wire up weather card long press
+    // Wire up weather card click (forecast dialog) and long-press / context menu (source picker)
     const statusCards = [
       document.getElementById('weather-card'),
       document.getElementById('time-card'),
     ];
-    // The picker's focus trap returns focus to the card when it closes.
+    // The dialog's focus trap returns focus to the card when it closes.
     const openWeatherPicker = () => {
       const modal = document.getElementById('weather-config-modal');
       if (!modal) return;
       ui.populateWeatherEntitiesList();
       dialogs.openDialog(modal);
     };
+    const openWeatherForecast = () => {
+      const modal = document.getElementById('weather-forecast-modal');
+      if (!modal || typeof ui.openWeatherForecastDialog !== 'function') {
+        openWeatherPicker();
+        return;
+      }
+      ui.openWeatherForecastDialog({ onOpenPicker: openWeatherPicker });
+    };
     statusCards.forEach((card) => {
       if (!card) return;
       bindWeatherCardPicker(card, {
         isWeatherCard: () =>
           card.dataset.primaryType === 'weather' || card.classList.contains('weather-card'),
+        openForecast: openWeatherForecast,
         openPicker: openWeatherPicker,
       });
     });
@@ -3668,6 +3710,19 @@ function wireUI() {
 
 function wireDesktopPinUI() {
   try {
+    const pinShell = document.getElementById('desktop-pin-app');
+    if (pinShell && !pinShell.dataset.contextMenuBound) {
+      pinShell.dataset.contextMenuBound = 'true';
+      pinShell.addEventListener('contextmenu', (event) => {
+        event.preventDefault();
+        window.electronAPI
+          ?.requestDesktopPinAction?.(DESKTOP_PIN_ENTITY_ID, 'show-context-menu')
+          ?.catch?.((error) => {
+            log.error('Failed to open desktop pin menu:', error);
+          });
+      });
+    }
+
     const focusBtn = document.getElementById('desktop-pin-focus-btn');
     if (focusBtn) {
       focusBtn.onclick = () => {

@@ -3,11 +3,13 @@ const {
   addQuickAccessView,
   deleteQuickAccessView,
   moveEntityToQuickAccessView,
+  normalizePageSource,
   normalizeQuickAccessConfig,
   removeEntityFromQuickAccessView,
   removeEntityFromQuickAccessViews,
   renameQuickAccessView,
   reorderQuickAccessView,
+  setQuickAccessViewSource,
   moveQuickAccessView,
   moveQuickAccessStripItem,
   getQuickAccessStripOrder,
@@ -364,6 +366,68 @@ describe('quick-access-tabs helpers', () => {
       expect(ids(moveTileToQuickAccessView(pages(), 'light.one', 'a', 'a'))).toEqual(before);
       expect(ids(moveTileToQuickAccessView(pages(), 'light.one', 'a', 'zz'))).toEqual(before);
       expect(ids(moveTileToQuickAccessView(pages(), 'light.three', 'a', 'b'))).toEqual(before);
+    });
+  });
+
+  describe('dynamic page sources', () => {
+    test('preserves valid area, floor, and label sources and drops invalid ones', () => {
+      const config = normalizeQuickAccessConfig({
+        customTabs: [
+          {
+            id: 'a',
+            name: 'Office',
+            entityIds: ['light.a'],
+            source: { kind: 'area', id: 'office' },
+          },
+          {
+            id: 'f',
+            name: 'Upstairs',
+            entityIds: [],
+            source: { kind: 'floor', id: 'upstairs' },
+          },
+          { id: 'l', name: 'Desktop', entityIds: [], source: { kind: 'label', id: 'desktop' } },
+          { id: 'bad', name: 'Bad', entityIds: [], source: { kind: 'unknown', id: 'x' } },
+          { id: 'empty', name: 'Empty', entityIds: [], source: { kind: 'area', id: '  ' } },
+        ],
+      });
+
+      expect(config.customTabs[0].source).toEqual({ kind: 'area', id: 'office' });
+      expect(config.customTabs[1].source).toEqual({ kind: 'floor', id: 'upstairs' });
+      expect(config.customTabs[2].source).toEqual({ kind: 'label', id: 'desktop' });
+      expect(config.customTabs[3]).not.toHaveProperty('source');
+      expect(config.customTabs[4]).not.toHaveProperty('source');
+      expect(normalizePageSource({ kind: 'label', id: ' desktop ' })).toEqual({
+        kind: 'label',
+        id: 'desktop',
+      });
+    });
+
+    test('updates or clears a page source and keeps dynamically discovered tile order', () => {
+      const base = normalizeQuickAccessConfig({
+        customTabs: [{ id: 'home', name: 'Home', entityIds: ['light.a'] }],
+      });
+      const added = addQuickAccessView(base, 'Desktop', {
+        idFactory: () => 'desktop',
+        source: { kind: 'label', id: 'desktop' },
+      });
+      expect(added.customTabs[1].source).toEqual({ kind: 'label', id: 'desktop' });
+
+      // Reordering a synced page saves newly discovered HA entity IDs into entityIds.
+      const reordered = reorderQuickAccessView(added, 'desktop', ['light.new', 'light.a']);
+      expect(reordered.customTabs[1].entityIds).toEqual(['light.new', 'light.a']);
+
+      // Updating the source keeps the new source; clearing converts back to a manual static page.
+      const retargeted = setQuickAccessViewSource(reordered, 'desktop', {
+        kind: 'floor',
+        id: 'ground',
+      });
+      expect(retargeted.customTabs[1].source).toEqual({ kind: 'floor', id: 'ground' });
+
+      const manual = setQuickAccessViewSource(retargeted, 'desktop', null, {
+        entityIds: ['light.new', 'light.a', 'switch.lamp'],
+      });
+      expect(manual.customTabs[1]).not.toHaveProperty('source');
+      expect(manual.customTabs[1].entityIds).toEqual(['light.new', 'light.a', 'switch.lamp']);
     });
   });
 });

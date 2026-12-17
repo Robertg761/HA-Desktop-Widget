@@ -13,6 +13,8 @@ import { t } from './i18n.js';
 import { lineIconMarkup } from './entity-icons.js';
 import { prefersReducedMotion } from './motion.js';
 import { getRendererHost } from '@hadw/renderer/host.js';
+import { canTryWebRtc, clearWebRtcUnsupported, startWebRtcSession } from './camera-webrtc.js';
+import { createOpenInHomeAssistantLink } from './ha-open-link.js';
 
 const CAMERA_PREVIEW_REFRESH_OPTIONS = Object.freeze([
   { value: 'off', label: 'Static icon (default)', intervalMs: 0 },
@@ -156,7 +158,13 @@ function startCameraLiveWatchdog(record, requestId) {
   if (!video) return;
   record.stopLiveWatchdog = watchVideoProgress(video, {
     isCurrent: () => !record.disposed && record.requestId === requestId,
-    onStall: () => failCameraLivePreview(record, requestId, 'stream-stalled'),
+    onStall: () => {
+      if (record.webrtc) {
+        fallbackCameraPreviewWebRtcToHls(record, requestId, 'webrtc-stalled');
+        return;
+      }
+      failCameraLivePreview(record, requestId, 'stream-stalled');
+    },
   });
 }
 
@@ -280,9 +288,74 @@ function resetCameraPreviewImage(record) {
   setCameraPreviewHasFrame(record, false);
 }
 
+function clearVideoSrcObject(video) {
+  if (!video) return;
+  try {
+    if ('srcObject' in video && video.srcObject) video.srcObject = null;
+  } catch {
+    // Best-effort MediaStream detach.
+  }
+}
+
+function hasCameraPreviewAudioTrack(record) {
+  if (!record || record.disposed || record.previewMode !== 'live') return false;
+  if (record.webrtc) return record.webrtc.hasAudioTrack();
+  const stream = record.video?.srcObject;
+  if (stream && typeof stream.getAudioTracks === 'function') {
+    if (stream.getAudioTracks().some((track) => track?.readyState !== 'ended')) return true;
+  }
+  if (record.hls && Array.isArray(record.hls.audioTracks) && record.hls.audioTracks.length > 0) {
+    return true;
+  }
+  return false;
+}
+
+function syncExpandedCameraAudioControl(record) {
+  const muteButton = record?.expandedPreview?.muteButton;
+  if (!muteButton) return;
+  const hasAudio = hasCameraPreviewAudioTrack(record);
+  muteButton.hidden = !hasAudio;
+  if (!hasAudio) {
+    record.soundOn = false;
+    if (record.video) record.video.muted = true;
+    muteButton.classList.remove('active');
+    muteButton.dataset.muted = 'true';
+    const label = t('Unmute');
+    muteButton.textContent = label;
+    muteButton.setAttribute('aria-label', label);
+    return;
+  }
+  const muted = !record.soundOn;
+  if (record.video) record.video.muted = muted;
+  muteButton.classList.toggle('active', !muted);
+  muteButton.dataset.muted = String(muted);
+  const label = muted ? t('Unmute') : t('Mute');
+  muteButton.textContent = label;
+  muteButton.setAttribute('aria-label', label);
+}
+
+function hasActiveCameraLiveSource(record) {
+  return !!(
+    record?.webrtc ||
+    record?.hls ||
+    record?.video?.srcObject ||
+    record?.video?.hasAttribute('src') ||
+    hasCameraPreviewImageSource(record)
+  );
+}
+
 function resetCameraPreviewVideo(record) {
   if (!record) return;
   clearCameraLiveWatchdog(record);
+  if (record.webrtc) {
+    const webrtc = record.webrtc;
+    record.webrtc = null;
+    try {
+      webrtc.stop();
+    } catch (error) {
+      console.warn('Failed to stop camera preview WebRTC stream:', error?.message || error);
+    }
+  }
   if (record.hls) {
     const hls = record.hls;
     record.hls = null;
@@ -301,7 +374,9 @@ function resetCameraPreviewVideo(record) {
   } catch {
     // The video may not have reached a playable state.
   }
+  clearVideoSrcObject(record.video);
   record.video.removeAttribute('src');
+  syncExpandedCameraAudioControl(record);
   // A stream that stopped leaves a frame only if a still is still showing.
   setCameraPreviewHasFrame(record, hasCameraPreviewFrame(record));
 }
@@ -452,6 +527,7 @@ function resetCameraLiveRetryBackoff(record) {
 // failures are forgotten and the tiles that were backed off try again at once (staggered, so a
 // wall of cameras does not hit the proxy together). Tiles that are doing fine are left alone.
 function resetCameraPreviewBackoff() {
+  clearWebRtcUnsupported();
   let index = 0;
   cameraPreviewRecords.forEach((record) => {
     if (record.disposed) return;
@@ -522,6 +598,7 @@ function markCameraLivePreviewReady(record, requestId) {
   if (!record || record.disposed || record.requestId !== requestId || !record.loading) {
     return;
   }
+  record.webrtc?.markReady();
   clearCameraPreviewLoadTimeout(record);
   record.loading = false;
   record.hasLoaded = true;
@@ -536,6 +613,7 @@ function markCameraLivePreviewReady(record, requestId) {
   // plain caption colours) over a bright picture for as long as the stream played.
   setCameraPreviewHasFrame(record, true);
   setCameraPreviewState(record, 'ready', 'Live now');
+  syncExpandedCameraAudioControl(record);
   startCameraLiveWatchdog(record, requestId);
 }
 
@@ -684,33 +762,17 @@ function useCameraLiveCompatibilityFallback(record, requestId) {
   requestCameraMjpegPreview(record, requestId);
 }
 
-async function requestCameraLivePreview(record) {
-  if (!record || record.disposed || record.loading || !isCameraPreviewEligible(record)) return;
-  if (!record.video?.isConnected || !record.image?.isConnected) {
-    disposeCameraPreview(record.tile);
-    return;
+function playCameraVideoElement(video) {
+  if (!video) return;
+  try {
+    const playPromise = video.play();
+    playPromise?.catch(() => {});
+  } catch {
+    // A later loadeddata event will retry through the browser's autoplay path.
   }
+}
 
-  clearCameraPreviewLoadTimeout(record);
-  resetCameraPreviewVideo(record);
-  // The source only becomes 'video' once a frame actually arrives, so the warmup still stays
-  // visible for however long the stream takes to negotiate.
-  setCameraPreviewSource(record, hasCameraPreviewFrame(record) ? 'image' : 'video');
-  record.snapshotFallback = false;
-  record.loading = true;
-  record.requestId += 1;
-  const requestId = record.requestId;
-  setCameraPreviewState(record, 'loading', 'Starting live stream...');
-  requestCameraWarmupSnapshot(record, requestId);
-  armCameraPreviewLoadTimeout(
-    record,
-    requestId,
-    () => failCameraLivePreview(record, requestId, 'live-start-timeout'),
-    record.liveFailureCount
-      ? CAMERA_PREVIEW_LIVE_RESTART_TIMEOUT_MS
-      : CAMERA_PREVIEW_LIVE_START_TIMEOUT_MS
-  );
-
+async function startCameraPreviewHls(record, requestId) {
   try {
     const HlsLib = await loadHls();
     const hlsUrl = await getHlsStreamUrl(record.entityId);
@@ -721,21 +783,14 @@ async function requestCameraLivePreview(record) {
     }
 
     const video = record.video;
-    video.muted = true;
+    video.muted = !(record.expandedPreview && record.soundOn);
     video.autoplay = true;
     video.playsInline = true;
     video.onloadeddata = () => markCameraLivePreviewReady(record, requestId);
     video.onplaying = () => markCameraLivePreviewReady(record, requestId);
     video.onerror = () => failCameraLivePreview(record, requestId, 'video-element-error');
 
-    const playVideo = () => {
-      try {
-        const playPromise = video.play();
-        playPromise?.catch(() => {});
-      } catch {
-        // A later loadeddata event will retry through the browser's autoplay path.
-      }
-    };
+    const playVideo = () => playCameraVideoElement(video);
 
     if (HlsLib && HlsLib.isSupported()) {
       const hls = new HlsLib({
@@ -769,6 +824,89 @@ async function requestCameraLivePreview(record) {
     console.warn('Camera preview HLS start failed:', error?.message || error);
     if (record.requestId === requestId) useCameraLiveCompatibilityFallback(record, requestId);
   }
+}
+
+function fallbackCameraPreviewWebRtcToHls(record, requestId, reason = 'webrtc-failed') {
+  if (!record || record.disposed || record.requestId !== requestId) return;
+  console.warn(`Camera preview WebRTC unavailable (${record.entityId}): ${reason}; trying HLS`);
+  resetCameraPreviewVideo(record);
+  if (!record.loading) {
+    record.loading = true;
+    setCameraPreviewSource(record, hasCameraPreviewFrame(record) ? 'image' : 'video');
+    setCameraPreviewState(record, 'loading', 'Reconnecting live stream...');
+    armCameraPreviewLoadTimeout(
+      record,
+      requestId,
+      () => failCameraLivePreview(record, requestId, 'live-start-timeout'),
+      CAMERA_PREVIEW_LIVE_RESTART_TIMEOUT_MS
+    );
+  }
+  void startCameraPreviewHls(record, requestId);
+}
+
+function startCameraPreviewWebRtc(record, requestId) {
+  const video = record.video;
+  video.muted = !(record.expandedPreview && record.soundOn);
+  video.autoplay = true;
+  video.playsInline = true;
+  video.onloadeddata = () => markCameraLivePreviewReady(record, requestId);
+  video.onplaying = () => markCameraLivePreviewReady(record, requestId);
+  video.onerror = () =>
+    fallbackCameraPreviewWebRtcToHls(record, requestId, 'webrtc-video-element-error');
+
+  let session = null;
+  session = startWebRtcSession(record.entityId, {
+    onStream: (stream) => {
+      if (record.disposed || record.requestId !== requestId || record.webrtc !== session) return;
+      video.srcObject = stream;
+      playCameraVideoElement(video);
+      syncExpandedCameraAudioControl(record);
+    },
+    onAudioTrack: () => {
+      if (record.disposed || record.requestId !== requestId || record.webrtc !== session) return;
+      syncExpandedCameraAudioControl(record);
+    },
+    onError: ({ reason }) => {
+      if (record.disposed || record.requestId !== requestId || record.webrtc !== session) return;
+      fallbackCameraPreviewWebRtcToHls(record, requestId, reason);
+    },
+  });
+  record.webrtc = session;
+}
+
+async function requestCameraLivePreview(record) {
+  if (!record || record.disposed || record.loading || !isCameraPreviewEligible(record)) return;
+  if (!record.video?.isConnected || !record.image?.isConnected) {
+    disposeCameraPreview(record.tile);
+    return;
+  }
+
+  clearCameraPreviewLoadTimeout(record);
+  resetCameraPreviewVideo(record);
+  // The source only becomes 'video' once a frame actually arrives, so the warmup still stays
+  // visible for however long the stream takes to negotiate.
+  setCameraPreviewSource(record, hasCameraPreviewFrame(record) ? 'image' : 'video');
+  record.snapshotFallback = false;
+  record.loading = true;
+  record.requestId += 1;
+  const requestId = record.requestId;
+  setCameraPreviewState(record, 'loading', 'Starting live stream...');
+  requestCameraWarmupSnapshot(record, requestId);
+  armCameraPreviewLoadTimeout(
+    record,
+    requestId,
+    () => failCameraLivePreview(record, requestId, 'live-start-timeout'),
+    record.liveFailureCount
+      ? CAMERA_PREVIEW_LIVE_RESTART_TIMEOUT_MS
+      : CAMERA_PREVIEW_LIVE_START_TIMEOUT_MS
+  );
+
+  if (canTryWebRtc(record.entityId)) {
+    startCameraPreviewWebRtc(record, requestId);
+    return;
+  }
+
+  await startCameraPreviewHls(record, requestId);
 }
 
 function requestCameraPreview(record) {
@@ -867,8 +1005,7 @@ function mountCameraPreview(tile, entityId, refreshValue) {
   if (canReuseExisting) {
     syncCameraPreviewWithEntityState(existing);
     const hasActiveLiveSource =
-      existing.previewMode === 'live' &&
-      (existing.hls || existing.video.hasAttribute('src') || hasCameraPreviewImageSource(existing));
+      existing.previewMode === 'live' && hasActiveCameraLiveSource(existing);
     if (!existing.loading && !existing.timerId && !hasActiveLiveSource) {
       scheduleCameraPreview(existing, 0);
     }
@@ -924,6 +1061,8 @@ function mountCameraPreview(tile, entityId, refreshValue) {
     entityState: String(state.STATES?.[entityId]?.state || '').toLowerCase(),
     hasLoaded: false,
     hls: null,
+    webrtc: null,
+    soundOn: false,
     image,
     images,
     snapshotFallback: false,
@@ -969,7 +1108,10 @@ function mountCameraPreview(tile, entityId, refreshValue) {
 
 function refreshCameraPreview(entityId, options = {}) {
   const force = options.force === true;
-  if (force) suspendedCameraPreviewEntities.delete(entityId);
+  if (force) {
+    suspendedCameraPreviewEntities.delete(entityId);
+    clearWebRtcUnsupported(entityId);
+  }
   cameraPreviewRecords.forEach((record) => {
     if (record.entityId !== entityId || record.disposed) return;
     if (record.previewMode === 'live') {
@@ -978,8 +1120,7 @@ function refreshCameraPreview(entityId, options = {}) {
         resetCameraLiveRetryBackoff(record);
         pauseCameraPreview(record);
       }
-      const hasActiveSource =
-        record.hls || record.video.hasAttribute('src') || hasCameraPreviewImageSource(record);
+      const hasActiveSource = hasActiveCameraLiveSource(record);
       if (!record.loading && !record.timerId && !hasActiveSource) {
         scheduleCameraPreview(record, 0);
       }
@@ -1018,6 +1159,7 @@ function disposeAllCameraPreviews() {
   suspendedCameraPreviewEntities.clear();
   // Learned capability is only good for the life of the session; a camera may be reconfigured.
   cameraMjpegUnusableEntities.clear();
+  clearWebRtcUnsupported();
 }
 
 function suspendLiveCameraPreviews(entityId) {
@@ -1060,6 +1202,7 @@ async function reconnectCameraPreview(record, camera, button) {
   record.loading = false;
   resetCameraPreviewMedia(record);
   resetCameraLiveRetryBackoff(record);
+  clearWebRtcUnsupported(record.entityId);
   suspendedCameraPreviewEntities.delete(record.entityId);
   setCameraPreviewState(record, 'loading', 'Reconnecting live stream...');
 
@@ -1159,7 +1302,10 @@ function openExpandedCameraPreview(record, camera) {
         <span class="camera-expanded-preview-status" role="status">${escapeHtml(t(record.statusText || 'Loading preview...'))}</span>
         ${
           record.previewMode === 'live'
-            ? `<button type="button" class="camera-expanded-preview-reconnect" aria-label="${escapeHtmlAttribute(t('Reconnect camera'))}">${escapeHtml(t('Reconnect'))}</button>`
+            ? `<div class="camera-expanded-preview-actions">
+                <button type="button" class="camera-expanded-preview-mute" data-muted="true" aria-label="${escapeHtmlAttribute(t('Unmute'))}" hidden>${escapeHtml(t('Unmute'))}</button>
+                <button type="button" class="camera-expanded-preview-reconnect" aria-label="${escapeHtmlAttribute(t('Reconnect camera'))}">${escapeHtml(t('Reconnect'))}</button>
+              </div>`
             : ''
         }
       </footer>
@@ -1169,6 +1315,7 @@ function openExpandedCameraPreview(record, camera) {
   applyCloseButtonIcons(overlay);
   const stage = overlay.querySelector('.camera-expanded-preview-stage');
   const closeButton = overlay.querySelector('.camera-expanded-preview-close');
+  const muteButton = overlay.querySelector('.camera-expanded-preview-mute');
   const reconnectButton = overlay.querySelector('.camera-expanded-preview-reconnect');
   const status = overlay.querySelector('.camera-expanded-preview-status');
   const badgeLabel = overlay.querySelector('.camera-expanded-preview-badge-label');
@@ -1188,6 +1335,7 @@ function openExpandedCameraPreview(record, camera) {
     close: null,
     closeButton,
     closed: false,
+    muteButton,
     visual,
     originalNextSibling,
     originalParent,
@@ -1201,6 +1349,8 @@ function openExpandedCameraPreview(record, camera) {
     if (record.expandedPreview !== expandedPreview) return;
     expandedPreview.closed = true;
     record.expandedPreview = null;
+    record.soundOn = false;
+    if (record.video) record.video.muted = true;
     if (activeExpandedCameraPreview === expandedPreview) activeExpandedCameraPreview = null;
     document.removeEventListener('keydown', handleKeydown, true);
     // The overlay leaves with the view transition below, so only the dialog layer is let go here.
@@ -1234,11 +1384,14 @@ function openExpandedCameraPreview(record, camera) {
   };
 
   // Escape and a click on the backdrop come from the dialog layer; only Tab is handled here,
-  // because the two controls are the whole tab order.
+  // because the visible header/footer controls are the whole tab order.
   const handleKeydown = (event) => {
     if (event.key === 'Tab') {
       event.preventDefault();
-      const focusable = [closeButton, reconnectButton].filter(Boolean);
+      const focusable = [closeButton, muteButton, reconnectButton].filter(
+        (element) => element && !element.hidden && !element.disabled
+      );
+      if (!focusable.length) return;
       const currentIndex = focusable.indexOf(document.activeElement);
       const direction = event.shiftKey ? -1 : 1;
       const nextIndex =
@@ -1248,9 +1401,19 @@ function openExpandedCameraPreview(record, camera) {
   };
   expandedPreview.close = close;
   record.expandedPreview = expandedPreview;
+  record.soundOn = false;
   activeExpandedCameraPreview = expandedPreview;
+  syncExpandedCameraAudioControl(record);
 
   closeButton.onclick = close;
+  if (muteButton) {
+    muteButton.onclick = (event) => {
+      event.stopPropagation();
+      if (!hasCameraPreviewAudioTrack(record)) return;
+      record.soundOn = !record.soundOn;
+      syncExpandedCameraAudioControl(record);
+    };
+  }
   if (reconnectButton) {
     reconnectButton.onclick = (event) => {
       event.stopPropagation();
@@ -1404,6 +1567,11 @@ async function openCamera(cameraId, options = {}) {
 
     document.body.appendChild(modal);
     applyCloseButtonIcons(modal);
+    const haLink = createOpenInHomeAssistantLink(camera);
+    const cameraModeButtons = modal.querySelector('.camera-mode-buttons');
+    if (haLink && cameraModeButtons) {
+      cameraModeButtons.prepend(haLink);
+    }
 
     const img = modal.querySelector('.camera-stream');
     const snapshotBtn = modal.querySelector('#snapshot-btn');
@@ -1433,6 +1601,7 @@ async function openCamera(cameraId, options = {}) {
     let isStartingLive = false;
     let streamGeneration = 0;
     let closed = false;
+    let activeWebRtc = null;
     // Sound is off until asked for: a stream that starts talking is a surprise, and the player
     // would not be allowed to autoplay with sound anyway.
     let soundOn = false;
@@ -1474,6 +1643,17 @@ async function openCamera(cameraId, options = {}) {
       if (muteBtn) muteBtn.hidden = !show;
     };
 
+    const stopActiveWebRtc = () => {
+      if (!activeWebRtc) return;
+      const session = activeWebRtc;
+      activeWebRtc = null;
+      try {
+        session.stop();
+      } catch (error) {
+        console.warn('Failed to stop camera viewer WebRTC stream:', error);
+      }
+    };
+
     const stopLive = ({ keepFrame = false } = {}) => {
       streamGeneration += 1;
       clearStallTimer();
@@ -1482,6 +1662,7 @@ async function openCamera(cameraId, options = {}) {
       showLoading(false);
       // Every new snapshot or live attempt starts from a clean frame; its own handlers decide.
       showFrameMessage(false);
+      stopActiveWebRtc();
       stopHlsStream(cameraId);
 
       const video = modal.querySelector('video.camera-video');
@@ -1491,6 +1672,7 @@ async function openCamera(cameraId, options = {}) {
         } catch {
           // Pausing is best-effort during teardown.
         }
+        clearVideoSrcObject(video);
         video.removeAttribute('src');
         try {
           video.load();
@@ -1556,6 +1738,7 @@ async function openCamera(cameraId, options = {}) {
     // The plain MJPEG stream: what the viewer shows when HLS is unavailable, broke, or did not start
     // in time. The spinner stays until its first picture arrives.
     const useMjpegStream = (generation) => {
+      stopActiveWebRtc();
       detachVideoListeners();
       clearStallTimer();
       stopStreamWatch();
@@ -1566,6 +1749,7 @@ async function openCamera(cameraId, options = {}) {
         } catch {
           // Best-effort teardown before switching transports.
         }
+        clearVideoSrcObject(video);
         video.removeAttribute('src');
         video.style.display = 'none';
       }
@@ -1603,14 +1787,25 @@ async function openCamera(cameraId, options = {}) {
       });
     };
 
-    const startLive = async () => {
-      resumeLiveWhenVisible = false;
-      stopLive({ keepFrame: true });
-      const generation = streamGeneration;
-      isStartingLive = true;
-      showMode('live');
-      showLoading(true, t('Starting live stream...'));
+    const ensureModalVideo = () => {
+      const modalBody = modal.querySelector('.modal-body');
+      if (!modalBody) return null;
+      const viewer = modalBody.querySelector('.camera-viewer') || modalBody;
+      let video = modalBody.querySelector('video.camera-video');
+      if (!video) {
+        video = document.createElement('video');
+        video.className = 'camera-video';
+        video.playsInline = true;
+        video.autoplay = true;
+        video.controls = false;
+        viewer.insertBefore(video, viewer.firstChild);
+        showFrameMessage(false);
+      }
+      video.muted = !soundOn;
+      return video;
+    };
 
+    const startHls = async (generation) => {
       // Load the optional player and request the stream in parallel. Either may
       // outlive the modal, so every continuation is generation guarded.
       const [HlsLib, hlsUrl] = await Promise.all([loadHls(), getHlsStreamUrl(cameraId)]);
@@ -1618,24 +1813,12 @@ async function openCamera(cameraId, options = {}) {
       let hlsStarted = false;
 
       if (hlsUrl) {
-        const modalBody = modal.querySelector('.modal-body');
-        if (!modalBody) {
+        const video = ensureModalVideo();
+        if (!video) {
           // Bail out without parking the viewer on a spinner that nothing will ever clear.
           showLoading(false);
           return;
         }
-        const viewer = modalBody.querySelector('.camera-viewer') || modalBody;
-        let video = modalBody.querySelector('video.camera-video');
-        if (!video) {
-          video = document.createElement('video');
-          video.className = 'camera-video';
-          video.playsInline = true;
-          video.autoplay = true;
-          video.controls = false;
-          viewer.insertBefore(video, viewer.firstChild);
-          showFrameMessage(false);
-        }
-        video.muted = !soundOn;
 
         // The stream replaces the snapshot that held the place only once it has a frame of its own;
         // until then the spinner stays over that snapshot.
@@ -1736,14 +1919,7 @@ async function openCamera(cameraId, options = {}) {
         } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
           // Safari native HLS support
           video.src = hlsUrl;
-          try {
-            const playPromise = video.play();
-            if (playPromise && typeof playPromise.catch === 'function') {
-              void playPromise.catch(() => {});
-            }
-          } catch {
-            // Autoplay failure leaves native controls hidden but does not leak the stream.
-          }
+          playCameraVideoElement(video);
           video.style.display = 'block';
           hlsStarted = true;
         }
@@ -1765,6 +1941,131 @@ async function openCamera(cameraId, options = {}) {
       if (closed || generation !== streamGeneration || !modal.isConnected) return;
       isStartingLive = false;
       isLive = true;
+    };
+
+    const startLive = async () => {
+      resumeLiveWhenVisible = false;
+      stopLive({ keepFrame: true });
+      const generation = streamGeneration;
+      isStartingLive = true;
+      showMode('live');
+      showLoading(true, t('Starting live stream...'));
+
+      if (canTryWebRtc(cameraId)) {
+        const video = ensureModalVideo();
+        if (!video) {
+          showLoading(false);
+          return;
+        }
+        let firstFrameShown = false;
+        let fellBackToHls = false;
+        let session = null;
+
+        const fallbackToHls = (reason) => {
+          if (fellBackToHls || closed || generation !== streamGeneration) return;
+          fellBackToHls = true;
+          console.warn(`Camera viewer WebRTC unavailable (${cameraId}): ${reason}; trying HLS`);
+          stopActiveWebRtc();
+          detachVideoListeners();
+          clearStallTimer();
+          stopStreamWatch();
+          clearVideoSrcObject(video);
+          showMuteToggle(false);
+          if (firstFrameShown) {
+            showLoading(true, t('Reconnecting live stream...'));
+            clearFrameTime();
+          }
+          void startHls(generation).catch((error) => {
+            if (closed || generation !== streamGeneration) return;
+            console.warn('Failed to fall back to HLS camera stream:', error);
+            useMjpegStream(generation);
+          });
+        };
+
+        const showWebRtcStream = () => {
+          if (firstFrameShown || fellBackToHls || closed || generation !== streamGeneration) return;
+          firstFrameShown = true;
+          session?.markReady();
+          clearStallTimer();
+          img.onload = null;
+          img.onerror = null;
+          img.removeAttribute('src');
+          img.style.display = 'none';
+          showLoading(false);
+          showFrameMessage(false);
+          showFrameTime(true);
+          showMuteToggle(session?.hasAudioTrack() === true);
+          stopStreamWatch = watchVideoProgress(video, {
+            isCurrent: () => !closed && generation === streamGeneration && !fellBackToHls,
+            onStall: () => fallbackToHls('webrtc-stalled'),
+          });
+        };
+
+        const videoListeners = [
+          ['loadeddata', showWebRtcStream],
+          ['playing', showWebRtcStream],
+          [
+            'error',
+            () => {
+              if (!closed && generation === streamGeneration) {
+                fallbackToHls('webrtc-video-element-error');
+              }
+            },
+          ],
+        ];
+        videoListeners.forEach(([type, handler]) => video.addEventListener(type, handler));
+        detachVideoListeners = () => {
+          videoListeners.forEach(([type, handler]) => video.removeEventListener(type, handler));
+          detachVideoListeners = () => {};
+        };
+
+        video.style.display = 'block';
+        session = startWebRtcSession(cameraId, {
+          onStream: (stream) => {
+            if (
+              closed ||
+              generation !== streamGeneration ||
+              fellBackToHls ||
+              activeWebRtc !== session
+            ) {
+              return;
+            }
+            video.srcObject = stream;
+            playCameraVideoElement(video);
+            showMuteToggle(session.hasAudioTrack());
+          },
+          onAudioTrack: (hasAudio) => {
+            if (
+              closed ||
+              generation !== streamGeneration ||
+              fellBackToHls ||
+              activeWebRtc !== session
+            ) {
+              return;
+            }
+            showMuteToggle(Boolean(hasAudio));
+          },
+          onError: ({ reason }) => {
+            if (
+              closed ||
+              generation !== streamGeneration ||
+              fellBackToHls ||
+              activeWebRtc !== session
+            ) {
+              return;
+            }
+            fallbackToHls(reason);
+          },
+        });
+        activeWebRtc = session;
+
+        armStallTimer(generation, () => fallbackToHls('webrtc-start-timeout'));
+        isStartingLive = false;
+        isLive = true;
+        return;
+      }
+
+      await startHls(generation);
     };
 
     const launchLive = () => {
