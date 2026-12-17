@@ -527,6 +527,33 @@ function getEntityDisplayState(entity) {
       case 'input_datetime':
         return formatDateEntityState(entity);
 
+      case 'update': {
+        if (attributes.in_progress) {
+          if (
+            typeof attributes.update_percentage === 'number' &&
+            Number.isFinite(attributes.update_percentage)
+          ) {
+            return formatPercent(Math.round(attributes.update_percentage));
+          }
+          if (
+            typeof attributes.in_progress === 'number' &&
+            Number.isFinite(attributes.in_progress)
+          ) {
+            return formatPercent(Math.round(attributes.in_progress));
+          }
+          return t('Installing...');
+        }
+        if (rawState === 'on') {
+          const latest =
+            typeof attributes.latest_version === 'string' ? attributes.latest_version.trim() : '';
+          return latest || t('Update available');
+        }
+        if (rawState === 'off') {
+          return t('Up to date');
+        }
+        break;
+      }
+
       default:
         break;
     }

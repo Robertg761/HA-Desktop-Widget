@@ -355,6 +355,13 @@ const FIELDS = [
     seeded: false,
     control: 'right-now-include-switches',
   },
+  {
+    key: 'ui.rightNowIncludeUpdates',
+    shape: 'boolean',
+    default: true,
+    seeded: false,
+    control: 'right-now-include-updates',
+  },
   // Opt-out rather than opt-in: the glow is how a tile shows it is on.
   {
     key: 'ui.activeTileGlow',

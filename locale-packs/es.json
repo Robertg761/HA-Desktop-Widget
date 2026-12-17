@@ -2,7 +2,7 @@
   "locale": "es",
   "displayName": "Español",
   "englishName": "Spanish",
-  "version": "1.2.118",
+  "version": "1.2.119",
   "minAppVersion": "3.4.1",
   "notes": "Spanish language pack for HA Desktop Widget.",
   "messages": {
@@ -2484,6 +2484,28 @@
     "Scanning local network...": "Buscando en la red local...",
     "Scan again": "Buscar de nuevo",
     "No local Home Assistant servers found.": "No se encontraron servidores locales de Home Assistant.",
-    "Found on your local network:": "Encontrado en tu red local:"
+    "Found on your local network:": "Encontrado en tu red local:",
+    "Include pending updates": "Incluir actualizaciones pendientes",
+    "Show pending Home Assistant and device firmware updates on the Right now page.": "Mostrar las actualizaciones pendientes de Home Assistant y del firmware de los dispositivos en la página Ahora mismo.",
+    "Updates": "Actualizaciones",
+    "Installing...": "Instalando...",
+    "Up to date": "Actualizado",
+    "Skipped": "Omitida",
+    "Installing ({{percent}})": "Instalando ({{percent}})",
+    "Installing update...": "Instalando actualización...",
+    "Release notes": "Notas de la versión",
+    "Create backup before installing": "Crear copia de seguridad antes de instalar",
+    "Skip": "Omitir",
+    "Install": "Instalar",
+    "Update skipped": "Actualización omitida",
+    "Install update?": "¿Instalar actualización?",
+    "Install {{name}} ({{version}})?": "¿Instalar {{name}} ({{version}})?",
+    "Install the pending update for {{name}}?": "¿Instalar la actualización pendiente para {{name}}?",
+    "Update started": "Actualización iniciada",
+    "Repairs": "Reparaciones",
+    "Open Repairs in Home Assistant": "Abrir Reparaciones en Home Assistant",
+    "Repair issue": "Problema de reparación",
+    "Critical": "Crítico",
+    "Breaks in {{version}}": "Deja de funcionar en {{version}}"
   }
 }
