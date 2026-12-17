@@ -1,6 +1,12 @@
 import state from './state.js';
 import alertSnooze from './alert-snooze.js';
-import { getHelperActions, getHelperServiceData } from './helper-controls.js';
+import { getScriptFields, getFieldInitialValue, buildScriptFieldData } from './script-fields.js';
+import {
+  getHelperActions,
+  getHelperServiceData,
+  getHelperFieldKind,
+  getHelperDateTimeParts,
+} from './helper-controls.js';
 import { mountSensorHistoryDetail, summarizeHistory } from './sensor-history-detail.js';
 import { openEntityTimelineModal } from './entity-timeline.js';
 import { dashboardSnapshot } from './dashboard-history.js';
@@ -307,6 +313,9 @@ const CLIMATE_OPTION_LABELS = {
   home: 'Home',
   sleep: 'Sleep',
   activity: 'Activity',
+  vertical: 'Vertical',
+  horizontal: 'Horizontal',
+  both: 'Both',
 };
 const DESKTOP_PIN_LIGHT_PRESETS = [25, 50, 75, 100];
 const DESKTOP_PIN_FAN_PRESETS_FULL = [
@@ -13446,21 +13455,48 @@ function showHelperControls(entity) {
   readout.setAttribute('role', 'status');
   body.append(readout, form);
   let input = null;
+  let timeInput = null;
   let rangeHint = null;
+  const fieldKind = getHelperFieldKind(entity);
   if (domain !== 'vacuum') {
     const group = document.createElement('div');
     group.className = 'form-group';
-    input = document.createElement(
-      ['select', 'input_select'].includes(domain) ? 'select' : 'input'
-    );
+    input = document.createElement(fieldKind === 'select' ? 'select' : 'input');
     input.id = `helper-controls-${entity.entity_id}`;
     input.className = 'form-control';
     // The dialog's title is the entity's name already, so the field is named without repeating it
     // above itself.
     input.setAttribute('aria-label', utils.getEntityDisplayName(entity));
-    if (input.tagName === 'INPUT') input.type = 'number';
-    group.append(input);
     if (input.tagName === 'INPUT') {
+      input.type =
+        fieldKind === 'text'
+          ? 'text'
+          : fieldKind === 'datetime'
+            ? 'date'
+            : fieldKind === 'number'
+              ? 'number'
+              : fieldKind;
+    }
+    if (fieldKind === 'text') input.autocomplete = 'off';
+    group.append(input);
+    if (fieldKind === 'datetime') {
+      // One field each for the date and the time, side by side.
+      timeInput = document.createElement('input');
+      timeInput.type = 'time';
+      timeInput.id = `${input.id}-time`;
+      timeInput.className = 'form-control';
+      timeInput.setAttribute(
+        'aria-label',
+        t('{{name}} time', { name: utils.getEntityDisplayName(entity) })
+      );
+      input.setAttribute(
+        'aria-label',
+        t('{{name}} date', { name: utils.getEntityDisplayName(entity) })
+      );
+      group.classList.add('helper-datetime-group');
+      group.append(timeInput);
+    }
+    if (fieldKind === 'number' || fieldKind === 'text') {
       rangeHint = document.createElement('div');
       rangeHint.className = 'form-help';
       rangeHint.id = `${input.id}-range`;
@@ -13485,6 +13521,7 @@ function showHelperControls(entity) {
     const unit = current?.attributes?.unit_of_measurement;
     if (input) {
       input.disabled = !available || busy;
+      if (timeInput) timeInput.disabled = !available || busy;
       if (input.tagName === 'SELECT') {
         const options = current?.attributes?.options || [];
         const selected = document.activeElement === input ? input.value : current?.state;
@@ -13492,6 +13529,54 @@ function showHelperControls(entity) {
           ...options.map((value) => new Option(getHelperOptionLabel(value), value))
         );
         input.value = options.includes(selected) ? selected : current?.state || '';
+      } else if (fieldKind === 'text') {
+        const attributes = current?.attributes || {};
+        // A password-mode text is typed hidden, like the alarm code.
+        input.type = attributes.mode === 'password' ? 'password' : 'text';
+        for (const [attr, property] of [
+          ['min', 'minlength'],
+          ['max', 'maxlength'],
+        ]) {
+          const length = Number(attributes[attr]);
+          if (
+            attributes[attr] != null &&
+            Number.isInteger(length) &&
+            length >= 0 &&
+            (attr === 'min' || length > 0)
+          )
+            input.setAttribute(property, String(length));
+          else input.removeAttribute(property);
+        }
+        if (typeof attributes.pattern === 'string' && attributes.pattern)
+          input.setAttribute('pattern', attributes.pattern);
+        else input.removeAttribute('pattern');
+        if (document.activeElement !== input)
+          input.value = ['unknown', 'unavailable'].includes(current?.state)
+            ? ''
+            : (current?.state ?? '');
+        const min = Number(attributes.min);
+        const max = Number(attributes.max);
+        const hasBounds =
+          attributes.min != null &&
+          attributes.max != null &&
+          Number.isFinite(min) &&
+          Number.isFinite(max) &&
+          max > 0;
+        rangeHint.hidden = !hasBounds;
+        rangeHint.textContent = hasBounds
+          ? t('{{min}} to {{max}} characters', { min: formatNumber(min), max: formatNumber(max) })
+          : '';
+      } else if (fieldKind !== 'number') {
+        // A date, a time, or both: each field shows its part of what the entity holds.
+        const parts = getHelperDateTimeParts(current);
+        if (document.activeElement !== input)
+          input.value = fieldKind === 'time' ? parts.time : parts.date;
+        if (timeInput && document.activeElement !== timeInput) timeInput.value = parts.time;
+        if (fieldKind === 'time' || timeInput) {
+          // Seconds are shown when the entity holds them.
+          const target = timeInput || input;
+          target.step = /^\d{2}:\d{2}:\d{2}$/.test(parts.time) ? '1' : '60';
+        }
       } else {
         for (const attr of ['min', 'max', 'step']) {
           const value = current?.attributes?.[attr];
@@ -13520,7 +13605,10 @@ function showHelperControls(entity) {
       }
     }
     const supported = getHelperActions(current || entity, state.SERVICES);
-    if (input && !supported.length) input.disabled = true;
+    if (input && !supported.length) {
+      input.disabled = true;
+      if (timeInput) timeInput.disabled = true;
+    }
     const focusedService = actions.contains(document.activeElement)
       ? document.activeElement.dataset.service
       : null;
@@ -13555,11 +13643,13 @@ function showHelperControls(entity) {
       !getHelperActions(current, state.SERVICES).some((action) => action.service === service)
     )
       return;
-    const data = getHelperServiceData(current, input?.value);
-    if (!data || (input && !input.checkValidity())) {
+    const value = timeInput ? { date: input.value, time: timeInput.value } : input?.value;
+    const data = getHelperServiceData(current, value);
+    const invalidField = [input, timeInput].find((field) => field && !field.checkValidity());
+    if (!data || invalidField) {
       // The field says why (too high, not a step it allows), where a toast could only say no.
-      input?.focus();
-      if (input && !input.checkValidity()) input.reportValidity();
+      (invalidField || input)?.focus();
+      if (invalidField) invalidField.reportValidity();
       else dialogs.showToast(t('Invalid value'), 'error');
       return;
     }
@@ -13594,6 +13684,137 @@ function showHelperControls(entity) {
     if (!closed) refresh();
   });
   refresh();
+}
+
+// The form a script with fields opens: one input per field, and Run calls the script with them.
+function showScriptFieldsForm(entity, fields) {
+  const objectId = entity.entity_id.split('.')[1];
+  let closed = false;
+  let busy = false;
+  const modal = createEntityDetailModal({
+    className: 'script-fields-modal',
+    title: utils.getEntityDisplayName(entity),
+    onClose: () => {
+      closed = true;
+    },
+  });
+  const form = document.createElement('form');
+  form.noValidate = true;
+  const controls = new Map();
+  const errorEls = new Map();
+  fields.forEach((field, index) => {
+    const group = document.createElement('div');
+    group.className = 'form-group';
+    const id = `script-field-${index}`;
+    const labelText = field.label + (field.unit ? ` (${field.unit})` : '');
+    let control;
+    if (field.type === 'boolean') {
+      group.classList.add('script-field-boolean');
+      control = document.createElement('input');
+      control.type = 'checkbox';
+      control.checked = getFieldInitialValue(field) === true;
+    } else if (field.type === 'select') {
+      control = document.createElement('select');
+      control.className = 'form-control';
+      // An optional select starts on no choice; a required one must be picked.
+      control.append(new Option('', ''));
+      field.options.forEach(({ value, label }) => control.append(new Option(label, value)));
+      control.value = getFieldInitialValue(field);
+    } else if (field.type === 'number') {
+      control = document.createElement('input');
+      control.type = 'number';
+      control.className = 'form-control';
+      control.step = field.step !== null ? String(field.step) : 'any';
+      if (field.min !== null) control.min = String(field.min);
+      if (field.max !== null) control.max = String(field.max);
+      control.value = getFieldInitialValue(field);
+    } else {
+      control = document.createElement(field.multiline ? 'textarea' : 'input');
+      if (!field.multiline) control.type = field.secret ? 'password' : 'text';
+      control.className = 'form-control';
+      control.autocomplete = 'off';
+      control.value = getFieldInitialValue(field);
+    }
+    control.id = id;
+    const label = document.createElement('label');
+    label.htmlFor = id;
+    label.textContent = field.required ? `${labelText} *` : labelText;
+    const hint = document.createElement('div');
+    hint.className = 'form-help';
+    hint.id = `${id}-help`;
+    hint.textContent = field.description;
+    hint.hidden = !field.description;
+    const error = document.createElement('div');
+    error.className = 'form-error';
+    error.id = `${id}-error`;
+    error.setAttribute('role', 'alert');
+    error.hidden = true;
+    control.setAttribute('aria-describedby', `${hint.id} ${error.id}`);
+    if (field.required) control.setAttribute('aria-required', 'true');
+    if (field.type === 'boolean') group.append(control, label, hint, error);
+    else group.append(label, control, hint, error);
+    controls.set(field.key, control);
+    errorEls.set(field.key, { error, control });
+    form.append(group);
+  });
+  const actions = document.createElement('div');
+  actions.className = 'entity-detail-actions';
+  const cancel = document.createElement('button');
+  cancel.type = 'button';
+  cancel.className = 'btn btn-secondary btn-neutral';
+  cancel.textContent = t('Cancel');
+  cancel.addEventListener('click', () => modal.querySelector('.close-btn').click());
+  const run = document.createElement('button');
+  run.type = 'submit';
+  run.className = 'btn btn-primary';
+  run.textContent = t('Run');
+  actions.append(cancel, run);
+  form.append(actions);
+  modal.querySelector('.modal-body').append(form);
+  const errorText = (field, reason) => {
+    if (reason === 'required') return t('This field is required');
+    if (reason === 'min') return t('Must be at least {{min}}', { min: formatNumber(field.min) });
+    if (reason === 'max') return t('Must be at most {{max}}', { max: formatNumber(field.max) });
+    return t('Invalid value');
+  };
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    if (busy || closed) return;
+    const values = {};
+    fields.forEach((field) => {
+      const control = controls.get(field.key);
+      values[field.key] = field.type === 'boolean' ? control.checked : control.value;
+    });
+    const { data, errors } = buildScriptFieldData(fields, values);
+    let firstInvalid = null;
+    fields.forEach((field) => {
+      const { error, control } = errorEls.get(field.key);
+      const reason = errors[field.key];
+      error.hidden = !reason;
+      error.textContent = reason ? errorText(field, reason) : '';
+      control.setAttribute('aria-invalid', reason ? 'true' : 'false');
+      if (reason && !firstInvalid) firstInvalid = control;
+    });
+    if (firstInvalid) {
+      firstInvalid.focus();
+      return;
+    }
+    busy = true;
+    run.disabled = true;
+    try {
+      // A script is also a service named for it, which takes its fields as they are.
+      await websocket.callService('script', objectId, data);
+      triggerActivationFeedback(entity.entity_id);
+      dialogs.showToast(t('Command sent'), 'success');
+      if (!closed) modal.querySelector('.close-btn').click();
+    } catch (error) {
+      if (!closed) handleServiceError(error, utils.getEntityDisplayName(entity));
+    } finally {
+      busy = false;
+      run.disabled = false;
+    }
+  };
+  controls.values().next().value?.focus();
 }
 
 /**
@@ -14982,7 +15203,27 @@ function getMediaDetailControls(entity) {
     canSeekMedia(entity),
     capabilities.canSetVolume,
     capabilities.canMute,
+    capabilities.canSelectSoundMode,
+    capabilities.canGroup,
   ];
+}
+
+// The other media players that can join a speaker group with this one: ones that take grouping
+// themselves and are not unavailable.
+function getGroupablePlayers(entityId) {
+  return Object.values(state.STATES || {})
+    .filter(
+      (candidate) =>
+        candidate?.entity_id !== entityId &&
+        getEntityDomain(candidate?.entity_id) === 'media_player' &&
+        describeEntity(candidate).available &&
+        describeEntity(candidate).capabilities.canGroup
+    )
+    .sort((a, b) =>
+      utils.getEntityDisplayName(a).localeCompare(utils.getEntityDisplayName(b), undefined, {
+        sensitivity: 'base',
+      })
+    );
 }
 
 // "+10s" and "−10s" (a real minus), in the active language: the seek buttons say how far they
@@ -15085,6 +15326,53 @@ function showMediaDetail(entity, { replaces = null, focusSelector = null } = {})
           </div>
         `
       : '';
+    const soundModes = mediaCapabilities.canSelectSoundMode ? mediaCapabilities.soundModeList : [];
+    const currentSoundMode =
+      typeof mediaAttributes.sound_mode === 'string' ? mediaAttributes.sound_mode : '';
+    const soundModeControlMarkup = soundModes.length
+      ? `
+          <div class="media-source-control">
+            <label class="media-volume-label" for="media-sound-mode-select">${utils.escapeHtml(t('Sound mode'))}</label>
+            <select id="media-sound-mode-select" class="form-control">
+              <option value="" disabled hidden ${soundModes.includes(currentSoundMode) ? '' : 'selected'}>${utils.escapeHtml(currentSoundMode || '—')}</option>
+              ${soundModes
+                .map(
+                  (mode) =>
+                    `<option value="${escapeHtmlAttribute(mode)}" ${mode === currentSoundMode ? 'selected' : ''}>${utils.escapeHtml(mode)}</option>`
+                )
+                .join('')}
+            </select>
+          </div>
+        `
+      : '';
+    const groupMembers = mediaCapabilities.groupMembers || [];
+    const groupablePlayers = mediaCapabilities.canGroup
+      ? getGroupablePlayers(entity.entity_id)
+      : [];
+    const groupControlMarkup = mediaCapabilities.canGroup
+      ? `
+          <fieldset class="media-group-control">
+            <legend class="media-volume-label">${utils.escapeHtml(t('Speaker group'))}</legend>
+            ${
+              groupablePlayers.length
+                ? `<div class="media-group-list">${groupablePlayers
+                    .map(
+                      (player, index) => `
+              <label class="media-group-option">
+                <input type="checkbox" id="media-group-member-${index}" data-entity-id="${escapeHtmlAttribute(player.entity_id)}" ${groupMembers.includes(player.entity_id) ? 'checked' : ''} />
+                <span>${utils.escapeHtml(utils.getEntityDisplayName(player))}</span>
+              </label>`
+                    )
+                    .join('')}</div>`
+                : `<p class="control-capability-note">${utils.escapeHtml(t('No other speakers can be grouped with this one.'))}</p>`
+            }
+            <div class="media-group-actions">
+              ${groupablePlayers.length ? `<button type="button" class="btn btn-secondary btn-sm" id="media-group-join">${utils.escapeHtml(t('Group speakers'))}</button>` : ''}
+              <button type="button" class="btn btn-secondary btn-sm" id="media-group-unjoin" ${groupMembers.length > 1 ? '' : 'disabled'}>${utils.escapeHtml(t('Leave group'))}</button>
+            </div>
+          </fieldset>
+        `
+      : '';
     const initialShuffle = mediaAttributes.shuffle === true;
     const initialRepeat = ['off', 'all', 'one'].includes(mediaAttributes.repeat)
       ? mediaAttributes.repeat
@@ -15154,6 +15442,8 @@ function showMediaDetail(entity, { replaces = null, focusSelector = null } = {})
           </div>
           ${playbackModesMarkup}
           ${sourceControlMarkup}
+          ${soundModeControlMarkup}
+          ${groupControlMarkup}
         </div>
         <div class="modal-footer">
           <button class="btn btn-secondary btn-neutral" id="media-close-footer">${utils.escapeHtml(t('Close'))}</button>
@@ -15353,6 +15643,38 @@ function showMediaDetail(entity, { replaces = null, focusSelector = null } = {})
       });
     }
 
+    const soundModeSelect = modal.querySelector('#media-sound-mode-select');
+    if (soundModeSelect) {
+      soundModeSelect.addEventListener('change', () => {
+        if (soundModeSelect.value)
+          void runEntityAction(liveMedia(), 'select_sound_mode', soundModeSelect.value);
+      });
+    }
+
+    const groupBoxes = [...modal.querySelectorAll('.media-group-option input')];
+    const groupJoinBtn = modal.querySelector('#media-group-join');
+    const groupUnjoinBtn = modal.querySelector('#media-group-unjoin');
+    const checkedGroupIds = () =>
+      groupBoxes.filter((box) => box.checked).map((box) => box.dataset.entityId);
+    const syncGroupJoin = () => {
+      if (groupJoinBtn) groupJoinBtn.disabled = checkedGroupIds().length === 0;
+    };
+    groupBoxes.forEach((box) => box.addEventListener('change', syncGroupJoin));
+    if (groupJoinBtn) {
+      groupJoinBtn.addEventListener('click', () => {
+        void runEntityAction(liveMedia(), 'join', checkedGroupIds()).then((outcome) => {
+          if (outcome.ok && outcome.sent) dialogs.showToast(t('Command sent'), 'success');
+        });
+      });
+    }
+    if (groupUnjoinBtn) {
+      groupUnjoinBtn.addEventListener('click', () => {
+        void runEntityAction(liveMedia(), 'unjoin').then((outcome) => {
+          if (outcome.ok && outcome.sent) dialogs.showToast(t('Command sent'), 'success');
+        });
+      });
+    }
+
     const shuffleBtn = modal.querySelector('#media-shuffle-btn');
     if (shuffleBtn) {
       shuffleBtn.addEventListener('click', () => {
@@ -15448,6 +15770,28 @@ function showMediaDetail(entity, { replaces = null, focusSelector = null } = {})
         if (!listed) sourceSelect.options[0].textContent = currentSource || '—';
         if (document.activeElement !== sourceSelect)
           sourceSelect.value = listed ? currentSource : '';
+      }
+      if (soundModeSelect) {
+        soundModeSelect.disabled = isUnavailable || !liveCaps.canSelectSoundMode;
+        const currentMode = typeof attrs.sound_mode === 'string' ? attrs.sound_mode : '';
+        const listed = [...soundModeSelect.options].some(
+          (option) => option.value && option.value === currentMode
+        );
+        if (!listed) soundModeSelect.options[0].textContent = currentMode || '—';
+        if (document.activeElement !== soundModeSelect)
+          soundModeSelect.value = listed ? currentMode : '';
+      }
+      if (groupJoinBtn || groupUnjoinBtn) {
+        const members = liveCaps.groupMembers || [];
+        const canGroupNow = !isUnavailable && liveCaps.canGroup;
+        groupBoxes.forEach((box) => {
+          box.disabled = !canGroupNow;
+          // What the group is now, unless the person is in the middle of choosing.
+          if (!modal.querySelector('.media-group-control').contains(document.activeElement))
+            box.checked = members.includes(box.dataset.entityId);
+        });
+        if (groupJoinBtn) groupJoinBtn.disabled = !canGroupNow || checkedGroupIds().length === 0;
+        if (groupUnjoinBtn) groupUnjoinBtn.disabled = !canGroupNow || members.length < 2;
       }
       if (shuffleBtn) {
         const isShuffled = attrs.shuffle === true;
@@ -15634,6 +15978,14 @@ function toggleEntity(entity, { confirmUnlock = false } = {}) {
     if (description.confirm && confirmUnlock) {
       void confirmThenUnlock(entity);
       return;
+    }
+    // A script that asks for fields is filled in first; one that asks for none runs on this click.
+    if (getEntityDomain(entity.entity_id) === 'script') {
+      const fields = getScriptFields(state.SERVICES, entity.entity_id);
+      if (fields) {
+        showScriptFieldsForm(entity, fields);
+        return;
+      }
     }
     const activates = description.click === 'activate';
     // Add activation animation for scenes, scripts and buttons
@@ -15860,6 +16212,11 @@ function openEntityControlsDialog(liveEntity) {
       case 'input_number':
       case 'select':
       case 'input_select':
+      case 'text':
+      case 'input_text':
+      case 'date':
+      case 'time':
+      case 'input_datetime':
       case 'vacuum':
         showHelperControls(liveEntity);
         return true;
@@ -17361,6 +17718,41 @@ function showBrightnessSlider(light, { replaces = null, focusSelector = null } =
         `
       : '';
 
+    // A light group lists the lights it is made of, each of which can be switched and dimmed on
+    // its own. Members Home Assistant has no state for are left out.
+    const groupMemberIds = Array.isArray(lightAttributes.entity_id)
+      ? [
+          ...new Set(
+            lightAttributes.entity_id.filter(
+              (id) =>
+                typeof id === 'string' &&
+                id !== light.entity_id &&
+                getEntityDomain(id) === 'light' &&
+                state.STATES?.[id]
+            )
+          ),
+        ]
+      : [];
+    const groupMembersMarkup = groupMemberIds.length
+      ? `
+            <details class="light-group-members" id="light-group-members">
+              <summary>${utils.escapeHtml(t('Group members ({{count}})', { count: groupMemberIds.length }))}</summary>
+              <ul class="light-group-list">
+                ${groupMemberIds
+                  .map(
+                    (id, index) => `
+                <li class="light-group-member" data-entity-id="${escapeHtmlAttribute(id)}">
+                  <span class="light-group-name" id="light-group-name-${index}"></span>
+                  <input type="range" min="0" max="100" class="brightness-slider light-group-slider" aria-labelledby="light-group-name-${index}" hidden />
+                  <button type="button" class="btn btn-secondary btn-sm light-group-toggle" aria-labelledby="light-group-name-${index}"></button>
+                </li>`
+                  )
+                  .join('')}
+              </ul>
+            </details>
+        `
+      : '';
+
     const modal = document.createElement('div');
     modal.className = 'modal brightness-modal';
     modal.innerHTML = `
@@ -17404,6 +17796,7 @@ function showBrightnessSlider(light, { replaces = null, focusSelector = null } =
             ${colorTempMarkup}
             ${colorControlMarkup}
             ${effectControlMarkup}
+            ${groupMembersMarkup}
           </div>
         </div>
         <div class="modal-footer">
@@ -17436,6 +17829,48 @@ function showBrightnessSlider(light, { replaces = null, focusSelector = null } =
     const colorPicker = modal.querySelector('#light-color-picker');
     const colorSwatches = modal.querySelectorAll('.light-color-swatch');
     const effectSelect = modal.querySelector('#light-effect-select');
+    const memberRows = [...modal.querySelectorAll('.light-group-member')];
+    // Draws each member as Home Assistant last reported it, leaving a slider alone while it is held.
+    const renderGroupMembers = () => {
+      memberRows.forEach((row) => {
+        const member = state.STATES?.[row.dataset.entityId];
+        const nameEl = row.querySelector('.light-group-name');
+        const memberSlider = row.querySelector('.light-group-slider');
+        const toggle = row.querySelector('.light-group-toggle');
+        if (!member) {
+          row.hidden = true;
+          return;
+        }
+        row.hidden = false;
+        const description = describeEntity(member);
+        const isOn = member.state === 'on';
+        nameEl.textContent = utils.getEntityDisplayName(member);
+        toggle.textContent = isOn ? t('On') : t('Off');
+        toggle.setAttribute('aria-pressed', String(isOn));
+        toggle.disabled = !description.available;
+        memberSlider.hidden = !description.capabilities.canSetBrightness;
+        memberSlider.disabled = !description.available;
+        if (document.activeElement !== memberSlider) {
+          const percent = isOn ? utils.brightnessToPercent(member.attributes?.brightness) : 0;
+          memberSlider.value = String(percent);
+          memberSlider.setAttribute('aria-valuetext', formatPercent(percent));
+        }
+      });
+    };
+    memberRows.forEach((row) => {
+      const id = row.dataset.entityId;
+      row.querySelector('.light-group-toggle').addEventListener('click', () => {
+        const member = state.STATES?.[id];
+        if (member) void runEntityAction(member, 'toggle');
+      });
+      const memberSlider = row.querySelector('.light-group-slider');
+      memberSlider.addEventListener('input', () => {
+        const member = state.STATES?.[id];
+        memberSlider.setAttribute('aria-valuetext', formatPercent(Number(memberSlider.value)));
+        if (member) void runEntityAction(member, 'brightness', Number(memberSlider.value));
+      });
+    });
+    renderGroupMembers();
     // The big number is also what a screen reader says for the slider: "80%", not "80".
     const setReadout = (text) => {
       if (valueLarge) valueLarge.textContent = text;
@@ -17793,7 +18228,16 @@ function showBrightnessSlider(light, { replaces = null, focusSelector = null } =
         );
       });
     }
-    unsubscribe = state.subscribeEntity(light.entity_id, syncFromEntity);
+    const stopFollowingLight = state.subscribeEntity(light.entity_id, syncFromEntity);
+    const stopFollowingMembers = memberRows.map((row) =>
+      state.subscribeEntity(row.dataset.entityId, () => {
+        if (modal.isConnected && !isClosing) renderGroupMembers();
+      })
+    );
+    unsubscribe = () => {
+      stopFollowingLight();
+      stopFollowingMembers.forEach((stop) => stop());
+    };
     // The colour picker's own popup keeps focus while it is open, and is skipped until it closes.
     colorPicker?.addEventListener('blur', catchUp);
 
@@ -17962,9 +18406,14 @@ function showClimateControls(climateEntity, { replaces = null, focusSelector = n
     const availablePresetModes = capabilities.presetModes;
     const currentFanMode = String(attributes.fan_mode || '');
     const currentPresetMode = String(attributes.preset_mode || '');
+    const availableSwingModes = capabilities.canSetSwingMode ? capabilities.swingModes : [];
+    const currentSwingMode = String(attributes.swing_mode || '');
+    const targetHumidity = capabilities.canSetHumidity ? capabilities.targetHumidity : null;
     const hasControls =
       capabilities.canSetTemperature ||
       capabilities.canSetRange ||
+      capabilities.canSetHumidity ||
+      availableSwingModes.length > 0 ||
       availableModes.length > 0 ||
       availableFanModes.length > 0 ||
       availablePresetModes.length > 0;
@@ -18026,6 +18475,28 @@ function showClimateControls(climateEntity, { replaces = null, focusSelector = n
 
             ${climateRangeMarkup(capabilities, { unit: tempUnit })}
             ${
+              targetHumidity !== null
+                ? `<div class="climate-slider-wrapper climate-humidity-target">
+              <div class="climate-modes-label" id="climate-humidity-target-label">${utils.escapeHtml(t('Target humidity'))} <span id="climate-humidity-target-value">${utils.escapeHtml(formatPercent(targetHumidity))}</span></div>
+              <input
+                type="range"
+                min="${capabilities.minHumidity}"
+                max="${capabilities.maxHumidity}"
+                step="1"
+                value="${targetHumidity}"
+                id="climate-humidity-slider"
+                class="climate-slider"
+                aria-labelledby="climate-humidity-target-label"
+                aria-valuetext="${escapeHtmlAttribute(formatPercent(targetHumidity))}"
+              />
+              <div class="climate-slider-labels">
+                <span>${utils.escapeHtml(formatPercent(capabilities.minHumidity))}</span>
+                <span>${utils.escapeHtml(formatPercent(capabilities.maxHumidity))}</span>
+              </div>
+            </div>`
+                : ''
+            }
+            ${
               availableModes.length
                 ? `<div class="climate-modes">
               <div class="climate-modes-label" id="climate-mode-label">${utils.escapeHtml(t('Mode'))}</div>
@@ -18049,6 +18520,16 @@ function showClimateControls(climateEntity, { replaces = null, focusSelector = n
               <div class="climate-modes">
                 <div class="climate-modes-label" id="climate-preset-label">${utils.escapeHtml(t('Preset'))}</div>
                 <div class="climate-option-buttons" id="climate-preset-buttons" role="group" aria-labelledby="climate-preset-label" data-chip-group="preset"></div>
+              </div>
+            `
+                : ''
+            }
+            ${
+              availableSwingModes.length
+                ? `
+              <div class="climate-modes">
+                <div class="climate-modes-label" id="climate-swing-label">${utils.escapeHtml(t('Swing'))}</div>
+                <div class="climate-option-buttons" id="climate-swing-buttons" role="group" aria-labelledby="climate-swing-label" data-chip-group="swing"></div>
               </div>
             `
                 : ''
@@ -18105,6 +18586,17 @@ function showClimateControls(climateEntity, { replaces = null, focusSelector = n
     const modeButtonsContainer = modal.querySelector('#climate-mode-buttons');
     const fanButtonsContainer = modal.querySelector('#climate-fan-buttons');
     const presetButtonsContainer = modal.querySelector('#climate-preset-buttons');
+    const swingButtonsContainer = modal.querySelector('#climate-swing-buttons');
+    const humiditySlider = modal.querySelector('#climate-humidity-slider');
+    const humidityTargetValue = modal.querySelector('#climate-humidity-target-value');
+    const setHumidityReadout = (value) => {
+      const text = formatPercent(value);
+      if (humidityTargetValue) humidityTargetValue.textContent = text;
+      humiditySlider?.setAttribute('aria-valuetext', text);
+    };
+    const isHumiditySliderHeld = trackSliderGrip(humiditySlider, () =>
+      syncFromEntity(state.STATES?.[climateEntity.entity_id])
+    );
 
     // Line icon names for the HVAC modes.
     function getModeIcon(mode) {
@@ -18190,6 +18682,13 @@ function showClimateControls(climateEntity, { replaces = null, focusSelector = n
       currentPresetMode,
       'climate-preset-mode-btn'
     );
+    createClimateOptionButtons(
+      swingButtonsContainer,
+      availableSwingModes,
+      currentSwingMode,
+      'climate-swing-mode-btn'
+    );
+    const swingModeButtons = modal.querySelectorAll('.climate-swing-mode-btn');
     const fanModeButtons = modal.querySelectorAll('.climate-fan-mode-btn');
     const presetModeButtons = modal.querySelectorAll('.climate-preset-mode-btn');
     // After the mode, fan-mode and preset buttons exist, so they are disabled too.
@@ -18210,6 +18709,9 @@ function showClimateControls(climateEntity, { replaces = null, focusSelector = n
     let confirmedMode = currentMode;
     let confirmedFanMode = currentFanMode;
     let confirmedPresetMode = currentPresetMode;
+    let confirmedSwingMode = currentSwingMode;
+    let confirmedHumidity = targetHumidity;
+    let humidityDebounceTimer = null;
     let temperatureDebounceTimer = null;
     let temperatureCommandsInFlight = 0;
     let optionCommandsInFlight = 0;
@@ -18231,6 +18733,7 @@ function showClimateControls(climateEntity, { replaces = null, focusSelector = n
       entityDetailClosers.delete(closeModal);
       unsubscribe();
       if (temperatureDebounceTimer) clearTimeout(temperatureDebounceTimer);
+      if (humidityDebounceTimer) clearTimeout(humidityDebounceTimer);
       rangeController?.cancel();
       void dialogs.closeDialog(modal, { remove: true });
     };
@@ -18238,6 +18741,10 @@ function showClimateControls(climateEntity, { replaces = null, focusSelector = n
     entityDetailClosers.add(closeModal);
     const controlSignature = (value, humidity) =>
       JSON.stringify([
+        value.canSetHumidity,
+        value.minHumidity,
+        value.maxHumidity,
+        value.canSetSwingMode ? value.swingModes : [],
         value.canSetTemperature,
         value.canSetRange,
         value.minTemp,
@@ -18270,6 +18777,7 @@ function showClimateControls(climateEntity, { replaces = null, focusSelector = n
             : null;
         isClosing = true;
         clearTimeout(temperatureDebounceTimer);
+        clearTimeout(humidityDebounceTimer);
         rangeController?.cancel();
         unsubscribe();
         entityDetailClosers.delete(closeModal);
@@ -18280,6 +18788,14 @@ function showClimateControls(climateEntity, { replaces = null, focusSelector = n
         setActiveClimateOption(modeButtons, nextEntity.state);
         if (optionCommandsInFlight === 0) {
           setActiveClimateOption(fanModeButtons, String(nextEntity.attributes?.fan_mode || ''));
+          setActiveClimateOption(swingModeButtons, String(nextEntity.attributes?.swing_mode || ''));
+          if (humiditySlider && next.targetHumidity !== null && !humidityDebounceTimer) {
+            confirmedHumidity = next.targetHumidity;
+            if (!isHumiditySliderHeld()) {
+              humiditySlider.value = String(next.targetHumidity);
+              setHumidityReadout(next.targetHumidity);
+            }
+          }
           setActiveClimateOption(
             presetModeButtons,
             String(nextEntity.attributes?.preset_mode || '')
@@ -18341,6 +18857,49 @@ function showClimateControls(climateEntity, { replaces = null, focusSelector = n
         }, 300);
       });
     }
+
+    if (humiditySlider) {
+      humiditySlider.addEventListener('input', (e) => {
+        const value = parseInt(e.target.value, 10);
+        setHumidityReadout(value);
+        clearTimeout(humidityDebounceTimer);
+        humidityDebounceTimer = setTimeout(() => {
+          humidityDebounceTimer = null;
+          optionCommandsInFlight += 1;
+          callServiceWithUiRollback(
+            climateEntity,
+            'climate',
+            'set_humidity',
+            { entity_id: climateEntity.entity_id, humidity: value },
+            () => {
+              humiditySlider.value = String(confirmedHumidity);
+              setHumidityReadout(confirmedHumidity);
+            }
+          ).then(({ ok }) => {
+            optionCommandsInFlight -= 1;
+            if (ok) confirmedHumidity = value;
+          });
+        }, 300);
+      });
+    }
+
+    swingModeButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mode = btn.getAttribute('data-mode');
+        setActiveClimateOption(swingModeButtons, mode);
+        optionCommandsInFlight += 1;
+        callServiceWithUiRollback(
+          climateEntity,
+          'climate',
+          'set_swing_mode',
+          { entity_id: climateEntity.entity_id, swing_mode: mode },
+          () => setActiveClimateOption(swingModeButtons, confirmedSwingMode)
+        ).then(({ ok }) => {
+          optionCommandsInFlight -= 1;
+          if (ok) confirmedSwingMode = mode;
+        });
+      });
+    });
 
     // Mode button handlers
     modeButtons.forEach((btn) => {
@@ -18748,9 +19307,38 @@ function showCoverControls(coverEntity, { replaces = null, focusSelector = null 
     // integration gained a position) rebuilds the dialog.
     const getCoverSignature = (entity) => {
       const next = getEntityCapabilities(entity);
-      return JSON.stringify([next.canSetPosition, next.canOpen, next.canClose, next.canStop]);
+      return JSON.stringify([
+        next.canSetPosition,
+        next.canOpen,
+        next.canClose,
+        next.canStop,
+        next.canSetTiltPosition,
+        next.canOpenTilt,
+        next.canCloseTilt,
+        next.canStopTilt,
+      ]);
     };
     const openedSignature = getCoverSignature(coverEntity);
+    const tiltActions = [
+      capabilities.canCloseTilt
+        ? {
+            action: 'close_cover_tilt',
+            icon: lineIconMarkup('chevron-down'),
+            label: t('Close tilt'),
+          }
+        : null,
+      capabilities.canStopTilt
+        ? { action: 'stop_cover_tilt', icon: lineIconMarkup('square'), label: t('Stop tilt') }
+        : null,
+      capabilities.canOpenTilt
+        ? { action: 'open_cover_tilt', icon: lineIconMarkup('chevron-up'), label: t('Open tilt') }
+        : null,
+    ].filter(Boolean);
+    const hasTilt = capabilities.canSetTiltPosition || tiltActions.length > 0;
+    const currentTiltValue = Number(coverEntity.attributes.current_tilt_position);
+    const currentTilt = Number.isFinite(currentTiltValue)
+      ? Math.max(0, Math.min(100, Math.round(currentTiltValue)))
+      : 0;
 
     const modal = document.createElement('div');
     modal.className = 'modal cover-modal';
@@ -18806,7 +19394,48 @@ function showCoverControls(coverEntity, { replaces = null, focusSelector = null 
                 )
                 .join('')}
             </div>`
-                : `<p class="control-capability-note">${utils.escapeHtml(t("This cover can't be moved from here."))}</p>`
+                : hasTilt
+                  ? ''
+                  : `<p class="control-capability-note">${utils.escapeHtml(t("This cover can't be moved from here."))}</p>`
+            }
+            ${
+              hasTilt
+                ? `<div class="cover-tilt">
+              <div class="cover-position-label" id="cover-tilt-label">${utils.escapeHtml(t('Tilt'))}${capabilities.canSetTiltPosition ? ` <span id="cover-tilt-value">${formatPercent(currentTilt)}</span>` : ''}</div>
+              ${
+                capabilities.canSetTiltPosition
+                  ? `<div class="cover-slider-wrapper">
+                <input
+                  type="range"
+                  min="0"
+                  max="100"
+                  step="1"
+                  value="${currentTilt}"
+                  id="cover-tilt-slider"
+                  class="cover-slider"
+                  aria-label="${escapeHtmlAttribute(t('Cover tilt'))}"
+                  aria-valuetext="${escapeHtmlAttribute(formatPercent(currentTilt))}"
+                />
+              </div>`
+                  : ''
+              }
+              ${
+                tiltActions.length
+                  ? `<div class="cover-actions cover-tilt-actions">
+                ${tiltActions
+                  .map(
+                    ({ action, icon, label }) => `
+                  <button class="cover-action-btn" type="button" data-action="${action}" aria-label="${escapeHtmlAttribute(t('{{label}} {{name}}', { label, name: utils.getEntityDisplayName(coverEntity) }))}">
+                    <span class="cover-action-icon">${icon}</span>
+                    <span class="cover-action-label">${utils.escapeHtml(label)}</span>
+                  </button>`
+                  )
+                  .join('')}
+              </div>`
+                  : ''
+              }
+            </div>`
+                : ''
             }
           </div>
         </div>
@@ -18839,7 +19468,22 @@ function showCoverControls(coverEntity, { replaces = null, focusSelector = null 
     const coverOverlay = modal.querySelector('#cover-overlay');
     const closeBtn = modal.querySelector('#cover-close');
     const cancelBtn = modal.querySelector('#cover-cancel');
-    const actionButtons = modal.querySelectorAll('.cover-action-btn');
+    const actionButtons = modal.querySelectorAll(
+      '.cover-actions:not(.cover-tilt-actions) .cover-action-btn'
+    );
+    const tiltButtons = modal.querySelectorAll('.cover-tilt-actions .cover-action-btn');
+    const tiltSlider = modal.querySelector('#cover-tilt-slider');
+    const tiltValue = modal.querySelector('#cover-tilt-value');
+    const setTiltReadout = (percent) => {
+      const text = formatPercent(percent);
+      if (tiltValue) tiltValue.textContent = text;
+      tiltSlider?.setAttribute('aria-valuetext', text);
+    };
+    let confirmedTilt = currentTilt;
+    let tiltDebounceTimer = null;
+    const isTiltSliderHeld = trackSliderGrip(tiltSlider, () =>
+      syncFromEntity(state.STATES?.[coverEntity.entity_id])
+    );
     let confirmedPosition = currentPosition;
     let positionDebounceTimer = null;
     let coverCommandRevision = 0;
@@ -18872,6 +19516,7 @@ function showCoverControls(coverEntity, { replaces = null, focusSelector = null 
       entityDetailClosers.delete(closeModal);
       unsubscribe();
       if (positionDebounceTimer) clearTimeout(positionDebounceTimer);
+      if (tiltDebounceTimer) clearTimeout(tiltDebounceTimer);
       void dialogs.closeDialog(modal, { remove: true });
     };
     // An account or server change closes this dialog with its timers and subscription.
@@ -18916,6 +19561,51 @@ function showCoverControls(coverEntity, { replaces = null, focusSelector = null 
         }, 300);
       });
     }
+
+    if (tiltSlider) {
+      tiltSlider.addEventListener('input', (e) => {
+        const tilt = parseInt(e.target.value, 10);
+        setTiltReadout(tilt);
+        clearTimeout(tiltDebounceTimer);
+        tiltDebounceTimer = setTimeout(() => {
+          tiltDebounceTimer = null;
+          callCoverService(
+            'set_cover_tilt_position',
+            { entity_id: coverEntity.entity_id, tilt_position: tilt },
+            () => {
+              tiltSlider.value = String(confirmedTilt);
+              setTiltReadout(confirmedTilt);
+            }
+          ).then(({ ok }) => {
+            if (ok) confirmedTilt = tilt;
+          });
+        }, 300);
+      });
+    }
+
+    tiltButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        clearTimeout(tiltDebounceTimer);
+        tiltDebounceTimer = null;
+        const action = btn.getAttribute('data-action');
+        const previousTilt = confirmedTilt;
+        // Open and close tilt run to the ends, so the slider goes there at once.
+        const target =
+          action === 'open_cover_tilt' ? 100 : action === 'close_cover_tilt' ? 0 : null;
+        if (target !== null && tiltSlider) {
+          tiltSlider.value = String(target);
+          setTiltReadout(target);
+        }
+        callCoverService(action, { entity_id: coverEntity.entity_id }, () => {
+          if (tiltSlider) {
+            tiltSlider.value = String(previousTilt);
+            setTiltReadout(previousTilt);
+          }
+        }).then(({ ok }) => {
+          if (ok && target !== null) confirmedTilt = target;
+        });
+      });
+    });
 
     // Action buttons
     actionButtons.forEach((btn) => {
@@ -18963,6 +19653,7 @@ function showCoverControls(coverEntity, { replaces = null, focusSelector = null 
         // The controls were decided when the dialog opened, so rebuild it in place, keeping focus.
         isClosing = true;
         clearTimeout(positionDebounceTimer);
+        clearTimeout(tiltDebounceTimer);
         entityDetailClosers.delete(closeModal);
         unsubscribe();
         showCoverControls(nextEntity, {
@@ -18976,9 +19667,19 @@ function showCoverControls(coverEntity, { replaces = null, focusSelector = null 
       // After the values, which would otherwise write over "Unavailable".
       showUnavailableDialogState(modal, nextEntity);
     };
+    const syncTiltControls = (nextEntity) => {
+      const tilt = Number(nextEntity.attributes?.current_tilt_position);
+      if (!tiltSlider || nextEntity.attributes?.current_tilt_position == null) return;
+      if (!Number.isFinite(tilt) || tiltDebounceTimer) return;
+      confirmedTilt = Math.max(0, Math.min(100, Math.round(tilt)));
+      if (isTiltSliderHeld()) return;
+      tiltSlider.value = String(confirmedTilt);
+      setTiltReadout(confirmedTilt);
+    };
     const syncCoverControls = (nextEntity) => {
       missedLiveUpdate = coverCommandsInFlight > 0;
       if (missedLiveUpdate || positionDebounceTimer) return;
+      syncTiltControls(nextEntity);
       if (!slider) {
         if (positionValue)
           positionValue.textContent = getLocalizedEntityStateLabel(nextEntity.state);

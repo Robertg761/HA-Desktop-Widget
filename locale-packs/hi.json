@@ -2,7 +2,7 @@
   "locale": "hi",
   "displayName": "हिन्दी",
   "englishName": "Hindi",
-  "version": "1.2.125",
+  "version": "1.2.126",
   "minAppVersion": "3.4.1",
   "notes": "Hindi language pack for HA Desktop Widget.",
   "messages": {
@@ -2554,6 +2554,28 @@
     "Could not load weather forecast.": "मौसम पूर्वानुमान लोड नहीं किया जा सका।",
     "No forecast data available for this weather source.": "इस मौसम स्रोत के लिए कोई पूर्वानुमान डेटा उपलब्ध नहीं है।",
     "Share microphone and camera activity": "माइक्रोफ़ोन और कैमरा गतिविधि साझा करें",
-    "Also reports whether a microphone or camera is currently in use on this computer while computer presence sharing is turned on. Off by default and never synced to other devices.": "कंप्यूटर की उपस्थिति साझा करना चालू होने पर यह भी बताता है कि इस कंप्यूटर पर अभी माइक्रोफ़ोन या कैमरा उपयोग में है या नहीं। डिफ़ॉल्ट रूप से बंद है और कभी अन्य डिवाइस के साथ सिंक नहीं होता।"
+    "Also reports whether a microphone or camera is currently in use on this computer while computer presence sharing is turned on. Off by default and never synced to other devices.": "कंप्यूटर की उपस्थिति साझा करना चालू होने पर यह भी बताता है कि इस कंप्यूटर पर अभी माइक्रोफ़ोन या कैमरा उपयोग में है या नहीं। डिफ़ॉल्ट रूप से बंद है और कभी अन्य डिवाइस के साथ सिंक नहीं होता।",
+    "Tilt": "झुकाव",
+    "Cover tilt": "कवर का झुकाव",
+    "Open tilt": "झुकाव खोलें",
+    "Close tilt": "झुकाव बंद करें",
+    "Stop tilt": "झुकाव रोकें",
+    "Swing": "स्विंग",
+    "Target humidity": "लक्षित आर्द्रता",
+    "Vertical": "ऊर्ध्वाधर",
+    "Horizontal": "क्षैतिज",
+    "Both": "दोनों",
+    "Sound mode": "साउंड मोड",
+    "Speaker group": "स्पीकर समूह",
+    "No other speakers can be grouped with this one.": "इस स्पीकर के साथ कोई अन्य स्पीकर समूहित नहीं किया जा सकता।",
+    "Group speakers": "स्पीकर समूहित करें",
+    "Leave group": "समूह छोड़ें",
+    "Group members ({{count}})": "समूह के सदस्य ({{count}})",
+    "{{name}} date": "{{name}} की तारीख",
+    "{{name}} time": "{{name}} का समय",
+    "{{min}} to {{max}} characters": "{{min}} से {{max}} अक्षर",
+    "This field is required": "यह फ़ील्ड आवश्यक है",
+    "Must be at least {{min}}": "कम से कम {{min}} होना चाहिए",
+    "Must be at most {{max}}": "अधिकतम {{max}} होना चाहिए"
   }
 }

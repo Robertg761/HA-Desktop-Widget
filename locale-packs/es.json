@@ -2,7 +2,7 @@
   "locale": "es",
   "displayName": "Español",
   "englishName": "Spanish",
-  "version": "1.2.124",
+  "version": "1.2.125",
   "minAppVersion": "3.4.1",
   "notes": "Spanish language pack for HA Desktop Widget.",
   "messages": {
@@ -2554,6 +2554,28 @@
     "Could not load weather forecast.": "No se pudo cargar el pronóstico del tiempo.",
     "No forecast data available for this weather source.": "No hay datos de pronóstico disponibles para esta fuente meteorológica.",
     "Share microphone and camera activity": "Compartir la actividad del micrófono y la cámara",
-    "Also reports whether a microphone or camera is currently in use on this computer while computer presence sharing is turned on. Off by default and never synced to other devices.": "También informa si un micrófono o una cámara está en uso actualmente en este ordenador mientras esté activado compartir la presencia del ordenador. Desactivado de forma predeterminada y nunca se sincroniza con otros dispositivos."
+    "Also reports whether a microphone or camera is currently in use on this computer while computer presence sharing is turned on. Off by default and never synced to other devices.": "También informa si un micrófono o una cámara está en uso actualmente en este ordenador mientras esté activado compartir la presencia del ordenador. Desactivado de forma predeterminada y nunca se sincroniza con otros dispositivos.",
+    "Tilt": "Inclinación",
+    "Cover tilt": "Inclinación de la cubierta",
+    "Open tilt": "Abrir inclinación",
+    "Close tilt": "Cerrar inclinación",
+    "Stop tilt": "Detener inclinación",
+    "Swing": "Oscilación",
+    "Target humidity": "Humedad objetivo",
+    "Vertical": "Vertical",
+    "Horizontal": "Horizontal",
+    "Both": "Ambos",
+    "Sound mode": "Modo de sonido",
+    "Speaker group": "Grupo de altavoces",
+    "No other speakers can be grouped with this one.": "No hay otros altavoces que se puedan agrupar con este.",
+    "Group speakers": "Agrupar altavoces",
+    "Leave group": "Salir del grupo",
+    "Group members ({{count}})": "Miembros del grupo ({{count}})",
+    "{{name}} date": "Fecha de {{name}}",
+    "{{name}} time": "Hora de {{name}}",
+    "{{min}} to {{max}} characters": "De {{min}} a {{max}} caracteres",
+    "This field is required": "Este campo es obligatorio",
+    "Must be at least {{min}}": "Debe ser al menos {{min}}",
+    "Must be at most {{max}}": "Debe ser como máximo {{max}}"
   }
 }

@@ -31,6 +31,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - See the forecast from the weather card. A click, or Enter, opens **Weather forecast** with the current conditions and **Hourly** and **Daily** tabs from Home Assistant, updated while it is open. **Change weather source** in the dialog, a long press on the card, or the menu key opens the source picker as before.
 - Share more about your computer with Home Assistant, if you share presence. Battery level and charging are reported with the rest, Linux reports a locked screen where the desktop announces it, and **Share microphone and camera activity** (off until you turn it on) adds whether either is in use. It needs a version of the Companion integration that knows these readings.
 - Let a Home Assistant automation show a pop-up card on this computer through the Companion integration's `show_popup` command, with a title, a message, a camera and up to two buttons. Cards are not shown while the screen is locked, or for an entity that is snoozed or in its quiet hours.
+- Do more from the entity dialogs: tilt for covers, swing and target humidity for thermostats, sound mode and speaker groups for media players, and each member of a light group with its own switch and brightness.
+- Set text, date and time helpers from their tiles.
+- Fill in a script's fields before it runs. A script that asks for fields opens a form on a click; one that asks for none still runs at once.
 
 ### Changed
 

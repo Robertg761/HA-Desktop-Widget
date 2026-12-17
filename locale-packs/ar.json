@@ -2,7 +2,7 @@
   "locale": "ar",
   "displayName": "العربية",
   "englishName": "Arabic",
-  "version": "1.2.125",
+  "version": "1.2.126",
   "minAppVersion": "3.4.1",
   "notes": "Arabic language pack for HA Desktop Widget.",
   "messages": {
@@ -2554,6 +2554,28 @@
     "Could not load weather forecast.": "تعذر تحميل توقعات الطقس.",
     "No forecast data available for this weather source.": "لا تتوفر بيانات توقعات لمصدر الطقس هذا.",
     "Share microphone and camera activity": "مشاركة نشاط الميكروفون والكاميرا",
-    "Also reports whether a microphone or camera is currently in use on this computer while computer presence sharing is turned on. Off by default and never synced to other devices.": "يُبلغ أيضًا عما إذا كان الميكروفون أو الكاميرا قيد الاستخدام حاليًا على هذا الكمبيوتر أثناء تشغيل مشاركة حالة حضور الكمبيوتر. متوقف افتراضيًا ولا تتم مزامنته أبدًا مع الأجهزة الأخرى."
+    "Also reports whether a microphone or camera is currently in use on this computer while computer presence sharing is turned on. Off by default and never synced to other devices.": "يُبلغ أيضًا عما إذا كان الميكروفون أو الكاميرا قيد الاستخدام حاليًا على هذا الكمبيوتر أثناء تشغيل مشاركة حالة حضور الكمبيوتر. متوقف افتراضيًا ولا تتم مزامنته أبدًا مع الأجهزة الأخرى.",
+    "Tilt": "الإمالة",
+    "Cover tilt": "إمالة الستارة",
+    "Open tilt": "فتح الإمالة",
+    "Close tilt": "إغلاق الإمالة",
+    "Stop tilt": "إيقاف الإمالة",
+    "Swing": "التأرجح",
+    "Target humidity": "الرطوبة المستهدفة",
+    "Vertical": "عمودي",
+    "Horizontal": "أفقي",
+    "Both": "كلاهما",
+    "Sound mode": "وضع الصوت",
+    "Speaker group": "مجموعة السماعات",
+    "No other speakers can be grouped with this one.": "لا يمكن تجميع سماعات أخرى مع هذه السماعة.",
+    "Group speakers": "تجميع السماعات",
+    "Leave group": "مغادرة المجموعة",
+    "Group members ({{count}})": "أعضاء المجموعة ({{count}})",
+    "{{name}} date": "تاريخ {{name}}",
+    "{{name}} time": "وقت {{name}}",
+    "{{min}} to {{max}} characters": "من {{min}} إلى {{max}} حرفًا",
+    "This field is required": "هذا الحقل مطلوب",
+    "Must be at least {{min}}": "يجب ألا تقل القيمة عن {{min}}",
+    "Must be at most {{max}}": "يجب ألا تزيد القيمة عن {{max}}"
   }
 }
