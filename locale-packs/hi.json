@@ -2,7 +2,7 @@
   "locale": "hi",
   "displayName": "हिन्दी",
   "englishName": "Hindi",
-  "version": "1.2.126",
+  "version": "1.2.127",
   "minAppVersion": "3.4.1",
   "notes": "Hindi language pack for HA Desktop Widget.",
   "messages": {
@@ -2576,6 +2576,23 @@
     "{{min}} to {{max}} characters": "{{min}} से {{max}} अक्षर",
     "This field is required": "यह फ़ील्ड आवश्यक है",
     "Must be at least {{min}}": "कम से कम {{min}} होना चाहिए",
-    "Must be at most {{max}}": "अधिकतम {{max}} होना चाहिए"
+    "Must be at most {{max}}": "अधिकतम {{max}} होना चाहिए",
+    "30 days": "30 दिन",
+    "90 days": "90 दिन",
+    "Average {{value}}": "औसत {{value}}",
+    "Total {{value}}": "कुल {{value}}",
+    "Time range": "समय सीमा",
+    "6h": "6 घं",
+    "7d": "7 दि",
+    "30d": "30 दि",
+    "Energy": "ऊर्जा",
+    "Energy card sensors": "ऊर्जा कार्ड के सेंसर",
+    "Choose the sensors the Energy card shows. Matching power sensors are suggested.": "चुनें कि ऊर्जा कार्ड कौन-से सेंसर दिखाए। मेल खाने वाले पावर सेंसर सुझाए जाते हैं।",
+    "Choose energy sensors in Settings.": "सेटिंग्स में ऊर्जा सेंसर चुनें।",
+    "Solar": "सौर",
+    "Grid": "ग्रिड",
+    "Battery": "बैटरी",
+    "Importing": "आयात",
+    "Exporting": "निर्यात"
   }
 }

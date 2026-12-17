@@ -2065,5 +2065,22 @@
   "{{min}} to {{max}} characters": "{{min}} to {{max}} characters",
   "This field is required": "This field is required",
   "Must be at least {{min}}": "Must be at least {{min}}",
-  "Must be at most {{max}}": "Must be at most {{max}}"
+  "Must be at most {{max}}": "Must be at most {{max}}",
+  "30 days": "30 days",
+  "90 days": "90 days",
+  "Average {{value}}": "Average {{value}}",
+  "Total {{value}}": "Total {{value}}",
+  "Time range": "Time range",
+  "6h": "6h",
+  "7d": "7d",
+  "30d": "30d",
+  "Energy": "Energy",
+  "Energy card sensors": "Energy card sensors",
+  "Choose the sensors the Energy card shows. Matching power sensors are suggested.": "Choose the sensors the Energy card shows. Matching power sensors are suggested.",
+  "Choose energy sensors in Settings.": "Choose energy sensors in Settings.",
+  "Solar": "Solar",
+  "Grid": "Grid",
+  "Battery": "Battery",
+  "Importing": "Importing",
+  "Exporting": "Exporting"
 }

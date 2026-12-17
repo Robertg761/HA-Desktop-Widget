@@ -2,7 +2,7 @@
   "locale": "es",
   "displayName": "Español",
   "englishName": "Spanish",
-  "version": "1.2.125",
+  "version": "1.2.126",
   "minAppVersion": "3.4.1",
   "notes": "Spanish language pack for HA Desktop Widget.",
   "messages": {
@@ -2576,6 +2576,23 @@
     "{{min}} to {{max}} characters": "De {{min}} a {{max}} caracteres",
     "This field is required": "Este campo es obligatorio",
     "Must be at least {{min}}": "Debe ser al menos {{min}}",
-    "Must be at most {{max}}": "Debe ser como máximo {{max}}"
+    "Must be at most {{max}}": "Debe ser como máximo {{max}}",
+    "30 days": "30 días",
+    "90 days": "90 días",
+    "Average {{value}}": "Media {{value}}",
+    "Total {{value}}": "Total {{value}}",
+    "Time range": "Intervalo de tiempo",
+    "6h": "6 h",
+    "7d": "7 d",
+    "30d": "30 d",
+    "Energy": "Energía",
+    "Energy card sensors": "Sensores de la tarjeta de energía",
+    "Choose the sensors the Energy card shows. Matching power sensors are suggested.": "Elige los sensores que muestra la tarjeta de energía. Se sugieren los sensores de potencia que coinciden.",
+    "Choose energy sensors in Settings.": "Elige los sensores de energía en Configuración.",
+    "Solar": "Energía solar",
+    "Grid": "Red",
+    "Battery": "Batería",
+    "Importing": "Importando",
+    "Exporting": "Exportando"
   }
 }

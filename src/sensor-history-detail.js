@@ -6,6 +6,15 @@ import {
   joinUnit,
 } from './format.js';
 import { isolateLtr, t } from './i18n.js';
+import {
+  STATISTICS_FROM_HOURS,
+  computeTimeWeightedAverage,
+  fetchLongTermStatistics,
+  getStatisticsPeriod,
+  isCumulativeEnergySensor,
+  statisticsToSeries,
+  summarizeStatistics,
+} from './sensor-statistics.js';
 
 function summarizeHistory(series) {
   const values = series.map((point) => point.value).filter(Number.isFinite);
@@ -34,6 +43,8 @@ function mountSensorHistoryDetail({ body, modal, entity, websocket, normalize, r
     [6, '6 hours'],
     [24, '24 hours'],
     [168, '7 days'],
+    [720, '30 days'],
+    [2160, '90 days'],
   ].forEach(([hours, text]) => {
     periodSelect.add(new Option(t(text), String(hours)));
   });
@@ -73,26 +84,59 @@ function mountSensorHistoryDetail({ body, modal, entity, websocket, normalize, r
       if (force || !data || Date.now() - data.end > CACHE_TTL) {
         const end = Date.now();
         const start = end - hours * 3600000;
-        const response = await websocket.request({
-          type: 'history/history_during_period',
-          start_time: new Date(start).toISOString(),
-          end_time: new Date(end).toISOString(),
-          entity_ids: [entity.entity_id],
-          minimal_response: true,
-          no_attributes: true,
-          include_start_time_state: true,
-          significant_changes_only: false,
-        });
-        if (response?.success === false)
-          throw new Error(response.error?.message || 'History request failed');
-        const series = normalize(response, entity.entity_id)
-          .filter((point) => Number.isFinite(point.timestamp) && point.timestamp <= end)
-          .map((point) => ({ ...point, timestamp: Math.max(start, point.timestamp) }));
-        data = { series, start, end };
+        data = { series: [], start, end, source: 'history', statistics: null };
+        // Beyond a week the recorder's full history is usually gone; statistics are kept.
+        if (hours <= STATISTICS_FROM_HOURS) {
+          const response = await websocket.request({
+            type: 'history/history_during_period',
+            start_time: new Date(start).toISOString(),
+            end_time: new Date(end).toISOString(),
+            entity_ids: [entity.entity_id],
+            minimal_response: true,
+            no_attributes: true,
+            include_start_time_state: true,
+            significant_changes_only: false,
+          });
+          if (response?.success === false)
+            throw new Error(response.error?.message || 'History request failed');
+          data.series = normalize(response, entity.entity_id)
+            .filter((point) => Number.isFinite(point.timestamp) && point.timestamp <= end)
+            .map((point) => ({ ...point, timestamp: Math.max(start, point.timestamp) }));
+        }
+        // A week of history that is missing (a short recorder retention, a sensor
+        // that is new to the recorder) falls back to the hourly statistics.
+        if (hours >= STATISTICS_FROM_HOURS && !data.series.length) {
+          let rows;
+          try {
+            rows = (
+              await fetchLongTermStatistics(websocket, {
+                statisticIds: [entity.entity_id],
+                startTime: start,
+                endTime: end,
+                period: getStatisticsPeriod(hours),
+              })
+            )[entity.entity_id];
+          } catch (error) {
+            // The week's own history already answered; only the longer windows have nothing else.
+            if (hours > STATISTICS_FROM_HOURS) throw error;
+          }
+          const statistics = summarizeStatistics(rows);
+          if (statistics) {
+            data = {
+              series: statisticsToSeries(rows)
+                .filter((point) => point.timestamp <= end)
+                .map((point) => ({ ...point, timestamp: Math.max(start, point.timestamp) })),
+              start,
+              end,
+              source: 'statistics',
+              statistics,
+            };
+          }
+        }
         cache.set(hours, data);
       }
       if (!modal.isConnected || revision !== requestRevision) return;
-      const stats = summarizeHistory(data.series);
+      const stats = data.statistics || summarizeHistory(data.series);
       if (!stats) {
         status.textContent = t('No recorded values in this period.');
         frame.hidden = true;
@@ -108,10 +152,21 @@ function mountSensorHistoryDetail({ body, modal, entity, websocket, normalize, r
       const unit = entity.attributes?.unit_of_measurement;
       const precision = getSensorPrecision(entity.attributes);
       const format = (value) => isolateLtr(joinUnit(formatReadingNumber(value, precision), unit));
+      // Readings are weighted by how long each held, so a burst of reports does not outweigh a
+      // long quiet stretch. Statistics already are one reading per equal period.
+      const average = data.statistics
+        ? stats.average
+        : (computeTimeWeightedAverage(data.series, { start: data.start, end: data.end }) ??
+          stats.average);
+      const showTotal =
+        data.source === 'statistics' &&
+        isCumulativeEnergySensor(entity) &&
+        Number.isFinite(stats.total);
       const figures = [
         t('Minimum {{value}}', { value: format(stats.min) }),
         t('Maximum {{value}}', { value: format(stats.max) }),
-        t('Sample average {{value}}', { value: format(stats.average) }),
+        t('Average {{value}}', { value: format(average) }),
+        ...(showTotal ? [t('Total {{value}}', { value: format(stats.total) })] : []),
       ].map((text) => {
         const figure = document.createElement('span');
         figure.className = 'sensor-history-figure';

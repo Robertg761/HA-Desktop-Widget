@@ -54,6 +54,8 @@ const MIN_OPACITY = 0.5;
 const MAX_OPACITY = 1;
 // A tile spans one to four grid columns.
 const isTileSpan = (value) => Number.isInteger(value) && value >= 1 && value <= 4;
+// A comparison graph looks back 6 hours, a day, a week or 30 days.
+const isGraphHours = (value) => [6, 24, 168, 720].includes(value);
 // Alert delays are whole seconds up to a day, as the alert editor enforces.
 const isAlertSeconds = (value) => Number.isInteger(value) && value >= 0 && value <= 86400;
 
@@ -68,6 +70,7 @@ const LEAVES = {
   number: { json: 'number' },
   span: { json: 'number', valid: isTileSpan, syncChecked: true },
   seconds: { json: 'number', valid: isAlertSeconds },
+  graphHours: { json: 'number', valid: isGraphHours },
   opacity: {
     json: 'number',
     valid: (value) => value >= MIN_OPACITY && value <= MAX_OPACITY,
@@ -89,7 +92,21 @@ const PAGE = withLegacyKeys(
     entities: 'entityIds',
   }
 );
-const GRAPH = { id: 'string', name: 'text', span: 'number', entityIds: ENTITY_LIST };
+// `hours` is how far back the graph looks. Graphs saved before it existed have none and read as a day.
+const GRAPH = {
+  id: 'string',
+  name: 'text',
+  span: 'number',
+  hours: 'graphHours?',
+  entityIds: ENTITY_LIST,
+};
+// The Energy primary card's readings. Each is a sensor, or unset.
+const ENERGY_CARD = {
+  solarEntity: SINGLE_ENTITY_ID,
+  gridEntity: SINGLE_ENTITY_ID,
+  batteryEntity: SINGLE_ENTITY_ID,
+  homeEntity: SINGLE_ENTITY_ID,
+};
 const TILE_OPTIONS = {
   valueSize: 'string',
   cameraPreviewRefresh: 'number|string',
@@ -185,7 +202,7 @@ const FIELDS = [
   // The two primary card slots hold an entity or one of the built-in cards.
   {
     key: 'primaryCards',
-    shape: listOf('entityId', { max: 2, keep: ['weather', 'time', 'none'] }),
+    shape: listOf('entityId', { max: 2, keep: ['weather', 'time', 'energy', 'none'] }),
     sync: 'quickAccessLayout',
     file: true,
     haProfile: true,
@@ -226,6 +243,15 @@ const FIELDS = [
     file: true,
     haProfile: true,
     default: [],
+  },
+  // The sensors behind the Energy primary card. A renamed sensor is followed like any other id.
+  {
+    key: 'energyCard',
+    shape: ENERGY_CARD,
+    sync: 'quickAccessLayout',
+    file: true,
+    default: {},
+    seeded: false,
   },
   // Visual personalization
   { key: 'alwaysOnTop', shape: 'boolean', sync: 'visualPersonalization', default: true },

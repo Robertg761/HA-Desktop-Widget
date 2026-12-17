@@ -43,7 +43,7 @@ const SAMPLES = {
   customEntityIcons: { 'light.old': 'mdi:lamp' },
   tileSpans: { 'light.old': 2 },
   quickAccessTileOptions: { 'light.old': { chartType: 'gauge', gaugeMin: null, gaugeMax: 30 } },
-  primaryCards: ['weather', 'light.old'],
+  primaryCards: ['energy', 'light.old'],
   customTabs: [
     { id: 'home', name: 'Home', entityIds: ['light.old', 'graph:temps'] },
     {
@@ -55,7 +55,10 @@ const SAMPLES = {
   ],
   rightNowPageAfter: 'home',
   rightNowHiddenEntities: ['light.old'],
-  comparisonGraphs: [{ id: 'graph:temps', name: 'Temps', span: 2, entityIds: ['sensor.t_old'] }],
+  comparisonGraphs: [
+    { id: 'graph:temps', name: 'Temps', span: 2, hours: 168, entityIds: ['sensor.t_old'] },
+  ],
+  energyCard: { solarEntity: 'sensor.solar_old', gridEntity: null, homeEntity: 'sensor.home_old' },
   alwaysOnTop: false,
   hideOnBlur: true,
   opacity: 0.8,
@@ -264,7 +267,48 @@ describe('settings files', () => {
     );
     expect(
       summarizeSettingsImport(parseSettingsFile(serializeSettingsFile(settings)), {}).entityIds
-    ).toEqual(['light.old', 'sensor.t_old', 'weather.old', 'media_player.old']);
+    ).toEqual([
+      'light.old',
+      'sensor.t_old',
+      'sensor.solar_old',
+      'sensor.home_old',
+      'weather.old',
+      'media_player.old',
+    ]);
+  });
+});
+
+describe('graph ranges and the Energy card', () => {
+  test('a graph saved without a range is still valid, and so is one with a supported range', () => {
+    expect(hasSyncShape('comparisonGraphs', [{ id: 'graph:1', name: 'Old', span: 2 }])).toBe(true);
+    expect(hasSyncShape('comparisonGraphs', [{ id: 'graph:1', hours: 720 }])).toBe(true);
+    expect(hasSyncShape('comparisonGraphs', [{ id: 'graph:1', hours: 'week' }])).toBe(false);
+  });
+
+  test('an export drops a range that is not offered and keeps the graph', () => {
+    const settings = projectPortableSettings(
+      { comparisonGraphs: [{ id: 'graph:1', name: 'T', span: 2, hours: 5, entityIds: [] }] },
+      { fromConfig: true }
+    );
+    expect(settings.comparisonGraphs).toEqual([
+      { id: 'graph:1', name: 'T', span: 2, entityIds: [] },
+    ]);
+  });
+
+  test('the energy card is left out of a new config and syncs only its own sensors', () => {
+    expect(defaultSettings().energyCard).toBeUndefined();
+    expect(settingValue({}, 'energyCard')).toEqual({});
+    expect(hasSyncShape('energyCard', { solarEntity: 'sensor.s' })).toBe(true);
+    expect(hasSyncShape('energyCard', { solarEntity: 7 })).toBe(false);
+  });
+
+  test('the energy card is a built-in card, not an entity id, and its sensors follow a rename', () => {
+    const { config } = mapEntityIds(
+      { primaryCards: ['energy', 'weather'], energyCard: { gridEntity: 'sensor.grid_old' } },
+      (id) => id.replace('_old', '_new')
+    );
+    expect(config.primaryCards).toEqual(['energy', 'weather']);
+    expect(config.energyCard).toEqual({ gridEntity: 'sensor.grid_new' });
   });
 });
 

@@ -34,6 +34,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Do more from the entity dialogs: tilt for covers, swing and target humidity for thermostats, sound mode and speaker groups for media players, and each member of a light group with its own switch and brightness.
 - Set text, date and time helpers from their tiles.
 - Fill in a script's fields before it runs. A script that asks for fields opens a form on a click; one that asks for none still runs at once.
+- Look further back in a sensor's history. The detail view has 30 and 90 days from Home Assistant's long-term statistics, its average now weighs each reading by how long it held, and energy sensors show a total.
+- Choose a time range for each comparison graph: 6 hours, 24 hours, 7 days or 30 days.
+- Show an **Energy** card in place of a primary card, with your solar, grid, battery and home sensors, chosen in **Settings > Dashboard**.
 
 ### Changed
 

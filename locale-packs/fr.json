@@ -2,7 +2,7 @@
   "locale": "fr",
   "displayName": "Français",
   "englishName": "French",
-  "version": "1.2.125",
+  "version": "1.2.126",
   "minAppVersion": "3.4.1",
   "notes": "French language pack for HA Desktop Widget.",
   "messages": {
@@ -2576,6 +2576,23 @@
     "{{min}} to {{max}} characters": "De {{min}} à {{max}} caractères",
     "This field is required": "Ce champ est obligatoire",
     "Must be at least {{min}}": "Doit être au moins {{min}}",
-    "Must be at most {{max}}": "Doit être au plus {{max}}"
+    "Must be at most {{max}}": "Doit être au plus {{max}}",
+    "30 days": "30 jours",
+    "90 days": "90 jours",
+    "Average {{value}}": "Moyenne {{value}}",
+    "Total {{value}}": "Total {{value}}",
+    "Time range": "Plage de temps",
+    "6h": "6 h",
+    "7d": "7 j",
+    "30d": "30 j",
+    "Energy": "Énergie",
+    "Energy card sensors": "Capteurs de la carte Énergie",
+    "Choose the sensors the Energy card shows. Matching power sensors are suggested.": "Choisissez les capteurs affichés par la carte Énergie. Les capteurs de puissance correspondants sont proposés.",
+    "Choose energy sensors in Settings.": "Choisissez les capteurs d'énergie dans les réglages.",
+    "Solar": "Solaire",
+    "Grid": "Réseau",
+    "Battery": "Batterie",
+    "Importing": "Import",
+    "Exporting": "Export"
   }
 }

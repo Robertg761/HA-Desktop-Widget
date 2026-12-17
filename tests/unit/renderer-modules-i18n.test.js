@@ -368,12 +368,12 @@ describe('sensor history summary in the active language', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     const summary = body.querySelector('.sensor-history-summary').textContent;
     // Every figure has the unit, at the one decimal a temperature reads with.
-    expect(summary).toBe('Minimum 1,5\u00a0°C · Maximum 2,3\u00a0°C · Sample average 1,9\u00a0°C');
-    // Each figure is a piece of its own, so a line never ends between "Sample average" and its
+    expect(summary).toBe('Minimum 1,5\u00a0°C · Maximum 2,3\u00a0°C · Average 1,9\u00a0°C');
+    // Each figure is a piece of its own, so a line never ends between "Average" and its
     // value; only the separators between them break.
     expect(
       [...body.querySelectorAll('.sensor-history-figure')].map((figure) => figure.textContent)
-    ).toEqual(['Minimum 1,5\u00a0°C', 'Maximum 2,3\u00a0°C', 'Sample average 1,9\u00a0°C']);
+    ).toEqual(['Minimum 1,5\u00a0°C', 'Maximum 2,3\u00a0°C', 'Average 1,9\u00a0°C']);
     modal.remove();
   });
 });

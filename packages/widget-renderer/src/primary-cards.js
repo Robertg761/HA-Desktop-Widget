@@ -1,12 +1,16 @@
 const PRIMARY_CARD_DEFAULTS = ['weather', 'time'];
 const PRIMARY_CARD_NONE = 'none';
+// Built in like weather and time, but not one of the two cards a new config starts with.
+const PRIMARY_CARD_ENERGY = 'energy';
 
 function isPrimaryCardDefault(value) {
   return value === 'weather' || value === 'time';
 }
 
 function isPrimaryCardSpecial(value) {
-  return isPrimaryCardDefault(value) || value === PRIMARY_CARD_NONE;
+  return (
+    isPrimaryCardDefault(value) || value === PRIMARY_CARD_ENERGY || value === PRIMARY_CARD_NONE
+  );
 }
 
 function normalizePrimaryCardValue(value, index) {
@@ -42,6 +46,7 @@ function normalizePrimaryCards(value) {
 
 export {
   PRIMARY_CARD_DEFAULTS,
+  PRIMARY_CARD_ENERGY,
   PRIMARY_CARD_NONE,
   isPrimaryCardDefault,
   isPrimaryCardSpecial,

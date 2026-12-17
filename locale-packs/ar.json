@@ -2,7 +2,7 @@
   "locale": "ar",
   "displayName": "العربية",
   "englishName": "Arabic",
-  "version": "1.2.126",
+  "version": "1.2.127",
   "minAppVersion": "3.4.1",
   "notes": "Arabic language pack for HA Desktop Widget.",
   "messages": {
@@ -2576,6 +2576,23 @@
     "{{min}} to {{max}} characters": "من {{min}} إلى {{max}} حرفًا",
     "This field is required": "هذا الحقل مطلوب",
     "Must be at least {{min}}": "يجب ألا تقل القيمة عن {{min}}",
-    "Must be at most {{max}}": "يجب ألا تزيد القيمة عن {{max}}"
+    "Must be at most {{max}}": "يجب ألا تزيد القيمة عن {{max}}",
+    "30 days": "30 يومًا",
+    "90 days": "90 يومًا",
+    "Average {{value}}": "المتوسط {{value}}",
+    "Total {{value}}": "الإجمالي {{value}}",
+    "Time range": "النطاق الزمني",
+    "6h": "6 س",
+    "7d": "7 أيام",
+    "30d": "30 يومًا",
+    "Energy": "الطاقة",
+    "Energy card sensors": "مستشعرات بطاقة الطاقة",
+    "Choose the sensors the Energy card shows. Matching power sensors are suggested.": "اختر المستشعرات التي تعرضها بطاقة الطاقة. تُقترح مستشعرات الطاقة المناسبة.",
+    "Choose energy sensors in Settings.": "اختر مستشعرات الطاقة في الإعدادات.",
+    "Solar": "الطاقة الشمسية",
+    "Grid": "الشبكة",
+    "Battery": "البطارية",
+    "Importing": "استيراد",
+    "Exporting": "تصدير"
   }
 }
