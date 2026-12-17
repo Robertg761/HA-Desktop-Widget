@@ -2,7 +2,7 @@
   "locale": "hi",
   "displayName": "हिन्दी",
   "englishName": "Hindi",
-  "version": "1.2.122",
+  "version": "1.2.123",
   "minAppVersion": "3.4.1",
   "notes": "Hindi language pack for HA Desktop Widget.",
   "messages": {
@@ -2533,6 +2533,12 @@
     "Events: {{count}}": "इवेंट: {{count}}",
     "Loading activity...": "गतिविधि लोड हो रही है…",
     "Could not load activity. Check your connection and recorder, then retry.": "गतिविधि लोड नहीं हो सकी। अपना कनेक्शन और recorder जाँचें, फिर दोबारा कोशिश करें।",
-    "Click to view activity for {{name}}": "{{name}} की गतिविधि देखने के लिए क्लिक करें"
+    "Click to view activity for {{name}}": "{{name}} की गतिविधि देखने के लिए क्लिक करें",
+    "Open in Home Assistant": "Home Assistant में खोलें",
+    "Edit in Home Assistant": "Home Assistant में संपादित करें",
+    "Open Home Assistant in browser": "ब्राउज़र में Home Assistant खोलें",
+    "Open {{name}} in Home Assistant": "{{name}} को Home Assistant में खोलें",
+    "Home Assistant URL is not configured.": "Home Assistant URL कॉन्फ़िगर नहीं किया गया है।",
+    "Could not open Home Assistant in your browser.": "आपके ब्राउज़र में Home Assistant नहीं खोला जा सका।"
   }
 }

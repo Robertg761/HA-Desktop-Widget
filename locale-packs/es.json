@@ -2,7 +2,7 @@
   "locale": "es",
   "displayName": "Español",
   "englishName": "Spanish",
-  "version": "1.2.121",
+  "version": "1.2.122",
   "minAppVersion": "3.4.1",
   "notes": "Spanish language pack for HA Desktop Widget.",
   "messages": {
@@ -2533,6 +2533,12 @@
     "Events: {{count}}": "Eventos: {{count}}",
     "Loading activity...": "Cargando actividad…",
     "Could not load activity. Check your connection and recorder, then retry.": "No se pudo cargar la actividad. Comprueba la conexión y el recorder e inténtalo de nuevo.",
-    "Click to view activity for {{name}}": "Haz clic para ver la actividad de {{name}}"
+    "Click to view activity for {{name}}": "Haz clic para ver la actividad de {{name}}",
+    "Open in Home Assistant": "Abrir en Home Assistant",
+    "Edit in Home Assistant": "Editar en Home Assistant",
+    "Open Home Assistant in browser": "Abrir Home Assistant en el navegador",
+    "Open {{name}} in Home Assistant": "Abrir {{name}} en Home Assistant",
+    "Home Assistant URL is not configured.": "La URL de Home Assistant no está configurada.",
+    "Could not open Home Assistant in your browser.": "No se pudo abrir Home Assistant en tu navegador."
   }
 }

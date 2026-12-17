@@ -2,7 +2,7 @@
   "locale": "de",
   "displayName": "Deutsch",
   "englishName": "German",
-  "version": "1.2.121",
+  "version": "1.2.122",
   "minAppVersion": "3.4.1",
   "notes": "German language pack for HA Desktop Widget.",
   "messages": {
@@ -2533,6 +2533,12 @@
     "Events: {{count}}": "Ereignisse: {{count}}",
     "Loading activity...": "Aktivität wird geladen…",
     "Could not load activity. Check your connection and recorder, then retry.": "Aktivität konnte nicht geladen werden. Prüfe deine Verbindung und den Recorder und versuche es erneut.",
-    "Click to view activity for {{name}}": "Klicken, um Aktivität für {{name}} anzuzeigen"
+    "Click to view activity for {{name}}": "Klicken, um Aktivität für {{name}} anzuzeigen",
+    "Open in Home Assistant": "In Home Assistant öffnen",
+    "Edit in Home Assistant": "In Home Assistant bearbeiten",
+    "Open Home Assistant in browser": "Home Assistant im Browser öffnen",
+    "Open {{name}} in Home Assistant": "{{name}} in Home Assistant öffnen",
+    "Home Assistant URL is not configured.": "Die Home-Assistant-URL ist nicht eingerichtet.",
+    "Could not open Home Assistant in your browser.": "Home Assistant konnte nicht in deinem Browser geöffnet werden."
   }
 }

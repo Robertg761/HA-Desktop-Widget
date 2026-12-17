@@ -161,6 +161,11 @@ import { releasePageUrl } from './update-thanks.js';
 import { createPressConfirmation } from './press-confirmation.js';
 import { getRendererHost } from '@hadw/renderer/host.js';
 import {
+  attachOpenInHomeAssistantHeaderButton,
+  openEntityInHomeAssistant,
+  openHomeAssistantDashboard,
+} from './ha-open-link.js';
+import {
   COMPARISON_GRAPH_SPAN_OPTIONS,
   MAX_COMPARISON_GRAPH_SERIES,
   addComparisonGraph,
@@ -11859,7 +11864,19 @@ function renderDesktopPinTileInto({
   container.innerHTML = '';
   const control = createDesktopPinControlElement(entity);
   control.dataset.localeKey = localeKey;
-  if (!interactive) control.style.pointerEvents = 'none';
+  if (interactive) {
+    control.addEventListener('contextmenu', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      Promise.resolve(
+        window?.electronAPI?.requestDesktopPinAction?.(entity.entity_id, 'show-context-menu')
+      ).catch((error) => {
+        console.error('Error opening desktop pin menu:', error);
+      });
+    });
+  } else {
+    control.style.pointerEvents = 'none';
+  }
   container.appendChild(control);
   fitDesktopPinRows(container);
 }
@@ -12130,17 +12147,33 @@ function createControlElement(entity, options = {}) {
     }
     if (isQuickAccessContext) applyQuickAccessTileColor(div, entity.entity_id);
     div.addEventListener('contextmenu', (event) => {
-      if (div.dataset.desktopPin === 'true') return;
       event.preventDefault();
       event.stopPropagation();
+      if (div.dataset.desktopPin === 'true') {
+        Promise.resolve(
+          window?.electronAPI?.requestDesktopPinAction?.(entity.entity_id, 'show-context-menu')
+        ).catch((error) => {
+          console.error('Error opening desktop pin menu:', error);
+        });
+        return;
+      }
       const supportInfo = getDesktopPinSupportInfo(entity);
       const rightNowContext = isRightNowPageShowing()
         ? { onRightNowPage: true, isAlarm: classifyRightNowEntity(entity) === 'alarms' }
         : {};
+      const liveEntity = state.STATES?.[entity.entity_id] || entity;
+      const rawEditId = liveEntity?.attributes?.id;
+      const haEditId =
+        typeof rawEditId === 'string'
+          ? rawEditId.trim()
+          : typeof rawEditId === 'number' && Number.isFinite(rawEditId)
+            ? String(rawEditId)
+            : '';
+      const deepLinkContext = haEditId ? { haEditId } : {};
       Promise.resolve(
         getRendererHost().showEntityContextMenu?.(
           entity.entity_id,
-          { ...supportInfo, ...rightNowContext },
+          { ...supportInfo, ...rightNowContext, ...deepLinkContext },
           getTileMovePages(div)
         )
       ).catch((error) => {
@@ -13067,6 +13100,7 @@ function showSensorDetails(entity) {
       const modal = createEntityDetailModal({
         className: 'sensor-detail-modal',
         title: utils.getEntityDisplayName(entity),
+        entity,
         onClose: () => {
           unsubscribe();
           announceTimerToClear();
@@ -13319,7 +13353,13 @@ function trackSliderGrip(slider, onRelease) {
 
 // `beforeClose` lets a dialog with work in flight finish it before the user's close takes effect
 // (the comparison graph editor saves as it goes). Closing programmatically skips the wait.
-function createEntityDetailModal({ className, title, onClose = null, beforeClose = null }) {
+function createEntityDetailModal({
+  className,
+  title,
+  entity = null,
+  onClose = null,
+  beforeClose = null,
+}) {
   ensureEntityCacheScope();
   const modal = document.createElement('div');
   modal.className = `modal ${className}`;
@@ -13354,6 +13394,7 @@ function createEntityDetailModal({ className, title, onClose = null, beforeClose
   if (closeBtn) closeBtn.onclick = requestClose;
   document.body.appendChild(modal);
   applyCloseButtonIcons(modal);
+  if (entity) attachOpenInHomeAssistantHeaderButton(modal, entity);
   activateAccessibleDialogModal(modal, {
     titleIdPrefix: 'entity-detail-title',
     dismiss: requestClose,
@@ -13378,6 +13419,7 @@ function showHelperControls(entity) {
   const modal = createEntityDetailModal({
     className: 'helper-controls-modal',
     title: utils.getEntityDisplayName(entity),
+    entity,
     onClose: () => {
       closed = true;
       unsubscribe?.();
@@ -13633,6 +13675,7 @@ function showAlarmPanelControls(entity) {
   const modal = createEntityDetailModal({
     className: 'alarm-panel-modal',
     title: utils.getEntityDisplayName(entity),
+    entity,
     onClose: () => {
       unsubscribe?.();
       if (codeInput) codeInput.value = '';
@@ -13875,6 +13918,7 @@ function showTodoDetails(entity) {
     const modal = createEntityDetailModal({
       className: 'todo-modal',
       title: utils.getEntityDisplayName(entity),
+      entity,
       onClose: () => unsubscribe(),
     });
     const body = modal.querySelector('.modal-body');
@@ -14057,6 +14101,7 @@ function showCalendarDetails(entity) {
     const modal = createEntityDetailModal({
       className: 'calendar-modal',
       title: utils.getEntityDisplayName(entity),
+      entity,
     });
     const body = modal.querySelector('.modal-body');
     if (!body) return;
@@ -15107,6 +15152,7 @@ function showMediaDetail(entity, { replaces = null, focusSelector = null } = {})
     document.body.appendChild(modal);
     applyCloseButtonIcons(modal);
     attachEntityTimelineHeaderButton(modal, entity);
+    attachOpenInHomeAssistantHeaderButton(modal, entity);
     activateAccessibleDialogModal(modal, {
       titleIdPrefix: 'media-detail-title',
       dismiss: () => closeModal(),
@@ -16838,6 +16884,7 @@ function showBrightnessSlider(light, { replaces = null, focusSelector = null } =
     document.body.appendChild(modal);
     applyCloseButtonIcons(modal);
     attachEntityTimelineHeaderButton(modal, light);
+    attachOpenInHomeAssistantHeaderButton(modal, light);
     activateAccessibleDialogModal(modal, {
       titleIdPrefix: 'brightness-title',
       dismiss: () => closeModal(),
@@ -17491,6 +17538,7 @@ function showClimateControls(climateEntity, { replaces = null, focusSelector = n
     document.body.appendChild(modal);
     applyCloseButtonIcons(modal);
     attachEntityTimelineHeaderButton(modal, climateEntity);
+    attachOpenInHomeAssistantHeaderButton(modal, climateEntity);
     activateAccessibleDialogModal(modal, {
       titleIdPrefix: 'climate-title',
       dismiss: () => closeModal(),
@@ -17949,6 +17997,7 @@ function showFanControls(fanEntity, { replaces = null, focusSelector = null } = 
     document.body.appendChild(modal);
     applyCloseButtonIcons(modal);
     attachEntityTimelineHeaderButton(modal, fanEntity);
+    attachOpenInHomeAssistantHeaderButton(modal, fanEntity);
     activateAccessibleDialogModal(modal, {
       titleIdPrefix: 'fan-title',
       dismiss: () => closeModal(),
@@ -18238,6 +18287,7 @@ function showCoverControls(coverEntity, { replaces = null, focusSelector = null 
     document.body.appendChild(modal);
     applyCloseButtonIcons(modal);
     attachEntityTimelineHeaderButton(modal, coverEntity);
+    attachOpenInHomeAssistantHeaderButton(modal, coverEntity);
     activateAccessibleDialogModal(modal, {
       titleIdPrefix: 'cover-title',
       dismiss: () => closeModal(),
@@ -18867,4 +18917,6 @@ export {
   invalidateRightNowRegistry,
   leaveRightNowPage,
   hideEntityFromRightNow,
+  openEntityInHomeAssistant,
+  openHomeAssistantDashboard,
 };

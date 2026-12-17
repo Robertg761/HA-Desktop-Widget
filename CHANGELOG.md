@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Keep a page in step with Home Assistant. **Add page** can follow an area, a floor or a label with **Keep in sync with Home Assistant**: tiles appear and leave as entities are added, moved or labelled there. Your own tile order is kept, and a synced page can be turned back into a normal one while reorganizing.
 - Watch cameras with less delay. Live previews and the camera viewer use Home Assistant's WebRTC stream when the camera has one, and go back to the stream they used before when it does not start or stalls. The enlarged preview has **Unmute** when the stream carries sound.
 - See what an entity has been doing. Right-click a tile and choose **View activity history**, press **Activity** in a light, climate, fan, cover, media player or alarm dialog, or click a door, motion, person or tracker tile, for its changes over the last hour, 6 hours, 24 hours or 7 days.
+- Jump to Home Assistant from the widget. **Open in Home Assistant** is in a tile's right-click menu, in the header of entity dialogs, on desktop pins (right-click) and in Command Search (Ctrl+Enter on a result), and opens that entity in your browser; automations, scripts and scenes also get **Edit in Home Assistant**. Command Search has **Open Home Assistant in browser** too.
 
 ### Changed
 

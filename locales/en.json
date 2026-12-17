@@ -2023,5 +2023,11 @@
   "Events: {{count}}": "Events: {{count}}",
   "Loading activity...": "Loading activity...",
   "Could not load activity. Check your connection and recorder, then retry.": "Could not load activity. Check your connection and recorder, then retry.",
-  "Click to view activity for {{name}}": "Click to view activity for {{name}}"
+  "Click to view activity for {{name}}": "Click to view activity for {{name}}",
+  "Open in Home Assistant": "Open in Home Assistant",
+  "Edit in Home Assistant": "Edit in Home Assistant",
+  "Open Home Assistant in browser": "Open Home Assistant in browser",
+  "Open {{name}} in Home Assistant": "Open {{name}} in Home Assistant",
+  "Home Assistant URL is not configured.": "Home Assistant URL is not configured.",
+  "Could not open Home Assistant in your browser.": "Could not open Home Assistant in your browser."
 }

@@ -8970,6 +8970,56 @@ body.theme-light:not(.high-contrast)
   box-shadow: var(--shadow-sm), var(--glow-focus);
 }
 
+.modal-header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: none;
+}
+
+.modal-ha-link {
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  flex: none;
+  border: 1px solid var(--border-color);
+  background: var(--glass-surface);
+  color: var(--text-secondary);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  transition: var(--transition-base);
+  box-shadow:
+    var(--shadow-sm),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.modal-ha-link svg {
+  width: 15px;
+  height: 15px;
+}
+
+.modal-ha-link:hover {
+  background: var(--accent-bg);
+  border-color: var(--accent);
+  color: var(--accent-text);
+  transform: scale(1.05);
+  box-shadow: var(--shadow-md), var(--glow-focus);
+}
+
+.modal-ha-link:active {
+  transform: scale(0.95);
+}
+
+.modal-ha-link:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  box-shadow: var(--shadow-sm), var(--glow-focus);
+}
+
 .modal-body {
   /* Named so what sticks to the body's edges (the to-do add field) can take the padding back by the
      same amount at every window height. A dialog that wants other padding sets the inset. */
@@ -14615,6 +14665,35 @@ label.disabled {
 /* A page row has no state. Its empty item would still take a flex gap and inset the type chip. */
 .command-palette-result-state:empty {
   display: none;
+}
+
+.command-palette-result-ha-link {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  color: var(--text-dim);
+  opacity: 0.65;
+  transition: var(--transition-base);
+}
+
+.command-palette-result-ha-link svg {
+  width: 14px;
+  height: 14px;
+}
+
+.command-palette-result:hover .command-palette-result-ha-link,
+.command-palette-result.highlighted .command-palette-result-ha-link {
+  opacity: 1;
+  color: var(--text-secondary);
+}
+
+.command-palette-result-ha-link:hover {
+  background: var(--accent-bg);
+  color: var(--accent-text);
 }
 
 .command-palette-empty {

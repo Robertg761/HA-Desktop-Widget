@@ -18,6 +18,10 @@ import { compareNames, getCloseMatchScore, normalizeSearchText } from './format.
 import { renderEntityIcon, setLineIconContent } from './entity-icons.js';
 import { applyCloseButtonIcons } from './icons.js';
 import { getActiveQuickAccessTab } from './quick-access-tabs.js';
+import { getActiveHomeAssistantBaseUrl, openEntityInHomeAssistant } from './ha-open-link.js';
+import haDeepLinks from './ha-deep-links.cjs';
+
+const { buildHomeAssistantEntityUrl, supportsHomeAssistantEditUrl } = haDeepLinks;
 
 const MAX_RESULTS = 20;
 const MAX_RECENT_COMMANDS = 10;
@@ -563,6 +567,16 @@ async function executeHighlightedResult() {
   }
 }
 
+async function openHighlightedEntityInHomeAssistant(selected, { edit = false } = {}) {
+  if (!selected?.entity || executing) return false;
+  const liveEntity = state.STATES?.[selected.entity.entity_id] || selected.entity;
+  const mode = edit && supportsHomeAssistantEditUrl(liveEntity) ? 'edit' : 'view';
+  closeCommandPalette();
+  rememberRecentCommand(selected.key);
+  await openEntityInHomeAssistant(liveEntity, { mode });
+  return true;
+}
+
 function createResultRow(item, index) {
   const { entity, displayName } = item;
   const row = createElement('button', 'command-palette-result');
@@ -617,6 +631,26 @@ function createResultRow(item, index) {
   // Long type names ("Panel de control de alarma") end in an ellipsis; the title keeps them whole.
   domain.title = domain.textContent;
   meta.append(domain, value);
+
+  if (
+    entity &&
+    !item.service &&
+    buildHomeAssistantEntityUrl(getActiveHomeAssistantBaseUrl(), entity)
+  ) {
+    const haAction = createElement('span', 'command-palette-result-ha-link');
+    haAction.dataset.openInHa = entity.entity_id;
+    const label = t('Open {{name}} in Home Assistant', { name: displayName });
+    haAction.title = label;
+    haAction.setAttribute('aria-label', label);
+    setLineIconContent(haAction, 'external-link');
+    haAction.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      void openHighlightedEntityInHomeAssistant(item, { edit: event.shiftKey });
+    });
+    meta.append(haAction);
+    row.setAttribute('aria-keyshortcuts', 'Control+Enter Meta+Enter');
+  }
 
   row.append(icon, main, meta);
   row.addEventListener('mousemove', (event) => {
@@ -938,6 +972,13 @@ function handlePaletteKeydown(event) {
     if (event.target?.closest?.('.command-palette-close')) return;
     event.preventDefault();
     event.stopPropagation();
+    if ((event.ctrlKey || event.metaKey) && !event.altKey) {
+      const selected = results[highlightedIndex];
+      if (selected?.entity) {
+        void openHighlightedEntityInHomeAssistant(selected, { edit: event.shiftKey });
+        return;
+      }
+    }
     executeHighlightedResult();
   }
 }

@@ -14,6 +14,7 @@ import { lineIconMarkup } from './entity-icons.js';
 import { prefersReducedMotion } from './motion.js';
 import { getRendererHost } from '@hadw/renderer/host.js';
 import { canTryWebRtc, clearWebRtcUnsupported, startWebRtcSession } from './camera-webrtc.js';
+import { createOpenInHomeAssistantLink } from './ha-open-link.js';
 
 const CAMERA_PREVIEW_REFRESH_OPTIONS = Object.freeze([
   { value: 'off', label: 'Static icon (default)', intervalMs: 0 },
@@ -1566,6 +1567,11 @@ async function openCamera(cameraId, options = {}) {
 
     document.body.appendChild(modal);
     applyCloseButtonIcons(modal);
+    const haLink = createOpenInHomeAssistantLink(camera);
+    const cameraModeButtons = modal.querySelector('.camera-mode-buttons');
+    if (haLink && cameraModeButtons) {
+      cameraModeButtons.prepend(haLink);
+    }
 
     const img = modal.querySelector('.camera-stream');
     const snapshotBtn = modal.querySelector('#snapshot-btn');
