@@ -450,10 +450,14 @@ describe('Linux D-Bus screen-lock watcher', () => {
 });
 
 describe('PC presence battery and media device probes', () => {
+  // The probes build paths with path.join, which uses backslashes on Windows test runners.
+  const toPosixPath = (value) => String(value).replace(/\\/g, '/');
+
   it('parses Linux /sys/class/power_supply battery readings and returns null on desktops', async () => {
     const laptopFs = {
       readdir: jest.fn(async () => ['AC', 'BAT0', 'BAT1']),
-      readFile: jest.fn(async (filePath) => {
+      readFile: jest.fn(async (rawPath) => {
+        const filePath = toPosixPath(rawPath);
         if (filePath.endsWith('BAT0/capacity')) return '60\n';
         if (filePath.endsWith('BAT0/status')) return 'Charging\n';
         if (filePath.endsWith('BAT1/capacity')) return '80\n';
@@ -527,7 +531,8 @@ describe('PC presence battery and media device probes', () => {
 
   it('probes Linux ALSA capture substreams and UVC camera refcount without child processes', async () => {
     const activeFs = {
-      readdir: jest.fn(async (dir) => {
+      readdir: jest.fn(async (rawDir) => {
+        const dir = toPosixPath(rawDir);
         if (dir === '/proc/asound') return ['card0', 'cards'];
         if (dir === '/proc/asound/card0') return ['pcm0p', 'pcm0c'];
         if (dir === '/proc/asound/card0/pcm0c') return ['sub0'];
@@ -535,7 +540,8 @@ describe('PC presence battery and media device probes', () => {
         if (dir === '/sys/module/uvcvideo/holders') return [];
         throw new Error('ENOENT');
       }),
-      readFile: jest.fn(async (filePath) => {
+      readFile: jest.fn(async (rawPath) => {
+        const filePath = toPosixPath(rawPath);
         if (filePath === '/proc/asound/card0/pcm0c/sub0/status') {
           return 'state: RUNNING\nowner_pid   : 1234\n';
         }
@@ -549,7 +555,8 @@ describe('PC presence battery and media device probes', () => {
     });
 
     const idleFs = {
-      readdir: jest.fn(async (dir) => {
+      readdir: jest.fn(async (rawDir) => {
+        const dir = toPosixPath(rawDir);
         if (dir === '/proc/asound') return ['card0'];
         if (dir === '/proc/asound/card0') return ['pcm0c'];
         if (dir === '/proc/asound/card0/pcm0c') return ['sub0'];
@@ -557,7 +564,8 @@ describe('PC presence battery and media device probes', () => {
         if (dir === '/sys/module/uvcvideo/holders') return ['snd_usb_audio'];
         throw new Error('ENOENT');
       }),
-      readFile: jest.fn(async (filePath) => {
+      readFile: jest.fn(async (rawPath) => {
+        const filePath = toPosixPath(rawPath);
         if (filePath === '/proc/asound/card0/pcm0c/sub0/status') return 'closed\n';
         if (filePath === '/sys/module/uvcvideo/refcnt') return '1\n';
         throw new Error('ENOENT');

@@ -22,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Pin more kinds of entity to the desktop: valves, humidifiers, sirens, water heaters, to-do lists, calendars and alarm panels.
 - Give the widget a second address for Home Assistant, for a laptop that leaves the house. **Settings > General** has **Fallback URL (optional)**: when the first address does not answer, the widget connects through the other one, and cameras, media and the sign-in follow it. It goes back to the first address when the network changes or you press **Retry**.
 - Find Home Assistant on your network during first-run setup. The address step lists the servers it finds, each checked to be a Home Assistant, to pick with one click, with **Scan again** beside them.
+- Share more about your computer with Home Assistant, if you share presence. Battery level and charging are reported with the rest, Linux reports a locked screen where the desktop announces it, and **Share microphone and camera activity** (off until you turn it on) adds whether either is in use. It needs a version of the Companion integration that knows these readings.
+- Let a Home Assistant automation show a pop-up card on this computer through the Companion integration's `show_popup` command, with a title, a message, a camera and up to two buttons. Cards are not shown while the screen is locked, or for an entity that is snoozed or in its quiet hours.
 
 ### Changed
 
