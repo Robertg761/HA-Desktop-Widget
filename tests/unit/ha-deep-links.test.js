@@ -97,19 +97,19 @@ describe('ha-deep-links pure URL builders', () => {
   describe('buildHomeAssistantEntityUrl', () => {
     it('builds ?more-info deep links for entity IDs and entity objects', () => {
       expect(buildHomeAssistantEntityUrl('http://ha.local:8123/', 'light.living_room')).toBe(
-        'http://ha.local:8123/?more-info=light.living_room'
+        'http://ha.local:8123/?more-info-entity-id=light.living_room'
       );
       expect(
         buildHomeAssistantEntityUrl('https://ha.example.com/hass/', {
           entity_id: 'sensor.outdoor_temp',
           state: '22',
         })
-      ).toBe('https://ha.example.com/hass/?more-info=sensor.outdoor_temp');
+      ).toBe('https://ha.example.com/hass/?more-info-entity-id=sensor.outdoor_temp');
     });
 
     it('encodes special characters in entity IDs and editor IDs', () => {
       expect(buildHomeAssistantEntityUrl('https://ha.example.com', 'sensor.temp+a&b=1#x')).toBe(
-        'https://ha.example.com/?more-info=sensor.temp%2Ba%26b%3D1%23x'
+        'https://ha.example.com/?more-info-entity-id=sensor.temp%2Ba%26b%3D1%23x'
       );
       expect(
         buildHomeAssistantEntityUrl(
@@ -126,7 +126,7 @@ describe('ha-deep-links pure URL builders', () => {
         attributes: { id: '1700000001234' },
       };
       expect(buildHomeAssistantEntityUrl('https://ha.example.com', autoWithId)).toBe(
-        'https://ha.example.com/?more-info=automation.morning_lights'
+        'https://ha.example.com/?more-info-entity-id=automation.morning_lights'
       );
       expect(
         buildHomeAssistantEntityUrl('https://ha.example.com', autoWithId, { mode: 'edit' })
@@ -148,7 +148,7 @@ describe('ha-deep-links pure URL builders', () => {
           { entity_id: 'automation.yaml_only', attributes: {} },
           { mode: 'edit' }
         )
-      ).toBe('https://ha.example.com/?more-info=automation.yaml_only');
+      ).toBe('https://ha.example.com/?more-info-entity-id=automation.yaml_only');
 
       // Scripts use objectId for edit mode and more-info for view mode.
       expect(
@@ -160,7 +160,7 @@ describe('ha-deep-links pure URL builders', () => {
         buildHomeAssistantEntityUrl('https://ha.example.com', 'script.bedtime_routine', {
           mode: 'view',
         })
-      ).toBe('https://ha.example.com/?more-info=script.bedtime_routine');
+      ).toBe('https://ha.example.com/?more-info-entity-id=script.bedtime_routine');
 
       // Scenes with attributes.id use /config/scene/edit/<id>, otherwise fall back.
       expect(
@@ -172,12 +172,12 @@ describe('ha-deep-links pure URL builders', () => {
       ).toBe('https://ha.example.com/config/scene/edit/scene_42');
       expect(
         buildHomeAssistantEntityUrl('https://ha.example.com', 'scene.movie', { mode: 'edit' })
-      ).toBe('https://ha.example.com/?more-info=scene.movie');
+      ).toBe('https://ha.example.com/?more-info-entity-id=scene.movie');
 
       // Non-editable domains fall back to more-info even when mode: 'edit' is passed.
       expect(
         buildHomeAssistantEntityUrl('https://ha.example.com', 'light.kitchen', { mode: 'edit' })
-      ).toBe('https://ha.example.com/?more-info=light.kitchen');
+      ).toBe('https://ha.example.com/?more-info-entity-id=light.kitchen');
     });
 
     it('rejects malformed entity IDs and unsafe base URLs', () => {
@@ -220,7 +220,9 @@ describe('ha-deep-links pure URL builders', () => {
       });
       expect(lightItems.map((item) => item.label)).toEqual(['Open in Home Assistant']);
       lightItems[0].click();
-      expect(openUrl).toHaveBeenCalledWith('https://ha.example.com/?more-info=light.desk');
+      expect(openUrl).toHaveBeenCalledWith(
+        'https://ha.example.com/?more-info-entity-id=light.desk'
+      );
 
       openUrl.mockClear();
       const autoItems = buildEntityHomeAssistantMenuItems({
@@ -235,7 +237,7 @@ describe('ha-deep-links pure URL builders', () => {
       autoItems[0].click();
       autoItems[1].click();
       expect(openUrl.mock.calls).toEqual([
-        ['https://ha.example.com/?more-info=automation.welcome'],
+        ['https://ha.example.com/?more-info-entity-id=automation.welcome'],
         ['https://ha.example.com/config/automation/edit/auto_1'],
       ]);
 
@@ -272,7 +274,10 @@ describe('ha-deep-links pure URL builders', () => {
       template[1].click();
       template[3].click();
       template[4].click();
-      expect(openUrl).toHaveBeenNthCalledWith(1, 'http://ha.local:8123/?more-info=script.party');
+      expect(openUrl).toHaveBeenNthCalledWith(
+        1,
+        'http://ha.local:8123/?more-info-entity-id=script.party'
+      );
       expect(openUrl).toHaveBeenNthCalledWith(2, 'http://ha.local:8123/config/script/edit/party');
       expect(onFocusMain).toHaveBeenCalledTimes(1);
       expect(onUnpin).toHaveBeenCalledTimes(1);
@@ -377,14 +382,18 @@ describe('renderer deep-link helpers and UI wiring', () => {
     const link = attachOpenInHomeAssistantHeaderButton(modal, state.STATES['light.desk']);
     expect(link).toBeTruthy();
     expect(link.tagName).toBe('A');
-    expect(link.getAttribute('href')).toBe('https://remote.ha.example/?more-info=light.desk');
+    expect(link.getAttribute('href')).toBe(
+      'https://remote.ha.example/?more-info-entity-id=light.desk'
+    );
     expect(link.getAttribute('aria-label')).toBe('Open in Home Assistant');
     expect(link.querySelector('svg')?.dataset.icon).toBe('external-link');
     expect(modal.querySelector('.modal-header-actions .close-btn')).toBeTruthy();
 
     link.click();
     await Promise.resolve();
-    expect(openExternal).toHaveBeenCalledWith('https://remote.ha.example/?more-info=light.desk');
+    expect(openExternal).toHaveBeenCalledWith(
+      'https://remote.ha.example/?more-info-entity-id=light.desk'
+    );
 
     openExternal.mockClear();
     await openHomeAssistantDashboard('/');
@@ -475,7 +484,9 @@ describe('renderer deep-link helpers and UI wiring', () => {
       expect(haIcon).toBeTruthy();
       haIcon.click();
       await Promise.resolve();
-      expect(openExternal).toHaveBeenCalledWith('https://ha.example.com/?more-info=light.desk');
+      expect(openExternal).toHaveBeenCalledWith(
+        'https://ha.example.com/?more-info-entity-id=light.desk'
+      );
 
       // Ctrl+Shift+Enter on an automation opens its editor directly.
       openExternal.mockClear();

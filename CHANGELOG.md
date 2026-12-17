@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Pin more kinds of entity to the desktop: valves, humidifiers, sirens, water heaters, to-do lists, calendars and alarm panels.
 - Give the widget a second address for Home Assistant, for a laptop that leaves the house. **Settings > General** has **Fallback URL (optional)**: when the first address does not answer, the widget connects through the other one, and cameras, media and the sign-in follow it. It goes back to the first address when the network changes or you press **Retry**.
 - Find Home Assistant on your network during first-run setup. The address step lists the servers it finds, each checked to be a Home Assistant, to pick with one click, with **Scan again** beside them.
+- Jump to Home Assistant from the widget. **Open in Home Assistant** is in a tile's right-click menu, in the header of entity dialogs, on desktop pins (right-click) and in Command Search (Ctrl+Enter on a result), and opens that entity in your browser; automations, scripts and scenes also get **Edit in Home Assistant**. Command Search has **Open Home Assistant in browser** too.
 
 ### Changed
 

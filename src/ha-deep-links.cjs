@@ -168,13 +168,13 @@ function supportsHomeAssistantEditUrl(entityOrId) {
 /**
  * Builds a Home Assistant deep link for an entity.
  *
- * - Default (`mode: 'view'`): `<base>/?more-info=<encoded entity_id>`, which opens the entity's
+ * - Default (`mode: 'view'`): `<base>/?more-info-entity-id=<encoded entity_id>`, which opens the entity's
  *   More Info dialog on any Home Assistant instance.
  * - `mode: 'edit'`:
  *   - `automation.*` (when `attributes.id` is present): `<base>/config/automation/edit/<encoded id>`
  *   - `script.*`: `<base>/config/script/edit/<encoded objectId>`
  *   - `scene.*` (when `attributes.id` is present): `<base>/config/scene/edit/<encoded id>`
- *   - Falls back to `<base>/?more-info=<encoded entity_id>` otherwise.
+ *   - Falls back to `<base>/?more-info-entity-id=<encoded entity_id>` otherwise.
  *
  * @param {string | null | undefined} baseUrl
  * @param {string | object | null | undefined} entityOrId
@@ -211,7 +211,7 @@ function buildHomeAssistantEntityUrl(baseUrl, entityOrId, { mode = 'view' } = {}
 
   return buildHomeAssistantDashboardUrl(
     normalizedBase,
-    `/?more-info=${encodeURIComponent(descriptor.entityId)}`
+    `/?more-info-entity-id=${encodeURIComponent(descriptor.entityId)}`
   );
 }
 
