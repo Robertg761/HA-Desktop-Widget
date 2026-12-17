@@ -84,6 +84,7 @@ const SAMPLES = {
   'ui.rightNowPage': false,
   'ui.rightNowBatteryThreshold': '30',
   'ui.rightNowIncludeSwitches': true,
+  'ui.rightNowIncludeUpdates': false,
   'ui.activeTileGlow': false,
   'ui.highContrast': true,
   'ui.opaquePanels': true,

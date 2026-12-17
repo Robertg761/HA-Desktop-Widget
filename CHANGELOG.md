@@ -22,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Pin more kinds of entity to the desktop: valves, humidifiers, sirens, water heaters, to-do lists, calendars and alarm panels.
 - Give the widget a second address for Home Assistant, for a laptop that leaves the house. **Settings > General** has **Fallback URL (optional)**: when the first address does not answer, the widget connects through the other one, and cameras, media and the sign-in follow it. It goes back to the first address when the network changes or you press **Retry**.
 - Find Home Assistant on your network during first-run setup. The address step lists the servers it finds, each checked to be a Home Assistant, to pick with one click, with **Scan again** beside them.
+- See pending updates on the **Right now** page. A click opens the update with its versions, release notes link and progress, and **Install** (asked first) or **Skip**. **Settings > Dashboard** can leave updates off the page.
+- See Home Assistant's open Repairs behind the bell, in the **Home Assistant** tab, with **Open Repairs in Home Assistant**.
 - Keep a page in step with Home Assistant. **Add page** can follow an area, a floor or a label with **Keep in sync with Home Assistant**: tiles appear and leave as entities are added, moved or labelled there. Your own tile order is kept, and a synced page can be turned back into a normal one while reorganizing.
 
 ### Changed

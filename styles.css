@@ -9223,6 +9223,276 @@ button.recent-alert-item:focus-visible {
   display: block;
 }
 
+/* Home Assistant Repairs section inside the bell panel's Home Assistant tab. */
+.ha-repairs-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.ha-repairs-section.hidden {
+  display: none;
+}
+
+.ha-repairs-section.has-separator {
+  margin-block-start: var(--space-4);
+  padding-block-start: var(--space-4);
+  border-block-start: 1px solid var(--border-color);
+}
+
+.ha-repairs-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.ha-repairs-heading {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+}
+
+.ha-repairs-open-btn {
+  flex: 0 1 auto;
+}
+
+.ha-repairs-open-btn.hidden {
+  display: none;
+}
+
+.ha-repairs-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.ha-repair-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--glass-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.ha-repair-item-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.ha-repair-severity {
+  display: inline-flex;
+  align-items: center;
+  padding-block: 2px;
+  padding-inline: var(--space-2);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-full);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.4;
+}
+
+.ha-repair-severity.severity-warning {
+  border-color: color-mix(in srgb, var(--warning-text) 40%, transparent);
+  background: color-mix(in srgb, var(--warning-text) 12%, transparent);
+  color: var(--warning-text);
+}
+
+.ha-repair-severity.severity-error,
+.ha-repair-severity.severity-critical {
+  border-color: color-mix(in srgb, var(--error-text) 45%, transparent);
+  background: color-mix(in srgb, var(--error-text) 14%, transparent);
+  color: var(--error-text);
+}
+
+.ha-repair-domain {
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs-plus);
+  font-family: var(--font-mono, monospace);
+  overflow-wrap: anywhere;
+}
+
+.ha-repair-title {
+  color: var(--text-primary);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+  overflow-wrap: anywhere;
+}
+
+.ha-repair-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.ha-repair-time {
+  margin-block-start: 0;
+}
+
+.ha-repair-breaks {
+  color: var(--warning-text);
+  font-size: var(--font-size-xs-plus);
+}
+
+/* Home Assistant update.* entity detail and control dialog. */
+.update-detail-modal .modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.update-detail-subtitle {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.update-detail-subtitle.hidden,
+.update-detail-progress.hidden,
+.update-detail-summary.hidden,
+.update-detail-release-notes.hidden,
+.update-detail-backup.hidden,
+.update-detail-actions.hidden,
+.update-action-skip.hidden,
+.update-action-install.hidden {
+  display: none;
+}
+
+.update-detail-versions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.update-version-badge {
+  display: inline-flex;
+  align-items: center;
+  padding-block: var(--space-1);
+  padding-inline: var(--space-3);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-full);
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  font-family: var(--font-mono, monospace);
+  font-size: var(--font-size-sm);
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.update-version-latest {
+  border-color: rgba(var(--accent-rgb), 0.45);
+  background: rgba(var(--accent-rgb), 0.14);
+  color: var(--text-primary);
+  font-weight: var(--font-weight-semibold);
+}
+
+.update-version-arrow {
+  color: var(--text-tertiary);
+  font-size: var(--font-size-sm);
+}
+
+.update-version-status {
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.update-detail-progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.update-progress-label {
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.update-progress-track {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--surface-2);
+}
+
+.update-progress-fill {
+  height: 100%;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+}
+
+.update-progress-fill.is-indeterminate {
+  width: 40%;
+  animation: update-progress-slide 1.2s ease-in-out infinite;
+}
+
+@keyframes update-progress-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+
+  100% {
+    transform: translateX(300%);
+  }
+}
+
+.update-detail-summary {
+  padding: var(--space-3);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--glass-surface);
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.update-detail-release-notes {
+  display: flex;
+  align-items: center;
+}
+
+.update-release-notes-link {
+  color: var(--accent-text);
+  font-size: var(--font-size-sm);
+  text-decoration: underline;
+}
+
+.update-detail-backup {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+.update-backup-checkbox {
+  flex: 0 0 auto;
+}
+
+.update-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
 .recent-alert-item .persistent-notification-time {
   display: inline-block;
 }
@@ -11021,7 +11291,8 @@ body.first-run-active .modal {
     [data-group='battery'],
     [data-group='offline'],
     [data-group='unlocked'],
-    [data-group='problems']
+    [data-group='problems'],
+    [data-group='updates']
   )
   .right-now-chip-icon {
   color: var(--warning-text);
@@ -19363,7 +19634,11 @@ body:is(.high-contrast, .opaque-panels) #settings-modal .seasonal-option.is-disa
     .calendar-next-event-title,
     .calendar-next-event-when,
     .command-palette-result-name,
-    .command-palette-result-state
+    .command-palette-result-state,
+    .ha-repair-domain,
+    .ha-repair-title,
+    .update-detail-subtitle,
+    .update-detail-summary
   ) {
   unicode-bidi: plaintext;
 }
@@ -19383,7 +19658,10 @@ body:is(.high-contrast, .opaque-panels) #settings-modal .seasonal-option.is-disa
     .todo-item-summary,
     .calendar-event-summary,
     .calendar-event-description,
-    .command-palette-result-name
+    .command-palette-result-name,
+    .ha-repair-title,
+    .update-detail-subtitle,
+    .update-detail-summary
   ) {
   text-align: right;
 }
