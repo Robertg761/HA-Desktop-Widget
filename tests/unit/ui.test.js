@@ -14032,4 +14032,180 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
       expect(window.__calendarDescriptionRan).toBe(false);
     });
   });
+
+  describe('dynamic area, floor, and label-synced pages', () => {
+    const flush = async () => {
+      for (let i = 0; i < 20; i += 1) await Promise.resolve();
+    };
+
+    beforeEach(() => {
+      if (!document.getElementById('quick-access-tabs')) {
+        const tabBar = document.createElement('div');
+        tabBar.id = 'quick-access-tabs';
+        tabBar.className = 'quick-access-tabs hidden';
+        document.body.prepend(tabBar);
+      }
+    });
+
+    afterEach(() => {
+      state.setFloors({});
+      state.setLabels({});
+      state.setEntityRegistry([]);
+      state.setDeviceRegistry([]);
+      document.getElementById('quick-access-tabs')?.remove();
+      document.getElementById('dynamic-page-banner')?.remove();
+      document.getElementById('add-page-modal')?.remove();
+      document.getElementById('edit-page-source-modal')?.remove();
+    });
+
+    it('creates a label-synced page from the Add page modal with Keep in sync checked', async () => {
+      state.setStates({
+        'light.desk': {
+          entity_id: 'light.desk',
+          state: 'on',
+          attributes: { friendly_name: 'Desk Lamp' },
+        },
+        'switch.monitor': {
+          entity_id: 'switch.monitor',
+          state: 'off',
+          attributes: { friendly_name: 'Monitor Plug' },
+        },
+      });
+      mockRequest.mockImplementation(({ type }) =>
+        Promise.resolve({
+          success: true,
+          result: {
+            'config/area_registry/list': [{ area_id: 'office', name: 'Office', floor_id: 'up' }],
+            'config/floor_registry/list': [{ floor_id: 'up', name: 'Upstairs' }],
+            'config/label_registry/list': [{ label_id: 'desktop', name: 'Desktop' }],
+            'config/entity_registry/list': [
+              { entity_id: 'light.desk', area_id: 'office', labels: ['desktop'] },
+              { entity_id: 'switch.monitor', area_id: 'office', labels: ['desktop'] },
+            ],
+            'config/device_registry/list': [],
+          }[type],
+        })
+      );
+
+      ui.showAddPageModal();
+      await flush();
+
+      const select = document.querySelector('#add-page-room');
+      expect(select.querySelectorAll('optgroup')).toHaveLength(3);
+      select.value = 'label:desktop';
+      select.onchange();
+
+      const syncCheckbox = document.querySelector('#add-page-sync-source');
+      expect(syncCheckbox.closest('label').hidden).toBe(false);
+      syncCheckbox.checked = true;
+      syncCheckbox.dispatchEvent(new Event('change'));
+
+      expect(document.querySelector('#add-page-name').value).toBe('Desktop');
+      expect(document.querySelector('.room-dashboard-preview').textContent).toContain('Desk Lamp');
+      expect(document.querySelector('.room-dashboard-preview').textContent).toContain(
+        'Monitor Plug'
+      );
+
+      document.querySelector('#add-page-save-btn').click();
+      await flush();
+
+      const created = state.CONFIG.customTabs.find((tab) => tab.name === 'Desktop');
+      expect(created).toBeDefined();
+      expect(created.source).toEqual({ kind: 'label', id: 'desktop' });
+      expect(created.entityIds).toEqual(['light.desk', 'switch.monitor']);
+
+      // Synced badge appears above the tiles grid.
+      const banner = document.getElementById('dynamic-page-banner');
+      expect(banner).not.toBeNull();
+      expect(banner.textContent).toContain('Synced with label: Desktop');
+    });
+
+    it('renders live-synced entities, allows editing source, and converts back to a manual page', async () => {
+      state.setAreas({
+        office: { area_id: 'office', name: 'Office', floor_id: 'up' },
+        hall: { area_id: 'hall', name: 'Hall', floor_id: 'down' },
+      });
+      state.setFloors({
+        up: { floor_id: 'up', name: 'Upstairs' },
+        down: { floor_id: 'down', name: 'Downstairs' },
+      });
+      state.setLabels({ desktop: { label_id: 'desktop', name: 'Desktop' } });
+      state.setEntityRegistry([
+        { entity_id: 'light.desk', area_id: 'office', labels: ['desktop'] },
+        { entity_id: 'light.new_strip', area_id: 'office', labels: ['desktop'] },
+        { entity_id: 'light.hallway', area_id: 'hall', labels: [] },
+      ]);
+      state.setDeviceRegistry([]);
+      state.setStates({
+        'light.desk': {
+          entity_id: 'light.desk',
+          state: 'on',
+          attributes: { friendly_name: 'Desk Lamp' },
+        },
+        'light.new_strip': {
+          entity_id: 'light.new_strip',
+          state: 'off',
+          attributes: { friendly_name: 'LED Strip' },
+        },
+        'light.hallway': {
+          entity_id: 'light.hallway',
+          state: 'off',
+          attributes: { friendly_name: 'Hallway Light' },
+        },
+      });
+      state.setConfig({
+        ...state.CONFIG,
+        activeTabId: 'synced',
+        customTabs: [
+          {
+            id: 'synced',
+            name: 'Desktop',
+            entityIds: ['light.desk'],
+            source: { kind: 'label', id: 'desktop' },
+          },
+        ],
+      });
+
+      ui.renderActiveTab();
+      const renderedIds = () =>
+        [...document.querySelectorAll('#quick-controls .control-item')].map(
+          (el) => el.dataset.entityId
+        );
+      // Newly tagged light.new_strip is rendered live alongside light.desk.
+      expect(renderedIds()).toEqual(['light.desk', 'light.new_strip']);
+      expect(document.getElementById('dynamic-page-banner').textContent).toContain(
+        'Synced with label: Desktop'
+      );
+
+      // Reorganize mode exposes Edit source & Convert to manual and hides tile remove buttons.
+      ui.toggleReorganizeMode();
+      expect(document.querySelector('#quick-controls .remove-btn')).toBeNull();
+      expect(document.querySelector('.qa-tab-sync')).not.toBeNull();
+      expect(document.querySelector('.dynamic-page-edit-btn')).not.toBeNull();
+      expect(document.querySelector('.dynamic-page-unlink-btn')).not.toBeNull();
+
+      // Edit source via modal to switch to Downstairs floor.
+      mockRequest.mockResolvedValue({ success: false });
+      document.querySelector('.dynamic-page-edit-btn').click();
+      await flush();
+      const editSelect = document.querySelector('#edit-page-source-select');
+      editSelect.value = 'floor:down';
+      document.querySelector('#edit-page-source-save-btn').click();
+      await flush();
+
+      expect(state.CONFIG.customTabs[0].source).toEqual({ kind: 'floor', id: 'down' });
+      expect(renderedIds()).toEqual(['light.hallway']);
+      expect(document.getElementById('dynamic-page-banner').textContent).toContain(
+        'Synced with floor: Downstairs'
+      );
+
+      // Convert back to manual static page preserves resolved entities and removes source.
+      document.querySelector('.dynamic-page-unlink-btn').click();
+      await flush();
+
+      expect(state.CONFIG.customTabs[0]).not.toHaveProperty('source');
+      expect(state.CONFIG.customTabs[0].entityIds).toEqual(['light.hallway']);
+      expect(document.getElementById('dynamic-page-banner')).toBeNull();
+    });
+  });
 });

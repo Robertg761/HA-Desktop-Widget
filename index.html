@@ -1948,6 +1948,25 @@
                     aria-describedby="right-now-include-switches-help"
                   />
                 </div>
+                <div class="form-group setting-row">
+                  <div class="setting-text">
+                    <label for="right-now-include-updates" data-i18n="Include pending updates"
+                      >Include pending updates</label
+                    >
+                    <p
+                      class="form-help"
+                      id="right-now-include-updates-help"
+                      data-i18n="Show pending Home Assistant and device firmware updates on the Right now page."
+                    >
+                      Show pending Home Assistant and device firmware updates on the Right now page.
+                    </p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    id="right-now-include-updates"
+                    aria-describedby="right-now-include-updates-help"
+                  />
+                </div>
                 <div id="right-now-hidden-section" class="form-group hidden">
                   <div class="right-now-hidden-header">
                     <label data-i18n="Hidden from Right now">Hidden from Right now</label>
@@ -3718,6 +3737,26 @@
             aria-labelledby="notifications-tab-home-assistant"
           >
             <div id="persistent-notifications-list" class="persistent-notifications-list"></div>
+            <section
+              id="ha-repairs-section"
+              class="ha-repairs-section hidden"
+              aria-labelledby="ha-repairs-heading"
+            >
+              <div class="ha-repairs-header">
+                <h3 id="ha-repairs-heading" class="ha-repairs-heading" data-i18n="Repairs">
+                  Repairs
+                </h3>
+                <button
+                  type="button"
+                  id="open-ha-repairs-btn"
+                  class="btn btn-secondary btn-sm ha-repairs-open-btn"
+                  data-i18n="Open Repairs in Home Assistant"
+                >
+                  Open Repairs in Home Assistant
+                </button>
+              </div>
+              <div id="ha-repairs-list" class="ha-repairs-list"></div>
+            </section>
             <div
               id="persistent-notifications-empty"
               class="persistent-notifications-empty hidden"

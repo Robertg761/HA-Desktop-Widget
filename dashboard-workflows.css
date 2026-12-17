@@ -1,13 +1,15 @@
 /* Shared spacing and controls for the dashboard workflows. */
 .dashboard-tools-modal .modal-content,
-.add-page-modal .modal-content {
+.add-page-modal .modal-content,
+.edit-page-source-modal .modal-content {
   width: var(--dialog-width);
   max-width: var(--dialog-width);
 }
 
 /* The header and footer pad by --space-5, so the fields start where the title does. */
 .dashboard-tools-modal .modal-body,
-.add-page-modal .modal-body {
+.add-page-modal .modal-body,
+.edit-page-source-modal .modal-body {
   --modal-body-inset: var(--space-5);
   min-height: 0;
 }
@@ -154,26 +156,37 @@
    entities reads better as plain checkboxes, so these selectors outrank that rule. */
 .room-dashboard .room-entity-list label:has(input[type='checkbox']),
 .room-dashboard .starter-room-list label:has(input[type='checkbox']),
-.room-dashboard .room-show-all {
+.room-dashboard .room-show-all,
+.room-dashboard .room-sync-source {
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-normal);
 }
 
-/* The checkbox that shows every entity, not just the controllable ones, above the list. */
-.room-dashboard .room-show-all {
+/* The checkboxes above the entity list: showing all entities, or keeping a page synced with HA. */
+.room-dashboard .room-show-all,
+.room-dashboard .room-sync-source {
   display: flex;
   align-items: center;
   gap: 8px;
   cursor: pointer;
 }
 
-.room-dashboard .room-show-all[hidden] {
+.room-dashboard .room-show-all[hidden],
+.room-dashboard .room-sync-source[hidden] {
   display: none;
+}
+
+.room-dashboard .room-sync-hint {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs-plus);
+  line-height: 1.45;
 }
 
 .room-dashboard .room-entity-list input[type='checkbox'],
 .room-dashboard .starter-room-list input[type='checkbox'],
-.room-dashboard .room-show-all input[type='checkbox'] {
+.room-dashboard .room-show-all input[type='checkbox'],
+.room-dashboard .room-sync-source input[type='checkbox'] {
   appearance: auto;
   -webkit-appearance: auto;
   width: 16px;
@@ -190,7 +203,8 @@
 
 .room-dashboard .room-entity-list input[type='checkbox']::after,
 .room-dashboard .starter-room-list input[type='checkbox']::after,
-.room-dashboard .room-show-all input[type='checkbox']::after {
+.room-dashboard .room-show-all input[type='checkbox']::after,
+.room-dashboard .room-sync-source input[type='checkbox']::after {
   content: none;
 }
 
