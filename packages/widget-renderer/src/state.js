@@ -8,6 +8,10 @@ let WS = null;
 let STATES = {};
 let SERVICES = {};
 let AREAS = {};
+let FLOORS = {};
+let LABELS = {};
+let ENTITY_REGISTRY = [];
+let DEVICE_REGISTRY = [];
 const entityListeners = new Map();
 
 export function subscribeEntity(entityId, listener) {
@@ -136,6 +140,36 @@ export function setAreas(newAreas) {
     console.error('Error setting areas:', error);
   }
 }
+export function setFloors(newFloors) {
+  try {
+    FLOORS =
+      newFloors && typeof newFloors === 'object' && !Array.isArray(newFloors) ? newFloors : {};
+  } catch (error) {
+    console.error('Error setting floors:', error);
+  }
+}
+export function setLabels(newLabels) {
+  try {
+    LABELS =
+      newLabels && typeof newLabels === 'object' && !Array.isArray(newLabels) ? newLabels : {};
+  } catch (error) {
+    console.error('Error setting labels:', error);
+  }
+}
+export function setEntityRegistry(newEntityRegistry) {
+  try {
+    ENTITY_REGISTRY = Array.isArray(newEntityRegistry) ? newEntityRegistry : [];
+  } catch (error) {
+    console.error('Error setting entity registry:', error);
+  }
+}
+export function setDeviceRegistry(newDeviceRegistry) {
+  try {
+    DEVICE_REGISTRY = Array.isArray(newDeviceRegistry) ? newDeviceRegistry : [];
+  } catch (error) {
+    console.error('Error setting device registry:', error);
+  }
+}
 // Home Assistant's own time zone (get_config), for times it reports without an offset.
 let TIME_ZONE = null;
 export function setTimeZone(timeZone) {
@@ -167,6 +201,18 @@ const state = {
   get AREAS() {
     return AREAS;
   },
+  get FLOORS() {
+    return FLOORS;
+  },
+  get LABELS() {
+    return LABELS;
+  },
+  get ENTITY_REGISTRY() {
+    return ENTITY_REGISTRY;
+  },
+  get DEVICE_REGISTRY() {
+    return DEVICE_REGISTRY;
+  },
   ACTIVE_HLS,
   get UNIT_SYSTEM() {
     return UNIT_SYSTEM;
@@ -183,6 +229,10 @@ const state = {
   deleteEntityState,
   setServices,
   setAreas,
+  setFloors,
+  setLabels,
+  setEntityRegistry,
+  setDeviceRegistry,
   setUnitSystem,
   setTimeZone,
 };

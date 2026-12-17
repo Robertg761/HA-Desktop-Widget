@@ -41,6 +41,12 @@ function getClimateControlCapabilities(entity, { unit = '' } = {}) {
     finiteAttribute(attributes, 'target_temp_step') ??
     finiteAttribute(attributes, 'target_temperature_step') ??
     finiteAttribute(attributes, 'temperature_step');
+  const swingModes = modes('swing_modes');
+  const targetHumidity = finiteAttribute(attributes, 'humidity');
+  // HA's defaults when an integration gives no bounds: 0 to 100.
+  const minHumidity = finiteAttribute(attributes, 'min_humidity') ?? 0;
+  const maxHumidity = finiteAttribute(attributes, 'max_humidity') ?? 100;
+  const validHumidityBounds = minHumidity < maxHumidity;
   return {
     currentTemp: finiteAttribute(attributes, 'current_temperature'),
     targetTemp,
@@ -62,6 +68,15 @@ function getClimateControlCapabilities(entity, { unit = '' } = {}) {
       targetLow >= minTemp &&
       targetHigh <= maxTemp &&
       targetLow <= targetHigh,
+    // HA's TARGET_HUMIDITY (4) and SWING_MODE (32); a thermostat that publishes no flags is judged
+    // by whether it shows the attribute.
+    canSetHumidity: supports(4) && targetHumidity !== null && validHumidityBounds,
+    targetHumidity,
+    minHumidity,
+    maxHumidity,
+    canSetSwingMode: supports(32) && swingModes.length > 0,
+    swingModes,
+    swingMode: typeof attributes.swing_mode === 'string' ? attributes.swing_mode : '',
     hvacModes: modes('hvac_modes'),
     fanModes: modes('fan_modes'),
     presetModes: modes('preset_modes'),

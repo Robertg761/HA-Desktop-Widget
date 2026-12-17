@@ -17,6 +17,8 @@ const HEX_COLOR_PATTERN = /^#[0-9a-f]{6}$/i;
 // How long a card stays before it fades, in seconds. 0 keeps it until it is closed.
 const ALERT_POPUP_DURATIONS = Object.freeze([15, 30, 60, 120, 0]);
 const DEFAULT_ALERT_POPUP_SECONDS = 30;
+const MIN_COMPANION_POPUP_SECONDS = 5;
+const MAX_COMPANION_POPUP_SECONDS = 300;
 const MAX_ALERT_POPUP_ACTIONS = 2;
 // More than this on screen at once and the oldest goes, so a burst of alerts cannot cover a screen.
 const MAX_ALERT_POPUPS = 3;
@@ -355,14 +357,285 @@ function needsSecondPress(action) {
   return action.action === 'open' && (domain === 'cover' || domain === 'valve');
 }
 
+// Default English labels for explicit actions sent by a Companion show_popup command.
+function defaultLabelForAction(domain, action) {
+  if (action === 'turn_on') {
+    if (domain === 'scene') return { label: 'Activate' };
+    if (domain === 'script') return { label: 'Run' };
+    return { label: 'Turn on' };
+  }
+  const byAction = {
+    lock: { label: 'Lock' },
+    unlock: { label: 'Unlock' },
+    turn_off: { label: 'Turn off' },
+    open: { label: 'Open', context: 'Action: Open' },
+    close: { label: 'Close' },
+    alarm_disarm: { label: 'Disarm' },
+    alarm_arm_away: { label: 'Arm' },
+    start: { label: 'Start' },
+    return_to_base: { label: 'Return' },
+    start_mowing: { label: 'Start' },
+    dock: { label: 'Return' },
+    cancel: { label: 'Cancel' },
+    press: { label: 'Press' },
+    pause: { label: 'Pause' },
+    play: { label: 'Play' },
+  };
+  return byAction[action] || { label: action };
+}
+
+function isCompanionPopupSeconds(value) {
+  return (
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    (value === 0 || (value >= MIN_COMPANION_POPUP_SECONDS && value <= MAX_COMPANION_POPUP_SECONDS))
+  );
+}
+
+function actionRequiresCode(domain, action, entity) {
+  const attributes = isPlainObject(entity?.attributes) ? entity.attributes : {};
+  if (!attributes.code_format) return false;
+  if (domain === 'lock') return true;
+  if (domain === 'alarm_control_panel') {
+    if (action === 'alarm_disarm') return true;
+    if (action === 'alarm_arm_away' && attributes.code_arm_required !== false) return true;
+  }
+  return false;
+}
+
+/**
+ * Validates a Home Assistant Companion `show_popup` command payload and converts it into a pop-up
+ * card request for `showAlertPopup`. Throws a descriptive Error when any field is invalid so the
+ * Companion client can acknowledge the command as failed.
+ */
+function buildCompanionPopupRequest(
+  payload,
+  {
+    states = {},
+    getEntityName = (entity) => entity?.attributes?.friendly_name || entity?.entity_id || '',
+    getTileColor = () => '',
+    translateLabel = (label) => label,
+    now = Date.now(),
+  } = {}
+) {
+  if (!isPlainObject(payload)) {
+    throw new Error('Invalid show_popup payload');
+  }
+  if (typeof payload.title !== 'string') {
+    throw new Error('Popup title must be a string');
+  }
+  const title = cleanText(payload.title, ALERT_POPUP_TITLE_LIMIT);
+  if (!title) {
+    throw new Error('Popup title is required');
+  }
+  if (
+    payload.message !== undefined &&
+    payload.message !== null &&
+    typeof payload.message !== 'string'
+  ) {
+    throw new Error('Popup message must be a string');
+  }
+  const message =
+    typeof payload.message === 'string'
+      ? cleanText(payload.message, ALERT_POPUP_MESSAGE_LIMIT)
+      : '';
+
+  let entityId = '';
+  if (payload.entity_id !== undefined && payload.entity_id !== null && payload.entity_id !== '') {
+    if (!isEntityId(payload.entity_id)) {
+      throw new Error('Invalid popup entity_id');
+    }
+    entityId = payload.entity_id;
+  }
+
+  let camera = '';
+  if (payload.camera !== undefined && payload.camera !== null && payload.camera !== '') {
+    if (!isEntityId(payload.camera) || getDomain(payload.camera) !== 'camera') {
+      throw new Error('Invalid popup camera entity_id');
+    }
+    const hasLoadedStates = isPlainObject(states) && Object.keys(states).length > 0;
+    const cameraEntity = hasLoadedStates ? states[payload.camera] : null;
+    if (!hasLoadedStates || !cameraEntity || cameraEntity.state !== 'unavailable') {
+      camera = payload.camera;
+    }
+  }
+
+  let seconds = DEFAULT_ALERT_POPUP_SECONDS;
+  if (payload.seconds !== undefined && payload.seconds !== null) {
+    if (!isCompanionPopupSeconds(payload.seconds)) {
+      throw new Error(
+        `Popup seconds must be 0 or an integer between ${MIN_COMPANION_POPUP_SECONDS} and ${MAX_COMPANION_POPUP_SECONDS}`
+      );
+    }
+    seconds = payload.seconds;
+  }
+
+  const resolvedActions = [];
+  if (payload.actions !== undefined && payload.actions !== null) {
+    if (!Array.isArray(payload.actions)) {
+      throw new Error('Popup actions must be an array');
+    }
+    if (payload.actions.length > MAX_ALERT_POPUP_ACTIONS) {
+      throw new Error(`Popup supports at most ${MAX_ALERT_POPUP_ACTIONS} actions`);
+    }
+    for (const item of payload.actions) {
+      if (typeof item === 'string') {
+        if (!isEntityId(item)) {
+          throw new Error('Invalid popup action entity_id');
+        }
+        const domain = getDomain(item);
+        if (!isAlertPopupActionDomain(domain)) {
+          throw new Error(`Unsupported popup action entity domain: ${domain}`);
+        }
+        const entity = isPlainObject(states) ? states[item] : null;
+        const derived = getAlertPopupAction(entity);
+        if (!derived) continue;
+        resolvedActions.push({
+          entityId: item,
+          action: derived.action,
+          label: cleanText(translateLabel(derived.label, derived.context), ALERT_POPUP_LABEL_LIMIT),
+          name: cleanText(getEntityName(entity), ALERT_POPUP_TITLE_LIMIT),
+          ...(cleanColor(getTileColor(item)) ? { color: cleanColor(getTileColor(item)) } : {}),
+        });
+        continue;
+      }
+
+      if (!isPlainObject(item)) {
+        throw new Error('Invalid popup action entry');
+      }
+      const actionEntityId = item.entity_id ?? item.entityId;
+      if (!isEntityId(actionEntityId)) {
+        throw new Error('Invalid popup action entity_id');
+      }
+      const domain = getDomain(actionEntityId);
+      const allowedActions = ALERT_POPUP_ACTIONS[domain];
+      if (!allowedActions) {
+        throw new Error(`Unsupported popup action entity domain: ${domain}`);
+      }
+      if (item.label !== undefined && item.label !== null && typeof item.label !== 'string') {
+        throw new Error('Popup action label must be a string');
+      }
+      const customLabel =
+        typeof item.label === 'string' ? cleanText(item.label, ALERT_POPUP_LABEL_LIMIT) : '';
+      const entity = isPlainObject(states) ? states[actionEntityId] : null;
+
+      if (item.action !== undefined && item.action !== null && item.action !== '') {
+        if (typeof item.action !== 'string' || !allowedActions.includes(item.action)) {
+          throw new Error(`Unsupported popup action "${String(item.action)}" for ${domain}`);
+        }
+        if (actionRequiresCode(domain, item.action, entity)) {
+          throw new Error('Popup action entity requires a code');
+        }
+        const fallback = defaultLabelForAction(domain, item.action);
+        resolvedActions.push({
+          entityId: actionEntityId,
+          action: item.action,
+          label:
+            customLabel ||
+            cleanText(translateLabel(fallback.label, fallback.context), ALERT_POPUP_LABEL_LIMIT),
+          name: entity ? cleanText(getEntityName(entity), ALERT_POPUP_TITLE_LIMIT) : '',
+          ...(cleanColor(getTileColor(actionEntityId))
+            ? { color: cleanColor(getTileColor(actionEntityId)) }
+            : {}),
+        });
+      } else {
+        const derived = getAlertPopupAction(entity);
+        if (!derived) continue;
+        resolvedActions.push({
+          entityId: actionEntityId,
+          action: derived.action,
+          label:
+            customLabel ||
+            cleanText(translateLabel(derived.label, derived.context), ALERT_POPUP_LABEL_LIMIT),
+          name: cleanText(getEntityName(entity), ALERT_POPUP_TITLE_LIMIT),
+          ...(cleanColor(getTileColor(actionEntityId))
+            ? { color: cleanColor(getTileColor(actionEntityId)) }
+            : {}),
+        });
+      }
+    }
+  }
+
+  const entity = entityId && isPlainObject(states) ? states[entityId] : null;
+  const color = entityId ? cleanColor(getTileColor(entityId)) : '';
+  return {
+    source: 'companion',
+    entityId,
+    title,
+    message,
+    icon: entity
+      ? {
+          state: entity.state,
+          attributes: {
+            icon: entity.attributes?.icon,
+            device_class: entity.attributes?.device_class,
+          },
+        }
+      : {
+          state: '',
+          attributes: {
+            icon: 'mdi:bell-outline',
+          },
+        },
+    camera,
+    ...(color ? { color } : {}),
+    actions: resolvedActions,
+    seconds,
+    at: Number.isFinite(Number(now)) ? Number(now) : Date.now(),
+  };
+}
+
+/**
+ * Quiet/focus safety check for Home Assistant Companion pop-up cards: suppresses pop-ups while the
+ * screen is locked or the computer is suspended, or while the referenced entity is snoozed or in
+ * its alert rule's quiet hours.
+ */
+function shouldSuppressCompanionPopup({
+  entityId = '',
+  config = null,
+  isSnoozed = null,
+  isInQuietHours = null,
+  mainState = null,
+  now = Date.now(),
+} = {}) {
+  if (mainState?.screen_locked === true) {
+    return { suppressed: true, reason: 'screen_locked' };
+  }
+  if (mainState?.suspended === true) {
+    return { suppressed: true, reason: 'suspended' };
+  }
+  if (entityId) {
+    if (typeof isSnoozed === 'function' && isSnoozed(entityId, now)) {
+      return { suppressed: true, reason: 'snoozed' };
+    }
+    const quietHours = config?.entityAlerts?.alerts?.[entityId]?.quietHours;
+    if (
+      quietHours &&
+      typeof isInQuietHours === 'function' &&
+      isInQuietHours(quietHours, new Date(now))
+    ) {
+      return { suppressed: true, reason: 'quiet_hours' };
+    }
+  }
+  return { suppressed: false, reason: '' };
+}
+
 /**
  * What the main window asks the main process to open, checked: the main process trusts the main
  * window, but the card is a separate window and is told only what passed here. Null when there is
  * nothing to open.
  */
 function sanitizeAlertPopupRequest(request) {
-  if (!isPlainObject(request) || !isEntityId(request.entityId)) return null;
+  if (!isPlainObject(request)) return null;
+  const isCompanion = request.source === 'companion';
+  const hasEntityId = isEntityId(request.entityId);
+  const cleanedTitle = cleanText(request.title, ALERT_POPUP_TITLE_LIMIT);
+  if (!hasEntityId && !(isCompanion && cleanedTitle)) return null;
+  const entityId = hasEntityId ? request.entityId : '';
   const seconds = Number(request.seconds);
+  const validSeconds = isCompanion
+    ? isCompanionPopupSeconds(seconds)
+    : ALERT_POPUP_DURATIONS.includes(seconds);
   const icon = isPlainObject(request.icon) ? request.icon : {};
   const iconAttributes = isPlainObject(icon.attributes) ? icon.attributes : {};
   const actions = (Array.isArray(request.actions) ? request.actions : [])
@@ -387,12 +660,12 @@ function sanitizeAlertPopupRequest(request) {
       ...(cleanColor(action.color) ? { color: cleanColor(action.color) } : {}),
     }));
   return {
-    entityId: request.entityId,
-    title: cleanText(request.title, ALERT_POPUP_TITLE_LIMIT) || request.entityId,
+    entityId,
+    title: cleanedTitle || entityId,
     message: cleanText(request.message, ALERT_POPUP_MESSAGE_LIMIT),
     // Enough of the entity to draw its icon, and nothing more.
     icon: {
-      entity_id: request.entityId,
+      entity_id: entityId,
       state: cleanText(icon.state, 64),
       attributes: {
         ...(typeof iconAttributes.icon === 'string'
@@ -408,8 +681,9 @@ function sanitizeAlertPopupRequest(request) {
     // The alerting entity's tile colour, for the card's icon and its glow.
     ...(cleanColor(request.color) ? { color: cleanColor(request.color) } : {}),
     actions,
-    seconds: ALERT_POPUP_DURATIONS.includes(seconds) ? seconds : DEFAULT_ALERT_POPUP_SECONDS,
+    seconds: validSeconds ? seconds : DEFAULT_ALERT_POPUP_SECONDS,
     at: Number.isFinite(Number(request.at)) ? Number(request.at) : Date.now(),
+    ...(isCompanion ? { source: 'companion' } : {}),
     // A card shown by Test alert. It has no Snooze: that would silence the saved rule for an hour.
     ...(request.preview === true ? { preview: true } : {}),
   };
@@ -470,8 +744,11 @@ module.exports = {
   ALERT_POPUP_DURATIONS,
   ALERT_POPUP_ACTIONS,
   DEFAULT_ALERT_POPUP_SECONDS,
+  MIN_COMPANION_POPUP_SECONDS,
+  MAX_COMPANION_POPUP_SECONDS,
   MAX_ALERT_POPUP_ACTIONS,
   MAX_ALERT_POPUPS,
+  buildCompanionPopupRequest,
   fitsAlertPopups,
   getAlertPopupAction,
   getAlertPopupSize,
@@ -479,6 +756,7 @@ module.exports = {
   layoutAlertPopups,
   normalizeAlertPopupConfig,
   sanitizeAlertPopupRequest,
+  shouldSuppressCompanionPopup,
   suggestAlertPopupActions,
   suggestAlertPopupCamera,
 };

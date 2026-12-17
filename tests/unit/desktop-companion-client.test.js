@@ -13,9 +13,11 @@ const mockLogger = {
 jest.mock('../../src/logger', () => mockLogger);
 
 const {
+  ALLOWED_ACTIONS,
   COMMAND_CLOCK_SKEW_MS,
   DesktopCompanionClient,
   PROTOCOL_VERSION,
+  normalizeState,
 } = require('../../src/desktop-companion-client');
 
 class FakeWebSocket extends EventEmitter {
@@ -1318,7 +1320,10 @@ describe('DesktopCompanionClient lost sessions', () => {
 });
 
 describe('reports while no companion session is set up', () => {
-  afterEach(() => jest.useRealTimers());
+  afterEach(() => {
+    jest.clearAllMocks();
+    jest.useRealTimers();
+  });
 
   test('do not count as lost sessions or put off the pending retry', async () => {
     jest.useFakeTimers();
@@ -1463,6 +1468,178 @@ describe('reports while no companion session is set up', () => {
     const followUp = websocket.requests.filter((r) => r.type === 'ha_desktop_widget/report_state');
     expect(followUp).toHaveLength(1);
     expect(followUp[0].state).toEqual({ visible: true, current_page: 'default' });
+    client.stop();
+  });
+
+  test('normalizes extended PC sensor fields and degrades gracefully to basic presence or widget-only on invalid_format', async () => {
+    expect(
+      normalizeState({
+        visible: true,
+        battery_level: 78,
+        battery_charging: true,
+        mic_active: false,
+        camera_active: true,
+      })
+    ).toEqual({
+      visible: true,
+      battery_level: 78,
+      battery_charging: true,
+      mic_active: false,
+      camera_active: true,
+    });
+
+    // Out-of-range or wrong-typed extended values are dropped cleanly.
+    expect(
+      normalizeState({
+        visible: true,
+        battery_level: 105,
+        battery_charging: 'yes',
+        mic_active: 1,
+        camera_active: null,
+      })
+    ).toEqual({ visible: true });
+    expect(normalizeState({ battery_level: -1 })).toEqual({});
+    expect(normalizeState({ battery_level: 50.5 })).toEqual({});
+    expect(normalizeState({ battery_level: '50' })).toEqual({});
+    expect(normalizeState({ battery_level: 0, battery_charging: false })).toEqual({
+      battery_level: 0,
+      battery_charging: false,
+    });
+
+    // Stage 1: Integration accepts basic presence, rejects extended battery/media fields.
+    const websocket = new FakeWebSocket();
+    const originalRequest = websocket.request.bind(websocket);
+    let rejectExtended = true;
+    let rejectBasic = false;
+    websocket.request = jest.fn(async (message) => {
+      if (message.type === 'ha_desktop_widget/report_state') {
+        const state = message.state || {};
+        const hasExtended =
+          'battery_level' in state ||
+          'battery_charging' in state ||
+          'mic_active' in state ||
+          'camera_active' in state;
+        const hasBasic = 'screen_locked' in state || 'user_active' in state;
+        if ((rejectExtended && hasExtended) || (rejectBasic && hasBasic)) {
+          websocket.requests.push(message);
+          return {
+            success: false,
+            error: { code: 'invalid_format', message: 'extra keys not allowed @ data[state]' },
+          };
+        }
+      }
+      return originalRequest(message);
+    });
+
+    const { client } = createClient({
+      websocket,
+      getState: jest.fn(async () => ({
+        visible: true,
+        current_page: 'default',
+        screen_locked: false,
+        user_active: true,
+        idle_seconds: 10,
+        on_battery: true,
+        suspended: false,
+        battery_level: 64,
+        battery_charging: false,
+        mic_active: true,
+        camera_active: false,
+      })),
+    });
+
+    client.start();
+    for (let i = 0; i < 20; i += 1) await Promise.resolve();
+
+    const initialReports = websocket.requests.filter(
+      (r) => r.type === 'ha_desktop_widget/report_state'
+    );
+    expect(initialReports).toHaveLength(2);
+    expect(initialReports[0].state).toHaveProperty('battery_level', 64);
+    expect(initialReports[0].state).toHaveProperty('mic_active', true);
+    expect(initialReports[1].state).toEqual({
+      visible: true,
+      current_page: 'default',
+      screen_locked: false,
+      user_active: true,
+      idle_seconds: 10,
+      on_battery: true,
+      suspended: false,
+    });
+    expect(mockLogger.warn).not.toHaveBeenCalled();
+
+    // Subsequent reports send basic presence directly without retrying extended fields.
+    websocket.requests.length = 0;
+    await client.reportState();
+    const secondReports = websocket.requests.filter(
+      (r) => r.type === 'ha_desktop_widget/report_state'
+    );
+    expect(secondReports).toHaveLength(1);
+    expect(secondReports[0].state).not.toHaveProperty('battery_level');
+    expect(secondReports[0].state).toHaveProperty('screen_locked', false);
+
+    // Stage 2: If basic presence is also rejected (older integration), fall back to widget-only.
+    rejectBasic = true;
+    websocket.requests.length = 0;
+    const ok = await client.reportState();
+    expect(ok).toBe(true);
+    const thirdReports = websocket.requests.filter(
+      (r) => r.type === 'ha_desktop_widget/report_state'
+    );
+    expect(thirdReports).toHaveLength(2);
+    expect(thirdReports[1].state).toEqual({ visible: true, current_page: 'default' });
+    expect(mockLogger.warn).not.toHaveBeenCalled();
+
+    // restartSession clears both flags so an upgraded integration is retried.
+    rejectExtended = false;
+    rejectBasic = false;
+    websocket.requests.length = 0;
+    client.restartSession();
+    for (let i = 0; i < 20; i += 1) await Promise.resolve();
+    const afterRestart = websocket.requests.filter(
+      (r) => r.type === 'ha_desktop_widget/report_state'
+    );
+    expect(afterRestart).toHaveLength(1);
+    expect(afterRestart[0].state).toMatchObject({
+      battery_level: 64,
+      battery_charging: false,
+      mic_active: true,
+      camera_active: false,
+    });
+    client.stop();
+  });
+
+  test('allows and executes show_popup commands via the Companion command queue', async () => {
+    expect(ALLOWED_ACTIONS.has('show_popup')).toBe(true);
+    const executeCommand = jest.fn(async () => ({ visible: true, current_page: 'default' }));
+    const { client, websocket } = createClient({ executeCommand });
+    client.start();
+    for (let i = 0; i < 20; i += 1) await Promise.resolve();
+
+    const payload = {
+      title: 'Front Door',
+      message: 'Visitor detected',
+      entity_id: 'binary_sensor.front_door_motion',
+      camera: 'camera.front_door',
+      actions: [{ entity_id: 'lock.front_door', action: 'unlock', label: 'Unlock' }],
+      seconds: 45,
+    };
+    await websocket.commandHandler({
+      protocol_version: PROTOCOL_VERSION,
+      command_id: 'cmd-popup-1',
+      action: 'show_popup',
+      payload,
+      expires_at: new Date(Date.now() + 30_000).toISOString(),
+    });
+
+    expect(executeCommand).toHaveBeenCalledWith({ action: 'show_popup', payload });
+    expect(websocket.requests).toContainEqual(
+      expect.objectContaining({
+        type: 'ha_desktop_widget/ack_command',
+        command_id: 'cmd-popup-1',
+        status: 'completed',
+      })
+    );
     client.stop();
   });
 });

@@ -250,8 +250,8 @@
         <div
           class="status-card weather-card"
           id="weather-card"
-          data-i18n-title="Click to configure weather"
-          title="Click to configure weather"
+          data-i18n-title="Click to view weather forecast"
+          title="Click to view weather forecast"
         >
           <div class="weather-icon weather-icon-unknown" id="weather-icon" aria-hidden="true"></div>
           <div class="weather-content">
@@ -2006,6 +2006,25 @@
                     aria-describedby="right-now-include-switches-help"
                   />
                 </div>
+                <div class="form-group setting-row">
+                  <div class="setting-text">
+                    <label for="right-now-include-updates" data-i18n="Include pending updates"
+                      >Include pending updates</label
+                    >
+                    <p
+                      class="form-help"
+                      id="right-now-include-updates-help"
+                      data-i18n="Show pending Home Assistant and device firmware updates on the Right now page."
+                    >
+                      Show pending Home Assistant and device firmware updates on the Right now page.
+                    </p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    id="right-now-include-updates"
+                    aria-describedby="right-now-include-updates-help"
+                  />
+                </div>
                 <div id="right-now-hidden-section" class="form-group hidden">
                   <div class="right-now-hidden-header">
                     <label data-i18n="Hidden from Right now">Hidden from Right now</label>
@@ -3300,6 +3319,29 @@
                     aria-describedby="report-pc-presence-help"
                   />
                 </div>
+                <div class="form-group setting-row">
+                  <div class="setting-text">
+                    <label
+                      for="report-pc-media-devices"
+                      data-i18n="Share microphone and camera activity"
+                      >Share microphone and camera activity</label
+                    >
+                    <p
+                      class="form-help"
+                      id="report-pc-media-devices-help"
+                      data-i18n="Also reports whether a microphone or camera is currently in use on this computer while computer presence sharing is turned on. Off by default and never synced to other devices."
+                    >
+                      Also reports whether a microphone or camera is currently in use on this
+                      computer while computer presence sharing is turned on. Off by default and
+                      never synced to other devices.
+                    </p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    id="report-pc-media-devices"
+                    aria-describedby="report-pc-media-devices-help"
+                  />
+                </div>
               </div>
             </section>
             <section class="settings-group">
@@ -3629,6 +3671,142 @@
       </div>
     </div>
 
+    <!-- Weather Forecast Modal -->
+    <div
+      id="weather-forecast-modal"
+      class="modal weather-forecast-modal hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="weather-forecast-title"
+    >
+      <div class="modal-content">
+        <div class="modal-header">
+          <div class="weather-forecast-header-title">
+            <h2 id="weather-forecast-title" data-i18n="Weather forecast">Weather forecast</h2>
+            <span id="weather-forecast-entity-name" class="weather-forecast-entity-name"></span>
+          </div>
+          <button
+            id="close-weather-forecast"
+            class="close-btn"
+            type="button"
+            data-i18n-aria-label="Close"
+            aria-label="Close"
+          >
+            ×
+          </button>
+        </div>
+        <div class="modal-body weather-forecast-body">
+          <div id="weather-forecast-current" class="weather-forecast-current">
+            <div
+              id="weather-forecast-current-icon"
+              class="weather-icon weather-forecast-current-icon"
+              aria-hidden="true"
+            ></div>
+            <div class="weather-forecast-current-main">
+              <div id="weather-forecast-current-temp" class="weather-forecast-current-temp">
+                --°
+              </div>
+              <div
+                id="weather-forecast-current-condition"
+                class="weather-forecast-current-condition"
+              >
+                --
+              </div>
+            </div>
+            <div class="weather-forecast-current-metrics">
+              <div
+                class="weather-forecast-metric"
+                role="group"
+                aria-label="Humidity"
+                data-i18n-aria-label="Humidity"
+              >
+                <span class="weather-forecast-metric-label" data-i18n="Humidity">Humidity</span>
+                <span id="weather-forecast-current-humidity" class="weather-forecast-metric-value"
+                  >--</span
+                >
+              </div>
+              <div
+                class="weather-forecast-metric"
+                role="group"
+                aria-label="Wind"
+                data-i18n-aria-label="Wind"
+              >
+                <span class="weather-forecast-metric-label" data-i18n="Wind">Wind</span>
+                <span id="weather-forecast-current-wind" class="weather-forecast-metric-value"
+                  >--</span
+                >
+              </div>
+            </div>
+          </div>
+
+          <div
+            id="weather-forecast-tabs"
+            class="weather-forecast-tabs"
+            role="tablist"
+            aria-label="Forecast view"
+            data-i18n-aria-label="Forecast view"
+          >
+            <button
+              id="weather-forecast-tab-hourly"
+              class="weather-forecast-tab active"
+              type="button"
+              role="tab"
+              aria-selected="true"
+              aria-controls="weather-forecast-panel-hourly"
+              data-forecast-tab="hourly"
+              data-i18n="Hourly"
+            >
+              Hourly
+            </button>
+            <button
+              id="weather-forecast-tab-daily"
+              class="weather-forecast-tab"
+              type="button"
+              role="tab"
+              aria-selected="false"
+              aria-controls="weather-forecast-panel-daily"
+              data-forecast-tab="daily"
+              data-i18n="Daily"
+            >
+              Daily
+            </button>
+          </div>
+
+          <div
+            id="weather-forecast-panel-hourly"
+            class="weather-forecast-panel weather-forecast-panel-hourly"
+            role="tabpanel"
+            aria-labelledby="weather-forecast-tab-hourly"
+          ></div>
+          <div
+            id="weather-forecast-panel-daily"
+            class="weather-forecast-panel weather-forecast-panel-daily hidden"
+            role="tabpanel"
+            aria-labelledby="weather-forecast-tab-daily"
+            hidden
+          ></div>
+        </div>
+        <div class="modal-footer weather-forecast-footer">
+          <button
+            id="weather-forecast-change-source"
+            class="btn btn-secondary"
+            type="button"
+            data-i18n="Change weather source"
+          >
+            Change weather source
+          </button>
+          <button
+            id="weather-forecast-close-footer"
+            class="btn btn-primary"
+            type="button"
+            data-i18n="Close"
+          >
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+
     <!-- Weather Configuration Modal -->
     <div
       id="weather-config-modal"
@@ -3776,6 +3954,26 @@
             aria-labelledby="notifications-tab-home-assistant"
           >
             <div id="persistent-notifications-list" class="persistent-notifications-list"></div>
+            <section
+              id="ha-repairs-section"
+              class="ha-repairs-section hidden"
+              aria-labelledby="ha-repairs-heading"
+            >
+              <div class="ha-repairs-header">
+                <h3 id="ha-repairs-heading" class="ha-repairs-heading" data-i18n="Repairs">
+                  Repairs
+                </h3>
+                <button
+                  type="button"
+                  id="open-ha-repairs-btn"
+                  class="btn btn-secondary btn-sm ha-repairs-open-btn"
+                  data-i18n="Open Repairs in Home Assistant"
+                >
+                  Open Repairs in Home Assistant
+                </button>
+              </div>
+              <div id="ha-repairs-list" class="ha-repairs-list"></div>
+            </section>
             <div
               id="persistent-notifications-empty"
               class="persistent-notifications-empty hidden"

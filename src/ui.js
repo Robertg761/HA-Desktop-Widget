@@ -1,7 +1,14 @@
 import state from './state.js';
 import alertSnooze from './alert-snooze.js';
-import { getHelperActions, getHelperServiceData } from './helper-controls.js';
+import { getScriptFields, getFieldInitialValue, buildScriptFieldData } from './script-fields.js';
+import {
+  getHelperActions,
+  getHelperServiceData,
+  getHelperFieldKind,
+  getHelperDateTimeParts,
+} from './helper-controls.js';
 import { mountSensorHistoryDetail, summarizeHistory } from './sensor-history-detail.js';
+import { openEntityTimelineModal } from './entity-timeline.js';
 import { dashboardSnapshot } from './dashboard-history.js';
 import configStore from './config-store.js';
 import {
@@ -9,6 +16,7 @@ import {
   STARTER_PAGE_SIZE,
   entitiesForArea,
   entityAreaIds,
+  loadOptionalPageSources,
   loadRoomRegistry,
   orderForPage,
   pickerRowDescriber,
@@ -18,6 +26,13 @@ import {
   starterQuickPicks,
   waitForRoomConnection,
 } from './room-dashboard.js';
+import {
+  describeDynamicPageSource,
+  entitiesForFloor,
+  entitiesForLabel,
+  isDynamicPage,
+  resolveDynamicPageEntities,
+} from './dynamic-pages.js';
 import * as utils from './utils.js';
 import websocket from './websocket.js';
 import * as camera from './camera.js';
@@ -63,10 +78,22 @@ import {
 } from './format.js';
 import { applyCloseButtonIcons, setIconContent } from './icons.js';
 import {
+  createWeatherIcon,
   getWeatherConditionLabel,
   normalizeWeatherCondition,
   renderWeatherIcon,
 } from './weather-icons.js';
+import {
+  computeDailyTemperatureBounds,
+  formatDailyDateLabel,
+  formatForecastPrecipitation,
+  formatForecastPrecipitationProbability,
+  formatForecastTemperature,
+  formatForecastWindSpeed,
+  formatHourlyTimeLabel,
+  resolveWeatherUnits,
+  subscribeWeatherForecasts,
+} from './weather-forecast.js';
 import {
   createLineIcon,
   entityIconMarkup,
@@ -124,12 +151,14 @@ import {
   moveQuickAccessStripItem,
   moveQuickAccessView,
   moveTileToQuickAccessView,
+  normalizePageSource,
   normalizeQuickAccessConfig,
   removeEntityFromQuickAccessView,
   renameQuickAccessView,
   reorderQuickAccessView,
   RIGHT_NOW_STRIP_ID,
   setActiveQuickAccessView,
+  setQuickAccessViewSource,
 } from './quick-access-tabs.js';
 import {
   getFittedSensorValueFontSize,
@@ -150,6 +179,11 @@ import { duplicateQuickAccessView } from './page-duplication.js';
 import { releasePageUrl } from './update-thanks.js';
 import { createPressConfirmation } from './press-confirmation.js';
 import { getRendererHost } from '@hadw/renderer/host.js';
+import {
+  attachOpenInHomeAssistantHeaderButton,
+  openEntityInHomeAssistant,
+  openHomeAssistantDashboard,
+} from './ha-open-link.js';
 import {
   COMPARISON_GRAPH_HOURS_OPTIONS,
   COMPARISON_GRAPH_SPAN_OPTIONS,
@@ -288,6 +322,9 @@ const CLIMATE_OPTION_LABELS = {
   home: 'Home',
   sleep: 'Sleep',
   activity: 'Activity',
+  vertical: 'Vertical',
+  horizontal: 'Horizontal',
+  both: 'Both',
 };
 const DESKTOP_PIN_LIGHT_PRESETS = [25, 50, 75, 100];
 const DESKTOP_PIN_FAN_PRESETS_FULL = [
@@ -761,6 +798,7 @@ function computeRightNowPage() {
     batteryThreshold: state.CONFIG?.ui?.rightNowBatteryThreshold,
     hiddenEntities: state.CONFIG?.rightNowHiddenEntities,
     includeSwitches: state.CONFIG?.ui?.rightNowIncludeSwitches === true,
+    includeUpdates: state.CONFIG?.ui?.rightNowIncludeUpdates !== false,
   });
 }
 
@@ -952,6 +990,7 @@ const RIGHT_NOW_SUMMARY_GROUPS = [
   { group: 'unlocked', label: 'Unlocked', icon: 'lock-open' },
   { group: 'problems', label: 'Problems', icon: 'circle-x' },
   { group: 'battery', label: 'Low battery', icon: 'battery' },
+  { group: 'updates', label: 'Updates', icon: 'refresh-cw' },
   { group: 'offline', label: 'Offline', icon: 'triangle-alert' },
 ];
 
@@ -1037,12 +1076,113 @@ function syncRightNowSummary(container, showing) {
   summary.replaceChildren(...children);
 }
 
+function formatDynamicPageSourceLabel(source) {
+  const info = describeDynamicPageSource(source, {
+    areas: state.AREAS,
+    floors: state.FLOORS,
+    labels: state.LABELS,
+  });
+  if (!info) return '';
+  if (info.kind === 'floor') return t('Synced with floor: {{name}}', { name: info.name });
+  if (info.kind === 'label') return t('Synced with label: {{name}}', { name: info.name });
+  return t('Synced with area: {{name}}', { name: info.name });
+}
+
+function getResolvedQuickAccessTabEntityIds(tab, config = state.CONFIG) {
+  if (!tab) return [];
+  if (!isDynamicPage(tab)) return tab.entityIds || [];
+  return resolveDynamicPageEntities(tab, {
+    states: state.STATES,
+    areas: state.AREAS,
+    floors: state.FLOORS,
+    labels: state.LABELS,
+    entityRegistry: state.ENTITY_REGISTRY,
+    deviceRegistry: state.DEVICE_REGISTRY,
+    customEntityNames: config?.customEntityNames,
+  });
+}
+
+function syncDynamicPageBanner(container, activeTab, showingRightNow, resolvedCount) {
+  let banner = document.getElementById('dynamic-page-banner');
+  if (showingRightNow || !isDynamicPage(activeTab)) {
+    banner?.remove();
+    container.classList.remove('dynamic-page');
+    return;
+  }
+  container.classList.add('dynamic-page');
+  if (!banner) {
+    banner = document.createElement('div');
+    banner.id = 'dynamic-page-banner';
+    banner.className = 'dynamic-page-banner';
+    container.before(banner);
+  }
+  const sourceLabel = formatDynamicPageSourceLabel(activeTab.source);
+  const isEmpty = resolvedCount === 0;
+  const signature = JSON.stringify([
+    getLocaleState?.().locale || '',
+    activeTab.id,
+    activeTab.source?.kind || '',
+    activeTab.source?.id || '',
+    sourceLabel,
+    isReorganizeMode,
+    isEmpty,
+  ]);
+  if (banner.dataset.signature === signature) return;
+  banner.dataset.signature = signature;
+  banner.classList.toggle('is-empty', isEmpty);
+
+  const headerRow = document.createElement('div');
+  headerRow.className = 'dynamic-page-banner-row';
+
+  const badge = document.createElement('span');
+  badge.className = 'dynamic-page-badge';
+  const badgeIcon = document.createElement('span');
+  badgeIcon.className = 'dynamic-page-badge-icon';
+  badgeIcon.setAttribute('aria-hidden', 'true');
+  setLineIconContent(badgeIcon, 'refresh-cw');
+  const badgeText = document.createElement('span');
+  badgeText.className = 'dynamic-page-badge-text';
+  badgeText.dir = 'auto';
+  badgeText.textContent = sourceLabel;
+  badge.append(badgeIcon, badgeText);
+  headerRow.appendChild(badge);
+
+  if (isReorganizeMode) {
+    const actions = document.createElement('div');
+    actions.className = 'dynamic-page-actions';
+
+    const editBtn = document.createElement('button');
+    editBtn.type = 'button';
+    editBtn.className = 'btn btn-secondary btn-sm dynamic-page-edit-btn';
+    editBtn.textContent = t('Edit source');
+    editBtn.addEventListener('click', () => showEditPageSourceModal(activeTab.id));
+
+    const unlinkBtn = document.createElement('button');
+    unlinkBtn.type = 'button';
+    unlinkBtn.className = 'btn btn-secondary btn-sm dynamic-page-unlink-btn';
+    unlinkBtn.textContent = t('Convert to manual');
+    unlinkBtn.addEventListener('click', () => void convertDynamicPageToManual(activeTab.id));
+
+    actions.append(editBtn, unlinkBtn);
+    headerRow.appendChild(actions);
+  }
+
+  const children = [headerRow];
+  if (isEmpty) {
+    const emptyMessage = document.createElement('p');
+    emptyMessage.className = 'dynamic-page-empty';
+    emptyMessage.textContent = t('No matching entities found in Home Assistant.');
+    children.push(emptyMessage);
+  }
+  banner.replaceChildren(...children);
+}
+
 function getActiveQuickAccessEntityIds() {
   const config = ensureQuickAccessConfig();
   // What the page drew; only a render works it out again (see getRightNowEntityIds).
   if (isRightNowPageShowing(config))
     return rightNowPage ? rightNowShownIds : getRightNowEntityIds();
-  const entityIds = getActiveQuickAccessTab(config)?.entityIds || [];
+  const entityIds = getResolvedQuickAccessTabEntityIds(getActiveQuickAccessTab(config), config);
   if (isClimateDemoOverlayConfig(config) && !entityIds.includes(DEV_CLIMATE_DEMO_ENTITY_ID)) {
     return [DEV_CLIMATE_DEMO_ENTITY_ID, ...entityIds];
   }
@@ -1261,6 +1401,7 @@ function syncQuickAccessPageSorting(scroller, reorganizing) {
 const QUICK_ACCESS_TAB_CONTROLS = [
   'quick-access-tab-link',
   'qa-tab-rename',
+  'qa-tab-sync',
   'qa-tab-duplicate',
   'qa-tab-delete',
 ];
@@ -1386,10 +1527,13 @@ function renderQuickAccessTabs(config = ensureQuickAccessConfig()) {
       scroller.appendChild(createRightNowTab({ active: rightNowShowing, stopId, panel, asTabs }));
     }
     const isActive = tab.id === config.activeTabId && !rightNowShowing;
+    const isSynced = isDynamicPage(tab);
+    const syncLabel = isSynced ? formatDynamicPageSourceLabel(tab.source) : '';
 
     const tabEl = document.createElement('div');
     tabEl.className = 'quick-access-tab';
     tabEl.classList.toggle('active', isActive);
+    tabEl.classList.toggle('is-dynamic', isSynced);
     tabEl.dataset.tab = tab.id;
 
     const button = document.createElement('button');
@@ -1399,6 +1543,13 @@ function renderQuickAccessTabs(config = ensureQuickAccessConfig()) {
     button.id = `quick-access-tab-${index}`;
     button.dataset.tab = tab.id;
     button.tabIndex = !asTabs || tab.id === stopId ? 0 : -1;
+    if (isSynced) {
+      const syncIcon = document.createElement('span');
+      syncIcon.className = 'quick-access-tab-sync-icon';
+      syncIcon.setAttribute('aria-hidden', 'true');
+      setLineIconContent(syncIcon, 'refresh-cw');
+      button.appendChild(syncIcon);
+    }
     const label = document.createElement('span');
     label.className = 'quick-access-tab-label';
     // A name is in whatever script the person typed, which need not be the interface's: it is
@@ -1415,9 +1566,10 @@ function renderQuickAccessTabs(config = ensureQuickAccessConfig()) {
       button.setAttribute('aria-current', 'page');
     }
     // A long name is cut short with an ellipsis; the tooltip has all of it.
+    const baseTitle = syncLabel ? `${tab.name}\n${syncLabel}` : tab.name;
     button.title = reorganizing
-      ? `${tab.name}\n${t('Double-click to rename')}\n${t('Drag to move')}`
-      : tab.name;
+      ? `${baseTitle}\n${t('Double-click to rename')}\n${t('Drag to move')}`
+      : baseTitle;
     button.addEventListener('click', () => switchQuickAccessPage(tab.id));
 
     if (reorganizing) {
@@ -1443,6 +1595,21 @@ function renderQuickAccessTabs(config = ensureQuickAccessConfig()) {
         beginInlineTabRename(tab.id, button);
       });
       tabEl.appendChild(renameBtn);
+
+      if (isSynced) {
+        const syncBtn = document.createElement('button');
+        syncBtn.type = 'button';
+        syncBtn.className = 'qa-tab-btn qa-tab-sync';
+        syncBtn.title = t('Edit page sync');
+        syncBtn.setAttribute('aria-label', t('Edit page sync'));
+        setChipIcon(syncBtn, 'refresh-cw', 12);
+        syncBtn.addEventListener('click', (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          showEditPageSourceModal(tab.id);
+        });
+        tabEl.appendChild(syncBtn);
+      }
 
       const duplicateBtn = document.createElement('button');
       duplicateBtn.type = 'button';
@@ -1537,7 +1704,8 @@ function createRightNowTab({ active, stopId, panel, asTabs = true }) {
 
 function beginInlineTabRename(tabId, buttonEl) {
   if (!buttonEl || buttonEl.dataset.renaming === 'true') return;
-  const currentName = buttonEl.textContent || '';
+  const currentName =
+    buttonEl.querySelector('.quick-access-tab-label')?.textContent || buttonEl.textContent || '';
   buttonEl.dataset.renaming = 'true';
 
   const input = document.createElement('input');
@@ -1674,13 +1842,20 @@ function createQuickAccessPages(pages, { fillEmptyPage = false } = {}) {
   const fillsOnePageOfMany = fillsActivePage && (state.CONFIG.customTabs?.length ?? 0) > 1;
   let nextConfig = state.CONFIG;
   let firstPageId = null;
-  pages.forEach(({ name, entityIds }, index) => {
+  pages.forEach(({ name, entityIds, source }, index) => {
     const fills = index === 0 && fillsActivePage;
+    const normalizedSource = normalizePageSource(source);
     nextConfig = fills
       ? renameQuickAccessView(nextConfig, activePage.id, name)
-      : addQuickAccessView(nextConfig, name, { idFactory: generateQuickAccessViewId });
+      : addQuickAccessView(nextConfig, name, {
+          idFactory: generateQuickAccessViewId,
+          ...(normalizedSource ? { source: normalizedSource } : {}),
+        });
     const pageId = fills ? activePage.id : nextConfig.activeTabId;
-    nextConfig.customTabs.find((tab) => tab.id === pageId).entityIds = entityIds;
+    const targetTab = nextConfig.customTabs.find((tab) => tab.id === pageId);
+    targetTab.entityIds = entityIds;
+    if (normalizedSource) targetTab.source = normalizedSource;
+    else delete targetTab.source;
     firstPageId ??= pageId;
   });
   nextConfig.activeTabId = firstPageId;
@@ -1721,9 +1896,282 @@ function filterEntityRows(rows, query, getName, getEntityId, getDetail = null) {
   );
 }
 
+function populatePageSourceSelect(
+  selectEl,
+  registry,
+  { includeEmptyOption = false, emptyLabel = '', currentSource = null } = {}
+) {
+  selectEl.replaceChildren();
+  if (includeEmptyOption) {
+    selectEl.add(new Option(emptyLabel, ''));
+  }
+  const areas = [...(registry?.areas || [])].sort((a, b) => compareNames(a.name, b.name));
+  const floors = [...(registry?.floors || [])].sort((a, b) => compareNames(a.name, b.name));
+  const labels = [...(registry?.labels || [])].sort((a, b) => compareNames(a.name, b.name));
+  const useGroups =
+    floors.length > 0 ||
+    labels.length > 0 ||
+    currentSource?.kind === 'floor' ||
+    currentSource?.kind === 'label';
+
+  const makeOption = (name, value, kind, id) => {
+    const option = new Option(name, value);
+    option.dataset.sourceKind = kind;
+    option.dataset.sourceId = id;
+    return option;
+  };
+
+  if (!useGroups) {
+    areas.forEach((area) => {
+      selectEl.add(makeOption(area.name, area.area_id, 'area', area.area_id));
+    });
+  } else {
+    if (areas.length) {
+      const group = document.createElement('optgroup');
+      group.label = t('Areas');
+      areas.forEach((area) => {
+        group.appendChild(makeOption(area.name, area.area_id, 'area', area.area_id));
+      });
+      selectEl.appendChild(group);
+    }
+    if (floors.length) {
+      const group = document.createElement('optgroup');
+      group.label = t('Floors');
+      floors.forEach((floor) => {
+        group.appendChild(
+          makeOption(floor.name, `floor:${floor.floor_id}`, 'floor', floor.floor_id)
+        );
+      });
+      selectEl.appendChild(group);
+    }
+    if (labels.length) {
+      const group = document.createElement('optgroup');
+      group.label = t('Labels');
+      labels.forEach((label) => {
+        group.appendChild(
+          makeOption(label.name, `label:${label.label_id}`, 'label', label.label_id)
+        );
+      });
+      selectEl.appendChild(group);
+    }
+  }
+
+  if (currentSource?.kind && currentSource?.id) {
+    const expectedValue =
+      currentSource.kind === 'area'
+        ? currentSource.id
+        : `${currentSource.kind}:${currentSource.id}`;
+    const hasOption = [...selectEl.options].some(
+      (option) =>
+        option.dataset.sourceKind === currentSource.kind &&
+        option.dataset.sourceId === currentSource.id
+    );
+    if (!hasOption) {
+      const info = describeDynamicPageSource(currentSource, {
+        areas: registry?.areas || state.AREAS,
+        floors: registry?.floors || state.FLOORS,
+        labels: registry?.labels || state.LABELS,
+      });
+      selectEl.add(
+        makeOption(
+          info?.name || currentSource.id,
+          expectedValue,
+          currentSource.kind,
+          currentSource.id
+        )
+      );
+    }
+    selectEl.value = expectedValue;
+  }
+}
+
+function readSelectedPageSource(selectEl, registry) {
+  const value = selectEl?.value || '';
+  if (!value) return null;
+  const selectedOption = selectEl.selectedOptions?.[0];
+  if (selectedOption?.dataset?.sourceKind && selectedOption?.dataset?.sourceId) {
+    return normalizePageSource({
+      kind: selectedOption.dataset.sourceKind,
+      id: selectedOption.dataset.sourceId,
+    });
+  }
+  if (value.startsWith('floor:')) {
+    return normalizePageSource({ kind: 'floor', id: value.slice('floor:'.length) });
+  }
+  if (value.startsWith('label:')) {
+    return normalizePageSource({ kind: 'label', id: value.slice('label:'.length) });
+  }
+  if (registry?.areas?.some((entry) => entry.area_id === value) || state.AREAS?.[value]) {
+    return normalizePageSource({ kind: 'area', id: value });
+  }
+  return null;
+}
+
+async function convertDynamicPageToManual(tabId) {
+  const config = ensureQuickAccessConfig();
+  const tab = config.customTabs.find((entry) => entry.id === tabId);
+  if (!tab || !isDynamicPage(tab)) return { success: false };
+  const resolvedIds = getResolvedQuickAccessTabEntityIds(tab, config);
+  const nextConfig = setQuickAccessViewSource(config, tabId, null, { entityIds: resolvedIds });
+  const result = await setQuickAccessConfig(nextConfig);
+  if (result.success) {
+    dialogs.showToast(t('Page converted to manual'), 'info', 1800);
+  }
+  return result;
+}
+
+function closeEditPageSourceModal() {
+  const modal = document.getElementById('edit-page-source-modal');
+  if (modal) void dialogs.closeDialog(modal, { remove: true, animate: false });
+}
+
+function showEditPageSourceModal(tabId) {
+  closeEditPageSourceModal();
+  const config = ensureQuickAccessConfig();
+  const tab = config.customTabs.find((entry) => entry.id === tabId);
+  if (!tab) return;
+
+  const modal = document.createElement('div');
+  modal.id = 'edit-page-source-modal';
+  modal.className = 'modal edit-page-source-modal';
+  modal.setAttribute('aria-labelledby', 'edit-page-source-title');
+  modal.innerHTML = `
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="edit-page-source-title">${utils.escapeHtml(t('Page sync'))}</h2>
+        <button class="close-btn" aria-label="${escapeHtmlAttribute(t('Close'))}">×</button>
+      </div>
+      <div class="modal-body">
+        <p class="workflow-description">${utils.escapeHtml(
+          t('Entities added or removed in Home Assistant will update this page automatically.')
+        )}</p>
+        <div class="form-group">
+          <label for="edit-page-source-select">${utils.escapeHtml(t('Sync source'))}</label>
+          <select id="edit-page-source-select" class="form-control"></select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="edit-page-source-unlink-btn" type="button" class="btn btn-secondary">${utils.escapeHtml(t('Convert to manual page'))}</button>
+        <button id="edit-page-source-cancel-btn" type="button" class="btn btn-secondary btn-neutral">${utils.escapeHtml(t('Cancel'))}</button>
+        <button id="edit-page-source-save-btn" type="button" class="btn btn-primary">${utils.escapeHtml(t('Save'))}</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(modal);
+  applyCloseButtonIcons(modal);
+
+  const selectEl = modal.querySelector('#edit-page-source-select');
+  const unlinkBtn = modal.querySelector('#edit-page-source-unlink-btn');
+  const cancelBtn = modal.querySelector('#edit-page-source-cancel-btn');
+  const saveBtn = modal.querySelector('#edit-page-source-save-btn');
+  const closeBtn = modal.querySelector('.close-btn');
+
+  let registry = {
+    areas: Object.values(state.AREAS || {}),
+    floors: Object.values(state.FLOORS || {}),
+    labels: Object.values(state.LABELS || {}),
+    entities: state.ENTITY_REGISTRY || [],
+    devices: state.DEVICE_REGISTRY || [],
+  };
+  populatePageSourceSelect(selectEl, registry, { currentSource: tab.source || null });
+
+  let inFlight = false;
+  const setInFlight = (busy) => {
+    inFlight = busy;
+    [...modal.querySelectorAll('select, button')].forEach((control) => {
+      control.disabled = busy;
+    });
+  };
+  const close = () => {
+    if (!inFlight) void dialogs.closeDialog(modal, { remove: true });
+  };
+
+  unlinkBtn.onclick = async () => {
+    if (inFlight) return;
+    setInFlight(true);
+    const result = await convertDynamicPageToManual(tabId);
+    if (result.success) {
+      void dialogs.closeDialog(modal, { remove: true });
+      return;
+    }
+    if (modal.isConnected) setInFlight(false);
+  };
+
+  saveBtn.onclick = async () => {
+    if (inFlight) return;
+    const nextSource = readSelectedPageSource(selectEl, registry);
+    if (!nextSource) return;
+    setInFlight(true);
+    const latestConfig = ensureQuickAccessConfig();
+    const latestTab = latestConfig.customTabs.find((entry) => entry.id === tabId);
+    const resolvedIds = resolveDynamicPageEntities(
+      { ...(latestTab || tab), source: nextSource },
+      {
+        states: state.STATES,
+        areas: registry.areas,
+        floors: registry.floors,
+        labels: registry.labels,
+        entityRegistry: registry.entities,
+        deviceRegistry: registry.devices,
+        customEntityNames: latestConfig?.customEntityNames,
+      }
+    );
+    const nextConfig = setQuickAccessViewSource(latestConfig, tabId, nextSource, {
+      entityIds: resolvedIds,
+    });
+    const result = await setQuickAccessConfig(nextConfig);
+    if (result.success) {
+      dialogs.showToast(t('Page sync updated'), 'success', 1600);
+      void dialogs.closeDialog(modal, { remove: true });
+      return;
+    }
+    if (modal.isConnected) setInFlight(false);
+  };
+  cancelBtn.onclick = close;
+  closeBtn.onclick = close;
+
+  dialogs.openDialog(modal, {
+    display: null,
+    initialFocus: selectEl,
+    dismiss: close,
+  });
+
+  if (websocket.isConnected?.()) {
+    Promise.all([
+      loadRoomRegistry(websocket).catch(() => null),
+      loadOptionalPageSources(websocket, {
+        floors: registry.floors,
+        labels: registry.labels,
+      }),
+    ])
+      .then(([roomRegistry, optional]) => {
+        if (!modal.isConnected) return;
+        const selectedBefore = readSelectedPageSource(selectEl, registry) || tab.source || null;
+        if (roomRegistry) {
+          registry = {
+            areas: roomRegistry.areas,
+            entities: roomRegistry.entities,
+            devices: roomRegistry.devices,
+            floors: optional.floors,
+            labels: optional.labels,
+          };
+        } else {
+          registry = {
+            ...registry,
+            floors: optional.floors,
+            labels: optional.labels,
+          };
+        }
+        populatePageSourceSelect(selectEl, registry, { currentSource: selectedBefore });
+      })
+      .catch(() => {});
+  }
+}
+
 // Teardown rather than a user-facing dismissal: this runs before re-opening the dialog and when
 // reorganize mode exits, so it detaches immediately instead of animating out over a replacement.
 function closeAddPageModal() {
+  closeEditPageSourceModal();
   const modal = document.getElementById('add-page-modal');
   if (modal) void dialogs.closeDialog(modal, { remove: true, animate: false });
 }
@@ -1814,6 +2262,22 @@ function showAddPageModal({ starter = false, firstRun = false } = {}) {
   roomChecks.setAttribute('aria-labelledby', roomsLabel.id);
   roomChecks.setAttribute('aria-describedby', roomsHelp.id);
   roomChecks.hidden = true;
+  const syncSourceLabel = document.createElement('label');
+  syncSourceLabel.className = 'room-sync-source';
+  const syncSourceCheckbox = document.createElement('input');
+  syncSourceCheckbox.type = 'checkbox';
+  syncSourceCheckbox.id = 'add-page-sync-source';
+  const syncSourceText = document.createElement('span');
+  syncSourceText.className = 'room-sync-source-text';
+  syncSourceText.textContent = t('Keep in sync with Home Assistant');
+  syncSourceLabel.append(syncSourceCheckbox, syncSourceText);
+  syncSourceLabel.hidden = true;
+  const syncSourceHint = document.createElement('p');
+  syncSourceHint.className = 'room-sync-hint';
+  syncSourceHint.textContent = t(
+    'Entities added or removed in Home Assistant will update this page automatically.'
+  );
+  syncSourceHint.hidden = true;
   roomGroup.append(
     roomLabel,
     roomSelect,
@@ -1821,6 +2285,8 @@ function showAddPageModal({ starter = false, firstRun = false } = {}) {
     roomsHelp,
     roomChecks,
     loadRooms,
+    syncSourceLabel,
+    syncSourceHint,
     roomStatus,
     roomEntities
   );
@@ -1956,12 +2422,41 @@ function showAddPageModal({ starter = false, firstRun = false } = {}) {
       : [...roomChecks.querySelectorAll('input:checked')].map((box) =>
           starterPlan.rooms.find((room) => room.areaId === box.value)
         );
+  const getSelectedSource = () => readSelectedPageSource(roomSelect, registry);
+  const getSyncedPreviewIds = (source) => {
+    if (!source || !registry) return [];
+    return resolveDynamicPageEntities(
+      { source, entityIds: [] },
+      {
+        states: availableStates,
+        areas: registry.areas,
+        floors: registry.floors || [],
+        labels: registry.labels || [],
+        entityRegistry: registry.entities,
+        deviceRegistry: registry.devices,
+        customEntityNames: state.CONFIG?.customEntityNames,
+      }
+    );
+  };
   const roomPages = () => {
     const rooms = tickedRooms();
     if (rooms.length < 2) return [];
+    const syncRooms = syncSourceCheckbox.checked && !syncSourceLabel.hidden;
     return rooms.map((room) => {
+      const source = syncRooms ? { kind: 'area', id: room.areaId } : null;
       if (keptPage?.areaId === room.areaId) {
-        return { name: keptPage.name || room.name, entityIds: keptPage.ids };
+        return {
+          name: keptPage.name || room.name,
+          entityIds: source ? getSyncedPreviewIds(source) : keptPage.ids,
+          ...(source ? { source } : {}),
+        };
+      }
+      if (source) {
+        return {
+          name: room.name,
+          entityIds: getSyncedPreviewIds(source),
+          source,
+        };
       }
       const ids = entitiesForArea(room.areaId, registry.entities, registry.devices, availableStates)
         .map((id) => ({ id, name: utils.getEntityDisplayName(availableStates[id]) }))
@@ -1990,7 +2485,9 @@ function showAddPageModal({ starter = false, firstRun = false } = {}) {
       });
       return;
     }
-    const selected = selectedIds();
+    const activeSource =
+      syncSourceCheckbox.checked && !syncSourceLabel.hidden ? getSelectedSource() : null;
+    const selected = activeSource ? getSyncedPreviewIds(activeSource) : selectedIds();
     title.textContent =
       selected.length === 1
         ? t('Page preview: 1 entity')
@@ -2013,6 +2510,21 @@ function showAddPageModal({ starter = false, firstRun = false } = {}) {
       preview.appendChild(more);
     }
   };
+  const syncManualListVisibility = () => {
+    const several = tickedRooms().length > 1;
+    const syncedSingle = !several && syncSourceCheckbox.checked && !syncSourceLabel.hidden;
+    syncSourceHint.hidden = !syncSourceCheckbox.checked || syncSourceLabel.hidden;
+    if (several) return;
+    roomEntities.hidden = syncedSingle;
+    roomListNote.hidden = syncedSingle;
+    roomStatus.hidden = syncedSingle;
+    deviceSearch.hidden = syncedSingle || !listRows.length;
+    if (syncedSingle) showAllLabel.hidden = true;
+  };
+  syncSourceCheckbox.addEventListener('change', () => {
+    syncManualListVisibility();
+    updatePreview();
+  });
   roomEntities.addEventListener('change', (event) => {
     const box = event.target;
     if (box?.type !== 'checkbox') return;
@@ -2065,16 +2577,46 @@ function showAddPageModal({ starter = false, firstRun = false } = {}) {
         registry = { areas: [], entities: [], devices: [] };
         registryUnavailable = true;
       }
+      const optionalSources = registryUnavailable
+        ? { floors: [], labels: [] }
+        : await loadOptionalPageSources(websocket, {
+            floors: Object.values(state.FLOORS || {}),
+            labels: Object.values(state.LABELS || {}),
+          });
+      registry.floors = optionalSources.floors;
+      registry.labels = optionalSources.labels;
       if (!modal.isConnected) return;
+      if (!registryUnavailable) {
+        if (registry.areas.length && !Object.keys(state.AREAS || {}).length) {
+          state.setAreas(Object.fromEntries(registry.areas.map((a) => [a.area_id, a])));
+        }
+        if (registry.floors.length && !Object.keys(state.FLOORS || {}).length) {
+          state.setFloors(Object.fromEntries(registry.floors.map((f) => [f.floor_id, f])));
+        }
+        if (registry.labels.length && !Object.keys(state.LABELS || {}).length) {
+          state.setLabels(Object.fromEntries(registry.labels.map((l) => [l.label_id, l])));
+        }
+        if (registry.entities.length && !state.ENTITY_REGISTRY?.length) {
+          state.setEntityRegistry(registry.entities);
+        }
+        if (registry.devices.length && !state.DEVICE_REGISTRY?.length) {
+          state.setDeviceRegistry(registry.devices);
+        }
+      }
       if (!starter) availableStates = state.STATES;
-      roomSelect.replaceChildren(new Option(starter ? t('All entities') : t('Empty page'), ''));
+      registry.areas.sort((a, b) => compareNames(a.name, b.name));
+      const hasExtraSources = registry.floors.length > 0 || registry.labels.length > 0;
+      roomLabel.textContent = hasExtraSources
+        ? t('Start with a room, floor, or label')
+        : t('Start with a room');
+      populatePageSourceSelect(roomSelect, registry, {
+        includeEmptyOption: true,
+        emptyLabel: starter ? t('All entities') : t('Empty page'),
+      });
       roomEntities.replaceChildren();
-      registry.areas
-        .sort((a, b) => compareNames(a.name, b.name))
-        .forEach((area) => {
-          roomSelect.add(new Option(area.name, area.area_id));
-        });
-      roomStatus.textContent = registry.areas.length ? '' : t('No rooms found in Home Assistant.');
+      const hasAnySource =
+        registry.areas.length > 0 || registry.floors.length > 0 || registry.labels.length > 0;
+      roomStatus.textContent = hasAnySource ? '' : t('No rooms found in Home Assistant.');
       loadRooms.hidden = true;
       if (starter) {
         starterPlan = planStarter(
@@ -2178,25 +2720,63 @@ function showAddPageModal({ starter = false, firstRun = false } = {}) {
     if ((!roomSelect.value && !starter) || !registry) {
       roomStatus.textContent = '';
       deviceSearch.hidden = true;
+      syncSourceLabel.hidden = true;
+      syncSourceHint.hidden = true;
+      roomEntities.hidden = false;
+      roomListNote.hidden = false;
+      roomStatus.hidden = false;
       return;
     }
-    const area = registry.areas.find((entry) => entry.area_id === roomSelect.value);
+    const selectedSource = getSelectedSource();
+    syncSourceLabel.hidden = !selectedSource;
+    const sourceInfo = selectedSource
+      ? describeDynamicPageSource(selectedSource, {
+          areas: registry.areas,
+          floors: registry.floors || [],
+          labels: registry.labels || [],
+        })
+      : null;
     if (!input.value.trim() || input.value === autoFilledName) {
-      setPageName(area?.name || (starter ? t('My entities') : ''));
+      setPageName(sourceInfo?.name || (starter ? t('My entities') : ''));
       autoFilledName = input.value;
     }
-    const unscoped = !roomSelect.value && starter;
-    let ids = unscoped
-      ? selectableEntityIds(availableStates, registry.entities)
-      : entitiesForArea(roomSelect.value, registry.entities, registry.devices, availableStates);
+    const unscoped = !selectedSource && starter;
+    let ids = [];
+    if (unscoped) {
+      ids = selectableEntityIds(availableStates, registry.entities);
+    } else if (selectedSource?.kind === 'floor') {
+      ids = entitiesForFloor(selectedSource.id, {
+        areas: registry.areas,
+        entityRegistry: registry.entities,
+        deviceRegistry: registry.devices,
+        states: availableStates,
+      });
+    } else if (selectedSource?.kind === 'label') {
+      ids = entitiesForLabel(selectedSource.id, {
+        entityRegistry: registry.entities,
+        deviceRegistry: registry.devices,
+        states: availableStates,
+      });
+    } else if (selectedSource?.kind === 'area') {
+      ids = entitiesForArea(
+        selectedSource.id,
+        registry.entities,
+        registry.devices,
+        availableStates
+      );
+    }
     // Only the controllable kinds, unless asked for more or there is nothing else to show.
     // The kinds of entity a first page is made of (room-dashboard.js) are listed first.
     const controllableIds = ids.filter((id) => PAGE_CONTROL_DOMAINS.includes(getEntityDomain(id)));
     showAllLabel.hidden = !unscoped || controllableIds.length === ids.length;
     if (unscoped && !showAll.checked && controllableIds.length) ids = controllableIds;
-    roomStatus.textContent = ids.length
-      ? t('Choose the entities to include.')
-      : t('No available entities in this room.');
+    let emptySourceMessage = t('No available entities in this room.');
+    if (selectedSource?.kind === 'floor') {
+      emptySourceMessage = t('No available entities on this floor.');
+    } else if (selectedSource?.kind === 'label') {
+      emptySourceMessage = t('No available entities with this label.');
+    }
+    roomStatus.textContent = ids.length ? t('Choose the entities to include.') : emptySourceMessage;
     // Each name is worked out once: sorting asked for it again at every comparison.
     listRows = ids
       .map((id) => {
@@ -2207,7 +2787,10 @@ function showAddPageModal({ starter = false, firstRun = false } = {}) {
     // Under each name: its room and what kind of entity it is. One room's list leaves the room
     // out, which every row of it would repeat.
     const areaNames = new Map(registry.areas.map((entry) => [entry.area_id, entry.name]));
-    const areaIds = unscoped ? entityAreaIds(registry.entities, registry.devices) : new Map();
+    const includeRoomInDetail = unscoped || selectedSource?.kind !== 'area';
+    const areaIds = includeRoomInDetail
+      ? entityAreaIds(registry.entities, registry.devices)
+      : new Map();
     describeRow = pickerRowDescriber(listRows, {
       roomOf: (id) => areaNames.get(areaIds.get(id)),
       kindOf: (id) => utils.getEntityTypeDescription(availableStates[id]),
@@ -2234,6 +2817,7 @@ function showAddPageModal({ starter = false, firstRun = false } = {}) {
     ];
     deviceSearch.hidden = !ids.length;
     renderRoomRows();
+    syncManualListVisibility();
     updatePreview();
   };
   const input = modal.querySelector('#add-page-name');
@@ -2292,10 +2876,12 @@ function showAddPageModal({ starter = false, firstRun = false } = {}) {
       roomChecks.scrollTop += offset - (roomChecks.clientHeight - startRow.offsetHeight) / 2;
     }
   }
+  let showingSeveralRooms = false;
   const syncRoomTicks = () => {
     const rooms = tickedRooms();
     const several = rooms.length > 1;
-    const wasSeveral = roomEntities.hidden;
+    const wasSeveral = showingSeveralRooms;
+    showingSeveralRooms = several;
     if (several && !wasSeveral) {
       const typedName = input.value.trim() !== autoFilledName.trim() ? input.value.trim() : '';
       keptPage = roomSelect.value
@@ -2313,6 +2899,8 @@ function showAddPageModal({ starter = false, firstRun = false } = {}) {
       clearNameError();
       deviceSearch.hidden = true;
       showAllLabel.hidden = true;
+      syncSourceLabel.hidden = false;
+      syncSourceHint.hidden = !syncSourceCheckbox.checked;
       updatePreview();
       return;
     }
@@ -2373,10 +2961,27 @@ function showAddPageModal({ starter = false, firstRun = false } = {}) {
     }
     setSubmissionInFlight(true);
     const pages = roomPages();
-    const result = await createQuickAccessPages(
-      pages.length ? pages : [{ name, entityIds: selectedIds() }],
-      { fillEmptyPage: starter }
-    );
+    let payloadPages = pages;
+    if (!payloadPages.length) {
+      const source =
+        syncSourceCheckbox.checked && !syncSourceLabel.hidden ? getSelectedSource() : null;
+      const entityIds = source
+        ? resolveDynamicPageEntities(
+            { source, entityIds: selectedIds() },
+            {
+              states: availableStates,
+              areas: registry?.areas || [],
+              floors: registry?.floors || [],
+              labels: registry?.labels || [],
+              entityRegistry: registry?.entities || [],
+              deviceRegistry: registry?.devices || [],
+              customEntityNames: state.CONFIG?.customEntityNames,
+            }
+          )
+        : selectedIds();
+      payloadPages = [{ name, entityIds, ...(source ? { source } : {}) }];
+    }
+    const result = await createQuickAccessPages(payloadPages, { fillEmptyPage: starter });
     if (result.success) {
       void dialogs.closeDialog(modal, closeOptions);
       return;
@@ -2987,7 +3592,7 @@ function renderPrimaryCard(cardEl, selection, slotIndex) {
   if (selection === 'weather') {
     cardEl.dataset.primaryType = 'weather';
     cardEl.classList.add('weather-card');
-    cardEl.title = t('Click to configure weather');
+    cardEl.title = t('Click to view weather forecast');
     cardEl.innerHTML = weatherCardTemplate || '';
     // Keyboard users open the weather picker with Enter, Space, Shift+Enter or the menu key.
     cardEl.tabIndex = 0;
@@ -3217,9 +3822,16 @@ function toggleReorganizeMode() {
       quickAccessOrderChanged = false;
     }
 
-    // Refresh the tab bar so page-management affordances (or the plain tabs)
+    // Refresh the tab bar and dynamic page banner so page-management affordances
     // reflect the new reorganize state.
-    renderQuickAccessTabs();
+    const config = ensureQuickAccessConfig();
+    renderQuickAccessTabs(config);
+    syncDynamicPageBanner(
+      container,
+      getActiveQuickAccessTab(config),
+      isRightNowPageShowing(config),
+      getActiveQuickAccessEntityIds().length
+    );
   } catch (error) {
     console.error('Error toggling reorganize mode:', error);
   }
@@ -3325,8 +3937,9 @@ function addButtonsToElement(item) {
       item.appendChild(renameBtn);
     }
 
-    // Add remove button
-    if (!item.querySelector('.remove-btn')) {
+    // Add remove button (synced pages follow Home Assistant membership, so tiles are not removed individually)
+    const activeTabIsDynamic = isDynamicPage(getActiveQuickAccessTab(state.CONFIG));
+    if (!activeTabIsDynamic && !item.querySelector('.remove-btn')) {
       const removeBtn = document.createElement('button');
       removeBtn.className = 'remove-btn';
       setChipIcon(removeBtn, 'x', 16);
@@ -11089,6 +11702,12 @@ function renderQuickControls() {
         : null;
     const favorites = showingRightNow ? getRightNowEntityIds() : getActiveQuickAccessEntityIds();
     syncRightNowSummary(container, showingRightNow);
+    syncDynamicPageBanner(
+      container,
+      getActiveQuickAccessTab(config),
+      showingRightNow,
+      favorites.length
+    );
     // One recorder request for every chart on the page. The per-tile fetches issued while the
     // tiles mount then join this in-flight request instead of each sending their own.
     prefetchQuickAccessSensorHistory(favorites);
@@ -11479,7 +12098,19 @@ function renderDesktopPinTileInto({
   container.innerHTML = '';
   const control = createDesktopPinControlElement(entity);
   control.dataset.localeKey = localeKey;
-  if (!interactive) control.style.pointerEvents = 'none';
+  if (interactive) {
+    control.addEventListener('contextmenu', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      Promise.resolve(
+        window?.electronAPI?.requestDesktopPinAction?.(entity.entity_id, 'show-context-menu')
+      ).catch((error) => {
+        console.error('Error opening desktop pin menu:', error);
+      });
+    });
+  } else {
+    control.style.pointerEvents = 'none';
+  }
   container.appendChild(control);
   fitDesktopPinRows(container);
 }
@@ -11750,17 +12381,33 @@ function createControlElement(entity, options = {}) {
     }
     if (isQuickAccessContext) applyQuickAccessTileColor(div, entity.entity_id);
     div.addEventListener('contextmenu', (event) => {
-      if (div.dataset.desktopPin === 'true') return;
       event.preventDefault();
       event.stopPropagation();
+      if (div.dataset.desktopPin === 'true') {
+        Promise.resolve(
+          window?.electronAPI?.requestDesktopPinAction?.(entity.entity_id, 'show-context-menu')
+        ).catch((error) => {
+          console.error('Error opening desktop pin menu:', error);
+        });
+        return;
+      }
       const supportInfo = getDesktopPinSupportInfo(entity);
       const rightNowContext = isRightNowPageShowing()
         ? { onRightNowPage: true, isAlarm: classifyRightNowEntity(entity) === 'alarms' }
         : {};
+      const liveEntity = state.STATES?.[entity.entity_id] || entity;
+      const rawEditId = liveEntity?.attributes?.id;
+      const haEditId =
+        typeof rawEditId === 'string'
+          ? rawEditId.trim()
+          : typeof rawEditId === 'number' && Number.isFinite(rawEditId)
+            ? String(rawEditId)
+            : '';
+      const deepLinkContext = haEditId ? { haEditId } : {};
       Promise.resolve(
         getRendererHost().showEntityContextMenu?.(
           entity.entity_id,
-          { ...supportInfo, ...rightNowContext },
+          { ...supportInfo, ...rightNowContext, ...deepLinkContext },
           getTileMovePages(div)
         )
       ).catch((error) => {
@@ -11885,6 +12532,16 @@ function createControlElement(entity, options = {}) {
           executeEntityPrimaryAction(entity, { source: 'quick-access-click' });
       };
       div.title = t('Click to toggle {{name}}', { name: utils.getEntityDisplayName(entity) });
+    } else if (TIMELINE_CLICK_DOMAINS.has(domain)) {
+      div.dataset.timelineClickable = 'true';
+      div.onclick = () => {
+        if (!shouldBlockInteraction(div)) {
+          openEntityActivityTimeline(state.STATES?.[entity.entity_id] || entity);
+        }
+      };
+      div.title = t('Click to view activity for {{name}}', {
+        name: utils.getEntityDisplayName(entity),
+      });
     } else {
       div.title = t('{{name}}: {{state}}', {
         name: utils.getEntityDisplayName(entity),
@@ -12625,6 +13282,17 @@ function updateExistingQuickAccessControl(div, entity, options = {}) {
     return true;
   }
   if (click !== 'toggle' && click !== 'activate') {
+    if (TIMELINE_CLICK_DOMAINS.has(domain)) {
+      div.dataset.timelineClickable = 'true';
+      div.onclick = () => {
+        if (!shouldBlockInteraction(div)) openEntityActivityTimeline(liveEntity());
+      };
+      div.title = t('Click to view activity for {{name}}', {
+        name: utils.getEntityDisplayName(displayEntity),
+      });
+      return true;
+    }
+    delete div.dataset.timelineClickable;
     div.onclick = null;
     div.title = t('{{name}}: {{state}}', {
       name: utils.getEntityDisplayName(displayEntity),
@@ -12632,6 +13300,7 @@ function updateExistingQuickAccessControl(div, entity, options = {}) {
     });
     return true;
   }
+  delete div.dataset.timelineClickable;
   div.onclick = () => {
     if (!shouldBlockInteraction(div))
       executeEntityPrimaryAction(liveEntity(), { source: 'quick-access-click' });
@@ -12665,6 +13334,7 @@ function showSensorDetails(entity) {
       const modal = createEntityDetailModal({
         className: 'sensor-detail-modal',
         title: utils.getEntityDisplayName(entity),
+        entity,
         onClose: () => {
           unsubscribe();
           announceTimerToClear();
@@ -12917,7 +13587,13 @@ function trackSliderGrip(slider, onRelease) {
 
 // `beforeClose` lets a dialog with work in flight finish it before the user's close takes effect
 // (the comparison graph editor saves as it goes). Closing programmatically skips the wait.
-function createEntityDetailModal({ className, title, onClose = null, beforeClose = null }) {
+function createEntityDetailModal({
+  className,
+  title,
+  entity = null,
+  onClose = null,
+  beforeClose = null,
+}) {
   ensureEntityCacheScope();
   const modal = document.createElement('div');
   modal.className = `modal ${className}`;
@@ -12952,6 +13628,7 @@ function createEntityDetailModal({ className, title, onClose = null, beforeClose
   if (closeBtn) closeBtn.onclick = requestClose;
   document.body.appendChild(modal);
   applyCloseButtonIcons(modal);
+  if (entity) attachOpenInHomeAssistantHeaderButton(modal, entity);
   activateAccessibleDialogModal(modal, {
     titleIdPrefix: 'entity-detail-title',
     dismiss: requestClose,
@@ -12976,6 +13653,7 @@ function showHelperControls(entity) {
   const modal = createEntityDetailModal({
     className: 'helper-controls-modal',
     title: utils.getEntityDisplayName(entity),
+    entity,
     onClose: () => {
       closed = true;
       unsubscribe?.();
@@ -12990,21 +13668,48 @@ function showHelperControls(entity) {
   readout.setAttribute('role', 'status');
   body.append(readout, form);
   let input = null;
+  let timeInput = null;
   let rangeHint = null;
+  const fieldKind = getHelperFieldKind(entity);
   if (domain !== 'vacuum') {
     const group = document.createElement('div');
     group.className = 'form-group';
-    input = document.createElement(
-      ['select', 'input_select'].includes(domain) ? 'select' : 'input'
-    );
+    input = document.createElement(fieldKind === 'select' ? 'select' : 'input');
     input.id = `helper-controls-${entity.entity_id}`;
     input.className = 'form-control';
     // The dialog's title is the entity's name already, so the field is named without repeating it
     // above itself.
     input.setAttribute('aria-label', utils.getEntityDisplayName(entity));
-    if (input.tagName === 'INPUT') input.type = 'number';
-    group.append(input);
     if (input.tagName === 'INPUT') {
+      input.type =
+        fieldKind === 'text'
+          ? 'text'
+          : fieldKind === 'datetime'
+            ? 'date'
+            : fieldKind === 'number'
+              ? 'number'
+              : fieldKind;
+    }
+    if (fieldKind === 'text') input.autocomplete = 'off';
+    group.append(input);
+    if (fieldKind === 'datetime') {
+      // One field each for the date and the time, side by side.
+      timeInput = document.createElement('input');
+      timeInput.type = 'time';
+      timeInput.id = `${input.id}-time`;
+      timeInput.className = 'form-control';
+      timeInput.setAttribute(
+        'aria-label',
+        t('{{name}} time', { name: utils.getEntityDisplayName(entity) })
+      );
+      input.setAttribute(
+        'aria-label',
+        t('{{name}} date', { name: utils.getEntityDisplayName(entity) })
+      );
+      group.classList.add('helper-datetime-group');
+      group.append(timeInput);
+    }
+    if (fieldKind === 'number' || fieldKind === 'text') {
       rangeHint = document.createElement('div');
       rangeHint.className = 'form-help';
       rangeHint.id = `${input.id}-range`;
@@ -13029,6 +13734,7 @@ function showHelperControls(entity) {
     const unit = current?.attributes?.unit_of_measurement;
     if (input) {
       input.disabled = !available || busy;
+      if (timeInput) timeInput.disabled = !available || busy;
       if (input.tagName === 'SELECT') {
         const options = current?.attributes?.options || [];
         const selected = document.activeElement === input ? input.value : current?.state;
@@ -13036,6 +13742,54 @@ function showHelperControls(entity) {
           ...options.map((value) => new Option(getHelperOptionLabel(value), value))
         );
         input.value = options.includes(selected) ? selected : current?.state || '';
+      } else if (fieldKind === 'text') {
+        const attributes = current?.attributes || {};
+        // A password-mode text is typed hidden, like the alarm code.
+        input.type = attributes.mode === 'password' ? 'password' : 'text';
+        for (const [attr, property] of [
+          ['min', 'minlength'],
+          ['max', 'maxlength'],
+        ]) {
+          const length = Number(attributes[attr]);
+          if (
+            attributes[attr] != null &&
+            Number.isInteger(length) &&
+            length >= 0 &&
+            (attr === 'min' || length > 0)
+          )
+            input.setAttribute(property, String(length));
+          else input.removeAttribute(property);
+        }
+        if (typeof attributes.pattern === 'string' && attributes.pattern)
+          input.setAttribute('pattern', attributes.pattern);
+        else input.removeAttribute('pattern');
+        if (document.activeElement !== input)
+          input.value = ['unknown', 'unavailable'].includes(current?.state)
+            ? ''
+            : (current?.state ?? '');
+        const min = Number(attributes.min);
+        const max = Number(attributes.max);
+        const hasBounds =
+          attributes.min != null &&
+          attributes.max != null &&
+          Number.isFinite(min) &&
+          Number.isFinite(max) &&
+          max > 0;
+        rangeHint.hidden = !hasBounds;
+        rangeHint.textContent = hasBounds
+          ? t('{{min}} to {{max}} characters', { min: formatNumber(min), max: formatNumber(max) })
+          : '';
+      } else if (fieldKind !== 'number') {
+        // A date, a time, or both: each field shows its part of what the entity holds.
+        const parts = getHelperDateTimeParts(current);
+        if (document.activeElement !== input)
+          input.value = fieldKind === 'time' ? parts.time : parts.date;
+        if (timeInput && document.activeElement !== timeInput) timeInput.value = parts.time;
+        if (fieldKind === 'time' || timeInput) {
+          // Seconds are shown when the entity holds them.
+          const target = timeInput || input;
+          target.step = /^\d{2}:\d{2}:\d{2}$/.test(parts.time) ? '1' : '60';
+        }
       } else {
         for (const attr of ['min', 'max', 'step']) {
           const value = current?.attributes?.[attr];
@@ -13064,7 +13818,10 @@ function showHelperControls(entity) {
       }
     }
     const supported = getHelperActions(current || entity, state.SERVICES);
-    if (input && !supported.length) input.disabled = true;
+    if (input && !supported.length) {
+      input.disabled = true;
+      if (timeInput) timeInput.disabled = true;
+    }
     const focusedService = actions.contains(document.activeElement)
       ? document.activeElement.dataset.service
       : null;
@@ -13099,11 +13856,13 @@ function showHelperControls(entity) {
       !getHelperActions(current, state.SERVICES).some((action) => action.service === service)
     )
       return;
-    const data = getHelperServiceData(current, input?.value);
-    if (!data || (input && !input.checkValidity())) {
+    const value = timeInput ? { date: input.value, time: timeInput.value } : input?.value;
+    const data = getHelperServiceData(current, value);
+    const invalidField = [input, timeInput].find((field) => field && !field.checkValidity());
+    if (!data || invalidField) {
       // The field says why (too high, not a step it allows), where a toast could only say no.
-      input?.focus();
-      if (input && !input.checkValidity()) input.reportValidity();
+      (invalidField || input)?.focus();
+      if (invalidField) invalidField.reportValidity();
       else dialogs.showToast(t('Invalid value'), 'error');
       return;
     }
@@ -13138,6 +13897,137 @@ function showHelperControls(entity) {
     if (!closed) refresh();
   });
   refresh();
+}
+
+// The form a script with fields opens: one input per field, and Run calls the script with them.
+function showScriptFieldsForm(entity, fields) {
+  const objectId = entity.entity_id.split('.')[1];
+  let closed = false;
+  let busy = false;
+  const modal = createEntityDetailModal({
+    className: 'script-fields-modal',
+    title: utils.getEntityDisplayName(entity),
+    onClose: () => {
+      closed = true;
+    },
+  });
+  const form = document.createElement('form');
+  form.noValidate = true;
+  const controls = new Map();
+  const errorEls = new Map();
+  fields.forEach((field, index) => {
+    const group = document.createElement('div');
+    group.className = 'form-group';
+    const id = `script-field-${index}`;
+    const labelText = field.label + (field.unit ? ` (${field.unit})` : '');
+    let control;
+    if (field.type === 'boolean') {
+      group.classList.add('script-field-boolean');
+      control = document.createElement('input');
+      control.type = 'checkbox';
+      control.checked = getFieldInitialValue(field) === true;
+    } else if (field.type === 'select') {
+      control = document.createElement('select');
+      control.className = 'form-control';
+      // An optional select starts on no choice; a required one must be picked.
+      control.append(new Option('', ''));
+      field.options.forEach(({ value, label }) => control.append(new Option(label, value)));
+      control.value = getFieldInitialValue(field);
+    } else if (field.type === 'number') {
+      control = document.createElement('input');
+      control.type = 'number';
+      control.className = 'form-control';
+      control.step = field.step !== null ? String(field.step) : 'any';
+      if (field.min !== null) control.min = String(field.min);
+      if (field.max !== null) control.max = String(field.max);
+      control.value = getFieldInitialValue(field);
+    } else {
+      control = document.createElement(field.multiline ? 'textarea' : 'input');
+      if (!field.multiline) control.type = field.secret ? 'password' : 'text';
+      control.className = 'form-control';
+      control.autocomplete = 'off';
+      control.value = getFieldInitialValue(field);
+    }
+    control.id = id;
+    const label = document.createElement('label');
+    label.htmlFor = id;
+    label.textContent = field.required ? `${labelText} *` : labelText;
+    const hint = document.createElement('div');
+    hint.className = 'form-help';
+    hint.id = `${id}-help`;
+    hint.textContent = field.description;
+    hint.hidden = !field.description;
+    const error = document.createElement('div');
+    error.className = 'form-error';
+    error.id = `${id}-error`;
+    error.setAttribute('role', 'alert');
+    error.hidden = true;
+    control.setAttribute('aria-describedby', `${hint.id} ${error.id}`);
+    if (field.required) control.setAttribute('aria-required', 'true');
+    if (field.type === 'boolean') group.append(control, label, hint, error);
+    else group.append(label, control, hint, error);
+    controls.set(field.key, control);
+    errorEls.set(field.key, { error, control });
+    form.append(group);
+  });
+  const actions = document.createElement('div');
+  actions.className = 'entity-detail-actions';
+  const cancel = document.createElement('button');
+  cancel.type = 'button';
+  cancel.className = 'btn btn-secondary btn-neutral';
+  cancel.textContent = t('Cancel');
+  cancel.addEventListener('click', () => modal.querySelector('.close-btn').click());
+  const run = document.createElement('button');
+  run.type = 'submit';
+  run.className = 'btn btn-primary';
+  run.textContent = t('Run');
+  actions.append(cancel, run);
+  form.append(actions);
+  modal.querySelector('.modal-body').append(form);
+  const errorText = (field, reason) => {
+    if (reason === 'required') return t('This field is required');
+    if (reason === 'min') return t('Must be at least {{min}}', { min: formatNumber(field.min) });
+    if (reason === 'max') return t('Must be at most {{max}}', { max: formatNumber(field.max) });
+    return t('Invalid value');
+  };
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    if (busy || closed) return;
+    const values = {};
+    fields.forEach((field) => {
+      const control = controls.get(field.key);
+      values[field.key] = field.type === 'boolean' ? control.checked : control.value;
+    });
+    const { data, errors } = buildScriptFieldData(fields, values);
+    let firstInvalid = null;
+    fields.forEach((field) => {
+      const { error, control } = errorEls.get(field.key);
+      const reason = errors[field.key];
+      error.hidden = !reason;
+      error.textContent = reason ? errorText(field, reason) : '';
+      control.setAttribute('aria-invalid', reason ? 'true' : 'false');
+      if (reason && !firstInvalid) firstInvalid = control;
+    });
+    if (firstInvalid) {
+      firstInvalid.focus();
+      return;
+    }
+    busy = true;
+    run.disabled = true;
+    try {
+      // A script is also a service named for it, which takes its fields as they are.
+      await websocket.callService('script', objectId, data);
+      triggerActivationFeedback(entity.entity_id);
+      dialogs.showToast(t('Command sent'), 'success');
+      if (!closed) modal.querySelector('.close-btn').click();
+    } catch (error) {
+      if (!closed) handleServiceError(error, utils.getEntityDisplayName(entity));
+    } finally {
+      busy = false;
+      run.disabled = false;
+    }
+  };
+  controls.values().next().value?.focus();
 }
 
 /**
@@ -13231,11 +14121,13 @@ function showAlarmPanelControls(entity) {
   const modal = createEntityDetailModal({
     className: 'alarm-panel-modal',
     title: utils.getEntityDisplayName(entity),
+    entity,
     onClose: () => {
       unsubscribe?.();
       if (codeInput) codeInput.value = '';
     },
   });
+  attachEntityTimelineHeaderButton(modal, entity);
   const body = modal.querySelector('.modal-body');
   const statusEl = document.createElement('p');
   statusEl.className = 'alarm-panel-status';
@@ -13472,6 +14364,7 @@ function showTodoDetails(entity) {
     const modal = createEntityDetailModal({
       className: 'todo-modal',
       title: utils.getEntityDisplayName(entity),
+      entity,
       onClose: () => unsubscribe(),
     });
     const body = modal.querySelector('.modal-body');
@@ -13654,6 +14547,7 @@ function showCalendarDetails(entity) {
     const modal = createEntityDetailModal({
       className: 'calendar-modal',
       title: utils.getEntityDisplayName(entity),
+      entity,
     });
     const body = modal.querySelector('.modal-body');
     if (!body) return;
@@ -13714,6 +14608,295 @@ function showCalendarDetails(entity) {
   } catch (error) {
     console.error('Error showing calendar details:', error);
   }
+}
+
+function resolveSafeExternalUrl(rawUrl) {
+  if (typeof rawUrl !== 'string') return null;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
+function getUpdateProgressPercent(attributes) {
+  if (
+    typeof attributes?.update_percentage === 'number' &&
+    Number.isFinite(attributes.update_percentage)
+  ) {
+    return Math.max(0, Math.min(100, Math.round(attributes.update_percentage)));
+  }
+  if (typeof attributes?.in_progress === 'number' && Number.isFinite(attributes.in_progress)) {
+    return Math.max(0, Math.min(100, Math.round(attributes.in_progress)));
+  }
+  return null;
+}
+
+/**
+ * Detail and control dialog for a Home Assistant `update.*` entity: shows installed and latest
+ * versions, plain-text release summary, validated release notes link, live installation progress,
+ * and Install (confirmed) / Skip actions.
+ */
+function showUpdateDetails(entity) {
+  if (!entity?.entity_id) return;
+  let unsubscribe = null;
+  let closed = false;
+  let busy = false;
+  const modal = createEntityDetailModal({
+    className: 'update-detail-modal',
+    title: utils.getEntityDisplayName(entity),
+    onClose: () => {
+      closed = true;
+      unsubscribe?.();
+    },
+  });
+  modal.dataset.dialogEntityId = entity.entity_id;
+
+  const body = modal.querySelector('.modal-body');
+  const subtitle = document.createElement('p');
+  subtitle.className = 'update-detail-subtitle hidden';
+
+  const versions = document.createElement('div');
+  versions.className = 'update-detail-versions';
+
+  const progressSection = document.createElement('div');
+  progressSection.className = 'update-detail-progress hidden';
+  const progressLabel = document.createElement('div');
+  progressLabel.className = 'update-progress-label';
+  progressLabel.setAttribute('role', 'status');
+  const progressTrack = document.createElement('div');
+  progressTrack.className = 'update-progress-track';
+  progressTrack.setAttribute('role', 'progressbar');
+  progressTrack.setAttribute('aria-valuemin', '0');
+  progressTrack.setAttribute('aria-valuemax', '100');
+  const progressFill = document.createElement('div');
+  progressFill.className = 'update-progress-fill';
+  progressTrack.appendChild(progressFill);
+  progressSection.append(progressLabel, progressTrack);
+
+  const summary = document.createElement('div');
+  summary.className = 'update-detail-summary hidden';
+
+  const releaseNotesWrap = document.createElement('div');
+  releaseNotesWrap.className = 'update-detail-release-notes hidden';
+  const releaseNotesLink = document.createElement('a');
+  releaseNotesLink.className = 'update-release-notes-link';
+  releaseNotesLink.target = '_blank';
+  releaseNotesLink.rel = 'noopener noreferrer';
+  releaseNotesLink.textContent = t('Release notes');
+  releaseNotesWrap.appendChild(releaseNotesLink);
+
+  const backupWrap = document.createElement('label');
+  backupWrap.className = 'update-detail-backup hidden';
+  const backupCheckbox = document.createElement('input');
+  backupCheckbox.type = 'checkbox';
+  backupCheckbox.className = 'update-backup-checkbox';
+  const backupLabel = document.createElement('span');
+  backupLabel.textContent = t('Create backup before installing');
+  backupWrap.append(backupCheckbox, backupLabel);
+
+  body.append(subtitle, versions, progressSection, summary, releaseNotesWrap, backupWrap);
+
+  const actions = document.createElement('div');
+  actions.className = 'modal-footer update-detail-actions';
+  const skipButton = document.createElement('button');
+  skipButton.type = 'button';
+  skipButton.className = 'btn btn-secondary update-action-skip';
+  skipButton.dataset.updateAction = 'skip';
+  skipButton.textContent = t('Skip');
+
+  const installButton = document.createElement('button');
+  installButton.type = 'button';
+  installButton.className = 'btn btn-primary update-action-install';
+  installButton.dataset.updateAction = 'install';
+  installButton.textContent = t('Install');
+
+  actions.append(skipButton, installButton);
+  modal.querySelector('.modal-content')?.append(actions);
+
+  const live = () => getDialogEntity(state.STATES?.[entity.entity_id], entity);
+
+  let currentReleaseUrl = null;
+  releaseNotesLink.addEventListener('click', (event) => {
+    event.preventDefault();
+    if (!currentReleaseUrl) return;
+    window.electronAPI?.openExternal?.(currentReleaseUrl)?.catch?.((error) => {
+      console.error('Error opening release notes:', error);
+    });
+  });
+
+  const refresh = () => {
+    const current = live();
+    const attrs = current.attributes || {};
+    const description = describeEntity(current);
+    const available = current.state !== 'unavailable';
+    const isPending = current.state === 'on';
+    const inProgress = Boolean(attrs.in_progress);
+    const installedVersion =
+      typeof attrs.installed_version === 'string' ? attrs.installed_version.trim() : '';
+    const latestVersion =
+      typeof attrs.latest_version === 'string' ? attrs.latest_version.trim() : '';
+    const skippedVersion =
+      typeof attrs.skipped_version === 'string' ? attrs.skipped_version.trim() : '';
+    const isSkipped = Boolean(skippedVersion && latestVersion && skippedVersion === latestVersion);
+
+    const displayName = utils.getEntityDisplayName(current);
+    const titleEl = modal.querySelector('.modal-header h2');
+    if (titleEl) titleEl.textContent = displayName;
+
+    const entityTitle = typeof attrs.title === 'string' ? attrs.title.trim() : '';
+    const showSubtitle = Boolean(entityTitle && entityTitle !== displayName);
+    subtitle.textContent = showSubtitle ? entityTitle : '';
+    subtitle.classList.toggle('hidden', !showSubtitle);
+
+    versions.replaceChildren();
+    if (installedVersion) {
+      const installedBadge = document.createElement('span');
+      installedBadge.className = 'update-version-badge update-version-installed';
+      installedBadge.textContent = installedVersion;
+      versions.appendChild(installedBadge);
+    }
+    if (latestVersion && latestVersion !== installedVersion) {
+      if (installedVersion) {
+        const arrow = document.createElement('span');
+        arrow.className = 'update-version-arrow';
+        arrow.setAttribute('aria-hidden', 'true');
+        arrow.textContent = '→';
+        versions.appendChild(arrow);
+      }
+      const latestBadge = document.createElement('span');
+      latestBadge.className = 'update-version-badge update-version-latest';
+      latestBadge.textContent = latestVersion;
+      versions.appendChild(latestBadge);
+    } else if (!isPending && available) {
+      const statusBadge = document.createElement('span');
+      statusBadge.className = 'update-version-status';
+      statusBadge.textContent = t('Up to date');
+      versions.appendChild(statusBadge);
+    }
+    if (isSkipped) {
+      const skippedBadge = document.createElement('span');
+      skippedBadge.className = 'update-version-status';
+      skippedBadge.textContent = t('Skipped');
+      versions.appendChild(skippedBadge);
+    }
+
+    progressSection.classList.toggle('hidden', !inProgress);
+    if (inProgress) {
+      const percent = getUpdateProgressPercent(attrs);
+      if (percent !== null) {
+        progressLabel.textContent = t('Installing ({{percent}})', {
+          percent: formatPercent(percent),
+        });
+        progressTrack.setAttribute('aria-valuenow', String(percent));
+        progressFill.classList.remove('is-indeterminate');
+        progressFill.style.width = `${percent}%`;
+      } else {
+        progressLabel.textContent = t('Installing update...');
+        progressTrack.removeAttribute('aria-valuenow');
+        progressFill.classList.add('is-indeterminate');
+        progressFill.style.width = '';
+      }
+    }
+
+    const releaseSummary =
+      typeof attrs.release_summary === 'string' ? attrs.release_summary.trim() : '';
+    summary.textContent = releaseSummary;
+    summary.classList.toggle('hidden', !releaseSummary);
+
+    currentReleaseUrl = resolveSafeExternalUrl(attrs.release_url);
+    if (currentReleaseUrl) {
+      releaseNotesLink.href = currentReleaseUrl;
+      releaseNotesWrap.classList.remove('hidden');
+    } else {
+      releaseNotesLink.removeAttribute('href');
+      releaseNotesWrap.classList.add('hidden');
+    }
+
+    const canInstall = available && isPending && description.capabilities.canInstall && !inProgress;
+    const canSkip = available && isPending && !isSkipped && !inProgress;
+    backupWrap.classList.toggle('hidden', !(canInstall && description.capabilities.canBackup));
+    backupCheckbox.disabled = busy || !canInstall;
+
+    skipButton.classList.toggle('hidden', !canSkip);
+    skipButton.disabled = busy || !canSkip;
+    installButton.classList.toggle('hidden', !canInstall);
+    installButton.disabled = busy || !canInstall;
+    actions.classList.toggle('hidden', !canSkip && !canInstall);
+
+    showUnavailableDialogState(modal, current);
+  };
+
+  skipButton.addEventListener('click', async () => {
+    const current = live();
+    if (closed || busy || current.state !== 'on') return;
+    const restoreControls = dialogs.disableControlsKeepingFocus([
+      skipButton,
+      installButton,
+      backupCheckbox,
+    ]);
+    busy = true;
+    try {
+      const result = await runEntityAction(current, 'skip');
+      if (result.ok && !closed) {
+        dialogs.showToast(t('Update skipped'), 'info', 3000);
+      }
+    } finally {
+      busy = false;
+      restoreControls();
+      if (!closed) refresh();
+    }
+  });
+
+  installButton.addEventListener('click', async () => {
+    const current = live();
+    if (closed || busy || current.state !== 'on') return;
+    const displayName = utils.getEntityDisplayName(current);
+    const latestVersion =
+      typeof current.attributes?.latest_version === 'string'
+        ? current.attributes.latest_version.trim()
+        : '';
+    const confirmMessage = latestVersion
+      ? t('Install {{name}} ({{version}})?', { name: displayName, version: latestVersion })
+      : t('Install the pending update for {{name}}?', { name: displayName });
+    const confirmed = await dialogs.showConfirm(t('Install update?'), confirmMessage, {
+      confirmText: t('Install'),
+    });
+    if (!confirmed || closed) return;
+
+    const latest = live();
+    if (latest.state !== 'on') {
+      refresh();
+      return;
+    }
+    const installOptions =
+      !backupWrap.classList.contains('hidden') && backupCheckbox.checked ? { backup: true } : {};
+    const restoreControls = dialogs.disableControlsKeepingFocus([
+      skipButton,
+      installButton,
+      backupCheckbox,
+    ]);
+    busy = true;
+    try {
+      const result = await runEntityAction(latest, 'install', installOptions);
+      if (result.ok && !closed) {
+        dialogs.showToast(t('Update started'), 'success', 3000);
+      }
+    } finally {
+      busy = false;
+      restoreControls();
+      if (!closed) refresh();
+    }
+  });
+
+  unsubscribe = state.subscribeEntity(entity.entity_id, () => {
+    if (!closed) refresh();
+  });
+  refresh();
 }
 
 function setupPressAndHoldToggle(div, entity, onLongPress) {
@@ -14233,7 +15416,27 @@ function getMediaDetailControls(entity) {
     canSeekMedia(entity),
     capabilities.canSetVolume,
     capabilities.canMute,
+    capabilities.canSelectSoundMode,
+    capabilities.canGroup,
   ];
+}
+
+// The other media players that can join a speaker group with this one: ones that take grouping
+// themselves and are not unavailable.
+function getGroupablePlayers(entityId) {
+  return Object.values(state.STATES || {})
+    .filter(
+      (candidate) =>
+        candidate?.entity_id !== entityId &&
+        getEntityDomain(candidate?.entity_id) === 'media_player' &&
+        describeEntity(candidate).available &&
+        describeEntity(candidate).capabilities.canGroup
+    )
+    .sort((a, b) =>
+      utils.getEntityDisplayName(a).localeCompare(utils.getEntityDisplayName(b), undefined, {
+        sensitivity: 'base',
+      })
+    );
 }
 
 // "+10s" and "−10s" (a real minus), in the active language: the seek buttons say how far they
@@ -14336,6 +15539,53 @@ function showMediaDetail(entity, { replaces = null, focusSelector = null } = {})
           </div>
         `
       : '';
+    const soundModes = mediaCapabilities.canSelectSoundMode ? mediaCapabilities.soundModeList : [];
+    const currentSoundMode =
+      typeof mediaAttributes.sound_mode === 'string' ? mediaAttributes.sound_mode : '';
+    const soundModeControlMarkup = soundModes.length
+      ? `
+          <div class="media-source-control">
+            <label class="media-volume-label" for="media-sound-mode-select">${utils.escapeHtml(t('Sound mode'))}</label>
+            <select id="media-sound-mode-select" class="form-control">
+              <option value="" disabled hidden ${soundModes.includes(currentSoundMode) ? '' : 'selected'}>${utils.escapeHtml(currentSoundMode || '—')}</option>
+              ${soundModes
+                .map(
+                  (mode) =>
+                    `<option value="${escapeHtmlAttribute(mode)}" ${mode === currentSoundMode ? 'selected' : ''}>${utils.escapeHtml(mode)}</option>`
+                )
+                .join('')}
+            </select>
+          </div>
+        `
+      : '';
+    const groupMembers = mediaCapabilities.groupMembers || [];
+    const groupablePlayers = mediaCapabilities.canGroup
+      ? getGroupablePlayers(entity.entity_id)
+      : [];
+    const groupControlMarkup = mediaCapabilities.canGroup
+      ? `
+          <fieldset class="media-group-control">
+            <legend class="media-volume-label">${utils.escapeHtml(t('Speaker group'))}</legend>
+            ${
+              groupablePlayers.length
+                ? `<div class="media-group-list">${groupablePlayers
+                    .map(
+                      (player, index) => `
+              <label class="media-group-option">
+                <input type="checkbox" id="media-group-member-${index}" data-entity-id="${escapeHtmlAttribute(player.entity_id)}" ${groupMembers.includes(player.entity_id) ? 'checked' : ''} />
+                <span>${utils.escapeHtml(utils.getEntityDisplayName(player))}</span>
+              </label>`
+                    )
+                    .join('')}</div>`
+                : `<p class="control-capability-note">${utils.escapeHtml(t('No other speakers can be grouped with this one.'))}</p>`
+            }
+            <div class="media-group-actions">
+              ${groupablePlayers.length ? `<button type="button" class="btn btn-secondary btn-sm" id="media-group-join">${utils.escapeHtml(t('Group speakers'))}</button>` : ''}
+              <button type="button" class="btn btn-secondary btn-sm" id="media-group-unjoin" ${groupMembers.length > 1 ? '' : 'disabled'}>${utils.escapeHtml(t('Leave group'))}</button>
+            </div>
+          </fieldset>
+        `
+      : '';
     const initialShuffle = mediaAttributes.shuffle === true;
     const initialRepeat = ['off', 'all', 'one'].includes(mediaAttributes.repeat)
       ? mediaAttributes.repeat
@@ -14405,6 +15655,8 @@ function showMediaDetail(entity, { replaces = null, focusSelector = null } = {})
           </div>
           ${playbackModesMarkup}
           ${sourceControlMarkup}
+          ${soundModeControlMarkup}
+          ${groupControlMarkup}
         </div>
         <div class="modal-footer">
           <button class="btn btn-secondary btn-neutral" id="media-close-footer">${utils.escapeHtml(t('Close'))}</button>
@@ -14414,6 +15666,8 @@ function showMediaDetail(entity, { replaces = null, focusSelector = null } = {})
 
     document.body.appendChild(modal);
     applyCloseButtonIcons(modal);
+    attachEntityTimelineHeaderButton(modal, entity);
+    attachOpenInHomeAssistantHeaderButton(modal, entity);
     activateAccessibleDialogModal(modal, {
       titleIdPrefix: 'media-detail-title',
       dismiss: () => closeModal(),
@@ -14602,6 +15856,38 @@ function showMediaDetail(entity, { replaces = null, focusSelector = null } = {})
       });
     }
 
+    const soundModeSelect = modal.querySelector('#media-sound-mode-select');
+    if (soundModeSelect) {
+      soundModeSelect.addEventListener('change', () => {
+        if (soundModeSelect.value)
+          void runEntityAction(liveMedia(), 'select_sound_mode', soundModeSelect.value);
+      });
+    }
+
+    const groupBoxes = [...modal.querySelectorAll('.media-group-option input')];
+    const groupJoinBtn = modal.querySelector('#media-group-join');
+    const groupUnjoinBtn = modal.querySelector('#media-group-unjoin');
+    const checkedGroupIds = () =>
+      groupBoxes.filter((box) => box.checked).map((box) => box.dataset.entityId);
+    const syncGroupJoin = () => {
+      if (groupJoinBtn) groupJoinBtn.disabled = checkedGroupIds().length === 0;
+    };
+    groupBoxes.forEach((box) => box.addEventListener('change', syncGroupJoin));
+    if (groupJoinBtn) {
+      groupJoinBtn.addEventListener('click', () => {
+        void runEntityAction(liveMedia(), 'join', checkedGroupIds()).then((outcome) => {
+          if (outcome.ok && outcome.sent) dialogs.showToast(t('Command sent'), 'success');
+        });
+      });
+    }
+    if (groupUnjoinBtn) {
+      groupUnjoinBtn.addEventListener('click', () => {
+        void runEntityAction(liveMedia(), 'unjoin').then((outcome) => {
+          if (outcome.ok && outcome.sent) dialogs.showToast(t('Command sent'), 'success');
+        });
+      });
+    }
+
     const shuffleBtn = modal.querySelector('#media-shuffle-btn');
     if (shuffleBtn) {
       shuffleBtn.addEventListener('click', () => {
@@ -14697,6 +15983,28 @@ function showMediaDetail(entity, { replaces = null, focusSelector = null } = {})
         if (!listed) sourceSelect.options[0].textContent = currentSource || '—';
         if (document.activeElement !== sourceSelect)
           sourceSelect.value = listed ? currentSource : '';
+      }
+      if (soundModeSelect) {
+        soundModeSelect.disabled = isUnavailable || !liveCaps.canSelectSoundMode;
+        const currentMode = typeof attrs.sound_mode === 'string' ? attrs.sound_mode : '';
+        const listed = [...soundModeSelect.options].some(
+          (option) => option.value && option.value === currentMode
+        );
+        if (!listed) soundModeSelect.options[0].textContent = currentMode || '—';
+        if (document.activeElement !== soundModeSelect)
+          soundModeSelect.value = listed ? currentMode : '';
+      }
+      if (groupJoinBtn || groupUnjoinBtn) {
+        const members = liveCaps.groupMembers || [];
+        const canGroupNow = !isUnavailable && liveCaps.canGroup;
+        groupBoxes.forEach((box) => {
+          box.disabled = !canGroupNow;
+          // What the group is now, unless the person is in the middle of choosing.
+          if (!modal.querySelector('.media-group-control').contains(document.activeElement))
+            box.checked = members.includes(box.dataset.entityId);
+        });
+        if (groupJoinBtn) groupJoinBtn.disabled = !canGroupNow || checkedGroupIds().length === 0;
+        if (groupUnjoinBtn) groupUnjoinBtn.disabled = !canGroupNow || members.length < 2;
       }
       if (shuffleBtn) {
         const isShuffled = attrs.shuffle === true;
@@ -14884,6 +16192,14 @@ function toggleEntity(entity, { confirmUnlock = false } = {}) {
       void confirmThenUnlock(entity);
       return;
     }
+    // A script that asks for fields is filled in first; one that asks for none runs on this click.
+    if (getEntityDomain(entity.entity_id) === 'script') {
+      const fields = getScriptFields(state.SERVICES, entity.entity_id);
+      if (fields) {
+        showScriptFieldsForm(entity, fields);
+        return;
+      }
+    }
     const activates = description.click === 'activate';
     // Add activation animation for scenes, scripts and buttons
     if (activates) triggerActivationFeedback(entity.entity_id);
@@ -14976,6 +16292,89 @@ function openEntityControls(entity) {
   }
 }
 
+const TIMELINE_CLICK_DOMAINS = new Set(['binary_sensor', 'person', 'device_tracker', 'sun']);
+
+function findOpenEntityTimelineDialog(entityId) {
+  return [...document.querySelectorAll('.modal[data-timeline-entity-id]')].find(
+    (modal) =>
+      modal.dataset.timelineEntityId === entityId &&
+      modal.isConnected &&
+      !modal.classList.contains('modal-closing')
+  );
+}
+
+function attachEntityTimelineHeaderButton(modal, entity) {
+  const header = modal?.querySelector?.('.modal-header');
+  const closeBtn = header?.querySelector?.('.close-btn');
+  if (!header || !closeBtn || !entity?.entity_id) return;
+  if (header.querySelector('.modal-header-activity-btn')) return;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'modal-header-activity-btn';
+  btn.title = t('View activity history');
+  const icon = document.createElement('span');
+  icon.className = 'modal-header-activity-icon';
+  icon.setAttribute('aria-hidden', 'true');
+  setLineIconContent(icon, 'activity');
+  const label = document.createElement('span');
+  label.className = 'modal-header-activity-label';
+  label.textContent = t('Activity');
+  btn.append(icon, label);
+  btn.addEventListener('click', () => {
+    openEntityActivityTimeline(state.STATES?.[entity.entity_id] || entity);
+  });
+  // The close button may sit in a wrapper inside the header, so insert beside it, wherever it is.
+  closeBtn.parentNode.insertBefore(btn, closeBtn);
+}
+
+function openEntityActivityTimeline(entityOrId) {
+  try {
+    const entityId =
+      typeof entityOrId === 'string'
+        ? entityOrId
+        : entityOrId && typeof entityOrId === 'object'
+          ? entityOrId.entity_id
+          : '';
+    if (!entityId) return false;
+    const liveEntity =
+      state.STATES?.[entityId] ||
+      (typeof entityOrId === 'object' && entityOrId
+        ? entityOrId
+        : { entity_id: entityId, state: 'unavailable', attributes: {} });
+
+    const alreadyOpen = findOpenEntityTimelineDialog(entityId);
+    if (alreadyOpen) {
+      const heading = alreadyOpen.querySelector(
+        '.modal-header h1, .modal-header h2, .modal-header h3'
+      );
+      if (heading) {
+        heading.tabIndex = -1;
+        heading.focus();
+      }
+      return true;
+    }
+
+    ensureEntityCacheScope();
+    let closeTimeline = () => {};
+    const { modal, close } = openEntityTimelineModal({
+      entity: liveEntity,
+      websocket,
+      subscribeEntity: state.subscribeEntity,
+      getEntity: (id) => state.STATES?.[id],
+      onClose: () => {
+        entityDetailClosers.delete(closeTimeline);
+      },
+    });
+    closeTimeline = close;
+    entityDetailClosers.add(closeTimeline);
+    entityDetailModalClosers.set(modal, closeTimeline);
+    return true;
+  } catch (error) {
+    console.error('Error opening entity activity timeline:', error);
+    return false;
+  }
+}
+
 function findOpenEntityDialog(entityId) {
   return [...document.querySelectorAll('.modal[data-dialog-entity-id]')].find(
     (modal) =>
@@ -15026,8 +16425,16 @@ function openEntityControlsDialog(liveEntity) {
       case 'input_number':
       case 'select':
       case 'input_select':
+      case 'text':
+      case 'input_text':
+      case 'date':
+      case 'time':
+      case 'input_datetime':
       case 'vacuum':
         showHelperControls(liveEntity);
+        return true;
+      case 'update':
+        showUpdateDetails(liveEntity);
         return true;
       default:
         return false;
@@ -15128,7 +16535,10 @@ function updateWeatherFromHA() {
   try {
     const selectedWeatherEntityId = resolveSelectedWeatherEntityId();
     const weatherEntity = selectedWeatherEntityId ? state.STATES?.[selectedWeatherEntityId] : null;
-    if (!weatherEntity) return;
+    if (!weatherEntity) {
+      syncOpenWeatherForecastDialog();
+      return;
+    }
 
     const tempEl = document.getElementById('weather-temp');
     const conditionEl = document.getElementById('weather-condition');
@@ -15191,9 +16601,525 @@ function updateWeatherFromHA() {
     }
 
     updateWeatherEffects();
+    syncOpenWeatherForecastDialog();
   } catch (error) {
     console.error('Error updating weather:', error);
   }
+}
+
+const wiredWeatherForecastModals = new WeakSet();
+const weatherForecastDialogState = {
+  open: false,
+  entityId: null,
+  activeTab: 'hourly',
+  userSelectedTab: false,
+  dispose: null,
+  onOpenPicker: null,
+  hourly: { status: 'loading', entries: [], source: 'none', error: null },
+  daily: { status: 'loading', entries: [], source: 'none', error: null },
+};
+
+function createPrecipDropletIcon() {
+  const span = document.createElement('span');
+  span.className = 'weather-forecast-precip-icon';
+  span.setAttribute('aria-hidden', 'true');
+  setLineIconContent(span, 'droplet');
+  return span;
+}
+
+function stopWeatherForecastSubscription() {
+  const dispose = weatherForecastDialogState.dispose;
+  weatherForecastDialogState.dispose = null;
+  if (typeof dispose === 'function') {
+    dispose();
+  }
+}
+
+function setActiveWeatherForecastTab(tab, { userInitiated = false } = {}) {
+  const nextTab = tab === 'daily' ? 'daily' : 'hourly';
+  weatherForecastDialogState.activeTab = nextTab;
+  if (userInitiated) {
+    weatherForecastDialogState.userSelectedTab = true;
+  }
+
+  const hourlyTab = document.getElementById('weather-forecast-tab-hourly');
+  const dailyTab = document.getElementById('weather-forecast-tab-daily');
+  const hourlyPanel = document.getElementById('weather-forecast-panel-hourly');
+  const dailyPanel = document.getElementById('weather-forecast-panel-daily');
+
+  const isHourly = nextTab === 'hourly';
+  if (hourlyTab) {
+    hourlyTab.classList.toggle('active', isHourly);
+    hourlyTab.setAttribute('aria-selected', isHourly ? 'true' : 'false');
+  }
+  if (dailyTab) {
+    dailyTab.classList.toggle('active', !isHourly);
+    dailyTab.setAttribute('aria-selected', !isHourly ? 'true' : 'false');
+  }
+  const tabs = [hourlyTab, dailyTab].filter(Boolean);
+  if (tabs.length) {
+    syncRovingTabIndex(tabs, isHourly ? hourlyTab : dailyTab);
+  }
+  if (hourlyPanel) {
+    hourlyPanel.classList.toggle('hidden', !isHourly);
+    hourlyPanel.hidden = !isHourly;
+  }
+  if (dailyPanel) {
+    dailyPanel.classList.toggle('hidden', isHourly);
+    dailyPanel.hidden = isHourly;
+  }
+}
+
+function updateWeatherForecastCurrentSummary(entity) {
+  const entityNameEl = document.getElementById('weather-forecast-entity-name');
+  const iconEl = document.getElementById('weather-forecast-current-icon');
+  const tempEl = document.getElementById('weather-forecast-current-temp');
+  const conditionEl = document.getElementById('weather-forecast-current-condition');
+  const humidityEl = document.getElementById('weather-forecast-current-humidity');
+  const windEl = document.getElementById('weather-forecast-current-wind');
+
+  if (!entity) {
+    if (entityNameEl) {
+      entityNameEl.textContent = '';
+      entityNameEl.hidden = true;
+    }
+    if (iconEl) {
+      renderWeatherIcon(iconEl, 'unknown', { size: 48 });
+      iconEl.className =
+        'weather-icon weather-forecast-current-icon weather-icon-svg weather-icon-unknown';
+    }
+    if (tempEl) tempEl.textContent = '--°';
+    if (conditionEl) conditionEl.textContent = '--';
+    if (humidityEl) humidityEl.textContent = '--';
+    if (windEl) windEl.textContent = '--';
+    return;
+  }
+
+  const units = resolveWeatherUnits(entity, state.UNIT_SYSTEM);
+  const temperature = readWeatherNumber(entity.attributes?.temperature);
+  const humidity = readWeatherNumber(entity.attributes?.humidity);
+  const normalizedCondition = normalizeWeatherCondition(entity.state);
+
+  if (entityNameEl) {
+    entityNameEl.textContent = utils.getEntityDisplayName(entity);
+    entityNameEl.hidden = false;
+  }
+  if (iconEl) {
+    renderWeatherIcon(iconEl, normalizedCondition, { size: 48 });
+    iconEl.className = `weather-icon weather-forecast-current-icon weather-icon-svg weather-icon-${normalizedCondition}`;
+  }
+  if (tempEl) {
+    tempEl.textContent =
+      temperature === null ? '--°' : formatForecastTemperature(temperature, units.temperature);
+  }
+  if (conditionEl) {
+    conditionEl.textContent = getWeatherConditionLabel(entity.state);
+  }
+  if (humidityEl) {
+    humidityEl.textContent = humidity === null ? '--' : formatPercent(humidity);
+  }
+  if (windEl) {
+    windEl.textContent = formatForecastWindSpeed(
+      entity.attributes?.wind_speed,
+      entity,
+      state.UNIT_SYSTEM
+    );
+  }
+}
+
+function buildForecastStatusElement(message, { loading = false, showRetry = false } = {}) {
+  const wrapper = document.createElement('div');
+  wrapper.className = 'weather-forecast-state';
+  if (loading) wrapper.setAttribute('role', 'status');
+
+  if (loading) {
+    const spinner = document.createElement('span');
+    spinner.className = 'weather-forecast-spinner';
+    spinner.setAttribute('aria-hidden', 'true');
+    wrapper.appendChild(spinner);
+  }
+
+  const text = document.createElement('p');
+  text.className = 'weather-forecast-state-text';
+  text.textContent = message;
+  wrapper.appendChild(text);
+
+  if (showRetry) {
+    const retryBtn = document.createElement('button');
+    retryBtn.type = 'button';
+    retryBtn.className = 'btn btn-secondary btn-sm weather-forecast-retry-btn';
+    retryBtn.dataset.focusKey = 'weather-forecast-retry';
+    retryBtn.textContent = t('Retry');
+    retryBtn.addEventListener('click', () => {
+      startWeatherForecastSubscription(weatherForecastDialogState.entityId);
+    });
+    wrapper.appendChild(retryBtn);
+  }
+
+  return wrapper;
+}
+
+function buildForecastPrecipNode(entry, precipUnit) {
+  const probText =
+    entry.precipitationProbability !== null && entry.precipitationProbability > 0
+      ? formatForecastPrecipitationProbability(entry.precipitationProbability)
+      : '';
+  const amountText =
+    !probText && entry.precipitation !== null && entry.precipitation > 0
+      ? formatForecastPrecipitation(entry.precipitation, precipUnit)
+      : '';
+  const valueText = probText || amountText;
+  if (!valueText) return null;
+
+  const badge = document.createElement('span');
+  badge.className = 'weather-forecast-precip';
+  badge.appendChild(createPrecipDropletIcon());
+  const value = document.createElement('span');
+  value.className = 'weather-forecast-precip-value';
+  value.textContent = valueText;
+  badge.appendChild(value);
+  return badge;
+}
+
+function renderWeatherForecastPanel(type) {
+  const panelEl = document.getElementById(
+    type === 'hourly' ? 'weather-forecast-panel-hourly' : 'weather-forecast-panel-daily'
+  );
+  if (!panelEl) return;
+
+  const entityId = weatherForecastDialogState.entityId;
+  const entity = entityId ? state.STATES?.[entityId] : null;
+  const slot = weatherForecastDialogState[type];
+
+  dialogs.renderKeepingFocus(panelEl, () => {
+    if (!entity) {
+      panelEl.replaceChildren(
+        buildForecastStatusElement(
+          t('No weather entity available. Choose a weather source to view forecasts.')
+        )
+      );
+      return;
+    }
+
+    if (slot.status === 'loading') {
+      panelEl.replaceChildren(
+        buildForecastStatusElement(t('Loading forecast...'), { loading: true })
+      );
+      return;
+    }
+
+    if (slot.status === 'offline') {
+      panelEl.replaceChildren(
+        buildForecastStatusElement(t('Connect to Home Assistant to view weather forecasts.'), {
+          showRetry: true,
+        })
+      );
+      return;
+    }
+
+    if (slot.status === 'unsupported') {
+      panelEl.replaceChildren(
+        buildForecastStatusElement(
+          type === 'hourly'
+            ? t('Hourly forecast is not available for this weather source.')
+            : t('Daily forecast is not available for this weather source.')
+        )
+      );
+      return;
+    }
+
+    if (slot.status === 'error') {
+      panelEl.replaceChildren(
+        buildForecastStatusElement(t('Could not load weather forecast.'), { showRetry: true })
+      );
+      return;
+    }
+
+    if (slot.status !== 'ready' || !slot.entries.length) {
+      panelEl.replaceChildren(
+        buildForecastStatusElement(t('No forecast data available for this weather source.'))
+      );
+      return;
+    }
+
+    const units = resolveWeatherUnits(entity, state.UNIT_SYSTEM);
+
+    if (type === 'hourly') {
+      const list = document.createElement('div');
+      list.className = 'weather-forecast-hourly-list';
+      list.setAttribute('role', 'list');
+
+      slot.entries.forEach((entry) => {
+        const item = document.createElement('div');
+        item.className = 'weather-forecast-hourly-item';
+        item.setAttribute('role', 'listitem');
+        if (entry.conditionLabel && entry.conditionLabel !== '--') {
+          item.title = entry.conditionLabel;
+        }
+
+        const timeEl = document.createElement('span');
+        timeEl.className = 'weather-forecast-hourly-time';
+        timeEl.textContent = formatHourlyTimeLabel(entry.datetime);
+
+        const iconWrap = document.createElement('span');
+        iconWrap.className = `weather-icon weather-icon-svg weather-icon-${entry.normalizedCondition} weather-forecast-entry-icon`;
+        iconWrap.setAttribute('aria-hidden', 'true');
+        iconWrap.appendChild(createWeatherIcon(entry.normalizedCondition, { size: 28 }));
+
+        const tempEl = document.createElement('span');
+        tempEl.className = 'weather-forecast-hourly-temp';
+        tempEl.textContent = formatForecastTemperature(entry.temperature, units.temperature);
+
+        item.append(timeEl, iconWrap, tempEl);
+
+        const precipNode = buildForecastPrecipNode(entry, units.precipitation);
+        if (precipNode) {
+          item.appendChild(precipNode);
+        }
+
+        list.appendChild(item);
+      });
+
+      panelEl.replaceChildren(list);
+      return;
+    }
+
+    const list = document.createElement('div');
+    list.className = 'weather-forecast-daily-list';
+    list.setAttribute('role', 'list');
+
+    const bounds = computeDailyTemperatureBounds(slot.entries);
+    const totalSpan = bounds ? bounds.max - bounds.min : 0;
+
+    slot.entries.forEach((entry) => {
+      const row = document.createElement('div');
+      row.className = 'weather-forecast-daily-row';
+      row.setAttribute('role', 'listitem');
+
+      const dayEl = document.createElement('span');
+      dayEl.className = 'weather-forecast-daily-day';
+      dayEl.textContent = formatDailyDateLabel(entry.datetime);
+
+      const condWrap = document.createElement('span');
+      condWrap.className = 'weather-forecast-daily-condition';
+      const iconWrap = document.createElement('span');
+      iconWrap.className = `weather-icon weather-icon-svg weather-icon-${entry.normalizedCondition} weather-forecast-entry-icon`;
+      iconWrap.setAttribute('aria-hidden', 'true');
+      iconWrap.appendChild(createWeatherIcon(entry.normalizedCondition, { size: 24 }));
+      const condLabel = document.createElement('span');
+      condLabel.className = 'weather-forecast-daily-condition-label';
+      condLabel.textContent = entry.conditionLabel;
+      condWrap.append(iconWrap, condLabel);
+
+      const precipSlot = document.createElement('span');
+      precipSlot.className = 'weather-forecast-daily-precip';
+      const precipNode = buildForecastPrecipNode(entry, units.precipitation);
+      if (precipNode) precipSlot.appendChild(precipNode);
+
+      const tempsWrap = document.createElement('span');
+      tempsWrap.className = 'weather-forecast-daily-temps';
+
+      if (entry.templow !== null && entry.temperature !== null) {
+        const lowValue = Math.min(entry.templow, entry.temperature);
+        const highValue = Math.max(entry.templow, entry.temperature);
+
+        const lowEl = document.createElement('span');
+        lowEl.className = 'weather-forecast-daily-low';
+        lowEl.textContent = formatForecastTemperature(lowValue, units.temperature);
+
+        const track = document.createElement('span');
+        track.className = 'weather-forecast-temp-track';
+        track.setAttribute('aria-hidden', 'true');
+        const fill = document.createElement('span');
+        fill.className = 'weather-forecast-temp-fill';
+        if (bounds && totalSpan > 0) {
+          const startPct = Math.max(0, Math.min(100, ((lowValue - bounds.min) / totalSpan) * 100));
+          const widthPct = Math.max(
+            12,
+            Math.min(100 - startPct, ((highValue - lowValue) / totalSpan) * 100)
+          );
+          fill.style.insetInlineStart = `${startPct.toFixed(1)}%`;
+          fill.style.width = `${widthPct.toFixed(1)}%`;
+        } else {
+          fill.style.insetInlineStart = '0%';
+          fill.style.width = '100%';
+        }
+        track.appendChild(fill);
+
+        const highEl = document.createElement('span');
+        highEl.className = 'weather-forecast-daily-high';
+        highEl.textContent = formatForecastTemperature(highValue, units.temperature);
+
+        tempsWrap.append(lowEl, track, highEl);
+      } else {
+        const singleTemp = document.createElement('span');
+        singleTemp.className = 'weather-forecast-daily-high';
+        singleTemp.textContent = formatForecastTemperature(
+          entry.temperature ?? entry.templow,
+          units.temperature
+        );
+        tempsWrap.appendChild(singleTemp);
+      }
+
+      row.append(dayEl, condWrap, precipSlot, tempsWrap);
+      list.appendChild(row);
+    });
+
+    panelEl.replaceChildren(list);
+  });
+}
+
+function maybeAutoSwitchWeatherForecastTab() {
+  if (weatherForecastDialogState.userSelectedTab) return;
+  const active = weatherForecastDialogState.activeTab;
+  const other = active === 'hourly' ? 'daily' : 'hourly';
+  const activeStatus = weatherForecastDialogState[active].status;
+  const otherStatus = weatherForecastDialogState[other].status;
+  const activeUnavailable =
+    activeStatus === 'unsupported' || activeStatus === 'empty' || activeStatus === 'error';
+  if (activeUnavailable && otherStatus === 'ready') {
+    setActiveWeatherForecastTab(other, { userInitiated: false });
+  }
+}
+
+function startWeatherForecastSubscription(entityId) {
+  stopWeatherForecastSubscription();
+  weatherForecastDialogState.entityId = entityId || null;
+  const entity = entityId ? state.STATES?.[entityId] : null;
+
+  updateWeatherForecastCurrentSummary(entity);
+
+  if (!entityId || !entity) {
+    weatherForecastDialogState.hourly = {
+      status: 'empty',
+      entries: [],
+      source: 'none',
+      error: null,
+    };
+    weatherForecastDialogState.daily = {
+      status: 'empty',
+      entries: [],
+      source: 'none',
+      error: null,
+    };
+    renderWeatherForecastPanel('hourly');
+    renderWeatherForecastPanel('daily');
+    return;
+  }
+
+  weatherForecastDialogState.hourly = {
+    status: 'loading',
+    entries: [],
+    source: 'none',
+    error: null,
+  };
+  weatherForecastDialogState.daily = {
+    status: 'loading',
+    entries: [],
+    source: 'none',
+    error: null,
+  };
+  renderWeatherForecastPanel('hourly');
+  renderWeatherForecastPanel('daily');
+
+  weatherForecastDialogState.dispose = subscribeWeatherForecasts(entityId, {
+    websocket,
+    entity,
+    onUpdate: (update) => {
+      if (!weatherForecastDialogState.open || weatherForecastDialogState.entityId !== entityId) {
+        return;
+      }
+      if (update.type === 'hourly' || update.type === 'daily') {
+        weatherForecastDialogState[update.type] = {
+          status: update.status,
+          entries: update.entries || [],
+          source: update.source || 'none',
+          error: update.error || null,
+        };
+        renderWeatherForecastPanel(update.type);
+        maybeAutoSwitchWeatherForecastTab();
+      }
+    },
+  });
+}
+
+function syncOpenWeatherForecastDialog() {
+  if (!weatherForecastDialogState.open) return;
+  const nextEntityId = resolveSelectedWeatherEntityId();
+  if (nextEntityId !== weatherForecastDialogState.entityId) {
+    weatherForecastDialogState.userSelectedTab = false;
+    startWeatherForecastSubscription(nextEntityId);
+    return;
+  }
+  const entity = nextEntityId ? state.STATES?.[nextEntityId] : null;
+  updateWeatherForecastCurrentSummary(entity);
+}
+
+function ensureWeatherForecastControlsWired(modal) {
+  if (!modal || wiredWeatherForecastModals.has(modal)) return;
+  wiredWeatherForecastModals.add(modal);
+
+  const closeHeaderBtn = document.getElementById('close-weather-forecast');
+  if (closeHeaderBtn) {
+    closeHeaderBtn.addEventListener('click', () => closeWeatherForecastDialog());
+  }
+  const closeFooterBtn = document.getElementById('weather-forecast-close-footer');
+  if (closeFooterBtn) {
+    closeFooterBtn.addEventListener('click', () => closeWeatherForecastDialog());
+  }
+  const changeSourceBtn = document.getElementById('weather-forecast-change-source');
+  if (changeSourceBtn) {
+    changeSourceBtn.addEventListener('click', () => {
+      if (typeof weatherForecastDialogState.onOpenPicker === 'function') {
+        weatherForecastDialogState.onOpenPicker();
+        return;
+      }
+      const configModal = document.getElementById('weather-config-modal');
+      if (!configModal) return;
+      populateWeatherEntitiesList();
+      dialogs.openDialog(configModal);
+    });
+  }
+
+  const tabsEl = document.getElementById('weather-forecast-tabs');
+  if (tabsEl) {
+    bindTabListKeyboard(tabsEl, '[role="tab"]', { orientation: 'horizontal' });
+    tabsEl.addEventListener('click', (event) => {
+      const tabBtn = event.target?.closest?.('[role="tab"]');
+      if (!tabBtn) return;
+      const tabName = tabBtn.dataset.forecastTab;
+      if (tabName === 'hourly' || tabName === 'daily') {
+        setActiveWeatherForecastTab(tabName, { userInitiated: true });
+      }
+    });
+  }
+}
+
+function closeWeatherForecastDialog() {
+  stopWeatherForecastSubscription();
+  weatherForecastDialogState.open = false;
+  weatherForecastDialogState.entityId = null;
+  const modal = document.getElementById('weather-forecast-modal');
+  if (modal) {
+    void dialogs.closeDialog(modal);
+  }
+}
+
+function openWeatherForecastDialog({ onOpenPicker = null } = {}) {
+  const modal = document.getElementById('weather-forecast-modal');
+  if (!modal) return;
+  ensureWeatherForecastControlsWired(modal);
+  weatherForecastDialogState.open = true;
+  weatherForecastDialogState.onOpenPicker = onOpenPicker;
+  weatherForecastDialogState.userSelectedTab = false;
+  setActiveWeatherForecastTab('hourly', { userInitiated: false });
+
+  const entityId = resolveSelectedWeatherEntityId();
+  startWeatherForecastSubscription(entityId);
+
+  dialogs.openDialog(modal, {
+    dismiss: () => closeWeatherForecastDialog(),
+  });
 }
 
 function getWeatherEffectForState(condition) {
@@ -16005,6 +17931,41 @@ function showBrightnessSlider(light, { replaces = null, focusSelector = null } =
         `
       : '';
 
+    // A light group lists the lights it is made of, each of which can be switched and dimmed on
+    // its own. Members Home Assistant has no state for are left out.
+    const groupMemberIds = Array.isArray(lightAttributes.entity_id)
+      ? [
+          ...new Set(
+            lightAttributes.entity_id.filter(
+              (id) =>
+                typeof id === 'string' &&
+                id !== light.entity_id &&
+                getEntityDomain(id) === 'light' &&
+                state.STATES?.[id]
+            )
+          ),
+        ]
+      : [];
+    const groupMembersMarkup = groupMemberIds.length
+      ? `
+            <details class="light-group-members" id="light-group-members">
+              <summary>${utils.escapeHtml(t('Group members ({{count}})', { count: groupMemberIds.length }))}</summary>
+              <ul class="light-group-list">
+                ${groupMemberIds
+                  .map(
+                    (id, index) => `
+                <li class="light-group-member" data-entity-id="${escapeHtmlAttribute(id)}">
+                  <span class="light-group-name" id="light-group-name-${index}"></span>
+                  <input type="range" min="0" max="100" class="brightness-slider light-group-slider" aria-labelledby="light-group-name-${index}" hidden />
+                  <button type="button" class="btn btn-secondary btn-sm light-group-toggle" aria-labelledby="light-group-name-${index}"></button>
+                </li>`
+                  )
+                  .join('')}
+              </ul>
+            </details>
+        `
+      : '';
+
     const modal = document.createElement('div');
     modal.className = 'modal brightness-modal';
     modal.innerHTML = `
@@ -16048,6 +18009,7 @@ function showBrightnessSlider(light, { replaces = null, focusSelector = null } =
             ${colorTempMarkup}
             ${colorControlMarkup}
             ${effectControlMarkup}
+            ${groupMembersMarkup}
           </div>
         </div>
         <div class="modal-footer">
@@ -16058,6 +18020,8 @@ function showBrightnessSlider(light, { replaces = null, focusSelector = null } =
     `;
     document.body.appendChild(modal);
     applyCloseButtonIcons(modal);
+    attachEntityTimelineHeaderButton(modal, light);
+    attachOpenInHomeAssistantHeaderButton(modal, light);
     activateAccessibleDialogModal(modal, {
       titleIdPrefix: 'brightness-title',
       dismiss: () => closeModal(),
@@ -16078,6 +18042,48 @@ function showBrightnessSlider(light, { replaces = null, focusSelector = null } =
     const colorPicker = modal.querySelector('#light-color-picker');
     const colorSwatches = modal.querySelectorAll('.light-color-swatch');
     const effectSelect = modal.querySelector('#light-effect-select');
+    const memberRows = [...modal.querySelectorAll('.light-group-member')];
+    // Draws each member as Home Assistant last reported it, leaving a slider alone while it is held.
+    const renderGroupMembers = () => {
+      memberRows.forEach((row) => {
+        const member = state.STATES?.[row.dataset.entityId];
+        const nameEl = row.querySelector('.light-group-name');
+        const memberSlider = row.querySelector('.light-group-slider');
+        const toggle = row.querySelector('.light-group-toggle');
+        if (!member) {
+          row.hidden = true;
+          return;
+        }
+        row.hidden = false;
+        const description = describeEntity(member);
+        const isOn = member.state === 'on';
+        nameEl.textContent = utils.getEntityDisplayName(member);
+        toggle.textContent = isOn ? t('On') : t('Off');
+        toggle.setAttribute('aria-pressed', String(isOn));
+        toggle.disabled = !description.available;
+        memberSlider.hidden = !description.capabilities.canSetBrightness;
+        memberSlider.disabled = !description.available;
+        if (document.activeElement !== memberSlider) {
+          const percent = isOn ? utils.brightnessToPercent(member.attributes?.brightness) : 0;
+          memberSlider.value = String(percent);
+          memberSlider.setAttribute('aria-valuetext', formatPercent(percent));
+        }
+      });
+    };
+    memberRows.forEach((row) => {
+      const id = row.dataset.entityId;
+      row.querySelector('.light-group-toggle').addEventListener('click', () => {
+        const member = state.STATES?.[id];
+        if (member) void runEntityAction(member, 'toggle');
+      });
+      const memberSlider = row.querySelector('.light-group-slider');
+      memberSlider.addEventListener('input', () => {
+        const member = state.STATES?.[id];
+        memberSlider.setAttribute('aria-valuetext', formatPercent(Number(memberSlider.value)));
+        if (member) void runEntityAction(member, 'brightness', Number(memberSlider.value));
+      });
+    });
+    renderGroupMembers();
     // The big number is also what a screen reader says for the slider: "80%", not "80".
     const setReadout = (text) => {
       if (valueLarge) valueLarge.textContent = text;
@@ -16435,7 +18441,16 @@ function showBrightnessSlider(light, { replaces = null, focusSelector = null } =
         );
       });
     }
-    unsubscribe = state.subscribeEntity(light.entity_id, syncFromEntity);
+    const stopFollowingLight = state.subscribeEntity(light.entity_id, syncFromEntity);
+    const stopFollowingMembers = memberRows.map((row) =>
+      state.subscribeEntity(row.dataset.entityId, () => {
+        if (modal.isConnected && !isClosing) renderGroupMembers();
+      })
+    );
+    unsubscribe = () => {
+      stopFollowingLight();
+      stopFollowingMembers.forEach((stop) => stop());
+    };
     // The colour picker's own popup keeps focus while it is open, and is skipped until it closes.
     colorPicker?.addEventListener('blur', catchUp);
 
@@ -16604,9 +18619,14 @@ function showClimateControls(climateEntity, { replaces = null, focusSelector = n
     const availablePresetModes = capabilities.presetModes;
     const currentFanMode = String(attributes.fan_mode || '');
     const currentPresetMode = String(attributes.preset_mode || '');
+    const availableSwingModes = capabilities.canSetSwingMode ? capabilities.swingModes : [];
+    const currentSwingMode = String(attributes.swing_mode || '');
+    const targetHumidity = capabilities.canSetHumidity ? capabilities.targetHumidity : null;
     const hasControls =
       capabilities.canSetTemperature ||
       capabilities.canSetRange ||
+      capabilities.canSetHumidity ||
+      availableSwingModes.length > 0 ||
       availableModes.length > 0 ||
       availableFanModes.length > 0 ||
       availablePresetModes.length > 0;
@@ -16668,6 +18688,28 @@ function showClimateControls(climateEntity, { replaces = null, focusSelector = n
 
             ${climateRangeMarkup(capabilities, { unit: tempUnit })}
             ${
+              targetHumidity !== null
+                ? `<div class="climate-slider-wrapper climate-humidity-target">
+              <div class="climate-modes-label" id="climate-humidity-target-label">${utils.escapeHtml(t('Target humidity'))} <span id="climate-humidity-target-value">${utils.escapeHtml(formatPercent(targetHumidity))}</span></div>
+              <input
+                type="range"
+                min="${capabilities.minHumidity}"
+                max="${capabilities.maxHumidity}"
+                step="1"
+                value="${targetHumidity}"
+                id="climate-humidity-slider"
+                class="climate-slider"
+                aria-labelledby="climate-humidity-target-label"
+                aria-valuetext="${escapeHtmlAttribute(formatPercent(targetHumidity))}"
+              />
+              <div class="climate-slider-labels">
+                <span>${utils.escapeHtml(formatPercent(capabilities.minHumidity))}</span>
+                <span>${utils.escapeHtml(formatPercent(capabilities.maxHumidity))}</span>
+              </div>
+            </div>`
+                : ''
+            }
+            ${
               availableModes.length
                 ? `<div class="climate-modes">
               <div class="climate-modes-label" id="climate-mode-label">${utils.escapeHtml(t('Mode'))}</div>
@@ -16696,6 +18738,16 @@ function showClimateControls(climateEntity, { replaces = null, focusSelector = n
                 : ''
             }
             ${
+              availableSwingModes.length
+                ? `
+              <div class="climate-modes">
+                <div class="climate-modes-label" id="climate-swing-label">${utils.escapeHtml(t('Swing'))}</div>
+                <div class="climate-option-buttons" id="climate-swing-buttons" role="group" aria-labelledby="climate-swing-label" data-chip-group="swing"></div>
+              </div>
+            `
+                : ''
+            }
+            ${
               // An unavailable entity advertises nothing; saying so under "is unavailable" contradicts it.
               hasControls || climateEntity.state === 'unavailable'
                 ? ''
@@ -16710,6 +18762,8 @@ function showClimateControls(climateEntity, { replaces = null, focusSelector = n
     `;
     document.body.appendChild(modal);
     applyCloseButtonIcons(modal);
+    attachEntityTimelineHeaderButton(modal, climateEntity);
+    attachOpenInHomeAssistantHeaderButton(modal, climateEntity);
     activateAccessibleDialogModal(modal, {
       titleIdPrefix: 'climate-title',
       dismiss: () => closeModal(),
@@ -16745,6 +18799,17 @@ function showClimateControls(climateEntity, { replaces = null, focusSelector = n
     const modeButtonsContainer = modal.querySelector('#climate-mode-buttons');
     const fanButtonsContainer = modal.querySelector('#climate-fan-buttons');
     const presetButtonsContainer = modal.querySelector('#climate-preset-buttons');
+    const swingButtonsContainer = modal.querySelector('#climate-swing-buttons');
+    const humiditySlider = modal.querySelector('#climate-humidity-slider');
+    const humidityTargetValue = modal.querySelector('#climate-humidity-target-value');
+    const setHumidityReadout = (value) => {
+      const text = formatPercent(value);
+      if (humidityTargetValue) humidityTargetValue.textContent = text;
+      humiditySlider?.setAttribute('aria-valuetext', text);
+    };
+    const isHumiditySliderHeld = trackSliderGrip(humiditySlider, () =>
+      syncFromEntity(state.STATES?.[climateEntity.entity_id])
+    );
 
     // Line icon names for the HVAC modes.
     function getModeIcon(mode) {
@@ -16830,6 +18895,13 @@ function showClimateControls(climateEntity, { replaces = null, focusSelector = n
       currentPresetMode,
       'climate-preset-mode-btn'
     );
+    createClimateOptionButtons(
+      swingButtonsContainer,
+      availableSwingModes,
+      currentSwingMode,
+      'climate-swing-mode-btn'
+    );
+    const swingModeButtons = modal.querySelectorAll('.climate-swing-mode-btn');
     const fanModeButtons = modal.querySelectorAll('.climate-fan-mode-btn');
     const presetModeButtons = modal.querySelectorAll('.climate-preset-mode-btn');
     // After the mode, fan-mode and preset buttons exist, so they are disabled too.
@@ -16850,6 +18922,9 @@ function showClimateControls(climateEntity, { replaces = null, focusSelector = n
     let confirmedMode = currentMode;
     let confirmedFanMode = currentFanMode;
     let confirmedPresetMode = currentPresetMode;
+    let confirmedSwingMode = currentSwingMode;
+    let confirmedHumidity = targetHumidity;
+    let humidityDebounceTimer = null;
     let temperatureDebounceTimer = null;
     let temperatureCommandsInFlight = 0;
     let optionCommandsInFlight = 0;
@@ -16871,6 +18946,7 @@ function showClimateControls(climateEntity, { replaces = null, focusSelector = n
       entityDetailClosers.delete(closeModal);
       unsubscribe();
       if (temperatureDebounceTimer) clearTimeout(temperatureDebounceTimer);
+      if (humidityDebounceTimer) clearTimeout(humidityDebounceTimer);
       rangeController?.cancel();
       void dialogs.closeDialog(modal, { remove: true });
     };
@@ -16878,6 +18954,10 @@ function showClimateControls(climateEntity, { replaces = null, focusSelector = n
     entityDetailClosers.add(closeModal);
     const controlSignature = (value, humidity) =>
       JSON.stringify([
+        value.canSetHumidity,
+        value.minHumidity,
+        value.maxHumidity,
+        value.canSetSwingMode ? value.swingModes : [],
         value.canSetTemperature,
         value.canSetRange,
         value.minTemp,
@@ -16910,6 +18990,7 @@ function showClimateControls(climateEntity, { replaces = null, focusSelector = n
             : null;
         isClosing = true;
         clearTimeout(temperatureDebounceTimer);
+        clearTimeout(humidityDebounceTimer);
         rangeController?.cancel();
         unsubscribe();
         entityDetailClosers.delete(closeModal);
@@ -16920,6 +19001,14 @@ function showClimateControls(climateEntity, { replaces = null, focusSelector = n
         setActiveClimateOption(modeButtons, nextEntity.state);
         if (optionCommandsInFlight === 0) {
           setActiveClimateOption(fanModeButtons, String(nextEntity.attributes?.fan_mode || ''));
+          setActiveClimateOption(swingModeButtons, String(nextEntity.attributes?.swing_mode || ''));
+          if (humiditySlider && next.targetHumidity !== null && !humidityDebounceTimer) {
+            confirmedHumidity = next.targetHumidity;
+            if (!isHumiditySliderHeld()) {
+              humiditySlider.value = String(next.targetHumidity);
+              setHumidityReadout(next.targetHumidity);
+            }
+          }
           setActiveClimateOption(
             presetModeButtons,
             String(nextEntity.attributes?.preset_mode || '')
@@ -16981,6 +19070,49 @@ function showClimateControls(climateEntity, { replaces = null, focusSelector = n
         }, 300);
       });
     }
+
+    if (humiditySlider) {
+      humiditySlider.addEventListener('input', (e) => {
+        const value = parseInt(e.target.value, 10);
+        setHumidityReadout(value);
+        clearTimeout(humidityDebounceTimer);
+        humidityDebounceTimer = setTimeout(() => {
+          humidityDebounceTimer = null;
+          optionCommandsInFlight += 1;
+          callServiceWithUiRollback(
+            climateEntity,
+            'climate',
+            'set_humidity',
+            { entity_id: climateEntity.entity_id, humidity: value },
+            () => {
+              humiditySlider.value = String(confirmedHumidity);
+              setHumidityReadout(confirmedHumidity);
+            }
+          ).then(({ ok }) => {
+            optionCommandsInFlight -= 1;
+            if (ok) confirmedHumidity = value;
+          });
+        }, 300);
+      });
+    }
+
+    swingModeButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mode = btn.getAttribute('data-mode');
+        setActiveClimateOption(swingModeButtons, mode);
+        optionCommandsInFlight += 1;
+        callServiceWithUiRollback(
+          climateEntity,
+          'climate',
+          'set_swing_mode',
+          { entity_id: climateEntity.entity_id, swing_mode: mode },
+          () => setActiveClimateOption(swingModeButtons, confirmedSwingMode)
+        ).then(({ ok }) => {
+          optionCommandsInFlight -= 1;
+          if (ok) confirmedSwingMode = mode;
+        });
+      });
+    });
 
     // Mode button handlers
     modeButtons.forEach((btn) => {
@@ -17167,6 +19299,8 @@ function showFanControls(fanEntity, { replaces = null, focusSelector = null } = 
     `;
     document.body.appendChild(modal);
     applyCloseButtonIcons(modal);
+    attachEntityTimelineHeaderButton(modal, fanEntity);
+    attachOpenInHomeAssistantHeaderButton(modal, fanEntity);
     activateAccessibleDialogModal(modal, {
       titleIdPrefix: 'fan-title',
       dismiss: () => closeModal(),
@@ -17386,9 +19520,38 @@ function showCoverControls(coverEntity, { replaces = null, focusSelector = null 
     // integration gained a position) rebuilds the dialog.
     const getCoverSignature = (entity) => {
       const next = getEntityCapabilities(entity);
-      return JSON.stringify([next.canSetPosition, next.canOpen, next.canClose, next.canStop]);
+      return JSON.stringify([
+        next.canSetPosition,
+        next.canOpen,
+        next.canClose,
+        next.canStop,
+        next.canSetTiltPosition,
+        next.canOpenTilt,
+        next.canCloseTilt,
+        next.canStopTilt,
+      ]);
     };
     const openedSignature = getCoverSignature(coverEntity);
+    const tiltActions = [
+      capabilities.canCloseTilt
+        ? {
+            action: 'close_cover_tilt',
+            icon: lineIconMarkup('chevron-down'),
+            label: t('Close tilt'),
+          }
+        : null,
+      capabilities.canStopTilt
+        ? { action: 'stop_cover_tilt', icon: lineIconMarkup('square'), label: t('Stop tilt') }
+        : null,
+      capabilities.canOpenTilt
+        ? { action: 'open_cover_tilt', icon: lineIconMarkup('chevron-up'), label: t('Open tilt') }
+        : null,
+    ].filter(Boolean);
+    const hasTilt = capabilities.canSetTiltPosition || tiltActions.length > 0;
+    const currentTiltValue = Number(coverEntity.attributes.current_tilt_position);
+    const currentTilt = Number.isFinite(currentTiltValue)
+      ? Math.max(0, Math.min(100, Math.round(currentTiltValue)))
+      : 0;
 
     const modal = document.createElement('div');
     modal.className = 'modal cover-modal';
@@ -17444,7 +19607,48 @@ function showCoverControls(coverEntity, { replaces = null, focusSelector = null 
                 )
                 .join('')}
             </div>`
-                : `<p class="control-capability-note">${utils.escapeHtml(t("This cover can't be moved from here."))}</p>`
+                : hasTilt
+                  ? ''
+                  : `<p class="control-capability-note">${utils.escapeHtml(t("This cover can't be moved from here."))}</p>`
+            }
+            ${
+              hasTilt
+                ? `<div class="cover-tilt">
+              <div class="cover-position-label" id="cover-tilt-label">${utils.escapeHtml(t('Tilt'))}${capabilities.canSetTiltPosition ? ` <span id="cover-tilt-value">${formatPercent(currentTilt)}</span>` : ''}</div>
+              ${
+                capabilities.canSetTiltPosition
+                  ? `<div class="cover-slider-wrapper">
+                <input
+                  type="range"
+                  min="0"
+                  max="100"
+                  step="1"
+                  value="${currentTilt}"
+                  id="cover-tilt-slider"
+                  class="cover-slider"
+                  aria-label="${escapeHtmlAttribute(t('Cover tilt'))}"
+                  aria-valuetext="${escapeHtmlAttribute(formatPercent(currentTilt))}"
+                />
+              </div>`
+                  : ''
+              }
+              ${
+                tiltActions.length
+                  ? `<div class="cover-actions cover-tilt-actions">
+                ${tiltActions
+                  .map(
+                    ({ action, icon, label }) => `
+                  <button class="cover-action-btn" type="button" data-action="${action}" aria-label="${escapeHtmlAttribute(t('{{label}} {{name}}', { label, name: utils.getEntityDisplayName(coverEntity) }))}">
+                    <span class="cover-action-icon">${icon}</span>
+                    <span class="cover-action-label">${utils.escapeHtml(label)}</span>
+                  </button>`
+                  )
+                  .join('')}
+              </div>`
+                  : ''
+              }
+            </div>`
+                : ''
             }
           </div>
         </div>
@@ -17455,6 +19659,8 @@ function showCoverControls(coverEntity, { replaces = null, focusSelector = null 
     `;
     document.body.appendChild(modal);
     applyCloseButtonIcons(modal);
+    attachEntityTimelineHeaderButton(modal, coverEntity);
+    attachOpenInHomeAssistantHeaderButton(modal, coverEntity);
     activateAccessibleDialogModal(modal, {
       titleIdPrefix: 'cover-title',
       dismiss: () => closeModal(),
@@ -17475,7 +19681,22 @@ function showCoverControls(coverEntity, { replaces = null, focusSelector = null 
     const coverOverlay = modal.querySelector('#cover-overlay');
     const closeBtn = modal.querySelector('#cover-close');
     const cancelBtn = modal.querySelector('#cover-cancel');
-    const actionButtons = modal.querySelectorAll('.cover-action-btn');
+    const actionButtons = modal.querySelectorAll(
+      '.cover-actions:not(.cover-tilt-actions) .cover-action-btn'
+    );
+    const tiltButtons = modal.querySelectorAll('.cover-tilt-actions .cover-action-btn');
+    const tiltSlider = modal.querySelector('#cover-tilt-slider');
+    const tiltValue = modal.querySelector('#cover-tilt-value');
+    const setTiltReadout = (percent) => {
+      const text = formatPercent(percent);
+      if (tiltValue) tiltValue.textContent = text;
+      tiltSlider?.setAttribute('aria-valuetext', text);
+    };
+    let confirmedTilt = currentTilt;
+    let tiltDebounceTimer = null;
+    const isTiltSliderHeld = trackSliderGrip(tiltSlider, () =>
+      syncFromEntity(state.STATES?.[coverEntity.entity_id])
+    );
     let confirmedPosition = currentPosition;
     let positionDebounceTimer = null;
     let coverCommandRevision = 0;
@@ -17508,6 +19729,7 @@ function showCoverControls(coverEntity, { replaces = null, focusSelector = null 
       entityDetailClosers.delete(closeModal);
       unsubscribe();
       if (positionDebounceTimer) clearTimeout(positionDebounceTimer);
+      if (tiltDebounceTimer) clearTimeout(tiltDebounceTimer);
       void dialogs.closeDialog(modal, { remove: true });
     };
     // An account or server change closes this dialog with its timers and subscription.
@@ -17552,6 +19774,51 @@ function showCoverControls(coverEntity, { replaces = null, focusSelector = null 
         }, 300);
       });
     }
+
+    if (tiltSlider) {
+      tiltSlider.addEventListener('input', (e) => {
+        const tilt = parseInt(e.target.value, 10);
+        setTiltReadout(tilt);
+        clearTimeout(tiltDebounceTimer);
+        tiltDebounceTimer = setTimeout(() => {
+          tiltDebounceTimer = null;
+          callCoverService(
+            'set_cover_tilt_position',
+            { entity_id: coverEntity.entity_id, tilt_position: tilt },
+            () => {
+              tiltSlider.value = String(confirmedTilt);
+              setTiltReadout(confirmedTilt);
+            }
+          ).then(({ ok }) => {
+            if (ok) confirmedTilt = tilt;
+          });
+        }, 300);
+      });
+    }
+
+    tiltButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        clearTimeout(tiltDebounceTimer);
+        tiltDebounceTimer = null;
+        const action = btn.getAttribute('data-action');
+        const previousTilt = confirmedTilt;
+        // Open and close tilt run to the ends, so the slider goes there at once.
+        const target =
+          action === 'open_cover_tilt' ? 100 : action === 'close_cover_tilt' ? 0 : null;
+        if (target !== null && tiltSlider) {
+          tiltSlider.value = String(target);
+          setTiltReadout(target);
+        }
+        callCoverService(action, { entity_id: coverEntity.entity_id }, () => {
+          if (tiltSlider) {
+            tiltSlider.value = String(previousTilt);
+            setTiltReadout(previousTilt);
+          }
+        }).then(({ ok }) => {
+          if (ok && target !== null) confirmedTilt = target;
+        });
+      });
+    });
 
     // Action buttons
     actionButtons.forEach((btn) => {
@@ -17599,6 +19866,7 @@ function showCoverControls(coverEntity, { replaces = null, focusSelector = null 
         // The controls were decided when the dialog opened, so rebuild it in place, keeping focus.
         isClosing = true;
         clearTimeout(positionDebounceTimer);
+        clearTimeout(tiltDebounceTimer);
         entityDetailClosers.delete(closeModal);
         unsubscribe();
         showCoverControls(nextEntity, {
@@ -17612,9 +19880,19 @@ function showCoverControls(coverEntity, { replaces = null, focusSelector = null 
       // After the values, which would otherwise write over "Unavailable".
       showUnavailableDialogState(modal, nextEntity);
     };
+    const syncTiltControls = (nextEntity) => {
+      const tilt = Number(nextEntity.attributes?.current_tilt_position);
+      if (!tiltSlider || nextEntity.attributes?.current_tilt_position == null) return;
+      if (!Number.isFinite(tilt) || tiltDebounceTimer) return;
+      confirmedTilt = Math.max(0, Math.min(100, Math.round(tilt)));
+      if (isTiltSliderHeld()) return;
+      tiltSlider.value = String(confirmedTilt);
+      setTiltReadout(confirmedTilt);
+    };
     const syncCoverControls = (nextEntity) => {
       missedLiveUpdate = coverCommandsInFlight > 0;
       if (missedLiveUpdate || positionDebounceTimer) return;
+      syncTiltControls(nextEntity);
       if (!slider) {
         if (positionValue)
           positionValue.textContent = getLocalizedEntityStateLabel(nextEntity.state);
@@ -18021,6 +20299,10 @@ export {
   closeAllEntityDetailDialogs,
   ensureEntityCacheScope,
   showAddPageModal,
+  showEditPageSourceModal,
+  convertDynamicPageToManual,
+  getActiveQuickAccessEntityIds,
+  renderQuickControls,
   restoreDashboard,
   renderActiveTab,
   updateEntityInUI,
@@ -18031,6 +20313,8 @@ export {
   isEntityInTray,
   updateWeatherFromHA,
   updateWeatherEffects,
+  openWeatherForecastDialog,
+  closeWeatherForecastDialog,
   populateWeatherEntitiesList,
   selectWeatherEntity,
   initUpdateUI,
@@ -18051,6 +20335,7 @@ export {
   executeHotkeyAction,
   executeEntityPrimaryAction,
   openEntityControls,
+  openEntityActivityTimeline,
   openUnavailableEntityRepair,
   describeQuickAccessTile,
   getCalendarDescriptionText,
@@ -18079,4 +20364,6 @@ export {
   invalidateRightNowRegistry,
   leaveRightNowPage,
   hideEntityFromRightNow,
+  openEntityInHomeAssistant,
+  openHomeAssistantDashboard,
 };

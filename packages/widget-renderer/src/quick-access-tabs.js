@@ -4,9 +4,18 @@ import pageNames from '../../../src/page-names.cjs';
 const { defaultPageName, toStoredPages } = pageNames;
 
 const DEFAULT_QUICK_ACCESS_TAB_ID = 'default';
+const VALID_PAGE_SOURCE_KINDS = new Set(['area', 'floor', 'label']);
 
 function isObject(value) {
   return !!value && typeof value === 'object' && !Array.isArray(value);
+}
+
+function normalizePageSource(source) {
+  if (!isObject(source)) return null;
+  const kind = typeof source.kind === 'string' ? source.kind.trim() : '';
+  const id = typeof source.id === 'string' ? source.id.trim() : '';
+  if (!VALID_PAGE_SOURCE_KINDS.has(kind) || !id) return null;
+  return { kind, id };
 }
 
 function normalizeEntityIds(value) {
@@ -83,7 +92,14 @@ function normalizeExistingTabs(customTabs) {
     const entityIds = normalizeEntityIds(
       Array.isArray(rawTab.entityIds) ? rawTab.entityIds : rawTab.entities
     );
-    acc.push({ id, name, entityIds, ...(isDefaultName ? { nameIsDefault: true } : {}) });
+    const source = normalizePageSource(rawTab.source);
+    acc.push({
+      id,
+      name,
+      entityIds,
+      ...(isDefaultName ? { nameIsDefault: true } : {}),
+      ...(source ? { source } : {}),
+    });
     return acc;
   }, []);
 }
@@ -149,12 +165,14 @@ function addQuickAccessView(config, name, options = {}) {
       : () => `view-${Date.now().toString(36)}`;
   const usedIds = new Set(normalized.customTabs.map((tab) => tab.id));
   const rawId = makeUniqueTabId(normalizeTabId(idFactory(), normalized.customTabs.length), usedIds);
+  const source = normalizePageSource(options.source);
   const nextTabs = [
     ...normalized.customTabs,
     {
       id: rawId,
       name: normalizeTabName(name, t('New view')),
       entityIds: [],
+      ...(source ? { source } : {}),
     },
   ];
   return normalizeQuickAccessConfig({
@@ -372,13 +390,36 @@ function moveTileToQuickAccessView(config, entityId, fromTabId, toTabId) {
   );
 }
 
+function setQuickAccessViewSource(config, tabId, source, options = {}) {
+  const normalized = normalizeQuickAccessConfig(config);
+  if (!normalized.customTabs.some((tab) => tab.id === tabId)) return normalized;
+  const nextSource = normalizePageSource(source);
+  const hasEntityIds = Array.isArray(options.entityIds);
+  const nextEntityIds = hasEntityIds ? normalizeEntityIds(options.entityIds) : null;
+  return normalizeQuickAccessConfig({
+    ...normalized,
+    customTabs: normalized.customTabs.map((tab) => {
+      if (tab.id !== tabId) return tab;
+      const { source: _previousSource, ...rest } = tab;
+      return {
+        ...rest,
+        ...(hasEntityIds ? { entityIds: nextEntityIds } : {}),
+        ...(nextSource ? { source: nextSource } : {}),
+      };
+    }),
+  });
+}
+
 function reorderQuickAccessView(config, tabId, entityIds) {
   const normalized = normalizeQuickAccessConfig(config);
   const targetTab = normalized.customTabs.find((tab) => tab.id === tabId);
   if (!targetTab) return normalized;
 
   const currentIds = new Set(targetTab.entityIds);
-  const ordered = normalizeEntityIds(entityIds).filter((entityId) => currentIds.has(entityId));
+  const normalizedOrder = normalizeEntityIds(entityIds);
+  const ordered = targetTab.source
+    ? normalizedOrder
+    : normalizedOrder.filter((entityId) => currentIds.has(entityId));
   const orderedSet = new Set(ordered);
   const remaining = targetTab.entityIds.filter((entityId) => !orderedSet.has(entityId));
 
@@ -404,10 +445,12 @@ export {
   moveQuickAccessStripItem,
   moveQuickAccessView,
   moveTileToQuickAccessView,
+  normalizePageSource,
   normalizeQuickAccessConfig,
   removeEntityFromQuickAccessView,
   removeEntityFromQuickAccessViews,
   renameQuickAccessView,
   reorderQuickAccessView,
   setActiveQuickAccessView,
+  setQuickAccessViewSource,
 };

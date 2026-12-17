@@ -23,9 +23,18 @@ const { getClimateControlCapabilities } = require('./climate-controls.cjs');
 const FEATURES = Object.freeze({
   light: { brightness: 1, effect: 4 }, // The legacy SUPPORT_BRIGHTNESS flag, still sent by older integrations.
   fan: { setSpeed: 1, presetMode: 8 },
-  cover: { open: 1, close: 2, setPosition: 4, stop: 8 },
+  cover: {
+    open: 1,
+    close: 2,
+    setPosition: 4,
+    stop: 8,
+    openTilt: 16,
+    closeTilt: 32,
+    stopTilt: 64,
+    setTiltPosition: 128,
+  },
   valve: { open: 1, close: 2, stop: 8 },
-  climate: { turnOff: 128, turnOn: 256 },
+  climate: { targetHumidity: 4, swingMode: 32, turnOff: 128, turnOn: 256 },
   water_heater: { onOff: 8 },
   lawn_mower: { startMowing: 1, dock: 4 },
   media_player: {
@@ -39,11 +48,14 @@ const FEATURES = Object.freeze({
     turnOff: 256,
     selectSource: 2048,
     play: 16384,
+    selectSoundMode: 65536,
+    grouping: 524288,
     shuffleSet: 32768,
     repeatSet: 262144,
   },
   vacuum: { turnOn: 1, turnOff: 2, pause: 4, stop: 8, returnHome: 16, start: 8192 },
   todo: { create: 1, update: 4 },
+  update: { install: 1, specificVersion: 2, progress: 4, backup: 8, releaseNotes: 16 },
   alarm_control_panel: {
     armHome: 1,
     armAway: 2,
@@ -76,10 +88,16 @@ const DIALOG_DOMAINS = new Set([
   'climate',
   'sensor',
   'todo',
+  'text',
+  'input_text',
+  'input_datetime',
+  'date',
+  'time',
   'number',
   'input_number',
   'select',
   'input_select',
+  'update',
   'vacuum',
 ]);
 // Kinds of entity with an adjust dialog of controls (brightness, speed, position, temperature,
@@ -90,6 +108,7 @@ const PRESS_DOMAINS = new Set(['button', 'input_button']);
 const RUN_DOMAINS = new Set(['scene', 'script']);
 const NUMERIC_DOMAINS = new Set(['number', 'input_number']);
 const SELECT_DOMAINS = new Set(['select', 'input_select']);
+const TEXT_DOMAINS = new Set(['text', 'input_text']);
 
 // What a hotkey on each domain can run, the first being what a new hotkey runs. Every one of these
 // is an action run() takes for that domain.
@@ -126,6 +145,8 @@ const DEBOUNCE_MS = Object.freeze({
   color_temp: 150,
   percentage: 140,
   position: 180,
+  tilt_position: 180,
+  humidity: 180,
   temperature: 180,
   volume: 150,
   set_value: 120,
@@ -210,6 +231,11 @@ function getCapabilities(domain, entity) {
         canTurnOff: !declaresFeatures(attributes) || has(FEATURES.climate.turnOff),
         canSetTemperature: climate.canSetTemperature,
         canSetRange: climate.canSetRange,
+        canSetHumidity: climate.canSetHumidity,
+        minHumidity: climate.minHumidity,
+        maxHumidity: climate.maxHumidity,
+        canSetSwingMode: climate.canSetSwingMode,
+        swingModes: climate.swingModes,
         hvacModes: Array.isArray(attributes.hvac_modes)
           ? attributes.hvac_modes.filter(Boolean)
           : [],
@@ -234,6 +260,11 @@ function getCapabilities(domain, entity) {
           has(FEATURES.cover.setPosition) ||
           (!declaresFeatures(attributes) && hasFiniteAttribute(attributes, 'current_position')),
         canStop: has(FEATURES.cover.stop),
+        // Tilt has no legacy form: only an entity that says it supports it is offered it.
+        canSetTiltPosition: has(FEATURES.cover.setTiltPosition),
+        canOpenTilt: has(FEATURES.cover.openTilt),
+        canCloseTilt: has(FEATURES.cover.closeTilt),
+        canStopTilt: has(FEATURES.cover.stopTilt),
       };
     case 'valve': {
       // A valve that reports no features is tried anyway; one that cannot go a way is left alone.
@@ -247,6 +278,12 @@ function getCapabilities(domain, entity) {
     case 'media_player': {
       const sourceList = Array.isArray(attributes.source_list)
         ? attributes.source_list.filter((item) => typeof item === 'string' && item.trim())
+        : [];
+      const soundModeList = Array.isArray(attributes.sound_mode_list)
+        ? attributes.sound_mode_list.filter((item) => typeof item === 'string' && item.trim())
+        : [];
+      const groupMembers = Array.isArray(attributes.group_members)
+        ? attributes.group_members.filter((item) => typeof item === 'string' && item.trim())
         : [];
       return {
         canPlay: has(FEATURES.media_player.play),
@@ -264,6 +301,10 @@ function getCapabilities(domain, entity) {
         sourceList,
         canShuffle: has(FEATURES.media_player.shuffleSet),
         canRepeat: has(FEATURES.media_player.repeatSet),
+        canSelectSoundMode: has(FEATURES.media_player.selectSoundMode) && soundModeList.length > 0,
+        soundModeList,
+        canGroup: has(FEATURES.media_player.grouping),
+        groupMembers,
       };
     }
     case 'water_heater': {
@@ -301,6 +342,14 @@ function getCapabilities(domain, entity) {
     }
     case 'todo':
       return { canAdd: has(FEATURES.todo.create), canUpdate: has(FEATURES.todo.update) };
+    case 'update':
+      return {
+        canInstall: !declaresFeatures(attributes) || has(FEATURES.update.install),
+        canSpecifyVersion: has(FEATURES.update.specificVersion),
+        hasProgress: has(FEATURES.update.progress),
+        canBackup: has(FEATURES.update.backup),
+        hasReleaseNotes: has(FEATURES.update.releaseNotes),
+      };
     default:
       return {};
   }
@@ -791,6 +840,60 @@ function createEntityActions({
         return domain === 'cover' && capabilities.canSetPosition
           ? call('set_cover_position', { position: clamp(Math.round(Number(value) || 0), 0, 100) })
           : null;
+      case 'tilt_position':
+        return domain === 'cover' &&
+          capabilities.canSetTiltPosition &&
+          Number.isFinite(Number(value))
+          ? call('set_cover_tilt_position', {
+              tilt_position: clamp(Math.round(Number(value)), 0, 100),
+            })
+          : null;
+      case 'open_tilt':
+        return domain === 'cover' && capabilities.canOpenTilt ? call('open_cover_tilt') : null;
+      case 'close_tilt':
+        return domain === 'cover' && capabilities.canCloseTilt ? call('close_cover_tilt') : null;
+      case 'stop_tilt':
+        return domain === 'cover' && capabilities.canStopTilt ? call('stop_cover_tilt') : null;
+      case 'humidity':
+        return domain === 'climate' && capabilities.canSetHumidity && Number.isFinite(Number(value))
+          ? call('set_humidity', {
+              humidity: clamp(
+                Math.round(Number(value)),
+                capabilities.minHumidity ?? 0,
+                capabilities.maxHumidity ?? 100
+              ),
+            })
+          : null;
+      case 'swing_mode':
+        return domain === 'climate' &&
+          capabilities.canSetSwingMode &&
+          capabilities.swingModes.includes(value)
+          ? call('set_swing_mode', { swing_mode: value })
+          : null;
+      case 'select_sound_mode':
+        return domain === 'media_player' &&
+          capabilities.canSelectSoundMode &&
+          capabilities.soundModeList.includes(value)
+          ? call('select_sound_mode', { sound_mode: value })
+          : null;
+      case 'join': {
+        // The players to group with this one; a non-player or an empty list joins nothing.
+        if (domain !== 'media_player' || !capabilities.canGroup || !Array.isArray(value))
+          return null;
+        const members = [
+          ...new Set(
+            value.filter(
+              (id) =>
+                typeof id === 'string' &&
+                getEntityDomain(id) === 'media_player' &&
+                id !== entity.entity_id
+            )
+          ),
+        ];
+        return members.length ? call('join', { group_members: members }) : null;
+      }
+      case 'unjoin':
+        return domain === 'media_player' && capabilities.canGroup ? call('unjoin') : null;
       case 'temperature':
         return domain === 'climate' && Number.isFinite(Number(value))
           ? call('set_temperature', { temperature: Number(value) })
@@ -844,12 +947,45 @@ function createEntityActions({
           ? call('repeat_set', { repeat: value })
           : null;
       case 'set_value': {
+        if (TEXT_DOMAINS.has(domain)) {
+          // A string, even an empty one, within the entity's length bounds.
+          if (typeof value !== 'string') return null;
+          const minLength = finiteNumber(attributes.min);
+          const maxLength = finiteNumber(attributes.max);
+          if (
+            (minLength !== null && value.length < minLength) ||
+            (maxLength !== null && value.length > maxLength)
+          )
+            return null;
+          return call('set_value', { value });
+        }
+        if (domain === 'date') {
+          return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
+            ? call('set_value', { date: value })
+            : null;
+        }
+        if (domain === 'time') {
+          return typeof value === 'string' && /^\d{2}:\d{2}(:\d{2})?$/.test(value)
+            ? call('set_value', { time: value })
+            : null;
+        }
         const number = Number(value);
         if (!NUMERIC_DOMAINS.has(domain) || isBlank(value) || !Number.isFinite(number)) return null;
         const min = finiteNumber(attributes.min);
         const max = finiteNumber(attributes.max);
         const bounded = min !== null && max !== null && max > min;
         return call('set_value', { value: bounded ? clamp(number, min, max) : number });
+      }
+      case 'set_datetime': {
+        // input_datetime takes the parts it holds: a date, a time, or both.
+        if (domain !== 'input_datetime' || !value || typeof value !== 'object') return null;
+        const data = {};
+        if (attributes.has_date && typeof value.date === 'string' && value.date)
+          data.date = value.date;
+        if (attributes.has_time && typeof value.time === 'string' && value.time)
+          data.time = value.time;
+        const needed = (attributes.has_date ? 1 : 0) + (attributes.has_time ? 1 : 0);
+        return needed && Object.keys(data).length === needed ? call('set_datetime', data) : null;
       }
       case 'previous_option':
       case 'next_option': {
@@ -878,6 +1014,25 @@ function createEntityActions({
         return domain === 'alarm_control_panel'
           ? call(action, typeof value === 'string' && value ? { code: value } : {})
           : null;
+      case 'install': {
+        if (domain !== 'update' || !capabilities.canInstall) return null;
+        const data = {};
+        if (value && typeof value === 'object') {
+          if (
+            typeof value.version === 'string' &&
+            value.version.trim() &&
+            capabilities.canSpecifyVersion
+          ) {
+            data.version = value.version.trim();
+          }
+          if (typeof value.backup === 'boolean' && capabilities.canBackup) {
+            data.backup = value.backup;
+          }
+        }
+        return call('install', data);
+      }
+      case 'skip':
+        return domain === 'update' ? call('skip') : null;
       default:
         return null;
     }
@@ -891,6 +1046,11 @@ function createEntityActions({
    * - brightness_up, brightness_down (by a fifth), brightness (value: percent), color_temp
    *   (value: kelvin), color (value: [r, g, b]): a light.
    * - increase_speed, decrease_speed (by a third), percentage (value: percent): a fan.
+   * - position, tilt_position (value: percent), open_tilt, close_tilt, stop_tilt: a cover.
+   * - humidity (value: percent), swing_mode (value): a thermostat. select_sound_mode (value),
+   *   join (value: entity ids to group with), unjoin: a media player.
+   * - set_value (value: a string for text and input_text, "YYYY-MM-DD" for a date, "HH:MM:SS"
+   *   for a time), set_datetime (value: {date, time}): an input_datetime.
    * - position (value: percent): a cover. temperature (value), hvac_mode (value): a thermostat.
    * - play, pause, next_track, previous_track, seek (value: seconds), volume (value: 0-1),
    *   mute (value: boolean): a media player.
@@ -899,7 +1059,7 @@ function createEntityActions({
    * - start, pause, stop, return_to_base, turn_on, turn_off: a vacuum. start, pause, cancel: a
    *   timer. start_mowing, dock: a lawn mower.
    * - alarm_disarm, alarm_arm_* (value: the code, if one was asked for): an alarm panel.
-   * Slider values (brightness, color_temp, percentage, position, temperature, volume, set_value
+   * Slider values (brightness, color_temp, percentage, position, tilt_position, humidity, temperature, volume, set_value
    * and the option steps) wait a moment for the next value and only the last is sent.
    */
   function run(entity, action, value, options = {}) {
@@ -925,7 +1085,10 @@ function createEntityActions({
       return Promise.resolve(NOT_SENT);
     }
     // A cover told to open, close or stop drops a position the slider has not sent yet.
-    if (domain === 'cover') cancelDebounced(`${current.entity_id}:position`);
+    if (domain === 'cover') {
+      cancelDebounced(`${current.entity_id}:position`);
+      if (/_tilt$/.test(action)) cancelDebounced(`${current.entity_id}:tilt_position`);
+    }
     return send(current, call.domain, call.service, call.data, options);
   }
 

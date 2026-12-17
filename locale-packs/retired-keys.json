@@ -2014,5 +2014,9 @@
   "Your connection is saved. Preview a room or choose entities to create your first page. You can also do this later from the empty dashboard.": {
     "retiredIn": "4.2.2",
     "reason": "The wizard's first-page step went: the Starter opens straight after sign-in (#280)"
+  },
+  "Click to configure weather": {
+    "retiredIn": "4.3.0",
+    "reason": "Weather card now opens the forecast dialog"
   }
 }

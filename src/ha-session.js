@@ -55,10 +55,66 @@ export function createHaSession({ transport, debug = () => {} }) {
   // True from a login until that connection's get_states result arrives. State changes received in
   // between happened before Home Assistant took the snapshot, which already includes them.
   let awaitingStatesSnapshot = false;
+  let authenticated = false;
   let getStatesId;
   let getServicesId;
-  let getAreasId;
   let getConfigId;
+  const registryRequestIds = new Map();
+  const registryInFlight = new Set();
+  const registryNeedsRefetch = new Set();
+
+  const REGISTRIES = {
+    area: {
+      command: 'config/area_registry/list',
+      event: 'area_registry_updated',
+      apply: (result) => {
+        const newAreas = {};
+        result.forEach((area) => {
+          if (area?.area_id) newAreas[area.area_id] = area;
+        });
+        state.setAreas(newAreas);
+      },
+    },
+    floor: {
+      command: 'config/floor_registry/list',
+      event: 'floor_registry_updated',
+      apply: (result) => {
+        const newFloors = {};
+        result.forEach((floor) => {
+          if (floor?.floor_id) newFloors[floor.floor_id] = floor;
+        });
+        state.setFloors(newFloors);
+      },
+    },
+    label: {
+      command: 'config/label_registry/list',
+      event: 'label_registry_updated',
+      apply: (result) => {
+        const newLabels = {};
+        result.forEach((label) => {
+          if (label?.label_id) newLabels[label.label_id] = label;
+        });
+        state.setLabels(newLabels);
+      },
+    },
+    entity: {
+      command: 'config/entity_registry/list',
+      event: 'entity_registry_updated',
+      apply: (result) => {
+        state.setEntityRegistry(result);
+      },
+    },
+    device: {
+      command: 'config/device_registry/list',
+      event: 'device_registry_updated',
+      apply: (result) => {
+        state.setDeviceRegistry(result);
+      },
+    },
+  };
+  const REGISTRY_EVENT_TO_KIND = new Map(
+    Object.entries(REGISTRIES).map(([kind, entry]) => [entry.event, kind])
+  );
 
   // A lifecycle listener's failure is the session's failure: it stops the handling of that message,
   // as it did when these reactions were written inline.
@@ -242,12 +298,76 @@ export function createHaSession({ transport, debug = () => {} }) {
     socket.send(JSON.stringify({ type: 'auth', access_token: state.CONFIG.homeAssistant.token }));
   }
 
+  function requestRegistry(kind, options) {
+    const registry = REGISTRIES[kind];
+    if (!registry) return null;
+    registryInFlight.add(kind);
+    const req = transport.request({ type: registry.command }, options);
+    registryRequestIds.set(kind, req?.id);
+    const finish = () => {
+      if (registryRequestIds.get(kind) !== req?.id) return;
+      registryInFlight.delete(kind);
+      if (registryNeedsRefetch.delete(kind) && transport.ws?.readyState === SOCKET_OPEN) {
+        requestRegistry(kind);
+      }
+    };
+    if (typeof req?.then === 'function') {
+      req
+        .then((response) => {
+          if (response?.success === false) {
+            log.debug(
+              `Home Assistant ${registry.command} unavailable:`,
+              response.error || response
+            );
+          }
+        })
+        .catch((error) => {
+          log.debug(`Home Assistant ${registry.command} failed:`, error);
+        })
+        .finally(finish);
+    } else {
+      req?.catch?.(() => {});
+      finish();
+    }
+    return req;
+  }
+
+  function refreshRegistry(kind) {
+    if (!authenticated || transport.ws?.readyState !== SOCKET_OPEN) return;
+    if (registryInFlight.has(kind)) {
+      registryNeedsRefetch.add(kind);
+      return;
+    }
+    requestRegistry(kind);
+  }
+
+  function subscribeOptionalRegistryEvent(eventType, onUnavailable) {
+    const req = transport.request({ type: 'subscribe_events', event_type: eventType });
+    if (typeof req?.then !== 'function') {
+      req?.catch?.(() => {});
+      return;
+    }
+    req
+      .then((response) => {
+        // Home Assistant answers an unauthorized subscription with a `success: false` result
+        // rather than dropping the connection, so the failure arrives here and not in catch().
+        if (response?.success === false) {
+          onUnavailable(response.error || response);
+        }
+      })
+      .catch((error) => {
+        onUnavailable(error);
+      });
+  }
+
   function bootstrap() {
     // Subscribe before asking for the snapshot. Home Assistant answers each message in turn, so
     // asking for the states first left a gap between the two in which a change was neither in
     // the snapshot nor sent as an event, and its tile kept the old state until the next change.
     // Every reconnect (each wake from sleep) opened that gap.
     awaitingStatesSnapshot = true;
+    registryInFlight.clear();
+    registryNeedsRefetch.clear();
     transport.request({ type: 'subscribe_events', event_type: 'state_changed' }).catch((error) => {
       log.warn('State change subscription request failed:', error);
     });
@@ -264,16 +384,28 @@ export function createHaSession({ transport, debug = () => {} }) {
     };
     const statesReq = transport.request({ type: 'get_states' }, bootstrapOptions);
     const servicesReq = transport.request({ type: 'get_services' }, bootstrapOptions);
-    const areasReq = transport.request({ type: 'config/area_registry/list' }, bootstrapOptions);
+    const areasReq = requestRegistry('area', bootstrapOptions);
+    const floorsReq = requestRegistry('floor', bootstrapOptions);
+    const labelsReq = requestRegistry('label', bootstrapOptions);
+    const entityRegistryReq = requestRegistry('entity', bootstrapOptions);
+    const deviceRegistryReq = requestRegistry('device', bootstrapOptions);
     const configReq = transport.request({ type: 'get_config' }, bootstrapOptions);
 
     getStatesId = statesReq.id;
     getServicesId = servicesReq.id;
-    getAreasId = areasReq.id;
     getConfigId = configReq.id;
 
     log.debug(`Sent get_config request with ID: ${getConfigId}`);
-    debug('ws.auth_ok', { getStatesId, getServicesId, getAreasId, getConfigId });
+    debug('ws.auth_ok', {
+      getStatesId,
+      getServicesId,
+      getAreasId: areasReq.id,
+      getFloorsId: floorsReq.id,
+      getLabelsId: labelsReq.id,
+      getEntityRegistryId: entityRegistryReq.id,
+      getDeviceRegistryId: deviceRegistryReq.id,
+      getConfigId,
+    });
 
     // Prevent unhandled rejections from surfacing as global errors
     const snapshotSocket = transport.ws;
@@ -295,27 +427,24 @@ export function createHaSession({ transport, debug = () => {} }) {
         transport.failConnection(snapshotSocket, 'snapshot-timeout');
       });
     servicesReq.catch(() => {});
-    areasReq.catch(() => {});
     configReq.catch((err) => {
       log.error('get_config request failed:', err);
     });
-    transport
-      .request({ type: 'subscribe_events', event_type: 'entity_registry_updated' })
-      .then((response) => {
-        // Home Assistant answers an unauthorized subscription with a `success: false` result
-        // rather than dropping the connection, so the failure arrives here and not in catch().
-        // Home Assistant limits this event to administrators. Non-admin users can repair
-        // an unavailable Quick Access tile through the explicit replacement picker.
-        if (response?.success === false) {
-          log.info(
-            'Automatic entity rename tracking is unavailable for this account:',
-            response.error || response
-          );
-        }
-      })
-      .catch((error) => {
-        log.info('Automatic entity rename tracking is unavailable for this account:', error);
+    // Home Assistant limits registry events to administrators. Non-admin users can still use the
+    // widget with states alone and repair unavailable Quick Access tiles explicitly.
+    subscribeOptionalRegistryEvent('entity_registry_updated', (reason) => {
+      log.info('Automatic entity rename tracking is unavailable for this account:', reason);
+    });
+    for (const eventType of [
+      'area_registry_updated',
+      'floor_registry_updated',
+      'label_registry_updated',
+      'device_registry_updated',
+    ]) {
+      subscribeOptionalRegistryEvent(eventType, (reason) => {
+        log.debug(`Registry event subscription ${eventType} is unavailable:`, reason);
       });
+    }
   }
 
   function receiveSnapshot(entities) {
@@ -360,7 +489,7 @@ export function createHaSession({ transport, debug = () => {} }) {
 
   function receiveResult(msg) {
     log.debug(`Received result for message ID: ${msg.id}`);
-    if (!msg.result) {
+    if (msg.success === false || !msg.result) {
       log.debug(`Result message with no result data: ${msg.id}`);
       return;
     }
@@ -369,17 +498,18 @@ export function createHaSession({ transport, debug = () => {} }) {
       if (Array.isArray(msg.result)) receiveSnapshot(msg.result);
     } else if (msg.id === getServicesId) {
       state.setServices(msg.result);
-    } else if (msg.id === getAreasId) {
-      if (Array.isArray(msg.result)) {
-        const newAreas = {};
-        msg.result.forEach((area) => {
-          newAreas[area.area_id] = area;
-        });
-        state.setAreas(newAreas);
-      }
     } else if (msg.id === getConfigId) {
       receiveHomeAssistantConfig(msg.result);
     } else {
+      for (const [kind, requestId] of registryRequestIds.entries()) {
+        if (msg.id === requestId) {
+          if (Array.isArray(msg.result)) {
+            REGISTRIES[kind].apply(msg.result);
+            emit('registries-updated', { kind });
+          }
+          return;
+        }
+      }
       log.debug(`Unhandled result message ID: ${msg.id}`);
     }
   }
@@ -397,12 +527,17 @@ export function createHaSession({ transport, debug = () => {} }) {
     try {
       if (msg.type === 'auth_ok') {
         log.debug('WebSocket authentication successful');
+        authenticated = true;
         emit('authenticated');
         bootstrap();
       } else if (msg.type === 'auth_invalid') {
+        authenticated = false;
         emit('auth-rejected');
       } else if (msg.type === 'event' && msg.event?.event_type === 'entity_registry_updated') {
         emit('entity-registry-updated', msg.event.data);
+        refreshRegistry('entity');
+      } else if (msg.type === 'event' && REGISTRY_EVENT_TO_KIND.has(msg.event?.event_type)) {
+        refreshRegistry(REGISTRY_EVENT_TO_KIND.get(msg.event.event_type));
       } else if (msg.type === 'event' && msg.event?.event_type === 'state_changed') {
         // Older than the snapshot on its way: queued, it would be drawn over the newer state.
         if (awaitingStatesSnapshot) return;
