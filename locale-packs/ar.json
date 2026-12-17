@@ -2,7 +2,7 @@
   "locale": "ar",
   "displayName": "العربية",
   "englishName": "Arabic",
-  "version": "1.2.124",
+  "version": "1.2.125",
   "minAppVersion": "3.4.1",
   "notes": "Arabic language pack for HA Desktop Widget.",
   "messages": {
@@ -2552,6 +2552,8 @@
     "Hourly forecast is not available for this weather source.": "التوقعات بالساعة غير متوفرة لمصدر الطقس هذا.",
     "Daily forecast is not available for this weather source.": "التوقعات اليومية غير متوفرة لمصدر الطقس هذا.",
     "Could not load weather forecast.": "تعذر تحميل توقعات الطقس.",
-    "No forecast data available for this weather source.": "لا تتوفر بيانات توقعات لمصدر الطقس هذا."
+    "No forecast data available for this weather source.": "لا تتوفر بيانات توقعات لمصدر الطقس هذا.",
+    "Share microphone and camera activity": "مشاركة نشاط الميكروفون والكاميرا",
+    "Also reports whether a microphone or camera is currently in use on this computer while computer presence sharing is turned on. Off by default and never synced to other devices.": "يُبلغ أيضًا عما إذا كان الميكروفون أو الكاميرا قيد الاستخدام حاليًا على هذا الكمبيوتر أثناء تشغيل مشاركة حالة حضور الكمبيوتر. متوقف افتراضيًا ولا تتم مزامنته أبدًا مع الأجهزة الأخرى."
   }
 }

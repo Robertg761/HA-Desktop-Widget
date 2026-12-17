@@ -380,7 +380,7 @@ function mountAlertPopup(container, popup, { send } = {}) {
     view.open.title = t('Open widget');
     view.snooze.setAttribute('aria-label', t('Snooze for 1 hour'));
     view.snooze.title = t('Snooze for 1 hour');
-    view.snooze.hidden = next.preview === true;
+    view.snooze.hidden = next.preview === true || next.source === 'companion' || !next.entityId;
     view.close.setAttribute('aria-label', t('Dismiss'));
     view.close.title = t('Dismiss');
     view.camera.setAttribute('aria-label', t('Open camera feed'));

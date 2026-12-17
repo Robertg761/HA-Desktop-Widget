@@ -3626,7 +3626,10 @@ const pcPresenceMonitor = createPcPresenceMonitor({
 
 function syncPcPresenceMonitorWithConfig() {
   const enabled = config?.ui?.reportPcPresence === true;
-  if (pcPresenceMonitor.setEnabled(enabled)) {
+  const includeMediaDevices = enabled && config?.ui?.reportPcMediaDevices === true;
+  const mediaChanged = pcPresenceMonitor.setMediaDevicesEnabled(includeMediaDevices);
+  const enabledChanged = pcPresenceMonitor.setEnabled(enabled);
+  if (enabledChanged || mediaChanged) {
     notifyDesktopCompanionStateChanged();
   }
 }
@@ -3678,6 +3681,7 @@ function getDesktopCompanionRegistration() {
   if (config?.ui?.reportPcPresence === true) {
     capabilities.push('pc_presence');
   }
+  capabilities.push('show_popup');
   return {
     desktop_id: desktopId,
     name: `HA Desktop Widget (${platformNames[process.platform] || 'Desktop'})`,

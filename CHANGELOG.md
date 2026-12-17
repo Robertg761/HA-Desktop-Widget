@@ -29,6 +29,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - See what an entity has been doing. Right-click a tile and choose **View activity history**, press **Activity** in a light, climate, fan, cover, media player or alarm dialog, or click a door, motion, person or tracker tile, for its changes over the last hour, 6 hours, 24 hours or 7 days.
 - Jump to Home Assistant from the widget. **Open in Home Assistant** is in a tile's right-click menu, in the header of entity dialogs, on desktop pins (right-click) and in Command Search (Ctrl+Enter on a result), and opens that entity in your browser; automations, scripts and scenes also get **Edit in Home Assistant**. Command Search has **Open Home Assistant in browser** too.
 - See the forecast from the weather card. A click, or Enter, opens **Weather forecast** with the current conditions and **Hourly** and **Daily** tabs from Home Assistant, updated while it is open. **Change weather source** in the dialog, a long press on the card, or the menu key opens the source picker as before.
+- Share more about your computer with Home Assistant, if you share presence. Battery level and charging are reported with the rest, Linux reports a locked screen where the desktop announces it, and **Share microphone and camera activity** (off until you turn it on) adds whether either is in use. It needs a version of the Companion integration that knows these readings.
+- Let a Home Assistant automation show a pop-up card on this computer through the Companion integration's `show_popup` command, with a title, a message, a camera and up to two buttons. Cards are not shown while the screen is locked, or for an entity that is snoozed or in its quiet hours.
 
 ### Changed
 

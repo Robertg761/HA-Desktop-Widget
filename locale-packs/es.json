@@ -2,7 +2,7 @@
   "locale": "es",
   "displayName": "Español",
   "englishName": "Spanish",
-  "version": "1.2.123",
+  "version": "1.2.124",
   "minAppVersion": "3.4.1",
   "notes": "Spanish language pack for HA Desktop Widget.",
   "messages": {
@@ -2552,6 +2552,8 @@
     "Hourly forecast is not available for this weather source.": "El pronóstico por horas no está disponible para esta fuente meteorológica.",
     "Daily forecast is not available for this weather source.": "El pronóstico diario no está disponible para esta fuente meteorológica.",
     "Could not load weather forecast.": "No se pudo cargar el pronóstico del tiempo.",
-    "No forecast data available for this weather source.": "No hay datos de pronóstico disponibles para esta fuente meteorológica."
+    "No forecast data available for this weather source.": "No hay datos de pronóstico disponibles para esta fuente meteorológica.",
+    "Share microphone and camera activity": "Compartir la actividad del micrófono y la cámara",
+    "Also reports whether a microphone or camera is currently in use on this computer while computer presence sharing is turned on. Off by default and never synced to other devices.": "También informa si un micrófono o una cámara está en uso actualmente en este ordenador mientras esté activado compartir la presencia del ordenador. Desactivado de forma predeterminada y nunca se sincroniza con otros dispositivos."
   }
 }

@@ -2,7 +2,7 @@
   "locale": "zh",
   "displayName": "简体中文",
   "englishName": "Chinese (Simplified)",
-  "version": "1.2.123",
+  "version": "1.2.124",
   "minAppVersion": "3.4.1",
   "notes": "Simplified Chinese language pack for HA Desktop Widget.",
   "messages": {
@@ -2552,6 +2552,8 @@
     "Hourly forecast is not available for this weather source.": "此天气来源不提供逐小时预报。",
     "Daily forecast is not available for this weather source.": "此天气来源不提供每日预报。",
     "Could not load weather forecast.": "无法加载天气预报。",
-    "No forecast data available for this weather source.": "此天气来源没有可用的预报数据。"
+    "No forecast data available for this weather source.": "此天气来源没有可用的预报数据。",
+    "Share microphone and camera activity": "共享麦克风和摄像头活动",
+    "Also reports whether a microphone or camera is currently in use on this computer while computer presence sharing is turned on. Off by default and never synced to other devices.": "开启电脑在线状态共享时，还会报告此电脑上的麦克风或摄像头当前是否正在使用。默认关闭，且绝不同步到其他设备。"
   }
 }

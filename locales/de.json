@@ -2041,5 +2041,7 @@
   "Hourly forecast is not available for this weather source.": "Für diese Wetterquelle ist keine stündliche Vorhersage verfügbar.",
   "Daily forecast is not available for this weather source.": "Für diese Wetterquelle ist keine tägliche Vorhersage verfügbar.",
   "Could not load weather forecast.": "Wettervorhersage konnte nicht geladen werden.",
-  "No forecast data available for this weather source.": "Für diese Wetterquelle sind keine Vorhersagedaten verfügbar."
+  "No forecast data available for this weather source.": "Für diese Wetterquelle sind keine Vorhersagedaten verfügbar.",
+  "Share microphone and camera activity": "Mikrofon- und Kameraaktivität teilen",
+  "Also reports whether a microphone or camera is currently in use on this computer while computer presence sharing is turned on. Off by default and never synced to other devices.": "Meldet außerdem, ob ein Mikrofon oder eine Kamera auf diesem Computer gerade verwendet wird, solange das Teilen der Computer-Anwesenheit eingeschaltet ist. Standardmäßig deaktiviert und nie auf andere Geräte synchronisiert."
 }

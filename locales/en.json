@@ -2041,5 +2041,7 @@
   "Hourly forecast is not available for this weather source.": "Hourly forecast is not available for this weather source.",
   "Daily forecast is not available for this weather source.": "Daily forecast is not available for this weather source.",
   "Could not load weather forecast.": "Could not load weather forecast.",
-  "No forecast data available for this weather source.": "No forecast data available for this weather source."
+  "No forecast data available for this weather source.": "No forecast data available for this weather source.",
+  "Share microphone and camera activity": "Share microphone and camera activity",
+  "Also reports whether a microphone or camera is currently in use on this computer while computer presence sharing is turned on. Off by default and never synced to other devices.": "Also reports whether a microphone or camera is currently in use on this computer while computer presence sharing is turned on. Off by default and never synced to other devices."
 }
