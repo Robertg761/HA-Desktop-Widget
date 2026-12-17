@@ -57,12 +57,13 @@ describe('what a click on an entity does', () => {
     ['vacuum.robot', 'docked', {}, 'dialog', null],
     // Opens the alarm panel arm/disarm dialog.
     ['alarm_control_panel.home', 'disarmed', {}, 'dialog', null],
+    // Opens the update detail dialog.
+    ['update.core', 'off', {}, 'dialog', null],
     // Nothing to do.
     ['sun.sun', 'above_horizon', {}, 'none', null],
     ['person.sam', 'home', {}, 'none', null],
     ['weather.home', 'sunny', {}, 'none', null],
     ['device_tracker.phone', 'home', {}, 'none', null],
-    ['update.core', 'off', {}, 'none', null],
     ['zone.home', '1', {}, 'none', null],
     ['binary_sensor.door', 'off', {}, 'none', null],
   ])('%s while %s %j: %s, calling %s', (entityId, state, attributes, click, service) => {

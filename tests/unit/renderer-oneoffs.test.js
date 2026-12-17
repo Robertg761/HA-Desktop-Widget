@@ -320,6 +320,94 @@ describe('Renderer one-off behaviours', () => {
     });
   });
 
+  describe('show_popup from Home Assistant', () => {
+    it('opens a native pop-up card via showAlertPopup without stealing focus', async () => {
+      await loadRenderer();
+      mockState.STATES = {
+        'camera.front_door': { entity_id: 'camera.front_door', state: 'streaming', attributes: {} },
+        'light.porch': {
+          entity_id: 'light.porch',
+          state: 'off',
+          attributes: { friendly_name: 'Porch Light' },
+        },
+      };
+      mockElectronAPI.showAlertPopup.mockClear();
+      mockElectronAPI.showWindow.mockClear();
+      mockElectronAPI.focusWindow.mockClear();
+
+      const result = await companionOptions.executeCommand({
+        action: 'show_popup',
+        payload: {
+          title: 'Front Door',
+          message: 'Someone is at the door',
+          camera: 'camera.front_door',
+          actions: ['light.porch'],
+          seconds: 45,
+        },
+      });
+
+      expect(result).toMatchObject({ visible: true });
+      expect(mockElectronAPI.showAlertPopup).toHaveBeenCalledWith(
+        expect.objectContaining({
+          source: 'companion',
+          title: 'Front Door',
+          message: 'Someone is at the door',
+          camera: 'camera.front_door',
+          seconds: 45,
+          actions: [
+            expect.objectContaining({
+              entityId: 'light.porch',
+              action: 'turn_on',
+              name: 'Porch Light',
+            }),
+          ],
+        })
+      );
+      expect(mockElectronAPI.showWindow).not.toHaveBeenCalled();
+      expect(mockElectronAPI.focusWindow).not.toHaveBeenCalled();
+    });
+
+    it('suppresses the pop-up card when the screen is locked and rejects invalid payloads', async () => {
+      await loadRenderer();
+      mockElectronAPI.showAlertPopup.mockClear();
+      mockElectronAPI.getDesktopCompanionState.mockResolvedValueOnce({
+        visible: false,
+        current_page: 'home',
+        screen_locked: true,
+      });
+
+      const suppressed = await companionOptions.executeCommand({
+        action: 'show_popup',
+        payload: { title: 'Locked Notice', message: 'Should stay quiet' },
+      });
+      expect(suppressed).toMatchObject({ screen_locked: true });
+      expect(mockElectronAPI.showAlertPopup).not.toHaveBeenCalled();
+
+      await expect(
+        companionOptions.executeCommand({
+          action: 'show_popup',
+          payload: { title: 'Bad timer', seconds: 999 },
+        })
+      ).rejects.toThrow(/seconds/i);
+      expect(mockElectronAPI.showAlertPopup).not.toHaveBeenCalled();
+    });
+
+    it('fails the command if the main process cannot show the pop-up card', async () => {
+      await loadRenderer();
+      mockElectronAPI.showAlertPopup.mockResolvedValueOnce({
+        success: false,
+        error: 'Pop-up cards cannot be shown above other windows here.',
+      });
+
+      await expect(
+        companionOptions.executeCommand({
+          action: 'show_popup',
+          payload: { title: 'Notice' },
+        })
+      ).rejects.toThrow(/cannot be shown/i);
+    });
+  });
+
   describe('weather picker Clear', () => {
     const weatherModal = `
       <div id="weather-config-modal" class="modal hidden">

@@ -383,5 +383,51 @@ describe('Right now page', () => {
       expect(page.groups.offline).toEqual([]);
       expect(page.groups.alarms).toEqual(['binary_sensor.hall_smoke']);
     });
+
+    it('includes pending non-skipped updates after battery and before offline, and never lights alarms', () => {
+      const states = statesOf(
+        entity('binary_sensor.hall_smoke', 'on', { device_class: 'smoke' }),
+        entity('sensor.remote_battery', '10', { device_class: 'battery' }),
+        entity('update.ha_core', 'on', {
+          friendly_name: 'Home Assistant Core',
+          installed_version: '2026.4.0',
+          latest_version: '2026.5.0',
+        }),
+        entity('update.skipped_fw', 'on', {
+          friendly_name: 'Skipped Firmware',
+          installed_version: '1.0.0',
+          latest_version: '1.1.0',
+          skipped_version: '1.1.0',
+        }),
+        entity('update.current_fw', 'off', {
+          friendly_name: 'Up to Date',
+          installed_version: '2.0.0',
+          latest_version: '2.0.0',
+        }),
+        entity('switch.plug', 'unavailable')
+      );
+      const registry = {
+        entities: [
+          { entity_id: 'update.ha_core', device_id: 'ha', entity_category: 'config' },
+          { entity_id: 'switch.plug', device_id: 'plug' },
+        ],
+      };
+
+      const page = buildRightNowPage(states, registry, { now: NOW });
+      expect(page.entityIds).toEqual([
+        'binary_sensor.hall_smoke',
+        'sensor.remote_battery',
+        'update.ha_core',
+        'switch.plug',
+      ]);
+      expect(page.groups.updates).toEqual(['update.ha_core']);
+      expect(findRightNowAlarms(states, registry)).toEqual(['binary_sensor.hall_smoke']);
+
+      const withoutUpdates = buildRightNowPage(states, registry, {
+        now: NOW,
+        includeUpdates: false,
+      });
+      expect(withoutUpdates.groups.updates).toEqual([]);
+    });
   });
 });

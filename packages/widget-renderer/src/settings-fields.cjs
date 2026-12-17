@@ -79,8 +79,12 @@ const LEAVES = {
 
 const SINGLE_ENTITY_ID = 'entityId?';
 const ENTITY_LIST = listOf('entityId', { unique: true });
+const PAGE_SOURCE = {
+  kind: oneOf('area', 'floor', 'label'),
+  id: 'string',
+};
 const PAGE = withLegacyKeys(
-  { id: 'string', name: 'text', entityIds: ENTITY_LIST },
+  { id: 'string', name: 'text', entityIds: ENTITY_LIST, source: PAGE_SOURCE },
   {
     entities: 'entityIds',
   }
@@ -355,6 +359,13 @@ const FIELDS = [
     seeded: false,
     control: 'right-now-include-switches',
   },
+  {
+    key: 'ui.rightNowIncludeUpdates',
+    shape: 'boolean',
+    default: true,
+    seeded: false,
+    control: 'right-now-include-updates',
+  },
   // Opt-out rather than opt-in: the glow is how a tile shows it is on.
   {
     key: 'ui.activeTileGlow',
@@ -397,6 +408,14 @@ const FIELDS = [
     default: false,
     seeded: false,
     control: 'report-pc-presence',
+  },
+  {
+    key: 'ui.reportPcMediaDevices',
+    shape: 'boolean',
+    localOnly: true,
+    default: false,
+    seeded: false,
+    control: 'report-pc-media-devices',
   },
   { key: 'ui.scale', shape: 'number', localOnly: true, default: 1, seeded: false },
   // Only takes effect where an Omarchy palette exists.

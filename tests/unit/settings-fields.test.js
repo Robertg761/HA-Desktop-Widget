@@ -44,7 +44,15 @@ const SAMPLES = {
   tileSpans: { 'light.old': 2 },
   quickAccessTileOptions: { 'light.old': { chartType: 'gauge', gaugeMin: null, gaugeMax: 30 } },
   primaryCards: ['weather', 'light.old'],
-  customTabs: [{ id: 'home', name: 'Home', entityIds: ['light.old', 'graph:temps'] }],
+  customTabs: [
+    { id: 'home', name: 'Home', entityIds: ['light.old', 'graph:temps'] },
+    {
+      id: 'office',
+      name: 'Office',
+      entityIds: ['light.old'],
+      source: { kind: 'area', id: 'office' },
+    },
+  ],
   rightNowPageAfter: 'home',
   rightNowHiddenEntities: ['light.old'],
   comparisonGraphs: [{ id: 'graph:temps', name: 'Temps', span: 2, entityIds: ['sensor.t_old'] }],
@@ -76,6 +84,7 @@ const SAMPLES = {
   'ui.rightNowPage': false,
   'ui.rightNowBatteryThreshold': '30',
   'ui.rightNowIncludeSwitches': true,
+  'ui.rightNowIncludeUpdates': false,
   'ui.activeTileGlow': false,
   'ui.highContrast': true,
   'ui.opaquePanels': true,
@@ -88,6 +97,7 @@ const SAMPLES = {
   'ui.personalizationSectionsCollapsed': { colors: true },
   'ui.enableInteractionDebugLogs': true,
   'ui.reportPcPresence': true,
+  'ui.reportPcMediaDevices': true,
   'ui.scale': 1.3,
   'ui.followOmarchy': false,
 };
@@ -273,7 +283,34 @@ describe('profile sync shapes', () => {
     expect(hasSyncShape('entityAlerts', {})).toBe(true);
     expect(hasSyncShape('entityAlerts', { enabled: 'yes' })).toBe(false);
     expect(hasSyncShape('customTabs', [{ id: 'home', name: null }])).toBe(true);
+    expect(
+      hasSyncShape('customTabs', [
+        { id: 'office', name: 'Office', entityIds: [], source: { kind: 'label', id: 'desktop' } },
+      ])
+    ).toBe(true);
+    expect(
+      hasSyncShape('customTabs', [{ id: 'office', name: 'Office', entityIds: [], source: 'area' }])
+    ).toBe(false);
+    expect(
+      hasSyncShape('customTabs', [
+        { id: 'office', name: 'Office', entityIds: [], source: { kind: 42, id: 'office' } },
+      ])
+    ).toBe(false);
     expect(hasSyncShape('customTabs', [null])).toBe(false);
+  });
+
+  test('settings files accept area, floor, and label page sources and refuse invalid kinds', () => {
+    const validTabs = [
+      { id: 'a', name: 'Area', entityIds: [], source: { kind: 'area', id: 'office' } },
+      { id: 'f', name: 'Floor', entityIds: [], source: { kind: 'floor', id: 'upstairs' } },
+      { id: 'l', name: 'Label', entityIds: [], source: { kind: 'label', id: 'desktop' } },
+    ];
+    expect(projectPortableSettings({ customTabs: validTabs }).customTabs).toEqual(validTabs);
+    expect(() =>
+      projectPortableSettings({
+        customTabs: [{ id: 'bad', name: 'Bad', entityIds: [], source: { kind: 'zone', id: 'x' } }],
+      })
+    ).toThrow(expect.objectContaining({ code: 'invalid_setting' }));
   });
 
   test('only synced fields have a sync shape', () => {

@@ -39,7 +39,14 @@ const MAX_COMMAND_HISTORY = 100;
 // minutes for a desktop that was offline is still left out. The price is that a show, hide or
 // apply_profile Home Assistant already gave up on can still run for these two minutes.
 const COMMAND_CLOCK_SKEW_MS = 2 * 60 * 1000;
-const ALLOWED_ACTIONS = new Set(['show', 'hide', 'toggle', 'switch_page', 'apply_profile']);
+const ALLOWED_ACTIONS = new Set([
+  'show',
+  'hide',
+  'toggle',
+  'switch_page',
+  'apply_profile',
+  'show_popup',
+]);
 const SESSION_ENDED_RESULT = Object.freeze({
   status: 'failed',
   error: 'Companion session ended before command execution',
@@ -49,12 +56,22 @@ function boundedString(value, maximum = 128) {
   return typeof value === 'string' ? value.trim().slice(0, maximum) : '';
 }
 
-const PC_PRESENCE_STATE_KEYS = Object.freeze([
+const BASIC_PRESENCE_STATE_KEYS = Object.freeze([
   'screen_locked',
   'user_active',
   'on_battery',
   'suspended',
   'idle_seconds',
+]);
+const EXTENDED_PRESENCE_STATE_KEYS = Object.freeze([
+  'battery_level',
+  'battery_charging',
+  'mic_active',
+  'camera_active',
+]);
+const PC_PRESENCE_STATE_KEYS = Object.freeze([
+  ...BASIC_PRESENCE_STATE_KEYS,
+  ...EXTENDED_PRESENCE_STATE_KEYS,
 ]);
 
 function hasPresenceFields(state) {
@@ -64,7 +81,24 @@ function hasPresenceFields(state) {
   );
 }
 
-function normalizeState(value, { includePresence = true } = {}) {
+function hasBasicPresenceFields(state) {
+  return (
+    !!state &&
+    BASIC_PRESENCE_STATE_KEYS.some((key) => Object.prototype.hasOwnProperty.call(state, key))
+  );
+}
+
+function hasExtendedPresenceFields(state) {
+  return (
+    !!state &&
+    EXTENDED_PRESENCE_STATE_KEYS.some((key) => Object.prototype.hasOwnProperty.call(state, key))
+  );
+}
+
+function normalizeState(
+  value,
+  { includePresence = true, includeExtendedPresence = includePresence } = {}
+) {
   const state = {};
   if (typeof value?.visible === 'boolean') state.visible = value.visible;
   const currentPage = boundedString(value?.current_page ?? value?.currentPage);
@@ -83,9 +117,26 @@ function normalizeState(value, { includePresence = true } = {}) {
     for (const key of ['screen_locked', 'user_active', 'on_battery', 'suspended']) {
       if (typeof value?.[key] === 'boolean') state[key] = value[key];
     }
-    const idleSeconds = Number(value?.idle_seconds);
-    if (Number.isInteger(idleSeconds) && idleSeconds >= 0 && idleSeconds <= 8640000) {
-      state.idle_seconds = idleSeconds;
+    const rawIdle = value?.idle_seconds;
+    if (typeof rawIdle !== 'boolean' && rawIdle !== null && rawIdle !== '') {
+      const idleSeconds = Number(rawIdle);
+      if (Number.isInteger(idleSeconds) && idleSeconds >= 0 && idleSeconds <= 8640000) {
+        state.idle_seconds = idleSeconds;
+      }
+    }
+    if (includeExtendedPresence) {
+      const rawBatteryLevel = value?.battery_level;
+      if (
+        typeof rawBatteryLevel === 'number' &&
+        Number.isInteger(rawBatteryLevel) &&
+        rawBatteryLevel >= 0 &&
+        rawBatteryLevel <= 100
+      ) {
+        state.battery_level = rawBatteryLevel;
+      }
+      for (const key of ['battery_charging', 'mic_active', 'camera_active']) {
+        if (typeof value?.[key] === 'boolean') state[key] = value[key];
+      }
     }
   }
   return state;
@@ -146,6 +197,7 @@ class DesktopCompanionClient {
     this.integrationMissingLogged = false;
     this.snapshotUnsupported = false;
     this.presenceFieldsUnsupported = false;
+    this.extendedPresenceFieldsUnsupported = false;
     // The layout Home Assistant declared invalid, so it is not uploaded again every heartbeat while
     // it is unchanged, and how many failures in a row there were, of any kind.
     this.rejectedConfigSnapshot = null;
@@ -194,6 +246,7 @@ class DesktopCompanionClient {
     if (!this.started) return;
     this.resetSession();
     this.presenceFieldsUnsupported = false;
+    this.extendedPresenceFieldsUnsupported = false;
     if (this.websocket.isConnected?.()) void this.initializeSession();
   }
 
@@ -280,6 +333,7 @@ class DesktopCompanionClient {
     this.integrationMissing = false;
     this.snapshotUnsupported = false;
     this.presenceFieldsUnsupported = false;
+    this.extendedPresenceFieldsUnsupported = false;
     if (this.unsubscribeCommands) {
       this.unsubscribeCommands();
       this.unsubscribeCommands = null;
@@ -446,6 +500,8 @@ class DesktopCompanionClient {
       rawState = explicitState || (await this.getState());
       sentState = normalizeState(rawState, {
         includePresence: !this.presenceFieldsUnsupported,
+        includeExtendedPresence:
+          !this.presenceFieldsUnsupported && !this.extendedPresenceFieldsUnsupported,
       });
       if (!this.isCurrentSession(generation)) return false;
       assertSuccessfulResponse(
@@ -459,12 +515,46 @@ class DesktopCompanionClient {
       return this.isCurrentSession(generation);
     } catch (error) {
       if (!this.isCurrentSession(generation)) return false;
+      let fallbackError = error;
+
       if (
-        error?.code === 'invalid_format' &&
+        fallbackError?.code === 'invalid_format' &&
+        !this.extendedPresenceFieldsUnsupported &&
+        hasExtendedPresenceFields(sentState)
+      ) {
+        this.extendedPresenceFieldsUnsupported = true;
+        const basicState = normalizeState(rawState, {
+          includePresence: true,
+          includeExtendedPresence: false,
+        });
+        if (hasBasicPresenceFields(basicState)) {
+          this.log.info(
+            'The HA Desktop Widget Companion integration does not accept extended PC sensor fields yet; reporting basic presence fields only.'
+          );
+          try {
+            assertSuccessfulResponse(
+              await this.websocket.request({
+                type: 'ha_desktop_widget/report_state',
+                desktop_id: resolvedDesktopId,
+                state: basicState,
+              }),
+              'Desktop state report failed'
+            );
+            return this.isCurrentSession(generation);
+          } catch (basicError) {
+            if (!this.isCurrentSession(generation)) return false;
+            fallbackError = basicError;
+          }
+        }
+      }
+
+      if (
+        fallbackError?.code === 'invalid_format' &&
         !this.presenceFieldsUnsupported &&
         hasPresenceFields(sentState)
       ) {
         this.presenceFieldsUnsupported = true;
+        this.extendedPresenceFieldsUnsupported = true;
         this.log.info(
           'The HA Desktop Widget Companion integration does not accept computer presence fields yet; reporting widget state only.'
         );
@@ -479,21 +569,29 @@ class DesktopCompanionClient {
             'Desktop state report failed'
           );
           return this.isCurrentSession(generation);
-        } catch (fallbackError) {
+        } catch (widgetOnlyError) {
           if (!this.isCurrentSession(generation)) return false;
-          if (isUnknownCommand(fallbackError)) this.noteIntegrationMissing();
-          else if (isSessionLost(fallbackError)) this.recoverLostSession(generation, fallbackError);
-          else
+          if (isUnknownCommand(widgetOnlyError)) this.noteIntegrationMissing();
+          else if (isSessionLost(widgetOnlyError)) {
+            this.recoverLostSession(generation, widgetOnlyError);
+          } else {
             this.log.warn(
               'Failed to report desktop companion state:',
-              fallbackError?.message || fallbackError
+              widgetOnlyError?.message || widgetOnlyError
             );
+          }
           return false;
         }
       }
-      if (isUnknownCommand(error)) this.noteIntegrationMissing();
-      else if (isSessionLost(error)) this.recoverLostSession(generation, error);
-      else this.log.warn('Failed to report desktop companion state:', error?.message || error);
+
+      if (isUnknownCommand(fallbackError)) this.noteIntegrationMissing();
+      else if (isSessionLost(fallbackError)) this.recoverLostSession(generation, fallbackError);
+      else {
+        this.log.warn(
+          'Failed to report desktop companion state:',
+          fallbackError?.message || fallbackError
+        );
+      }
       return false;
     }
   }
@@ -576,7 +674,13 @@ class DesktopCompanionClient {
       status: result.status,
     };
     if (result.error) payload.error = boundedString(result.error, 512);
-    if (result.state) payload.state = normalizeState(result.state);
+    if (result.state) {
+      payload.state = normalizeState(result.state, {
+        includePresence: !this.presenceFieldsUnsupported,
+        includeExtendedPresence:
+          !this.presenceFieldsUnsupported && !this.extendedPresenceFieldsUnsupported,
+      });
+    }
     try {
       assertSuccessfulResponse(
         await this.websocket.request(payload),
@@ -657,9 +761,12 @@ class DesktopCompanionClient {
 
 export {
   ALLOWED_ACTIONS,
+  BASIC_PRESENCE_STATE_KEYS,
   COMMAND_CLOCK_SKEW_MS,
   DesktopCompanionClient,
+  EXTENDED_PRESENCE_STATE_KEYS,
   HEARTBEAT_INTERVAL_MS,
+  PC_PRESENCE_STATE_KEYS,
   PROTOCOL_VERSION,
   normalizeState,
 };

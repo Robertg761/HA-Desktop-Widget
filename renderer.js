@@ -55,6 +55,8 @@ import {
 } from './src/profile-schema.js';
 import { createElectronHost } from '@hadw/renderer/electron-host.js';
 import { setRendererHost, getRendererHost, hasRendererHost } from '@hadw/renderer/host.js';
+import { openHomeAssistantDashboard } from './src/ha-open-link.js';
+import haDeepLinks from './src/ha-deep-links.cjs';
 import {
   installClimateDemo,
   isClimateDemoConfig,
@@ -75,6 +77,9 @@ import {
   stripSummaryPrefix,
 } from './src/connection-status.js';
 import oauthAccessToken from './src/oauth-access-token.cjs';
+import alertPopup from './src/alert-popup.cjs';
+import { inQuietHours } from './src/alert-rules.js';
+import alertSnooze from './src/alert-snooze.js';
 import { initializeAlertPopup } from './src/alert-popup-view.js';
 import { createFirstRunWizard } from './src/first-run-wizard.js';
 import { createNextStepsCard } from './src/next-steps-card.js';
@@ -882,7 +887,7 @@ function openQuickAccessModal() {
 
 function hasDashboardEntities() {
   return normalizeQuickAccessConfig(state.CONFIG || {}).customTabs.some(
-    (tab) => Array.isArray(tab.entityIds) && tab.entityIds.length > 0
+    (tab) => (Array.isArray(tab.entityIds) && tab.entityIds.length > 0) || Boolean(tab.source)
   );
 }
 
@@ -898,6 +903,9 @@ function getActiveQuickAccessPage() {
 
 function getActiveQuickAccessCount() {
   const { page } = getActiveQuickAccessPage();
+  if (page?.source && typeof ui.getActiveQuickAccessEntityIds === 'function') {
+    return ui.getActiveQuickAccessEntityIds().length;
+  }
   return Array.isArray(page?.entityIds) ? page.entityIds.length : 0;
 }
 
@@ -1371,11 +1379,12 @@ function renderMainStatePanel() {
     return;
   }
 
-  // The Right now page fills itself, and says so itself when there is nothing on it.
+  // The Right now page and synced pages fill themselves, and say so themselves when empty.
   if (
     mainConnectionState === 'connected' &&
     getActiveQuickAccessCount() === 0 &&
-    !ui.isRightNowPageShowing?.()
+    !ui.isRightNowPageShowing?.() &&
+    !getActiveQuickAccessPage().page?.source
   ) {
     // Beside other pages it is this page that is empty, not Quick Access as a whole.
     const { page, pageCount } = getActiveQuickAccessPage();
@@ -1452,7 +1461,45 @@ function refreshSeasonalTheme() {
   }
 }
 
+const { buildCompanionPopupRequest, shouldSuppressCompanionPopup } = alertPopup;
+
 async function executeDesktopCompanionCommand({ action, payload }) {
+  if (action === 'show_popup') {
+    const request = buildCompanionPopupRequest(payload, {
+      states: state.STATES || {},
+      getEntityName: utils.getEntityDisplayName,
+      getTileColor: (entityId) => {
+        const color = state.CONFIG?.quickAccessTileOptions?.[entityId]?.color;
+        return typeof color === 'string' ? color : '';
+      },
+      translateLabel: (label, context) => {
+        if (!context) return t(label);
+        const translated = t(context);
+        return translated === context ? t(label) : translated;
+      },
+    });
+    const mainState = await window.electronAPI.getDesktopCompanionState();
+    const suppression = shouldSuppressCompanionPopup({
+      entityId: request.entityId,
+      config: state.CONFIG,
+      isSnoozed: (entityId) => alertSnooze.isSnoozed(entityId),
+      isInQuietHours: inQuietHours,
+      mainState,
+    });
+    if (suppression.suppressed) {
+      log.info(`Suppressed Companion pop-up card (${suppression.reason})`);
+      return mainState;
+    }
+    if (typeof window.electronAPI?.showAlertPopup !== 'function') {
+      throw new Error('Pop-up cards are unavailable in this runtime');
+    }
+    const popupResult = await window.electronAPI.showAlertPopup(request);
+    if (popupResult?.success === false) {
+      throw new Error(popupResult.error || 'Failed to open pop-up card');
+    }
+    return mainState;
+  }
+
   if (action === 'apply_profile') {
     const patch = buildConfigPatchFromApplyPayload(payload, state.CONFIG);
     // A profile can replace every page, span, name and icon. Keep the layout it replaced, as a
@@ -2294,6 +2341,15 @@ haSession.on('auth-rejected', () => {
 
 haSession.on('entity-registry-updated', queueEntityRegistryRename);
 haSession.on('entity-registry-updated', () => ui.invalidateRightNowRegistry?.());
+haSession.on('registries-updated', ({ kind } = {}) => {
+  if (kind === 'entity' || kind === 'device' || kind === 'area') {
+    ui.invalidateRightNowRegistry?.();
+  }
+  if (!IS_SPECIAL_PIN_MODE && getActiveQuickAccessPage().page?.source) {
+    ui.renderQuickControls?.();
+    renderMainWidgetState();
+  }
+});
 
 haSession.on('snapshot', ({ entityIds }) => {
   // Home Assistant replaces the full state map after authentication. Restore
@@ -2590,6 +2646,7 @@ window.electronAPI.onConfigUpdated(async (nextConfig) => {
     const previousConnection = getConnectionIdentity(state.CONFIG);
     const previousToken = state.CONFIG?.homeAssistant?.token || '';
     const sharedPcPresence = state.CONFIG?.ui?.reportPcPresence === true;
+    const sharedPcMediaDevices = state.CONFIG?.ui?.reportPcMediaDevices === true;
     const applied = applyRendererConfig(nextConfig);
     if (applied === false) return;
     // A page switch or tile edit echoes back a config the renderer already holds and drew.
@@ -2601,7 +2658,10 @@ window.electronAPI.onConfigUpdated(async (nextConfig) => {
     if (!IS_DESKTOP_PIN_MODE) publishTrayQuickAccessItems();
     // Sharing computer presence is part of what this computer registers with the Companion
     // integration, so turning it on or off registers again.
-    if ((state.CONFIG?.ui?.reportPcPresence === true) !== sharedPcPresence) {
+    if (
+      (state.CONFIG?.ui?.reportPcPresence === true) !== sharedPcPresence ||
+      (state.CONFIG?.ui?.reportPcMediaDevices === true) !== sharedPcMediaDevices
+    ) {
       desktopCompanionClient?.restartSession();
     }
     const nextConnection = getConnectionIdentity(state.CONFIG);
@@ -2711,6 +2771,8 @@ window.electronAPI.onEntityTileActionRequested?.(({ entityId, action, pageId } =
   else if (action === 'finish-reorganize') ui.exitReorganizeMode();
   else if (action === 'hide-from-right-now' && entityId) {
     void ui.hideEntityFromRightNow?.(entityId);
+  } else if (action === 'view-activity' && entityId) {
+    ui.openEntityActivityTimeline?.(entityId);
   }
 });
 
@@ -3098,6 +3160,22 @@ function getCommandPaletteAppCommands(config = state.CONFIG) {
     },
   ];
 
+  const activeHaBaseUrl =
+    (typeof websocket?.getActiveUrl === 'function' ? websocket.getActiveUrl() : '') ||
+    config?.homeAssistant?.url ||
+    '';
+  if (haDeepLinks.buildHomeAssistantDashboardUrl(activeHaBaseUrl)) {
+    commands.push({
+      id: 'open-home-assistant',
+      label: t('Open Home Assistant in browser'),
+      keywords: 'home assistant browser web dashboard url open',
+      icon: 'external-link',
+      run: async () => {
+        await openHomeAssistantDashboard('/');
+      },
+    });
+  }
+
   if (!config?.desktopCapabilities?.layerMode) {
     const isAlwaysOnTop = config?.alwaysOnTop !== false;
     commands.push({
@@ -3327,23 +3405,32 @@ function wireUI() {
       reorganizeQuickControlsBtn.onclick = ui.toggleReorganizeMode;
     }
 
-    // Wire up weather card long press
+    // Wire up weather card click (forecast dialog) and long-press / context menu (source picker)
     const statusCards = [
       document.getElementById('weather-card'),
       document.getElementById('time-card'),
     ];
-    // The picker's focus trap returns focus to the card when it closes.
+    // The dialog's focus trap returns focus to the card when it closes.
     const openWeatherPicker = () => {
       const modal = document.getElementById('weather-config-modal');
       if (!modal) return;
       ui.populateWeatherEntitiesList();
       dialogs.openDialog(modal);
     };
+    const openWeatherForecast = () => {
+      const modal = document.getElementById('weather-forecast-modal');
+      if (!modal || typeof ui.openWeatherForecastDialog !== 'function') {
+        openWeatherPicker();
+        return;
+      }
+      ui.openWeatherForecastDialog({ onOpenPicker: openWeatherPicker });
+    };
     statusCards.forEach((card) => {
       if (!card) return;
       bindWeatherCardPicker(card, {
         isWeatherCard: () =>
           card.dataset.primaryType === 'weather' || card.classList.contains('weather-card'),
+        openForecast: openWeatherForecast,
         openPicker: openWeatherPicker,
       });
     });
@@ -3623,6 +3710,19 @@ function wireUI() {
 
 function wireDesktopPinUI() {
   try {
+    const pinShell = document.getElementById('desktop-pin-app');
+    if (pinShell && !pinShell.dataset.contextMenuBound) {
+      pinShell.dataset.contextMenuBound = 'true';
+      pinShell.addEventListener('contextmenu', (event) => {
+        event.preventDefault();
+        window.electronAPI
+          ?.requestDesktopPinAction?.(DESKTOP_PIN_ENTITY_ID, 'show-context-menu')
+          ?.catch?.((error) => {
+            log.error('Failed to open desktop pin menu:', error);
+          });
+      });
+    }
+
     const focusBtn = document.getElementById('desktop-pin-focus-btn');
     if (focusBtn) {
       focusBtn.onclick = () => {

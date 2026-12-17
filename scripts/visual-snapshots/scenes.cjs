@@ -2887,7 +2887,8 @@ const scenes = [
     name: 'focus-weather-picker',
     setup: async (ctx) => {
       await focusWithKeyboard(ctx, '#weather-card');
-      await ctx.pressKey('Enter', { code: 'Enter', keyCode: 13, text: '\r' });
+      // Enter opens the forecast; the menu key opens the weather source picker.
+      await ctx.pressKey('ContextMenu', { code: 'ContextMenu', keyCode: 93 });
       await ctx.waitForSelector('#weather-config-modal .entity-item[role="option"]');
       await ctx.waitForExpression(
         `document.activeElement?.matches('#weather-config-modal [role="option"], #weather-config-modal button')`

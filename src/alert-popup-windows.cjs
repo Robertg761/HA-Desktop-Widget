@@ -86,9 +86,9 @@ function createAlertPopupManager({
     const sanitized = sanitizeAlertPopupRequest(request);
     if (!sanitized) return { success: false, error: 'Invalid alert pop-up' };
 
-    const existing = popups.find(
-      (popup) => popup.request.entityId === sanitized.entityId && isLive(popup)
-    );
+    const existing = sanitized.entityId
+      ? popups.find((popup) => popup.request.entityId === sanitized.entityId && isLive(popup))
+      : null;
     if (existing) {
       existing.request = sanitized;
       existing.window.webContents.send('alert-popup-update', {
@@ -160,8 +160,12 @@ function createAlertPopupManager({
       return { success: true };
     }
     if (action === 'snooze') {
-      // A Test alert card has no Snooze button; a card that asks anyway is only closed.
-      if (popup.request.preview) {
+      // A Test alert or Companion card has no saved alert rule to snooze; only close it.
+      if (
+        popup.request.preview ||
+        popup.request.source === 'companion' ||
+        !popup.request.entityId
+      ) {
         close(popup.id);
         return { success: true };
       }

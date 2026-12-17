@@ -55,6 +55,7 @@ const FEATURES = Object.freeze({
   },
   vacuum: { turnOn: 1, turnOff: 2, pause: 4, stop: 8, returnHome: 16, start: 8192 },
   todo: { create: 1, update: 4 },
+  update: { install: 1, specificVersion: 2, progress: 4, backup: 8, releaseNotes: 16 },
   alarm_control_panel: {
     armHome: 1,
     armAway: 2,
@@ -96,6 +97,7 @@ const DIALOG_DOMAINS = new Set([
   'input_number',
   'select',
   'input_select',
+  'update',
   'vacuum',
 ]);
 // Kinds of entity with an adjust dialog of controls (brightness, speed, position, temperature,
@@ -340,6 +342,14 @@ function getCapabilities(domain, entity) {
     }
     case 'todo':
       return { canAdd: has(FEATURES.todo.create), canUpdate: has(FEATURES.todo.update) };
+    case 'update':
+      return {
+        canInstall: !declaresFeatures(attributes) || has(FEATURES.update.install),
+        canSpecifyVersion: has(FEATURES.update.specificVersion),
+        hasProgress: has(FEATURES.update.progress),
+        canBackup: has(FEATURES.update.backup),
+        hasReleaseNotes: has(FEATURES.update.releaseNotes),
+      };
     default:
       return {};
   }
@@ -1004,6 +1014,25 @@ function createEntityActions({
         return domain === 'alarm_control_panel'
           ? call(action, typeof value === 'string' && value ? { code: value } : {})
           : null;
+      case 'install': {
+        if (domain !== 'update' || !capabilities.canInstall) return null;
+        const data = {};
+        if (value && typeof value === 'object') {
+          if (
+            typeof value.version === 'string' &&
+            value.version.trim() &&
+            capabilities.canSpecifyVersion
+          ) {
+            data.version = value.version.trim();
+          }
+          if (typeof value.backup === 'boolean' && capabilities.canBackup) {
+            data.backup = value.backup;
+          }
+        }
+        return call('install', data);
+      }
+      case 'skip':
+        return domain === 'update' ? call('skip') : null;
       default:
         return null;
     }
