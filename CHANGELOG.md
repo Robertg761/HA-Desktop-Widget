@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - See Home Assistant's open Repairs behind the bell, in the **Home Assistant** tab, with **Open Repairs in Home Assistant**.
 - Keep a page in step with Home Assistant. **Add page** can follow an area, a floor or a label with **Keep in sync with Home Assistant**: tiles appear and leave as entities are added, moved or labelled there. Your own tile order is kept, and a synced page can be turned back into a normal one while reorganizing.
 - Watch cameras with less delay. Live previews and the camera viewer use Home Assistant's WebRTC stream when the camera has one, and go back to the stream they used before when it does not start or stalls. The enlarged preview has **Unmute** when the stream carries sound.
+- See what an entity has been doing. Right-click a tile and choose **View activity history**, press **Activity** in a light, climate, fan, cover, media player or alarm dialog, or click a door, motion, person or tracker tile, for its changes over the last hour, 6 hours, 24 hours or 7 days.
 
 ### Changed
 

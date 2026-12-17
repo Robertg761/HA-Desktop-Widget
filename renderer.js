@@ -2724,6 +2724,8 @@ window.electronAPI.onEntityTileActionRequested?.(({ entityId, action, pageId } =
   else if (action === 'finish-reorganize') ui.exitReorganizeMode();
   else if (action === 'hide-from-right-now' && entityId) {
     void ui.hideEntityFromRightNow?.(entityId);
+  } else if (action === 'view-activity' && entityId) {
+    ui.openEntityActivityTimeline?.(entityId);
   }
 });
 

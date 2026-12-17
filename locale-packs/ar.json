@@ -2,7 +2,7 @@
   "locale": "ar",
   "displayName": "العربية",
   "englishName": "Arabic",
-  "version": "1.2.121",
+  "version": "1.2.122",
   "minAppVersion": "3.4.1",
   "notes": "Arabic language pack for HA Desktop Widget.",
   "messages": {
@@ -2526,6 +2526,13 @@
     "Convert to manual": "تحويل إلى يدوية",
     "Convert to manual page": "تحويل إلى صفحة يدوية",
     "Page converted to manual": "تم تحويل الصفحة إلى يدوية",
-    "Page sync updated": "تم تحديث مزامنة الصفحة"
+    "Page sync updated": "تم تحديث مزامنة الصفحة",
+    "View activity history": "عرض سجل النشاط",
+    "Activity timeline": "الجدول الزمني للنشاط",
+    "No recorded activity in this period.": "لا يوجد نشاط مسجل في هذه الفترة.",
+    "Events: {{count}}": "الأحداث: {{count}}",
+    "Loading activity...": "جارٍ تحميل النشاط…",
+    "Could not load activity. Check your connection and recorder, then retry.": "تعذّر تحميل النشاط. تحقق من اتصالك ومن recorder، ثم أعد المحاولة.",
+    "Click to view activity for {{name}}": "انقر لعرض نشاط {{name}}"
   }
 }

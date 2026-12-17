@@ -2,6 +2,7 @@ import state from './state.js';
 import alertSnooze from './alert-snooze.js';
 import { getHelperActions, getHelperServiceData } from './helper-controls.js';
 import { mountSensorHistoryDetail, summarizeHistory } from './sensor-history-detail.js';
+import { openEntityTimelineModal } from './entity-timeline.js';
 import { dashboardSnapshot } from './dashboard-history.js';
 import configStore from './config-store.js';
 import {
@@ -12264,6 +12265,16 @@ function createControlElement(entity, options = {}) {
           executeEntityPrimaryAction(entity, { source: 'quick-access-click' });
       };
       div.title = t('Click to toggle {{name}}', { name: utils.getEntityDisplayName(entity) });
+    } else if (TIMELINE_CLICK_DOMAINS.has(domain)) {
+      div.dataset.timelineClickable = 'true';
+      div.onclick = () => {
+        if (!shouldBlockInteraction(div)) {
+          openEntityActivityTimeline(state.STATES?.[entity.entity_id] || entity);
+        }
+      };
+      div.title = t('Click to view activity for {{name}}', {
+        name: utils.getEntityDisplayName(entity),
+      });
     } else {
       div.title = t('{{name}}: {{state}}', {
         name: utils.getEntityDisplayName(entity),
@@ -13004,6 +13015,17 @@ function updateExistingQuickAccessControl(div, entity, options = {}) {
     return true;
   }
   if (click !== 'toggle' && click !== 'activate') {
+    if (TIMELINE_CLICK_DOMAINS.has(domain)) {
+      div.dataset.timelineClickable = 'true';
+      div.onclick = () => {
+        if (!shouldBlockInteraction(div)) openEntityActivityTimeline(liveEntity());
+      };
+      div.title = t('Click to view activity for {{name}}', {
+        name: utils.getEntityDisplayName(displayEntity),
+      });
+      return true;
+    }
+    delete div.dataset.timelineClickable;
     div.onclick = null;
     div.title = t('{{name}}: {{state}}', {
       name: utils.getEntityDisplayName(displayEntity),
@@ -13011,6 +13033,7 @@ function updateExistingQuickAccessControl(div, entity, options = {}) {
     });
     return true;
   }
+  delete div.dataset.timelineClickable;
   div.onclick = () => {
     if (!shouldBlockInteraction(div))
       executeEntityPrimaryAction(liveEntity(), { source: 'quick-access-click' });
@@ -13615,6 +13638,7 @@ function showAlarmPanelControls(entity) {
       if (codeInput) codeInput.value = '';
     },
   });
+  attachEntityTimelineHeaderButton(modal, entity);
   const body = modal.querySelector('.modal-body');
   const statusEl = document.createElement('p');
   statusEl.className = 'alarm-panel-status';
@@ -15082,6 +15106,7 @@ function showMediaDetail(entity, { replaces = null, focusSelector = null } = {})
 
     document.body.appendChild(modal);
     applyCloseButtonIcons(modal);
+    attachEntityTimelineHeaderButton(modal, entity);
     activateAccessibleDialogModal(modal, {
       titleIdPrefix: 'media-detail-title',
       dismiss: () => closeModal(),
@@ -15640,6 +15665,89 @@ function openEntityControls(entity) {
     return opened;
   } catch (error) {
     console.error('Error opening entity controls:', error);
+    return false;
+  }
+}
+
+const TIMELINE_CLICK_DOMAINS = new Set(['binary_sensor', 'person', 'device_tracker', 'sun']);
+
+function findOpenEntityTimelineDialog(entityId) {
+  return [...document.querySelectorAll('.modal[data-timeline-entity-id]')].find(
+    (modal) =>
+      modal.dataset.timelineEntityId === entityId &&
+      modal.isConnected &&
+      !modal.classList.contains('modal-closing')
+  );
+}
+
+function attachEntityTimelineHeaderButton(modal, entity) {
+  const header = modal?.querySelector?.('.modal-header');
+  const closeBtn = header?.querySelector?.('.close-btn');
+  if (!header || !closeBtn || !entity?.entity_id) return;
+  if (header.querySelector('.modal-header-activity-btn')) return;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'modal-header-activity-btn';
+  btn.title = t('View activity history');
+  const icon = document.createElement('span');
+  icon.className = 'modal-header-activity-icon';
+  icon.setAttribute('aria-hidden', 'true');
+  setLineIconContent(icon, 'activity');
+  const label = document.createElement('span');
+  label.className = 'modal-header-activity-label';
+  label.textContent = t('Activity');
+  btn.append(icon, label);
+  btn.addEventListener('click', () => {
+    openEntityActivityTimeline(state.STATES?.[entity.entity_id] || entity);
+  });
+  // The close button may sit in a wrapper inside the header, so insert beside it, wherever it is.
+  closeBtn.parentNode.insertBefore(btn, closeBtn);
+}
+
+function openEntityActivityTimeline(entityOrId) {
+  try {
+    const entityId =
+      typeof entityOrId === 'string'
+        ? entityOrId
+        : entityOrId && typeof entityOrId === 'object'
+          ? entityOrId.entity_id
+          : '';
+    if (!entityId) return false;
+    const liveEntity =
+      state.STATES?.[entityId] ||
+      (typeof entityOrId === 'object' && entityOrId
+        ? entityOrId
+        : { entity_id: entityId, state: 'unavailable', attributes: {} });
+
+    const alreadyOpen = findOpenEntityTimelineDialog(entityId);
+    if (alreadyOpen) {
+      const heading = alreadyOpen.querySelector(
+        '.modal-header h1, .modal-header h2, .modal-header h3'
+      );
+      if (heading) {
+        heading.tabIndex = -1;
+        heading.focus();
+      }
+      return true;
+    }
+
+    ensureEntityCacheScope();
+    let closeTimeline = () => {};
+    const { modal, close } = openEntityTimelineModal({
+      entity: liveEntity,
+      websocket,
+      subscribeEntity: state.subscribeEntity,
+      getEntity: (id) => state.STATES?.[id],
+      onClose: () => {
+        entityDetailClosers.delete(closeTimeline);
+      },
+    });
+    closeTimeline = close;
+    entityDetailClosers.add(closeTimeline);
+    entityDetailModalClosers.set(modal, closeTimeline);
+    return true;
+  } catch (error) {
+    console.error('Error opening entity activity timeline:', error);
     return false;
   }
 }
@@ -16729,6 +16837,7 @@ function showBrightnessSlider(light, { replaces = null, focusSelector = null } =
     `;
     document.body.appendChild(modal);
     applyCloseButtonIcons(modal);
+    attachEntityTimelineHeaderButton(modal, light);
     activateAccessibleDialogModal(modal, {
       titleIdPrefix: 'brightness-title',
       dismiss: () => closeModal(),
@@ -17381,6 +17490,7 @@ function showClimateControls(climateEntity, { replaces = null, focusSelector = n
     `;
     document.body.appendChild(modal);
     applyCloseButtonIcons(modal);
+    attachEntityTimelineHeaderButton(modal, climateEntity);
     activateAccessibleDialogModal(modal, {
       titleIdPrefix: 'climate-title',
       dismiss: () => closeModal(),
@@ -17838,6 +17948,7 @@ function showFanControls(fanEntity, { replaces = null, focusSelector = null } = 
     `;
     document.body.appendChild(modal);
     applyCloseButtonIcons(modal);
+    attachEntityTimelineHeaderButton(modal, fanEntity);
     activateAccessibleDialogModal(modal, {
       titleIdPrefix: 'fan-title',
       dismiss: () => closeModal(),
@@ -18126,6 +18237,7 @@ function showCoverControls(coverEntity, { replaces = null, focusSelector = null 
     `;
     document.body.appendChild(modal);
     applyCloseButtonIcons(modal);
+    attachEntityTimelineHeaderButton(modal, coverEntity);
     activateAccessibleDialogModal(modal, {
       titleIdPrefix: 'cover-title',
       dismiss: () => closeModal(),
@@ -18726,6 +18838,7 @@ export {
   executeHotkeyAction,
   executeEntityPrimaryAction,
   openEntityControls,
+  openEntityActivityTimeline,
   openUnavailableEntityRepair,
   describeQuickAccessTile,
   getCalendarDescriptionText,

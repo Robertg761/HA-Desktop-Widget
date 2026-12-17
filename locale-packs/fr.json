@@ -2,7 +2,7 @@
   "locale": "fr",
   "displayName": "Français",
   "englishName": "French",
-  "version": "1.2.120",
+  "version": "1.2.121",
   "minAppVersion": "3.4.1",
   "notes": "French language pack for HA Desktop Widget.",
   "messages": {
@@ -2526,6 +2526,13 @@
     "Convert to manual": "Convertir en manuelle",
     "Convert to manual page": "Convertir en page manuelle",
     "Page converted to manual": "Page convertie en manuelle",
-    "Page sync updated": "Synchronisation de la page mise à jour"
+    "Page sync updated": "Synchronisation de la page mise à jour",
+    "View activity history": "Afficher l'historique d'activité",
+    "Activity timeline": "Chronologie d'activité",
+    "No recorded activity in this period.": "Aucune activité enregistrée sur cette période.",
+    "Events: {{count}}": "Événements : {{count}}",
+    "Loading activity...": "Chargement de l'activité…",
+    "Could not load activity. Check your connection and recorder, then retry.": "Impossible de charger l'activité. Vérifiez votre connexion et le recorder, puis réessayez.",
+    "Click to view activity for {{name}}": "Cliquez pour afficher l'activité de {{name}}"
   }
 }

@@ -2,7 +2,7 @@
   "locale": "es",
   "displayName": "Español",
   "englishName": "Spanish",
-  "version": "1.2.120",
+  "version": "1.2.121",
   "minAppVersion": "3.4.1",
   "notes": "Spanish language pack for HA Desktop Widget.",
   "messages": {
@@ -2526,6 +2526,13 @@
     "Convert to manual": "Convertir a manual",
     "Convert to manual page": "Convertir a página manual",
     "Page converted to manual": "Página convertida a manual",
-    "Page sync updated": "Sincronización de página actualizada"
+    "Page sync updated": "Sincronización de página actualizada",
+    "View activity history": "Ver historial de actividad",
+    "Activity timeline": "Línea de tiempo de actividad",
+    "No recorded activity in this period.": "No hay actividad registrada en este periodo.",
+    "Events: {{count}}": "Eventos: {{count}}",
+    "Loading activity...": "Cargando actividad…",
+    "Could not load activity. Check your connection and recorder, then retry.": "No se pudo cargar la actividad. Comprueba la conexión y el recorder e inténtalo de nuevo.",
+    "Click to view activity for {{name}}": "Haz clic para ver la actividad de {{name}}"
   }
 }

@@ -2016,5 +2016,12 @@
   "Convert to manual": "In manuelle Seite umwandeln",
   "Convert to manual page": "In manuelle Seite umwandeln",
   "Page converted to manual": "Seite in manuelle Seite umgewandelt",
-  "Page sync updated": "Seitensynchronisierung aktualisiert"
+  "Page sync updated": "Seitensynchronisierung aktualisiert",
+  "View activity history": "Aktivitätsverlauf anzeigen",
+  "Activity timeline": "Aktivitätszeitachse",
+  "No recorded activity in this period.": "Keine aufgezeichnete Aktivität in diesem Zeitraum.",
+  "Events: {{count}}": "Ereignisse: {{count}}",
+  "Loading activity...": "Aktivität wird geladen…",
+  "Could not load activity. Check your connection and recorder, then retry.": "Aktivität konnte nicht geladen werden. Prüfe deine Verbindung und den Recorder und versuche es erneut.",
+  "Click to view activity for {{name}}": "Klicken, um Aktivität für {{name}} anzuzeigen"
 }

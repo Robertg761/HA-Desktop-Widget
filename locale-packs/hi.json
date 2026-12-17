@@ -2,7 +2,7 @@
   "locale": "hi",
   "displayName": "हिन्दी",
   "englishName": "Hindi",
-  "version": "1.2.121",
+  "version": "1.2.122",
   "minAppVersion": "3.4.1",
   "notes": "Hindi language pack for HA Desktop Widget.",
   "messages": {
@@ -2526,6 +2526,13 @@
     "Convert to manual": "मैनुअल में बदलें",
     "Convert to manual page": "मैनुअल पेज में बदलें",
     "Page converted to manual": "पेज को मैनुअल में बदला गया",
-    "Page sync updated": "पेज सिंक अपडेट किया गया"
+    "Page sync updated": "पेज सिंक अपडेट किया गया",
+    "View activity history": "गतिविधि इतिहास देखें",
+    "Activity timeline": "गतिविधि समयरेखा",
+    "No recorded activity in this period.": "इस अवधि में कोई दर्ज गतिविधि नहीं है।",
+    "Events: {{count}}": "इवेंट: {{count}}",
+    "Loading activity...": "गतिविधि लोड हो रही है…",
+    "Could not load activity. Check your connection and recorder, then retry.": "गतिविधि लोड नहीं हो सकी। अपना कनेक्शन और recorder जाँचें, फिर दोबारा कोशिश करें।",
+    "Click to view activity for {{name}}": "{{name}} की गतिविधि देखने के लिए क्लिक करें"
   }
 }
