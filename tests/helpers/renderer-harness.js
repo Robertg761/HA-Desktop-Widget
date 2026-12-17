@@ -235,6 +235,10 @@ function createRendererHarness() {
         },
         setServices: jest.fn(),
         setAreas: jest.fn(),
+        setFloors: jest.fn(),
+        setLabels: jest.fn(),
+        setEntityRegistry: jest.fn(),
+        setDeviceRegistry: jest.fn(),
         setUnitSystem: jest.fn(),
       };
 
