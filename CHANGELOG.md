@@ -22,6 +22,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Pin more kinds of entity to the desktop: valves, humidifiers, sirens, water heaters, to-do lists, calendars and alarm panels.
 - Give the widget a second address for Home Assistant, for a laptop that leaves the house. **Settings > General** has **Fallback URL (optional)**: when the first address does not answer, the widget connects through the other one, and cameras, media and the sign-in follow it. It goes back to the first address when the network changes or you press **Retry**.
 - Find Home Assistant on your network during first-run setup. The address step lists the servers it finds, each checked to be a Home Assistant, to pick with one click, with **Scan again** beside them.
+- Do more from the entity dialogs: tilt for covers, swing and target humidity for thermostats, sound mode and speaker groups for media players, and each member of a light group with its own switch and brightness.
+- Set text, date and time helpers from their tiles.
+- Fill in a script's fields before it runs. A script that asks for fields opens a form on a click; one that asks for none still runs at once.
 
 ### Changed
 
