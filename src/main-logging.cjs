@@ -1,3 +1,5 @@
+/* global process, setImmediate */
+
 const MAIN_LOG_FORMAT = '[{y}-{m}-{d} {h}:{i}:{s}.{ms}] [{level}] {text}';
 
 function isBrokenPipeError(error) {
