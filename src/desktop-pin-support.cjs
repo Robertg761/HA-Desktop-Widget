@@ -233,10 +233,6 @@ function resolveDesktopPinProfile(entityOrEntityId = null) {
   }
 }
 
-function isDesktopPinSupported(entityOrEntityId = null) {
-  return resolveDesktopPinProfile(entityOrEntityId).supported;
-}
-
 module.exports = {
   DESKTOP_PIN_SUPPORTED_FAMILIES,
   normalizeEntityId,
@@ -245,5 +241,4 @@ module.exports = {
   isTimerLikeEntity,
   sanitizeDesktopPinSupportInfo,
   resolveDesktopPinProfile,
-  isDesktopPinSupported,
 };
