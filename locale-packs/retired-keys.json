@@ -2018,5 +2018,29 @@
   "Click to configure weather": {
     "retiredIn": "4.3.0",
     "reason": "Weather card now opens the forecast dialog"
+  },
+  "Configuration writes are blocked": {
+    "retiredIn": "4.3.0",
+    "reason": "Unused: nothing in the app shows this text any more"
+  },
+  "Failed to save hotkey action": {
+    "retiredIn": "4.3.0",
+    "reason": "Unused: nothing in the app shows this text any more"
+  },
+  "Failed to restore hotkey action": {
+    "retiredIn": "4.3.0",
+    "reason": "Unused: nothing in the app shows this text any more"
+  },
+  "Custom Color": {
+    "retiredIn": "4.3.0",
+    "reason": "Unused: nothing in the app shows this text any more"
+  },
+  "Your Home Assistant token needs to be re-entered. The stored token could not be decrypted.": {
+    "retiredIn": "4.3.0",
+    "reason": "Unused: the token warning that is left is the one about encryption not being available"
+  },
+  "Sample average {{value}}": {
+    "retiredIn": "4.3.0",
+    "reason": "Reworded to \"Average {{value}}\" when the figure became time-weighted (#395)"
   }
 }
