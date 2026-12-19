@@ -12,7 +12,7 @@ import { formatClockTime, formatStateName } from './format.js';
 import { formatNumber, t } from './i18n.js';
 import { getConnectionIdentity } from './connection.js';
 import alertPopup from './alert-popup.cjs';
-import alertSnooze, { DEFAULT_ALERT_SNOOZE_MS } from './alert-snooze.js';
+import alertSnooze from './alert-snooze.js';
 import recentAlerts, { recentAlertsKey } from './recent-alerts.js';
 import { createQuietHoursSummary, quietHoursSummaryKey } from './quiet-hours-summary.js';
 import { openRecentAlerts } from './notifications.js';
@@ -499,16 +499,6 @@ function requestNotificationPermission() {
   }
 }
 
-function snoozeAlertRule(entityId, durationMs = DEFAULT_ALERT_SNOOZE_MS) {
-  if (!entityId) return 0;
-  const until = alertSnooze.snooze(entityId, durationMs);
-  if (!until) return 0;
-  const entity = state.STATES?.[entityId];
-  const name = entity ? getEntityDisplayName(entity) : entityId;
-  showToast(t('Snoozed alerts for {{name}} for 1 hour', { name }), 'info', 3000);
-  return until;
-}
-
 function clearAlertRuleSnooze(entityId) {
   if (!entityId) return false;
   const cleared = alertSnooze.clear(entityId);
@@ -561,7 +551,6 @@ export {
   checkEntityAlerts,
   toggleAlerts,
   requestNotificationPermission,
-  snoozeAlertRule,
   clearAlertRuleSnooze,
   previewAlertRule,
 };

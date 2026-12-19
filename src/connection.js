@@ -71,13 +71,6 @@ function isExpectedPairingFailure(error) {
   return EXPECTED_PAIRING_FAILURE_CODES.has(error?.result?.code);
 }
 
-function buildHomeAssistantPathUrl(baseUrl, path) {
-  const normalizedBase = normalizeBaseUrl(baseUrl);
-  if (!normalizedBase) return null;
-  const normalizedPath = typeof path === 'string' && path.startsWith('/') ? path : `/${path || ''}`;
-  return `${normalizedBase}${normalizedPath}`;
-}
-
 function classifyConnectionError(error) {
   const status = Number(error?.status || error?.statusCode || 0);
   const code = String(error?.code || error?.error || '').toLowerCase();
@@ -107,6 +100,5 @@ export {
   getConnectionIdentity,
   startHomeAssistantPairing,
   isExpectedPairingFailure,
-  buildHomeAssistantPathUrl,
   classifyConnectionError,
 };
