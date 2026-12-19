@@ -788,7 +788,7 @@ describe('main-process wiring safeguards', () => {
 
   it('flushes config and pending window bounds before an update closes windows', () => {
     const installStart = mainSource.indexOf("ipcRoutes.handle('quit-and-install'");
-    const installEnd = mainSource.indexOf('// Handle quit request from renderer', installStart);
+    const installEnd = mainSource.indexOf("ipcRoutes.handle('get-app-version'", installStart);
     const installSource = mainSource.slice(installStart, installEnd);
 
     expect(installSource).toContain("await flushConfigForBoundedExit('installing the update')");

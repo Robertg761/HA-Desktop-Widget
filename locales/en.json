@@ -551,8 +551,6 @@
   "Failed to activate global hotkeys": "Failed to activate global hotkeys",
   "Failed to save hotkey setting: {{error}}": "Failed to save hotkey setting: {{error}}",
   "Global hotkeys were disabled, but another shortcut could not be activated": "Global hotkeys were disabled, but another shortcut could not be activated",
-  "Failed to save alert: {{error}}": "Failed to save alert: {{error}}",
-  "Failed to remove alert: {{error}}": "Failed to remove alert: {{error}}",
   "Failed to save alert setting: {{error}}": "Failed to save alert setting: {{error}}",
   "The desktop does not provide the Global Shortcuts portal required on Wayland": "The desktop does not provide the Global Shortcuts portal required on Wayland",
   "Popup hotkey feature is not available on this platform": "Popup hotkey feature is not available on this platform",

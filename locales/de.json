@@ -551,8 +551,6 @@
   "Failed to activate global hotkeys": "Globale Tastenkürzel konnten nicht aktiviert werden",
   "Failed to save hotkey setting: {{error}}": "Tastenkürzel-Einstellung konnte nicht gespeichert werden: {{error}}",
   "Global hotkeys were disabled, but another shortcut could not be activated": "Globale Tastenkürzel wurden deaktiviert, ein anderes Tastenkürzel konnte jedoch nicht aktiviert werden",
-  "Failed to save alert: {{error}}": "Warnung konnte nicht gespeichert werden: {{error}}",
-  "Failed to remove alert: {{error}}": "Warnung konnte nicht entfernt werden: {{error}}",
   "Failed to save alert setting: {{error}}": "Warnungseinstellung konnte nicht gespeichert werden: {{error}}",
   "The desktop does not provide the Global Shortcuts portal required on Wayland": "Der Desktop stellt das unter Wayland erforderliche Global-Shortcuts-Portal nicht bereit",
   "Popup hotkey feature is not available on this platform": "Die Popup-Tastenkürzel-Funktion ist auf dieser Plattform nicht verfügbar",

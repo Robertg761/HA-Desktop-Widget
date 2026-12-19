@@ -55,8 +55,6 @@ const CONFIG_QUEUE_CHANNELS = [
   'register-hotkey',
   'unregister-hotkey',
   'toggle-hotkeys',
-  'set-entity-alert',
-  'remove-entity-alert',
   'toggle-alerts',
   'set-persistent-notification-toasts',
   'register-popup-hotkey',

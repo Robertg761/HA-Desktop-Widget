@@ -2042,5 +2042,13 @@
   "Sample average {{value}}": {
     "retiredIn": "4.3.0",
     "reason": "Reworded to \"Average {{value}}\" when the figure became time-weighted (#395)"
+  },
+  "Failed to save alert: {{error}}": {
+    "retiredIn": "4.3.0",
+    "reason": "Its IPC handler went with the unused setEntityAlert and removeEntityAlert bridge methods"
+  },
+  "Failed to remove alert: {{error}}": {
+    "retiredIn": "4.3.0",
+    "reason": "Its IPC handler went with the unused setEntityAlert and removeEntityAlert bridge methods"
   }
 }
