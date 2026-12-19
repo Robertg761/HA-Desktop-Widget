@@ -8750,10 +8750,6 @@ ipcRoutes.handle('focus-window', () => {
   return focusMainWindow();
 });
 
-ipcRoutes.handle('focus-desktop-pin', (_sender, entityId) => {
-  return focusDesktopPinWindow(normalizeEntityId(entityId));
-});
-
 // Updates IPC
 ipcRoutes.handle('check-for-updates', async (_sender, options) => {
   // The window asks about the channel as its switch shows it, which Save may not have stored yet.
@@ -8894,12 +8890,6 @@ ipcRoutes.handle('quit-and-install', async () => {
     log.warn('Failed to install downloaded update:', error.message);
     return { success: false, error: error?.message || String(error) };
   }
-});
-
-// Handle quit request from renderer
-ipcRoutes.handle('quit-app', () => {
-  isQuitting = true;
-  app.quit();
 });
 
 ipcRoutes.handle('get-app-version', () => {
@@ -9374,48 +9364,6 @@ ipcRoutes.handle('validate-hotkey', (_sender, hotkey) => {
 });
 
 // Entity Alert IPC Handlers
-ipcRoutes.handle('set-entity-alert', async (_sender, entityId, alertConfig) => {
-  const normalizedEntityId = normalizeIpcEntityIdForKey(entityId);
-  if (!normalizedEntityId) {
-    return { success: false, error: 'Invalid entity ID' };
-  }
-  const persistence = await configStore.apply(
-    (current) => {
-      current.entityAlerts.alerts[normalizedEntityId] = alertConfig;
-    },
-    { origin: 'local' }
-  );
-  if (!persistence.success) {
-    return {
-      success: false,
-      error: mainT('Failed to save alert: {{error}}', { error: persistence.error }),
-    };
-  }
-  setupEntityAlerts();
-  return { success: true };
-});
-
-ipcRoutes.handle('remove-entity-alert', async (_sender, entityId) => {
-  const normalizedEntityId = normalizeIpcEntityIdForKey(entityId);
-  if (!normalizedEntityId) {
-    return { success: false, error: 'Invalid entity ID' };
-  }
-  const persistence = await configStore.apply(
-    (current) => {
-      delete current.entityAlerts.alerts[normalizedEntityId];
-    },
-    { origin: 'local' }
-  );
-  if (!persistence.success) {
-    return {
-      success: false,
-      error: mainT('Failed to remove alert: {{error}}', { error: persistence.error }),
-    };
-  }
-  setupEntityAlerts();
-  return { success: true };
-});
-
 ipcRoutes.handle('toggle-alerts', async (_sender, enabled) => {
   const persistence = await configStore.apply(
     (current) => {

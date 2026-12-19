@@ -79,7 +79,6 @@ describe('Test Environment Setup', () => {
         expect(electronAPI.closeWindow).toBeDefined();
         expect(electronAPI.focusWindow).toBeDefined();
         expect(electronAPI.restartApp).toBeDefined();
-        expect(electronAPI.quitApp).toBeDefined();
       });
 
       it('should have all hotkey operations', () => {
@@ -95,8 +94,6 @@ describe('Test Environment Setup', () => {
       });
 
       it('should have all alert operations', () => {
-        expect(electronAPI.setEntityAlert).toBeDefined();
-        expect(electronAPI.removeEntityAlert).toBeDefined();
         expect(electronAPI.toggleAlerts).toBeDefined();
       });
 

@@ -64,7 +64,6 @@ const IPC_ROUTES = deepFreeze({
   'get-desktop-pin-bootstrap': { roles: MAIN_AND_PINS },
   'request-desktop-pin-action': { roles: MAIN_AND_PINS },
   'desktop-pin-action-response': { roles: MAIN },
-  'focus-desktop-pin': { roles: MAIN },
 
   // What the main window's Home Assistant connection tells the pins, the tray and the Omarchy bar
   'publish-ha-connection-state': { roles: MAIN },
@@ -129,7 +128,6 @@ const IPC_ROUTES = deepFreeze({
   'get-login-item-settings': { roles: MAIN },
   'set-login-item-settings': { roles: MAIN },
   'restart-app': { roles: MAIN },
-  'quit-app': { roles: MAIN },
   'check-for-updates': { roles: MAIN },
   'quit-and-install': { roles: MAIN },
   'get-app-version': { roles: MAIN },
@@ -157,8 +155,6 @@ const IPC_ROUTES = deepFreeze({
   'get-popup-hotkey': { roles: MAIN },
   'is-popup-hotkey-available': { roles: MAIN },
   'set-hotkey-recording': { roles: MAIN },
-  'set-entity-alert': { roles: MAIN, queue: CONFIG_QUEUE },
-  'remove-entity-alert': { roles: MAIN, queue: CONFIG_QUEUE },
   'toggle-alerts': { roles: MAIN, queue: CONFIG_QUEUE },
   'set-persistent-notification-toasts': { roles: MAIN, queue: CONFIG_QUEUE },
 
