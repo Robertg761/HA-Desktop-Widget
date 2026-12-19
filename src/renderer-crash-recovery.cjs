@@ -1,3 +1,5 @@
+/* global setTimeout, clearTimeout */
+
 'use strict';
 
 /**

@@ -1,3 +1,5 @@
+/* global console, process, Buffer, setTimeout, clearTimeout */
+
 const path = require('path');
 const {
   getExplicitOzonePlatform,

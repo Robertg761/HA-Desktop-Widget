@@ -1,3 +1,5 @@
+/* global console, Buffer, setTimeout, clearTimeout, URL, ReadableStream, AbortController, AbortSignal */
+
 const dns = require('dns');
 const nodeNet = require('net');
 
