@@ -84,22 +84,6 @@ def camera():
         im.save(os.path.join(HERE, 'cam', f'{i:02d}.jpg'), quality=90)
 
 
-def brand():
-    """The compositor's fonts and icon, copied from the repository."""
-    import shutil
-
-    repo = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
-    out = os.path.join(HERE, '..', 'comp', 'assets')
-    os.makedirs(out, exist_ok=True)
-    for src, name in (
-        ('fonts/plus-jakarta-sans-latin.woff2', 'plus-jakarta-sans-latin.woff2'),
-        ('fonts/inter-latin.woff2', 'inter-latin.woff2'),
-        ('build/icons/512x512.png', 'icon.png'),
-    ):
-        shutil.copyfile(os.path.join(repo, src), os.path.join(out, name))
-
-
 if __name__ == '__main__':
     album()
     camera()
-    brand()

@@ -247,14 +247,12 @@ describe('Renderer first-run Home Assistant authorization', () => {
         expect(wizard.classList.contains('hidden')).toBe(false);
         expect(document.querySelector('.first-run-step-label').textContent).toBe(stepLabel);
         expect(document.getElementById('first-run-ha-url').value).toBe('http://draft.local:8123');
-        expect(mockElectronAPI.quitApp).not.toHaveBeenCalled();
       }
       expect(mockSettings.closeSettings).toHaveBeenCalledTimes(2);
 
       // Once Settings has closed, the title bar's X closes the window like Alt+F4 does.
       document.getElementById('close-btn').click();
       expect(mockElectronAPI.closeWindow).toHaveBeenCalledTimes(1);
-      expect(mockElectronAPI.quitApp).not.toHaveBeenCalled();
     }
   );
 
@@ -381,7 +379,6 @@ describe('Renderer first-run Home Assistant authorization', () => {
 
       expect(mockElectronAPI.minimizeWindow).toHaveBeenCalledTimes(1);
       expect(mockElectronAPI.closeWindow).not.toHaveBeenCalled();
-      expect(mockElectronAPI.quitApp).not.toHaveBeenCalled();
       expect(event.defaultPrevented).toBe(true);
       // Nothing about the wizard changed: the window comes back on the same step.
       expect(wizard.classList.contains('hidden')).toBe(false);
@@ -564,7 +561,6 @@ describe('Renderer first-run Home Assistant authorization', () => {
     document.getElementById('close-settings').click();
     await flushAsync();
     document.getElementById('close-settings').click();
-    expect(mockElectronAPI.quitApp).not.toHaveBeenCalled();
     expect(document.getElementById('first-run-onboarding').classList.contains('hidden')).toBe(true);
 
     modal.classList.remove('modal-closing');
@@ -596,7 +592,6 @@ describe('Renderer first-run Home Assistant authorization', () => {
     );
     expect(document.querySelector('.first-run-step-label').textContent).toBe(stepLabel);
     expect(document.getElementById('first-run-ha-url').value).toBe('http://draft.local:8123');
-    expect(mockElectronAPI.quitApp).not.toHaveBeenCalled();
   });
 
   it('keeps the open wizard on its step when a config update arrives', async () => {
@@ -737,7 +732,6 @@ describe('Renderer first-run Home Assistant authorization', () => {
     await clickButton('Full settings');
     document.getElementById('close-btn').click();
     expect(mockElectronAPI.closeWindow).toHaveBeenCalledTimes(1);
-    expect(mockElectronAPI.quitApp).not.toHaveBeenCalled();
     expect(mockSettings.closeSettings).not.toHaveBeenCalled();
   });
 
@@ -746,7 +740,6 @@ describe('Renderer first-run Home Assistant authorization', () => {
     mockSettings.openSettings();
     document.getElementById('close-btn').click();
     expect(mockElectronAPI.closeWindow).toHaveBeenCalledTimes(1);
-    expect(mockElectronAPI.quitApp).not.toHaveBeenCalled();
     expect(mockSettings.closeSettings).not.toHaveBeenCalled();
   });
 

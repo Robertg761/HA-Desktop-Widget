@@ -4,6 +4,7 @@ node_modules/
 # Build outputs
 /dist/
 /dist-renderer/
+/dist-preload/
 /out/
 /build/*
 !/build/icon.png
@@ -13,14 +14,12 @@ node_modules/
 !/build/trayTemplate.png
 !/build/trayTemplate@2x.png
 !/build/installer.nsh
-/*.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
 # Environment
-.env
-.env.*
+.env*
 
 # OS & editor stuff
 .DS_Store
@@ -66,24 +65,24 @@ junit.xml
 logs/
 *.log
 
-
+# Local AI tooling caches
 .gemini/
-gha-creds-*.json
-
-# Genkit (local AI tooling cache)
 .genkit/
+
+# Local credential files (do not commit)
+gha-creds-*.json
 
 # Local development notes (not for commit)
 todo.md
 improvement_suggestions.md
 testing-progress.md
-/dist-preload/
 
 # Generated panel preview artifacts
 preview/preview.html
 dist-panel/
+
+# Vercel project link (vercel link in website/)
 .vercel
-.env*
 
 # Visual snapshot output (npm run snapshots)
 /visual-snapshots/

@@ -1,3 +1,5 @@
+/* global Buffer */
+
 /**
  * The profile sync engine: everything that keeps this device's synced settings and a shared
  * copy in step, behind one interface. main.js creates it with its adapters and calls it from its

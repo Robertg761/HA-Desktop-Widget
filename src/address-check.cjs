@@ -1,3 +1,5 @@
+/* global URL */
+
 'use strict';
 
 /**

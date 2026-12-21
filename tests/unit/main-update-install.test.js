@@ -83,7 +83,7 @@ function loadInstall({ verify = async () => {}, hashFile = async () => undefined
   vm.runInContext(
     `${section('const runSerializedConfigMutation =', 'const runBackgroundConfigMutation =')}
      ${section('async function flushConfigForBoundedExit(', 'function shutDownRuntimeAfterConfigFlush(')}
-     ${section("ipcRoutes.handle('quit-and-install'", '// Handle quit request from renderer')}
+     ${section("ipcRoutes.handle('quit-and-install'", "ipcRoutes.handle('get-app-version'")}
      ${section('let updateCheckScheduler = null;', '// Anonymous install count')}
      setupAutoUpdates();`,
     context

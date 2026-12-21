@@ -287,7 +287,6 @@ function createMockElectronAPI() {
     focusWindow: jest.fn(() => Promise.resolve()),
     showWindow: jest.fn(() => Promise.resolve()),
     publishOmarchyBarTiles: jest.fn(() => Promise.resolve({ success: true })),
-    focusDesktopPin: jest.fn((_entityId) => Promise.resolve({ focused: true, exists: true })),
     pinEntityToDesktop: jest.fn((_entityId) =>
       Promise.resolve({
         success: true,
@@ -327,7 +326,6 @@ function createMockElectronAPI() {
     showEntityTileMenu: jest.fn((_entityId) => Promise.resolve({ shown: true })),
     updateTrayEntityIcon: jest.fn((_payload) => Promise.resolve({ success: true })),
     restartApp: jest.fn(() => Promise.resolve()),
-    quitApp: jest.fn(() => Promise.resolve()),
     closeWindow: jest.fn(() => Promise.resolve()),
 
     // Hotkey Operations
@@ -342,8 +340,6 @@ function createMockElectronAPI() {
     isPopupHotkeyAvailable: jest.fn(() => Promise.resolve(true)),
 
     // Alert Operations
-    setEntityAlert: jest.fn((_entityId, _alertConfig) => Promise.resolve()),
-    removeEntityAlert: jest.fn((_entityId) => Promise.resolve()),
     toggleAlerts: jest.fn((_enabled) => Promise.resolve({ success: true })),
     setPersistentNotificationToasts: jest.fn((_enabled) => Promise.resolve({ success: true })),
     showAlertPopup: jest.fn((_request) => Promise.resolve({ success: true, id: 'alert-popup-1' })),
