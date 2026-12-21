@@ -8737,6 +8737,29 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
       }
     });
 
+    it('stops a pinned fan when Home Assistant remembers its speed while off', () => {
+      setDesktopPinViewport(168, 148);
+      for (const power of ['off', 'on', 'off']) {
+        const fan = {
+          entity_id: 'fan.office',
+          state: power,
+          attributes: { friendly_name: 'Office fan', percentage: 66, supported_features: 1 },
+        };
+        state.setStates({ [fan.entity_id]: fan });
+        ui.renderDesktopPinnedTile(fan.entity_id, fan);
+        const control = document.querySelector('#desktop-pin-content .desktop-pin-fan-control');
+        const running = power === 'on';
+        expect(control.dataset.state).toBe(power);
+        expect(control.querySelector('.desktop-pin-fan-glyph').dataset.active).toBe(
+          String(running)
+        );
+        expect(control.querySelector('.desktop-pin-fan-value').textContent).toBe(
+          running ? '66%' : 'Off'
+        );
+        expect(control.querySelector('.desktop-pin-fan-slider').value).toBe(running ? '66' : '0');
+      }
+    });
+
     it('says whether a fan runs under its name, not the speed its meter shows', () => {
       const fan = {
         entity_id: 'fan.office',
