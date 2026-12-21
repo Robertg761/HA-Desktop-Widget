@@ -366,6 +366,10 @@ linux:
     - target: rpm
       arch: [x64, arm64]
 deb:
+  compression: xz
+  fpm:
+    - --deb-compression-level
+    - '2'
   # Setting recommends replaces electron-builder's default (libappindicator3-1), so that default
   # is listed again, under both of its names. Debian and Ubuntu now ship the Ayatana library, which
   # offers the old name only as a virtual package; naming the real package first lets apt take it
@@ -375,6 +379,7 @@ deb:
     - libayatana-appindicator3-1 | libappindicator3-1
     - gnome-keyring
 rpm:
+  compression: xzmt
   # Setting depends replaces electron-builder's list for rpm, so that list is here again, with four
   # more. libsecret: the .deb depends on it too, and without it the widget cannot reach the
   # keyring. The ALSA and GBM libraries: the app does not start without libasound.so.2 and
@@ -397,6 +402,8 @@ rpm:
   # The stock script removes the home-assistant-widget command on every upgrade (see the file).
   afterRemove: packaging/rpm/after-remove.tpl
   fpm:
+    - --rpm-compression-level
+    - '2'
     # rpmbuild otherwise adds a /usr/lib/.build-id link for each of Electron's libraries. Every
     # Electron app built on the same Electron ships the same links, and dnf refuses to install two
     # packages that own one file.

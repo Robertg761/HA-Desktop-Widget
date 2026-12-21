@@ -407,7 +407,7 @@ describe('package metadata', () => {
         '        env:',
         '          BUILD_ARCH: ${{ matrix.arch }}',
         '        run: |',
-        '          npm run dist:linux -- "--$BUILD_ARCH" --publish never --config.deb.compression=gz --config.rpm.compression=gzip',
+        '          XZ_DEFAULTS=-T0 npm run dist:linux -- "--$BUILD_ARCH" --publish never',
       ].join('\n')
     );
     // The release takes the files of every build job.

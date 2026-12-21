@@ -5,6 +5,7 @@ const path = require('node:path');
 const yaml = require('js-yaml');
 
 const input = { repo: 'owner/widget', sha: 'a'.repeat(40), tag: 'v4.2.4-beta.2', runId: '42' };
+const { platforms } = require('../../scripts/release-inventory.cjs');
 function fixture() {
   const run = {
     id: 42,
@@ -31,11 +32,12 @@ function fixture() {
   const artifacts = [
     {
       id: 7,
-      name: 'release-files-' + input.tag + '-1',
+      name: 'release-inventory-' + input.tag + '-1',
       expired: false,
       digest: 'sha256:' + 'a'.repeat(64),
     },
   ];
+  artifacts.push(...platforms.map((name, i) => ({ ...artifacts[0], name, id: 200 + i })));
   const api = jest
     .fn()
     .mockReturnValueOnce(run)
@@ -89,8 +91,8 @@ test.each([0, 1])('rejects a skipped build or rehearsal without tagging (%i)', (
 test.each([
   { expired: true },
   { digest: null },
-  { name: 'release-files-v4.2.4-beta.1-1' },
-  { name: 'release-files-v4.2.4-beta.2-2' },
+  { name: 'release-inventory-v4.2.4-beta.1-1' },
+  { name: 'release-inventory-v4.2.4-beta.2-2' },
 ])('rejects an invalid artifact %p', (changes) => {
   const { api, artifacts } = fixture();
   Object.assign(artifacts[0], changes);

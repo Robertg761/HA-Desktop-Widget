@@ -33,9 +33,13 @@ the same commit, selecting **rehearsal** for Nightly Beta. The latter stops afte
 assembled files. Only a non-rehearsal run on `main` can tag a beta.
 
 The read-only build workflow runs the Windows installers and portable executable on separate
-runners. Both channels use compression level 3 for Windows portable and macOS archives, and gzip for
-Debian and RPM packages. This trades some download size for faster packaging. Artifact transfers
-skip recompression of the packaged files.
+runners. Both channels use level 5 compression for the portable executable and macOS ZIP,
+and multithreaded XZ at level 2 for Debian and RPM packages. The Arch tarball uses parallel gzip.
+CI keeps the six platform artifacts for seven days without recompressing them. Assembly records
+a SHA-256 inventory of every checked file instead of uploading the packages a second time.
+Before signing, Release restores those platform artifacts from the same run, verifies their
+digests, repeats filename normalization and the Windows manifest merge, then requires an exact
+inventory match and repeats the release file checks. The signing job creates its own signed checksums.
 
 To time a stable build, run **Release** with **rehearsal** selected and the tag left empty.
 This includes the Arch package and its launch, both audits, version checks and file assembly.
@@ -45,8 +49,8 @@ from its start after the beta waiting period. The promoted commit must already h
 After assembly, Nightly Beta waits for successful CI, checks the current main commit and version
 again, then tags it and starts Release on the tag. Release accepts the original files only from
 a successful Nightly Beta run in this repository for the tagged commit. It checks the run attempt,
-assembly, Windows install and audit, tagging job and versioned artifact. The protected signing job
-downloads that artifact by ID with digest verification, checks the tag and file set again, then
+assembly, Windows install and audit, tagging job and versioned inventory. The protected signing job
+downloads that inventory by ID with digest verification, checks the tag and file set again, then
 signs, attests and publishes. If the artifact expires, dispatch Release on the existing tag with
 `candidate_run` empty to rebuild. Manual stable releases also rebuild from the tag.
 
@@ -56,7 +60,7 @@ the stable version from source, including Arch, and runs the same audits and lau
 The 14:37 UTC promotion still independently requires 72 hours by default. It checks the tags,
 main ancestry, CI and current dependency advisories again. Release looks for the matching
 successful preparation on the exact beta tag and commit, checks the jobs and steps from that
-attempt, then downloads the stable artifact by ID with digest verification. A missing, incomplete
+attempt, then downloads the stable inventory by ID with digest verification. A missing, incomplete
 or expired preparation triggers a full build. A digest or file check failure blocks signing.
 To force a fresh build, run Release on the stable tag without a candidate or promotion input
 (ensure the version has its own changelog section first).

@@ -210,9 +210,15 @@ describe('release workflow hardening', () => {
     // A tag or a branch can be moved to new code after review; a commit cannot. The release jobs
     // build what is published, so whatever an action's maintainer pushes must not reach them.
     const workflowDir = path.resolve(__dirname, '../../.github/workflows');
-    for (const name of fs.readdirSync(workflowDir).filter((file) => file.endsWith('.yml'))) {
+    const workflows = fs.readdirSync(workflowDir).filter((file) => file.endsWith('.yml'));
+    workflows.push('../actions/restore-release/action.yml');
+    for (const name of workflows) {
       const workflow = readWorkflow(name);
       for (const [, action] of workflow.matchAll(/^\s*(?:-\s*)?uses:\s*(\S+)/gm)) {
+        if (action === './.github/actions/restore-release') {
+          expect(name).toBe('release.yml');
+          continue;
+        }
         // Local reusable workflows are pinned by GitHub to the caller's own commit.
         if (action === './.github/workflows/build-release.yml') {
           expect(['release.yml', 'nightly-beta.yml']).toContain(name);

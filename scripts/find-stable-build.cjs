@@ -1,5 +1,6 @@
 // Select only a complete stable build from the exact commit being promoted.
 // A branch rehearsal can time the handoff, but can never supply a promotion.
+const { completePlatforms } = require('./release-inventory.cjs');
 const { execFileSync } = require('node:child_process');
 const { appendFileSync } = require('node:fs');
 
@@ -16,7 +17,7 @@ const checks = {
   'assemble-release': [
     'Merge the Windows update manifests',
     'Check release file set',
-    'Upload release files',
+    'Upload release inventory',
   ],
 };
 for (const target of ['x64, portable', 'x64, nsis-setup', 'arm64, nsis-setup']) {
@@ -79,9 +80,12 @@ function findStableBuild({ repo, sha, tag, beta, rehearsalRun, branch }, api) {
     });
     if (!complete) continue;
     const { artifacts } = api(`${source}/artifacts?per_page=100`);
-    const matches = artifacts.filter((a) => a.name === `release-files-${tag}-${run.run_attempt}`);
+    const matches = artifacts.filter(
+      (a) => a.name === `release-inventory-${tag}-${run.run_attempt}`
+    );
     const [file] = matches;
     if (
+      completePlatforms(artifacts) &&
       matches.length === 1 &&
       file.expired === false &&
       Number.isSafeInteger(file.id) &&

@@ -22,7 +22,7 @@ try {
   }
   const archive = `ha-desktop-widget-${version}-linux-x64.tar.gz`;
   execFileSync('tar', [
-    '-czf',
+    ...(process.env.ARCH_PIGZ === 'true' ? ['-I', 'pigz -9', '-cf'] : ['-czf']),
     path.join(out, archive),
     '-C',
     out,

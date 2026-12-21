@@ -1,6 +1,7 @@
 /** @jest-environment node */
 const { findStableBuild } = require('../../scripts/find-stable-build.cjs');
 const input = { repo: 'owner/app', sha: 'a'.repeat(40), beta: 'v1.2.3-beta.4', tag: 'v1.2.3' };
+const { platforms } = require('../../scripts/release-inventory.cjs');
 function fixture() {
   const run = {
     head_repository: { full_name: input.repo },
@@ -13,7 +14,12 @@ function fixture() {
     run_attempt: 2,
   };
   const artifacts = [
-    { id: 123, name: 'release-files-v1.2.3-2', expired: false, digest: 'sha256:' + '1'.repeat(64) },
+    {
+      id: 123,
+      name: 'release-inventory-v1.2.3-2',
+      expired: false,
+      digest: 'sha256:' + '1'.repeat(64),
+    },
   ];
   const jobs = [];
   function add(name, ...steps) {
@@ -34,7 +40,7 @@ function fixture() {
     'assemble-release',
     'Merge the Windows update manifests',
     'Check release file set',
-    'Upload release files'
+    'Upload release inventory'
   );
   add(
     'build-mac',
@@ -59,6 +65,7 @@ function fixture() {
       ...(target === 'x64, nsis-setup' ? ['Audit installed release dependencies'] : [])
     );
   }
+  artifacts.push(...platforms.map((name, i) => ({ ...artifacts[0], name, id: 200 + i })));
   const api = (endpoint) => {
     if (endpoint.includes('workflows/release.yml/runs?')) return { workflow_runs: [run] };
     if (endpoint.endsWith('/runs/42')) return run;
@@ -95,8 +102,8 @@ test.each([
   { expired: true },
   { digest: null },
   { id: '123' },
-  { name: 'release-files-v1.2.3-1' },
-  { name: 'release-files-v1.2.3-beta.4-2' },
+  { name: 'release-inventory-v1.2.3-1' },
+  { name: 'release-inventory-v1.2.3-beta.4-2' },
 ])('rebuilds for unusable files %p', (changes) => {
   const { api, artifacts } = fixture();
   Object.assign(artifacts[0], changes);

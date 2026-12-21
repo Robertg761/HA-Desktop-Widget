@@ -25,6 +25,9 @@ on:
       - scripts/build-layer-shell-helper.cjs
       - scripts/check-packaged-arch.cjs
       - scripts/check-release-files.cjs
+      - scripts/prepare-release-files.sh
+      - scripts/release-inventory.cjs
+      - .github/actions/restore-release/action.yml
       - scripts/merge-windows-update-manifests.cjs
       - scripts/release-file-table.cjs
       - scripts/smoke-launch-release.cjs
@@ -357,7 +360,11 @@ jobs:
           artifact-ids: ${{ needs.validate.outputs.candidate_id }}
           merge-multiple: true
           digest-mismatch: error
-          path: release-files
+          path: checked
+      - uses: ./.github/actions/restore-release
+        with:
+          source-run: ${{ needs.validate.outputs.source_run || github.run_id }}
+
       - name: Check release file set
         env:
           RELEASE_VERSION: ${{ needs.validate.outputs.release_version }}
@@ -404,12 +411,13 @@ jobs:
             exit 1
           fi
 
-      - name: Download checked release files
+      - name: Download checked release inventory
         if: needs.validate.outputs.candidate_id == ''
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ${{ needs.build-files.outputs.artifact_name }}
-          path: release-files
+          digest-mismatch: error
+          path: checked
 
       - name: Download verified artifact by immutable ID
         if: needs.validate.outputs.candidate_id != ''
@@ -420,10 +428,14 @@ jobs:
           artifact-ids: ${{ needs.validate.outputs.candidate_id }}
           merge-multiple: true
           digest-mismatch: error
-          path: release-files
+          path: checked
 
       # Checked again in the job that signs, so the key never signs a set this job has not seen
       # checked.
+      - uses: ./.github/actions/restore-release
+        with:
+          source-run: ${{ needs.validate.outputs.source_run || github.run_id }}
+
       - name: Check release file set
         env:
           RELEASE_VERSION: ${{ needs.validate.outputs.release_version }}

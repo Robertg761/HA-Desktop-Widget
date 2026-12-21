@@ -1,5 +1,6 @@
 // Only a successful, non-rehearsal Nightly Beta run on the tagged commit may supply files.
 // Resolve an immutable artifact ID in the read-only job, before entering the signing environment.
+const { completePlatforms } = require('./release-inventory.cjs');
 const { execFileSync } = require('node:child_process');
 const { appendFileSync } = require('node:fs');
 
@@ -38,11 +39,12 @@ function verifyBetaArtifact({ repo, sha, tag, runId }, api) {
       throw new Error(`Missing Windows beta check: ${step}`);
     }
   }
-  const name = `release-files-${tag}-${run.run_attempt}`;
+  const name = `release-inventory-${tag}-${run.run_attempt}`;
   const { artifacts } = api(`${base}/artifacts?per_page=100`);
   const matching = artifacts.filter((item) => item.name === name);
   const [file] = matching;
   if (
+    !completePlatforms(artifacts) ||
     matching.length !== 1 ||
     file.expired !== false ||
     !Number.isSafeInteger(file.id) ||
