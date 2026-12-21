@@ -152,9 +152,7 @@ describe('preload Electron API', () => {
       ['showWindow', [], 'show-window', []],
       ['publishOmarchyBarTiles', [objectArg], 'publish-omarchy-bar-tiles', [objectArg]],
       ['publishTrayQuickAccess', [[objectArg]], 'publish-tray-quick-access', [[objectArg]]],
-      ['focusDesktopPin', ['light.office'], 'focus-desktop-pin', ['light.office']],
       ['restartApp', [], 'restart-app', []],
-      ['quitApp', [], 'quit-app', []],
       [
         'registerHotkey',
         ['light.office', 'Ctrl+1', 'toggle'],
@@ -170,13 +168,6 @@ describe('preload Electron API', () => {
       ['getPopupHotkey', [], 'get-popup-hotkey', []],
       ['isPopupHotkeyAvailable', [], 'is-popup-hotkey-available', []],
       ['setHotkeyRecording', [true], 'set-hotkey-recording', [true]],
-      [
-        'setEntityAlert',
-        ['sensor.temp', objectArg],
-        'set-entity-alert',
-        ['sensor.temp', objectArg],
-      ],
-      ['removeEntityAlert', ['sensor.temp'], 'remove-entity-alert', ['sensor.temp']],
       ['toggleAlerts', [true], 'toggle-alerts', [true]],
       ['setPersistentNotificationToasts', [false], 'set-persistent-notification-toasts', [false]],
       [

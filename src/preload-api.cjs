@@ -206,9 +206,7 @@ function createElectronApi(ipcRenderer, platform) {
     focusWindow: () => invoke('focus-window'),
     showWindow: () => invoke('show-window'),
     publishOmarchyBarTiles: (payload) => invoke('publish-omarchy-bar-tiles', payload),
-    focusDesktopPin: (entityId) => invoke('focus-desktop-pin', entityId),
     restartApp: () => invokeChecked('restart-app'),
-    quitApp: () => invoke('quit-app'),
 
     registerHotkey: (entityId, hotkey, action) =>
       invoke('register-hotkey', entityId, hotkey, action),
@@ -222,8 +220,6 @@ function createElectronApi(ipcRenderer, platform) {
     isPopupHotkeyAvailable: () => invoke('is-popup-hotkey-available'),
     setHotkeyRecording: (active) => invoke('set-hotkey-recording', active),
 
-    setEntityAlert: (entityId, alertConfig) => invoke('set-entity-alert', entityId, alertConfig),
-    removeEntityAlert: (entityId) => invoke('remove-entity-alert', entityId),
     toggleAlerts: (enabled) => invoke('toggle-alerts', enabled),
     showAlertPopup: (request) => invoke('show-alert-popup', request),
     getAlertPopupBootstrap: () => invoke('get-alert-popup-bootstrap'),
