@@ -23,28 +23,6 @@ describe('Test Environment Setup', () => {
       expect(typeof document).toBe('object');
       expect(typeof navigator).toBe('object');
     });
-
-    it('should support basic assertions', () => {
-      expect(1 + 1).toBe(2);
-      expect('test').toBe('test');
-      expect(true).toBeTruthy();
-      expect(false).toBeFalsy();
-      expect(null).toBeNull();
-      expect(undefined).toBeUndefined();
-    });
-
-    it('should support object equality', () => {
-      const obj1 = { a: 1, b: 2 };
-      const obj2 = { a: 1, b: 2 };
-      expect(obj1).toEqual(obj2);
-      expect(obj1).not.toBe(obj2); // Different references
-    });
-
-    it('should support async/await', async () => {
-      const promise = Promise.resolve('success');
-      const result = await promise;
-      expect(result).toBe('success');
-    });
   });
 
   describe('Mock Utilities', () => {
@@ -62,13 +40,6 @@ describe('Test Environment Setup', () => {
         expect(typeof electronAPI.updateConfig).toBe('function');
         expect(typeof electronAPI.replaceConfigEntityId).toBe('function');
         expect(typeof electronAPI.saveConfig).toBe('function');
-      });
-
-      it('should have all config operations', () => {
-        expect(electronAPI.getConfig).toBeDefined();
-        expect(electronAPI.updateConfig).toBeDefined();
-        expect(electronAPI.replaceConfigEntityId).toBeDefined();
-        expect(electronAPI.saveConfig).toBeDefined();
       });
 
       it('should have all window operations', () => {

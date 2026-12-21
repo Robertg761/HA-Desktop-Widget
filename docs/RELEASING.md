@@ -25,19 +25,76 @@ the workflow would not start on its own. With the bump landed first, as above, i
 the version to commit, and commits only the website's two files for the release (see
 [Publishing the website](#publishing-the-website)).
 
+## Timing releases
+
+Start **Nightly Beta** on `main` as soon as the push lands. The unsigned builds can run while CI
+tests that commit. For a benchmark on a branch, dispatch **CI** and **Nightly Beta** together on
+the same commit, selecting **rehearsal** for Nightly Beta. The latter stops after inspecting the
+assembled files. Only a non-rehearsal run on `main` can tag a beta.
+
+The read-only build workflow runs the Windows installers and portable executable on separate
+runners. Both channels use level 5 compression for the portable executable and macOS ZIP,
+and multithreaded XZ at level 2 for Debian and RPM packages. The Arch tarball uses parallel gzip.
+CI keeps the six platform artifacts for seven days without recompressing them. Assembly records
+a SHA-256 inventory of every checked file instead of uploading the packages a second time.
+Before signing, Release restores those platform artifacts from the same run, verifies their
+digests, repeats filename normalization and the Windows manifest merge, then requires an exact
+inventory match and repeats the release file checks. The signing job creates its own signed checksums.
+
+To time a stable build, run **Release** with **rehearsal** selected and the tag left empty.
+This includes the Arch package and its launch, both audits, version checks and file assembly.
+Tag checks, signing, publication and recording the release require a real release. Time a promotion
+from its start after the beta waiting period. The promoted commit must already have passed CI.
+
+After assembly, Nightly Beta waits for successful CI, checks the current main commit and version
+again, then tags it and starts Release on the tag. Release accepts the original files only from
+a successful Nightly Beta run in this repository for the tagged commit. It checks the run attempt,
+assembly, Windows install and audit, tagging job and versioned inventory. The protected signing job
+downloads that inventory by ID with digest verification, checks the tag and file set again, then
+signs, attests and publishes. If the artifact expires, dispatch Release on the existing tag with
+`candidate_run` empty to rebuild. Manual stable releases also rebuild from the tag.
+
+At 14:07 UTC, **Prepare stable release** looks for a beta at least 71 hours old when automatic
+promotion is enabled. It dispatches a read-only Release rehearsal on that beta tag. This builds
+the stable version from source, including Arch, and runs the same audits and launch checks.
+The 14:37 UTC promotion still independently requires 72 hours by default. It checks the tags,
+main ancestry, CI and current dependency advisories again. Release looks for the matching
+successful preparation on the exact beta tag and commit, checks the jobs and steps from that
+attempt, then downloads the stable inventory by ID with digest verification. A missing, incomplete
+or expired preparation triggers a full build. A digest or file check failure blocks signing.
+To force a fresh build, run Release on the stable tag without a candidate or promotion input
+(ensure the version has its own changelog section first).
+
+To measure only the handoff, dispatch **Release** with **rehearsal** selected and set
+`candidate_run` to a successful full rehearsal run ID on the same ref and commit. This verifies
+the source, downloads and checks the files without signing, tagging or publishing. Branch
+rehearsals cannot supply a real promotion. Report build time and handoff time separately.
+
 ## Release safety net
+
+Before publishing a tag, Release checks the successful CI run for that commit on `main` (push or
+manual dispatch). Windows and Linux both run the full Jest suite with coverage. Release verifies
+that the required jobs and steps passed, including lint, formatting and repository hygiene.
+If a run is missing, run CI on `main` while it still points to the release commit. A pull request
+run can test a different merge commit and cannot be used here.
+
+Release checks that version alignment changes only the three package version fields and runs
+the audit again because new advisories can appear after CI. Both channels audit after installation
+on the Windows x64 installer runner and check the lockfile independently in the tag workflow.
 
 A release publishes nothing until every file people download has been started and the files have
 been checked as a set (see `docs/adr/0001-exact-release-file-set-before-signing.md`).
 
 - **Smoke launches**: each build job runs `scripts/smoke-launch-release.cjs` before uploading its
-  files. Windows installs the `Setup.exe` silently and launches the installed app, then launches
-  the portable `.exe`; the installer for Windows on Arm is built, installed and launched by a
-  second job on a `windows-11-arm` runner, which also reads the installed program to see that it
+  files. Windows installs the `Setup.exe` silently and launches the installed app. A parallel job
+  launches the portable `.exe`. The installer for Windows on Arm is built, installed and launched by a
+  third job on a `windows-11-arm` runner, which also reads the installed program to see that it
   is the arm64 build, since Windows on Arm would start an x64 one too. macOS launches the app from the mounted `.dmg` and from the update `.zip`.
   Linux launches the AppImage, installs and launches the `.deb`, installs the `.rpm` with `dnf` on
   the current Fedora in a container and launches it there, and on a stable release unpacks and
-  launches the Arch tarball. The Linux files are built and launched twice, for 64-bit Intel and
+  launches the Arch tarball. Fedora downloads dependencies during packaging and runs in parallel
+  with the host launches. Only the download cache is shared with the fresh test container. Both
+  groups must pass before upload. The Linux files are built and launched twice, for 64-bit Intel and
   AMD on an x64 runner and for 64-bit ARM on an arm64 one (`ubuntu-24.04-arm`), since a file only
   starts on its own kind of processor; the Arch tarball is x64 only. Before the launches,
   `scripts/check-packaged-arch.cjs` checks that every program in the packed app is built for that
@@ -57,7 +114,7 @@ been checked as a set (see `docs/adr/0001-exact-release-file-set-before-signing.
   asks for the manifest of its own processor (`latest-linux-arm64.yml` on 64-bit ARM), so each
   Linux manifest must offer its own three files and none of the other's. Windows has one
   manifest for both processors: an installed copy reads `latest.yml` whatever its processor and
-  takes the installer with that processor in its name. Each Windows job writes a `latest.yml`
+  takes the installer with that processor in its name. Each Windows installer job writes a `latest.yml`
   for its own installer, so `scripts/merge-windows-update-manifests.cjs` adds the arm64 job's
   entry to the x64 job's file before the check, which then wants both installers in it, the x64
   one first. A new kind of download, or a renamed one, is added to the list in the same pull

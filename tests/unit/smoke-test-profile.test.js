@@ -44,6 +44,19 @@ describe('smoke-test profile cleanup', () => {
     expect(fsModule.rmSync).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['win32', 0],
+    ['linux', 20],
+    ['darwin', 20],
+  ])('uses the in-process retry budget for %s', (platform, retries) => {
+    const rmSync = jest.fn();
+    removeSmokeTestProfile(PROFILE_PATH, TEMP_ROOT, { rmSync }, platform);
+    expect(rmSync).toHaveBeenCalledWith(
+      PROFILE_PATH,
+      expect.objectContaining({ maxRetries: retries })
+    );
+  });
+
   it('reports filesystem cleanup failures without widening the target', () => {
     const fsModule = {
       rmSync: jest.fn(() => {

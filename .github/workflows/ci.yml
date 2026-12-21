@@ -9,6 +9,11 @@ on:
 permissions:
   contents: read
 
+# Superseded PR runs can free their runners. Keep every main commit eligible for a release.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   # Kept separate from lint-and-test so a newly published advisory fails on its
   # own instead of masking the lint, test, and packaging steps that used to run
@@ -34,7 +39,40 @@ jobs:
         # has a narrow, unexpired entry for them (see SECURITY.md).
         run: node scripts/check-audit.cjs
 
+  # Preserve the existing required check. A skipped, failed or cancelled Windows job
+  # must fail the gate, even when the other job completed successfully.
   lint-and-test:
+    needs: [windows-coverage, windows-package]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require both Windows jobs
+        env:
+          COVERAGE: ${{ needs.windows-coverage.result }}
+          PACKAGE: ${{ needs.windows-package.result }}
+        run: test "$COVERAGE" = success && test "$PACKAGE" = success
+
+  windows-coverage:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Use Node.js
+        # Node 22 for the jobs that run jest: the Cloud Sync and usage counter tests
+        # run the real D1 SQL on node:sqlite, which Node 20 does not have.
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests with coverage
+        run: npm run test:coverage -- --maxWorkers=3
+
+  windows-package:
     runs-on: windows-latest
     permissions:
       contents: read
@@ -67,9 +105,6 @@ jobs:
       - name: Check repository hygiene
         run: npm run repo:check
 
-      - name: Run tests
-        run: npm test
-
       - name: Build renderer
         run: npm run build:renderer
 
@@ -95,7 +130,18 @@ jobs:
           # The app cannot delete its own profile while Windows still holds its
           # file handles, so remove any retained smoke profile after exit.
           Get-ChildItem -Path $env:TEMP -Directory -Filter 'ha-desktop-widget-smoke-*' -ErrorAction SilentlyContinue |
-            ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction Stop }
+            ForEach-Object {
+              $profileDir = $_.FullName
+              for ($attempt = 0; (Test-Path -LiteralPath $profileDir); $attempt++) {
+                try {
+                  Remove-Item -LiteralPath $profileDir -Recurse -Force -ErrorAction Stop
+                  break
+                } catch {
+                  if ($attempt -ge 20) { throw }
+                  Start-Sleep -Milliseconds 250
+                }
+              }
+            }
           if ($process.ExitCode -ne 0) {
             throw "Packaged Windows smoke test failed with exit code $($process.ExitCode)."
           }
@@ -140,7 +186,7 @@ jobs:
         run: npm run lint:css
 
       - name: Run tests with coverage
-        run: npm run test:coverage -- --runInBand
+        run: npm run test:coverage -- --maxWorkers=3
 
       - name: Build renderer
         run: npm run build:renderer

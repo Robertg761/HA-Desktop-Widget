@@ -8,6 +8,7 @@ function readWorkflow(name) {
 describe('release workflow hardening', () => {
   const ci = readWorkflow('ci.yml');
   const release = readWorkflow('release.yml');
+  const build = readWorkflow('build-release.yml');
   const tagRelease = readWorkflow('tag-release.yml');
   const nightlyBeta = readWorkflow('nightly-beta.yml');
 
@@ -37,11 +38,9 @@ describe('release workflow hardening', () => {
     );
     expect(release).toContain('$expectedWorkflowRef = "refs/tags/$releaseTag"');
     expect(release).toContain('$env:WORKFLOW_REF -ne $expectedWorkflowRef');
-    // Every build, assembling the files and the publish job; sync-version writes to main instead
-    // (see below).
-    expect(release.match(/ref: \$\{\{ needs\.validate\.outputs\.release_sha \}\}/g)).toHaveLength(
-      5
-    );
+    expect(build.split('ref: ${{ inputs.release_sha }}')).toHaveLength(5);
+    expect(release).toContain('release_sha: ${{ needs.validate.outputs.release_sha }}');
+    expect(release).toContain('ref: ${{ needs.validate.outputs.release_sha }}');
     expect(release).toContain('git merge-base --is-ancestor "$tag_sha" "$main_head"');
     expect(release).toContain('"refs/tags/$RELEASE_TAG^{commit}"');
     expect(release).toContain('RELEASE_SHA: ${{ needs.validate.outputs.release_sha }}');
@@ -50,16 +49,16 @@ describe('release workflow hardening', () => {
   test('launches every downloadable file and checks the release file set before signing', () => {
     // scripts/smoke-launch-release.cjs in each build job, before its files are uploaded.
     for (const job of ['build', 'build-mac', 'build-linux']) {
-      const body = release.split(`\n  ${job}:\n`)[1].split(/\n {2}[a-z-]+:\n/)[0];
+      const body = build.split(`\n  ${job}:\n`)[1].split(/\n {2}[a-z-]+:\n/)[0];
       expect(body).toMatch(
         /node scripts\/smoke-launch-release\.cjs dist "\$(env:)?RELEASE_VERSION"/
       );
       expect(body.indexOf('smoke-launch-release')).toBeLessThan(body.indexOf('upload-artifact'));
     }
-    expect(release).toContain('sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0');
+    expect(build).toContain('sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0');
 
     const check = 'node scripts/check-release-files.cjs release-files "$RELEASE_VERSION"';
-    const assemble = release.split('\n  assemble-release:\n')[1].split('\n  publish-release:\n')[0];
+    const assemble = build.split('\n  assemble-release:\n')[1].split('\n  publish-release:\n')[0];
     const publish = release.split('\n  publish-release:\n')[1].split('\n  sync-version:\n')[0];
     expect(assemble).toContain(check);
     expect(assemble).not.toContain('secrets.');
@@ -72,6 +71,7 @@ describe('release workflow hardening', () => {
     expect(release).toMatch(/\n {2}pull_request:\n {4}paths:\n/);
     for (const path of [
       '.github/workflows/release.yml',
+      '.github/workflows/build-release.yml',
       'electron-builder.yml',
       'package.json',
       'scripts/smoke-launch-release.cjs',
@@ -84,16 +84,26 @@ describe('release workflow hardening', () => {
     );
     // The jobs that sign, publish or push to main never run in a rehearsal.
     const publish = release.split('\n  publish-release:\n')[1];
-    expect(publish).toMatch(
-      /^ {4}needs: \[validate, assemble-release\]\n {4}# .*\n {4}if: needs\.validate\.outputs\.rehearsal != 'true'\n/
-    );
+    expect(publish).toContain('needs: [validate, build-files]');
+    expect(publish).toContain("!cancelled() && needs.validate.result == 'success' &&");
+    expect(publish).toContain("needs.validate.outputs.rehearsal == 'false' &&");
     const sync = release.split('\n  sync-version:\n')[1];
     expect(sync).toContain("needs.validate.outputs.rehearsal != 'true' &&");
     // A rehearsal never shares the publishing queue and refuses a release tag.
     expect(release).toContain("format('release-rehearsal-{0}', github.head_ref || github.ref)");
     expect(release).toContain('A rehearsal does not take a release tag');
-    // Without a rehearsal, every validation step still runs.
-    expect(release.match(/if: env\.REHEARSAL != 'true'/g)).toHaveLength(13);
+    const validate = release.split('  validate:')[1].split('  build-files:')[0];
+    expect(validate).toContain(
+      "- name: Verify successful CI for release commit\n        if: env.REHEARSAL != 'true'"
+    );
+    for (const name of [
+      'Align package versions to release tag',
+      'Verify aligned package versions',
+      'Audit dependency tree',
+    ]) {
+      const step = validate.split(`- name: ${name}\n`)[1].split('      - ')[0];
+      expect(step).not.toContain('        if:');
+    }
   });
 
   test('promotes a beta by rebuilding its own commit as a signed stable release', () => {
@@ -200,9 +210,20 @@ describe('release workflow hardening', () => {
     // A tag or a branch can be moved to new code after review; a commit cannot. The release jobs
     // build what is published, so whatever an action's maintainer pushes must not reach them.
     const workflowDir = path.resolve(__dirname, '../../.github/workflows');
-    for (const name of fs.readdirSync(workflowDir).filter((file) => file.endsWith('.yml'))) {
+    const workflows = fs.readdirSync(workflowDir).filter((file) => file.endsWith('.yml'));
+    workflows.push('../actions/restore-release/action.yml');
+    for (const name of workflows) {
       const workflow = readWorkflow(name);
       for (const [, action] of workflow.matchAll(/^\s*(?:-\s*)?uses:\s*(\S+)/gm)) {
+        if (action === './.github/actions/restore-release') {
+          expect(name).toBe('release.yml');
+          continue;
+        }
+        // Local reusable workflows are pinned by GitHub to the caller's own commit.
+        if (action === './.github/workflows/build-release.yml') {
+          expect(['release.yml', 'nightly-beta.yml']).toContain(name);
+          continue;
+        }
         expect({ name, action }).toEqual({
           name,
           action: expect.stringMatching(/^[\w.-]+\/[\w.-]+@[0-9a-f]{40}$/),

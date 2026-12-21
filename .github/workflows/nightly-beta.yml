@@ -5,17 +5,25 @@ on:
     # 03:47 NST / 04:47 NDT. Avoid the busy start of the UTC hour.
     - cron: '17 7 * * *'
   workflow_dispatch:
+    inputs:
+      rehearsal:
+        description: Build and check a beta without tagging or publishing
+        type: boolean
+        default: false
 
 permissions:
-  actions: write
-  contents: write
+  actions: read
+  contents: read
 
 concurrency:
-  group: nightly-beta
+  group: ${{ (inputs.rehearsal || github.ref != 'refs/heads/main') && github.run_id || 'nightly-beta' }}
   cancel-in-progress: false
 
 jobs:
   prepare-beta:
+    outputs:
+      tag: ${{ steps.version.outputs.next_tag }}
+      version: ${{ steps.candidate.outputs.version }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout main with tags
@@ -111,13 +119,44 @@ jobs:
           TARGET_VERSION: ${{ steps.version.outputs.target_version }}
         run: echo "v$TARGET_VERSION is already tagged and its release is not published yet; no beta will be created."
 
-      - name: Tag main and start the release workflow
+      - name: Select beta version
+        id: candidate
         if: >-
-          steps.changes.outputs.has_changes == 'true' &&
+          (steps.changes.outputs.has_changes == 'true' || inputs.rehearsal) &&
           steps.version.outputs.stable_tag_exists != 'true'
         env:
+          TAG: ${{ steps.version.outputs.next_tag }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$ ]] || exit 1
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+  build-beta:
+    needs: prepare-beta
+    if: needs.prepare-beta.outputs.version != ''
+    uses: ./.github/workflows/build-release.yml
+    with:
+      release_sha: ${{ github.sha }}
+      release_tag: ${{ needs.prepare-beta.outputs.tag }}
+      release_version: ${{ needs.prepare-beta.outputs.version }}
+      release_prerelease: ${{ 'true' }}
+
+  tag-beta:
+    needs: [prepare-beta, build-beta]
+    if: github.ref == 'refs/heads/main' && inputs.rehearsal != true
+    timeout-minutes: 30
+    permissions:
+      actions: write
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Tag main and start the release workflow
+        env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_TAG: ${{ steps.version.outputs.next_tag }}
+          RELEASE_TAG: ${{ needs.prepare-beta.outputs.tag }}
         shell: bash
         run: |
           set -euo pipefail
@@ -129,6 +168,20 @@ jobs:
           fi
 
           main_sha="$(git rev-parse HEAD)"
+          # CI and the unsigned builds start independently. Wait for a running main check.
+          pending="$(gh run list --workflow ci.yml --branch main --commit "$main_sha" \
+            --json databaseId,status --jq '[.[] | select(.status != "completed")][0].databaseId // empty')"
+          if [[ -n "$pending" ]]; then
+            endpoint="repos/$GITHUB_REPOSITORY/actions/runs/$pending"
+            status="$(gh api "$endpoint" --jq .status)"
+            while [[ "$status" != completed ]]; do
+              sleep 15
+              status="$(gh api "$endpoint" --jq .status)"
+            done
+            [[ "$(gh api "$endpoint" --jq .conclusion)" == success ]] || exit 1
+            git fetch origin main --tags
+            [[ "$main_sha" == "$(git rev-parse origin/main)" ]] || exit 1
+          fi
           successful_ci_run="$(
             gh run list \
               --workflow ci.yml \
@@ -144,6 +197,11 @@ jobs:
             exit 1
           fi
 
+          GH_REPO="$GITHUB_REPOSITORY" RELEASE_SHA="$main_sha" node scripts/verify-release-ci.cjs
+          if git rev-parse --verify "refs/tags/${RELEASE_TAG%-beta.*}" >/dev/null 2>&1; then
+            echo "Stable release already tagged." >&2
+            exit 1
+          fi
           if git rev-parse --verify "refs/tags/$RELEASE_TAG" >/dev/null 2>&1; then
             echo "Release tag already exists: $RELEASE_TAG" >&2
             exit 1
@@ -156,5 +214,6 @@ jobs:
 
           gh workflow run release.yml \
             --ref "$RELEASE_TAG" \
-            --raw-field "release_tag=$RELEASE_TAG"
+            --raw-field "release_tag=$RELEASE_TAG" \
+            --raw-field "candidate_run=$GITHUB_RUN_ID"
           echo "Dispatched the release workflow for $RELEASE_TAG."

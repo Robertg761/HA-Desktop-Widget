@@ -1,0 +1,35 @@
+name: Prepare stable release
+on:
+  schedule:
+    - cron: '7 14 * * *'
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  prepare:
+    if: vars.BETA_AUTO_PROMOTE != 'false'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MIN_AGE_HOURS: '71'
+        run: |
+          gh release list --exclude-drafts --limit 100 --json tagName,isPrerelease,isDraft,publishedAt > "$RUNNER_TEMP/releases.json"
+          node scripts/resolve-beta-promotion.cjs --releases "$RUNNER_TEMP/releases.json"
+      - name: Rehearse the stable version on the beta commit
+        if: steps.decide.outputs.promote == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BETA_TAG: ${{ steps.decide.outputs.beta_tag }}
+        run: |
+          git merge-base --is-ancestor "$BETA_TAG^{commit}" HEAD
+          # Older tags lack the preparation workflow. Promotion builds those from scratch.
+          if git cat-file -e "$BETA_TAG:scripts/find-stable-build.cjs"; then
+            gh workflow run release.yml --ref "$BETA_TAG" -f rehearsal=true
+          fi

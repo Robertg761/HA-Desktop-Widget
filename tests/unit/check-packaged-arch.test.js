@@ -502,7 +502,7 @@ describe('where the check runs', () => {
   const read = (file) => fs.readFileSync(path.resolve(__dirname, '../..', file), 'utf8');
 
   test('on each Linux build of a release, for the processor that build is for', () => {
-    const release = read('.github/workflows/release.yml');
+    const release = read('.github/workflows/build-release.yml');
     const job = release.split('\n  build-linux:\n')[1].split('\n  assemble-release:\n')[0];
     // The whole line: nothing after it that would let a failed check pass.
     expect(job).toMatch(
@@ -522,12 +522,16 @@ describe('where the check runs', () => {
     expect(job.indexOf('check-packaged-arch.cjs "dist')).toBeLessThan(
       job.indexOf('upload-artifact')
     );
-    expect(release).toContain('      - scripts/check-packaged-arch.cjs\n');
-    expect(release).toContain('      - scripts/build-layer-shell-helper.cjs\n');
+    expect(read('.github/workflows/release.yml')).toContain(
+      '      - scripts/check-packaged-arch.cjs\n'
+    );
+    expect(read('.github/workflows/release.yml')).toContain(
+      '      - scripts/build-layer-shell-helper.cjs\n'
+    );
   });
 
   test('on each Windows build of a release, for the processor that build is for', () => {
-    const release = read('.github/workflows/release.yml');
+    const release = read('.github/workflows/build-release.yml');
     const job = release.split('\n  build:\n')[1].split('\n  build-mac:\n')[0];
     // The whole line: nothing after it that would let a failed check pass.
     const step = job.slice(

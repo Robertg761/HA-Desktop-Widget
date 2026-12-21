@@ -542,8 +542,9 @@ describe('the table of a release that is published already', () => {
 });
 
 describe('where a release gets its table', () => {
-  const workflow = fs.readFileSync(path.join(root, '.github/workflows/release.yml'), 'utf8');
   const job = (name) => {
+    const file = name === 'assemble-release' ? 'build-release.yml' : 'release.yml';
+    const workflow = fs.readFileSync(path.join(root, '.github/workflows', file), 'utf8');
     const from = workflow.indexOf(`\n  ${name}:\n`);
     const next = workflow.slice(from + 1).search(/\n {2}[a-z-]+:\n/);
     return workflow.slice(from, next === -1 ? undefined : from + 1 + next);
@@ -627,6 +628,7 @@ describe('where a release gets its table', () => {
     const source = fs.readFileSync(script, 'utf8');
     const required = [...source.matchAll(/require\('([^']+)'\)/g)].map((match) => match[1]);
     expect(required.sort()).toEqual(['node:fs', 'node:path']);
-    expect(workflow).toContain('      - scripts/release-file-table.cjs\n');
+    const trigger = fs.readFileSync(path.join(root, '.github/workflows/release.yml'), 'utf8');
+    expect(trigger).toContain('      - scripts/release-file-table.cjs\n');
   });
 });

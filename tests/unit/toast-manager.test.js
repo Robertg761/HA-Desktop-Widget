@@ -800,7 +800,16 @@ describe('keeping clear of what the toast belongs to', () => {
     expect(container().style.bottom).toBe('');
 
     setRect(panel, { top: window.innerHeight - 200, bottom: window.innerHeight - 20 });
-    document.querySelector('.widget-content').dispatchEvent(new Event('scroll'));
+    // Several scroll events in one frame only need one layout.
+    const frame = jest.spyOn(window, 'requestAnimationFrame');
+    try {
+      const content = document.querySelector('.widget-content');
+      content.dispatchEvent(new Event('scroll'));
+      content.dispatchEvent(new Event('scroll'));
+      expect(frame).toHaveBeenCalledTimes(1);
+    } finally {
+      frame.mockRestore();
+    }
     jest.advanceTimersByTime(16);
 
     expect(container().style.bottom).toBe('208px');

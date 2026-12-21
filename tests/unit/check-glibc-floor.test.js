@@ -86,7 +86,7 @@ describe('glibc floor check for shipped Linux binaries', () => {
     expect(read('scripts/build-layer-shell-helper.cjs')).toContain("'check-glibc-floor.cjs'");
     // Each workflow installs the Rust target of every processor it builds the helper for.
     expect(read('.github/workflows/ci.yml')).toContain('targets: x86_64-unknown-linux-musl');
-    const release = read('.github/workflows/release.yml');
+    const release = read('.github/workflows/build-release.yml');
     expect(release).toContain('rust_target: x86_64-unknown-linux-musl');
     expect(release).toContain('rust_target: aarch64-unknown-linux-musl');
     expect(release).toContain('targets: ${{ matrix.rust_target }}');

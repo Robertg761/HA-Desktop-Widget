@@ -105,6 +105,38 @@ describe('release smoke launches', () => {
     );
   });
 
+  test.each([
+    ['x64', LINUX],
+    ['arm64', LINUX_ARM64],
+  ])('parallel Linux launches cover every %s file exactly once', (arch, files) => {
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'launch-groups-'));
+    const calls = [];
+    const kinds = ['appimage', 'deb', 'rpm', 'arch-tarball'];
+    const spies = kinds.map((kind) =>
+      jest.spyOn(LAUNCHERS, kind).mockImplementation(() => calls.push(kind))
+    );
+    const log = jest.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      for (const file of files) fs.writeFileSync(path.join(folder, file), '');
+      const launch = (group) => smokeLaunchRelease(folder, '4.3.0', 'linux', arch, group);
+      launch('fedora');
+      expect(calls).toEqual(['rpm']);
+      launch('host');
+      expect(calls.sort()).toEqual(
+        planLaunches('linux', files, '4.3.0', arch)
+          .map((item) => item.kind)
+          .sort()
+      );
+      expect(() => launch('unknown')).toThrow('Unknown Linux group');
+      fs.unlinkSync(path.join(folder, files[0]));
+      expect(() => launch('fedora')).toThrow('Expected one AppImage');
+    } finally {
+      for (const spy of spies) spy.mockRestore();
+      log.mockRestore();
+      fs.rmSync(folder, { recursive: true, force: true });
+    }
+  });
+
   test('launches the arm64 AppImage, .deb and .rpm on a 64-bit ARM runner, stable or beta', () => {
     expect(planLaunches('linux', LINUX_ARM64, '4.3.0', 'arm64')).toEqual([
       { kind: 'appimage', label: 'AppImage', file: LINUX_ARM64[0] },
@@ -245,16 +277,19 @@ describe('the .rpm, which is installed and started on Fedora in a container', ()
 
   test('the release workflow gives the Linux launches time for the container', () => {
     const release = fs.readFileSync(
-      path.resolve(__dirname, '../../.github/workflows/release.yml'),
+      path.resolve(__dirname, '../../.github/workflows/build-release.yml'),
       'utf8'
     );
     const step = release.slice(release.indexOf('- name: Smoke launch Linux release files'));
+    expect(step).toContain('dist "$RELEASE_VERSION" host &');
+    expect(step).toContain('dist "$RELEASE_VERSION" fedora\n          wait "$host"');
+    expect(release).toContain('dnf install -y --downloadonly');
     expect(Number(/timeout-minutes: (\d+)/.exec(step)[1])).toBeGreaterThanOrEqual(15);
   });
 
   test('the release workflow installs rpmbuild and uploads the .rpm it builds', () => {
     const release = fs.readFileSync(
-      path.resolve(__dirname, '../../.github/workflows/release.yml'),
+      path.resolve(__dirname, '../../.github/workflows/build-release.yml'),
       'utf8'
     );
     const job = release.split('\n  build-linux:\n')[1].split('\n  assemble-release:\n')[0];
@@ -491,7 +526,7 @@ describe('the AppImage runtime a release ships', () => {
 
   test('the release workflow does not install libfuse2 for the launch, so the launch proves it too', () => {
     const release = fs.readFileSync(
-      path.resolve(__dirname, '../../.github/workflows/release.yml'),
+      path.resolve(__dirname, '../../.github/workflows/build-release.yml'),
       'utf8'
     );
     expect(release).not.toMatch(/libfuse2/);
@@ -583,4 +618,15 @@ describe('the build a Windows installer puts in place', () => {
       }
     }
   );
+});
+
+test('the separate Windows jobs together launch exactly the original downloads', () => {
+  const whole = planLaunches('win32', WINDOWS, '4.3.0', 'x64');
+  const separate = ['nsis-setup', 'portable'].flatMap((kind) =>
+    planLaunches('win32', WINDOWS, '4.3.0', 'x64', kind)
+  );
+  expect(separate).toEqual(whole);
+  expect(() => planLaunches('win32', [], '4.3.0', 'x64', 'portable')).toThrow();
+  expect(() => planLaunches('win32', WINDOWS_ARM64, '4.3.0', 'arm64', 'portable')).toThrow();
+  expect(() => planLaunches('linux', LINUX, '4.3.0', 'x64', 'deb')).toThrow();
 });

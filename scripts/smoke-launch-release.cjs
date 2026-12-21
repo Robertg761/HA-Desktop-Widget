@@ -96,12 +96,17 @@ const FORMATS = {
  * @param {string} platform - process.platform of the system the launches run on.
  * @param {string[]} names - The file names in the build's output folder.
  * @param {string} version
+ * @param {string} [windowsKind] - The single download produced by a Windows matrix job.
  * @param {string} [arch] - process.arch of that system.
  */
-function planLaunches(platform, names, version, arch = process.arch) {
+function planLaunches(platform, names, version, arch = process.arch, windowsKind) {
   const all = FORMATS[platform];
   if (!all) throw new Error(`No release formats are known for ${platform}`);
-  const formats = all.filter((format) => !format.arch || format.arch === arch);
+  if (windowsKind && platform !== 'win32') throw new Error('Only Windows builds split by format');
+  const formats = all.filter(
+    (format) =>
+      (!format.arch || format.arch === arch) && (!windowsKind || format.kind === windowsKind)
+  );
   if (formats.length === 0) {
     throw new Error(`No release files for ${platform} are built for ${arch}`);
   }
@@ -429,7 +434,10 @@ const LAUNCHERS = {
     smokeLaunch(`/usr/bin/${LINUX_EXECUTABLE}`, 'linux');
   },
   rpm(file) {
-    smokeLaunchRpm(file);
+    const cache = process.env.RPM_SMOKE_CACHE === 'widget-dnf';
+    smokeLaunchRpm(file, {
+      dockerArgs: cache ? ['--volume', 'widget-dnf:/var/cache/libdnf5'] : [],
+    });
   },
   'arch-tarball'(file) {
     const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'ha-widget-arch-'));
@@ -442,12 +450,23 @@ const LAUNCHERS = {
   },
 };
 
-function smokeLaunchRelease(distDir, version, platform = process.platform, arch = process.arch) {
+function smokeLaunchRelease(
+  distDir,
+  version,
+  platform = process.platform,
+  arch = process.arch,
+  group
+) {
   const names = fs
     .readdirSync(distDir, { withFileTypes: true })
     .filter((entry) => entry.isFile())
     .map((entry) => entry.name);
-  const plan = planLaunches(platform, names, version, arch);
+  // Validate the full set before dividing the work between the host and Fedora.
+  const linux = platform === 'linux' && group;
+  if (linux && !['host', 'fedora'].includes(group))
+    throw new Error(`Unknown Linux group: ${group}`);
+  const all = planLaunches(platform, names, version, arch, linux ? undefined : group);
+  const plan = linux ? all.filter(({ kind }) => (kind === 'rpm') === (group === 'fedora')) : all;
   for (const launch of plan) {
     console.log(`::group::Smoke launch ${launch.label}: ${launch.file}`);
     try {
@@ -461,13 +480,13 @@ function smokeLaunchRelease(distDir, version, platform = process.platform, arch 
 }
 
 if (require.main === module) {
-  const [distDir, version] = process.argv.slice(2);
+  const [distDir, version, group] = process.argv.slice(2);
   if (!distDir || !version) {
     console.error('Usage: node scripts/smoke-launch-release.cjs <dist dir> <version>');
     process.exit(2);
   }
   try {
-    smokeLaunchRelease(distDir, version);
+    smokeLaunchRelease(distDir, version, process.platform, process.arch, group);
   } catch (error) {
     console.error(error.message);
     process.exit(1);

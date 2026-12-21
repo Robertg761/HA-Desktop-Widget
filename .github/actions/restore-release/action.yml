@@ -1,0 +1,22 @@
+name: Restore checked release
+description: Reassemble platform files from one run and compare with the checked inventory
+inputs:
+  source-run:
+    description: Run containing the verified inventory and packages
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        github-token: ${{ github.token }}
+        run-id: ${{ inputs.source-run }}
+        pattern: platform-*
+        merge-multiple: false
+        digest-mismatch: error
+        path: release-artifacts
+    - shell: bash
+      run: |
+        bash scripts/prepare-release-files.sh
+        node scripts/merge-windows-update-manifests.cjs release-files
+        node scripts/release-inventory.cjs verify
