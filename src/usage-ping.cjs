@@ -1,3 +1,5 @@
+/* global setTimeout, clearTimeout, AbortSignal */
+
 'use strict';
 
 /**
