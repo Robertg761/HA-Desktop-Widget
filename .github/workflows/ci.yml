@@ -9,6 +9,11 @@ on:
 permissions:
   contents: read
 
+# Superseded PR runs can free their runners. Keep every main commit eligible for a release.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   # Kept separate from lint-and-test so a newly published advisory fails on its
   # own instead of masking the lint, test, and packaging steps that used to run
@@ -67,8 +72,8 @@ jobs:
       - name: Check repository hygiene
         run: npm run repo:check
 
-      - name: Run tests
-        run: npm test
+      - name: Run tests with coverage
+        run: npm run test:coverage -- --maxWorkers=3
 
       - name: Build renderer
         run: npm run build:renderer
@@ -140,7 +145,7 @@ jobs:
         run: npm run lint:css
 
       - name: Run tests with coverage
-        run: npm run test:coverage -- --runInBand
+        run: npm run test:coverage -- --maxWorkers=3
 
       - name: Build renderer
         run: npm run build:renderer

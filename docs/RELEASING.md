@@ -27,6 +27,16 @@ the version to commit, and commits only the website's two files for the release 
 
 ## Release safety net
 
+Before building a tag, Release checks the successful CI run for that commit on `main` (push or
+manual dispatch). Windows and Linux both run the full Jest suite with coverage. Release verifies
+that the required jobs and steps passed, including lint, formatting and repository hygiene.
+If a run is missing, run CI on `main` while it still points to the release commit. A pull request
+run can test a different merge commit and cannot be used here.
+
+Release checks that version alignment changes only the three package version fields and runs
+the audit again because new advisories can appear after CI. The installers are still built and
+tested from the tag.
+
 A release publishes nothing until every file people download has been started and the files have
 been checked as a set (see `docs/adr/0001-exact-release-file-set-before-signing.md`).
 

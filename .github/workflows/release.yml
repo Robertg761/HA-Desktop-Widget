@@ -209,27 +209,11 @@ jobs:
 
       - name: Verify successful CI for release commit
         if: env.REHEARSAL != 'true'
-        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          release_sha="$(git rev-parse HEAD)"
-          successful_ci_run="$(
-            gh run list \
-              --workflow ci.yml \
-              --commit "$release_sha" \
-              --status success \
-              --limit 1 \
-              --json databaseId \
-              --jq '.[0].databaseId // empty'
-          )"
-          if [[ -z "$successful_ci_run" ]]; then
-            echo "No successful CI run exists for release commit $release_sha." >&2
-            echo "Wait for CI to pass before publishing this tag." >&2
-            exit 1
-          fi
+          RELEASE_SHA: ${{ steps.release_meta.outputs.release_sha }}
+        run: node scripts/verify-release-ci.cjs
 
       - name: Align package versions to release tag
         if: env.REHEARSAL != 'true'
@@ -279,28 +263,23 @@ jobs:
             fail(`Release tag ${releaseTag} must match package metadata. Expected ${releaseVersion}; found ${summary}`);
           }
 
+          // CI tested the committed tree. Only version fields may differ for the build.
+          const { execFileSync } = require('node:child_process');
+          const { deepStrictEqual } = require('node:assert');
+          for (const [file, aligned] of [['package.json', pkg], ['package-lock.json', lock]]) {
+            const expected = JSON.parse(execFileSync('git', ['show', 'HEAD:' + file], {
+              encoding: 'utf8', maxBuffer: 16 * 1024 * 1024,
+            }));
+            expected.version = releaseVersion;
+            if (file === 'package-lock.json') expected.packages[''].version = releaseVersion;
+            deepStrictEqual(aligned, expected, file + ' changed beyond version alignment');
+          }
           console.log(`Validated release tag ${releaseTag} against package metadata.`);
           '@ | node -
 
       - name: Install dependencies
         if: env.REHEARSAL != 'true'
         run: npm ci
-
-      - name: Run linter
-        if: env.REHEARSAL != 'true'
-        run: npm run lint -- --max-warnings=0
-
-      - name: Check formatting
-        if: env.REHEARSAL != 'true'
-        run: npm run format:check
-
-      - name: Check repository hygiene
-        if: env.REHEARSAL != 'true'
-        run: npm run repo:check
-
-      - name: Run tests with coverage
-        if: env.REHEARSAL != 'true'
-        run: npm run test:coverage -- --runInBand
 
       - name: Audit dependency tree
         if: env.REHEARSAL != 'true'

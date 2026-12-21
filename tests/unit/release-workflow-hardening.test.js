@@ -92,8 +92,14 @@ describe('release workflow hardening', () => {
     // A rehearsal never shares the publishing queue and refuses a release tag.
     expect(release).toContain("format('release-rehearsal-{0}', github.head_ref || github.ref)");
     expect(release).toContain('A rehearsal does not take a release tag');
-    // Without a rehearsal, every validation step still runs.
-    expect(release.match(/if: env\.REHEARSAL != 'true'/g)).toHaveLength(13);
+    const validate = release.split('  validate:')[1].split('  build:')[0];
+    for (const step of [
+      'Verify successful CI for release commit',
+      'Verify aligned package versions',
+      'Audit dependency tree',
+    ]) {
+      expect(validate).toContain(`- name: ${step}\n        if: env.REHEARSAL != 'true'`);
+    }
   });
 
   test('promotes a beta by rebuilding its own commit as a signed stable release', () => {
