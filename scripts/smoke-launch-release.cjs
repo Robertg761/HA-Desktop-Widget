@@ -434,7 +434,10 @@ const LAUNCHERS = {
     smokeLaunch(`/usr/bin/${LINUX_EXECUTABLE}`, 'linux');
   },
   rpm(file) {
-    smokeLaunchRpm(file);
+    const cache = process.env.RPM_SMOKE_CACHE === 'widget-dnf';
+    smokeLaunchRpm(file, {
+      dockerArgs: cache ? ['--volume', 'widget-dnf:/var/cache/libdnf5'] : [],
+    });
   },
   'arch-tarball'(file) {
     const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'ha-widget-arch-'));
@@ -452,13 +455,18 @@ function smokeLaunchRelease(
   version,
   platform = process.platform,
   arch = process.arch,
-  windowsKind
+  group
 ) {
   const names = fs
     .readdirSync(distDir, { withFileTypes: true })
     .filter((entry) => entry.isFile())
     .map((entry) => entry.name);
-  const plan = planLaunches(platform, names, version, arch, windowsKind);
+  // Validate the full set before dividing the work between the host and Fedora.
+  const linux = platform === 'linux' && group;
+  if (linux && !['host', 'fedora'].includes(group))
+    throw new Error(`Unknown Linux group: ${group}`);
+  const all = planLaunches(platform, names, version, arch, linux ? undefined : group);
+  const plan = linux ? all.filter(({ kind }) => (kind === 'rpm') === (group === 'fedora')) : all;
   for (const launch of plan) {
     console.log(`::group::Smoke launch ${launch.label}: ${launch.file}`);
     try {
@@ -472,13 +480,13 @@ function smokeLaunchRelease(
 }
 
 if (require.main === module) {
-  const [distDir, version, windowsKind] = process.argv.slice(2);
+  const [distDir, version, group] = process.argv.slice(2);
   if (!distDir || !version) {
     console.error('Usage: node scripts/smoke-launch-release.cjs <dist dir> <version>');
     process.exit(2);
   }
   try {
-    smokeLaunchRelease(distDir, version, process.platform, process.arch, windowsKind);
+    smokeLaunchRelease(distDir, version, process.platform, process.arch, group);
   } catch (error) {
     console.error(error.message);
     process.exit(1);

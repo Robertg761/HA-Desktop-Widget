@@ -239,13 +239,20 @@ jobs:
 
       - name: Install Linux packaging dependencies
         run: |
+          # Download only. The smoke test installs the actual RPM in a fresh container.
+          docker run -d --name fedora-prefetch -v widget-dnf:/var/cache/libdnf5 \
+            quay.io/fedora/fedora:latest dnf install -y --downloadonly \
+            gtk3 libnotify nss libXScrnSaver libXtst xdg-utils at-spi2-core libuuid \
+            libsecret alsa-lib mesa-libgbm findutils xorg-x11-server-Xvfb dbus-daemon util-linux &
+          prefetch=$!
           sudo apt-get update
           # rpm brings rpmbuild, which packs the .rpm.
-          sudo apt-get install -y libarchive-tools fakeroot dpkg libcrypt1 rpm
+          sudo apt-get install -y fuse3 xvfb dbus libarchive-tools fakeroot dpkg libcrypt1 rpm \
+            libx11-dev libxrandr-dev libxtst-dev libxt-dev
           # X11 dev headers required to compile the native uiohook-napi module
           # (electron-builder install-app-deps rebuilds it from source on Linux).
           # binding.gyp links -lX11 -lXrandr -lXtst -lXt.
-          sudo apt-get install -y libx11-dev libxrandr-dev libxtst-dev libxt-dev
+          wait "$prefetch" || echo "::notice::Fedora will download dependencies at install time"
 
       - name: Align package versions to release tag
         shell: bash
@@ -306,7 +313,6 @@ jobs:
           BUILD_ARCH: ${{ matrix.arch }}
           UNPACKED: ${{ matrix.unpacked }}
         run: |
-          sudo apt-get install -y fuse3 xvfb dbus
           # For the record: what the AppImage's start script finds on a stock Ubuntu. It adds
           # --no-sandbox itself when this probe fails (electron-builder's AppRun).
           if unshare -Ur true 2>/dev/null; then
@@ -316,7 +322,17 @@ jobs:
           fi
           xvfb-run -a node scripts/check-packaged-arch.cjs "dist/$UNPACKED" "$BUILD_ARCH"
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          node scripts/smoke-launch-release.cjs dist "$RELEASE_VERSION"
+          # The host checks can run while Fedora finishes downloading and installing.
+          node scripts/smoke-launch-release.cjs dist "$RELEASE_VERSION" host &
+          host=$!
+          if [[ "$(timeout 10s docker wait fedora-prefetch || true)" == 0 ]]; then
+            export RPM_SMOKE_CACHE=widget-dnf
+          else
+            docker rm -f fedora-prefetch || true
+            echo "::notice::Using a fresh Fedora cache"
+          fi
+          node scripts/smoke-launch-release.cjs dist "$RELEASE_VERSION" fedora
+          wait "$host"
 
       - name: Upload Linux artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

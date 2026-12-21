@@ -72,7 +72,9 @@ been checked as a set (see `docs/adr/0001-exact-release-file-set-before-signing.
   is the arm64 build, since Windows on Arm would start an x64 one too. macOS launches the app from the mounted `.dmg` and from the update `.zip`.
   Linux launches the AppImage, installs and launches the `.deb`, installs the `.rpm` with `dnf` on
   the current Fedora in a container and launches it there, and on a stable release unpacks and
-  launches the Arch tarball. The Linux files are built and launched twice, for 64-bit Intel and
+  launches the Arch tarball. Fedora downloads dependencies during packaging and runs in parallel
+  with the host launches. Only the download cache is shared with the fresh test container. Both
+  groups must pass before upload. The Linux files are built and launched twice, for 64-bit Intel and
   AMD on an x64 runner and for 64-bit ARM on an arm64 one (`ubuntu-24.04-arm`), since a file only
   starts on its own kind of processor; the Arch tarball is x64 only. Before the launches,
   `scripts/check-packaged-arch.cjs` checks that every program in the packed app is built for that
