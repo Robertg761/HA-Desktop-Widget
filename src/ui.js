@@ -9209,8 +9209,13 @@ function getDesktopPinFanValue(entity) {
     : Number.isFinite(rawPercent)
       ? Math.max(0, Math.min(100, Math.round(rawPercent)))
       : 0;
-  const isOn = interaction?.active ? percentage > 0 : entity?.state === 'on' || percentage > 0;
-  return { percentage, isOn, canSetPercentage: !!capabilities.canSetPercentage };
+  // Some fans remember their last speed while off. Only a live slider preview overrides power.
+  const isOn = interaction?.active ? percentage > 0 : entity?.state === 'on';
+  return {
+    percentage: isOn ? percentage : 0,
+    isOn,
+    canSetPercentage: !!capabilities.canSetPercentage,
+  };
 }
 
 // The meter prints the speed, so the line under the name says only whether the fan runs, as the
