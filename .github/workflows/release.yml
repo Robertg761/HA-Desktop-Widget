@@ -9,6 +9,10 @@ on:
   pull_request:
     paths:
       - .github/workflows/release.yml
+      - .github/workflows/build-release.yml
+      - .github/workflows/nightly-beta.yml
+      - scripts/verify-beta-artifact.cjs
+      - scripts/verify-release-ci.cjs
       - electron-builder.yml
       - package.json
       - build/**
@@ -36,6 +40,10 @@ on:
         description: Existing vX.Y.Z or vX.Y.Z-beta.N tag to publish
         required: false
         default: ''
+        type: string
+      candidate_run:
+        description: Successful Nightly Beta run that built this beta from main
+        required: false
         type: string
       promoted_from:
         description: >-
@@ -67,6 +75,7 @@ jobs:
       release_sha: ${{ steps.release_meta.outputs.release_sha || steps.rehearsal_meta.outputs.release_sha }}
       promoted_from: ${{ steps.promotion.outputs.promoted_from }}
       rehearsal: ${{ env.REHEARSAL }}
+      candidate_id: ${{ steps.candidate.outputs.artifact_id }}
     runs-on: windows-latest
     steps:
       - name: Checkout
@@ -290,388 +299,34 @@ jobs:
         # unexpired entry for them (see SECURITY.md).
         run: node scripts/check-audit.cjs
 
-  # The installer is built for each processor on a runner that has it, so that the keyboard hook
-  # is compiled for it and the installed app is started there: x64 on windows-latest, and arm64,
-  # for Windows on Arm, on windows-11-arm. The portable build is x64 only.
-  build:
+      - name: Verify the unsigned beta build
+        id: candidate
+        if: env.REHEARSAL != 'true' && inputs.candidate_run != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_RUN: ${{ inputs.candidate_run }}
+          RELEASE_SHA: ${{ steps.release_meta.outputs.release_sha }}
+          RELEASE_TAG: ${{ steps.release_meta.outputs.release_tag }}
+        run: node scripts/verify-beta-artifact.cjs
+
+  build-files:
     needs: validate
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - arch: x64
-            runner: windows-latest
-            script: dist
-            unpacked: win-unpacked
-          - arch: arm64
-            runner: windows-11-arm
-            script: dist:win
-            unpacked: win-arm64-unpacked
-    name: build (${{ matrix.arch }})
-    runs-on: ${{ matrix.runner }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ needs.validate.outputs.release_sha }}
-          fetch-depth: 0
-
-      - name: Use Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '22'
-          cache: 'npm'
-
-      - name: Align package versions to release tag
-        shell: pwsh
-        env:
-          RELEASE_VERSION: ${{ needs.validate.outputs.release_version }}
-        run: |
-          npm version $env:RELEASE_VERSION --no-git-tag-version --allow-same-version
-
-      - name: Install dependencies
-        run: npm ci
-
-      # `dist` builds the installer and the portable build, `dist:win` the installer alone. The
-      # processor is named, so the files never depend on which runner the job landed on.
-      - name: Build Windows artifacts (NSIS)
-        env:
-          BUILD_SCRIPT: ${{ matrix.script }}
-          BUILD_ARCH: ${{ matrix.arch }}
-        run: |
-          npm run $env:BUILD_SCRIPT -- "--$env:BUILD_ARCH" --publish never
-
-      # Every program and library in the app is built for the job's processor, and the keyboard
-      # hook the app would load there is one that loads (scripts/check-packaged-arch.cjs). The
-      # launch below would pass without one: the app starts and only logs that the popup hotkey is off.
-      - name: Check the packaged app is built for its processor throughout
-        env:
-          BUILD_ARCH: ${{ matrix.arch }}
-          UNPACKED: ${{ matrix.unpacked }}
-        run: node scripts/check-packaged-arch.cjs "dist/$env:UNPACKED" "$env:BUILD_ARCH"
-
-      # Installs the Setup.exe silently and launches the installed app, then, on x64, launches the
-      # portable build, each with --smoke-test (scripts/smoke-launch-release.cjs). CI only launches
-      # the unpacked app; this is the first time the files people download are started.
-      - name: Smoke launch Windows release files
-        timeout-minutes: 10
-        env:
-          RELEASE_VERSION: ${{ needs.validate.outputs.release_version }}
-        run: node scripts/smoke-launch-release.cjs dist "$env:RELEASE_VERSION"
-
-      # Both jobs write dist/latest.yml, each offering its own installer, and the release takes
-      # every job's files into one folder. The arm64 one goes under another name, and
-      # scripts/merge-windows-update-manifests.cjs adds its installer to latest.yml there.
-      - name: Set the arm64 update manifest aside for the merge
-        if: matrix.arch == 'arm64'
-        shell: pwsh
-        run: Rename-Item dist/latest.yml latest-win-arm64.yml
-
-      - name: Upload Windows artifacts
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: release-windows-${{ matrix.arch }}
-          path: |
-            dist/*.exe
-            dist/*.blockmap
-            dist/*.yml
-            !dist/builder-debug.yml
-          if-no-files-found: error
-
-  build-mac:
-    needs: validate
-    runs-on: macos-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ needs.validate.outputs.release_sha }}
-          fetch-depth: 0
-
-      - name: Use Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '22'
-          cache: 'npm'
-
-      - name: Align package versions to release tag
-        shell: bash
-        env:
-          RELEASE_VERSION: ${{ needs.validate.outputs.release_version }}
-        run: |
-          npm version "$RELEASE_VERSION" --no-git-tag-version --allow-same-version
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build macOS artifacts
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: false
-        run: |
-          npm run dist:mac -- --publish never
-
-      - name: Verify macOS ad-hoc bundle integrity and architecture
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          found_app=0
-          while IFS= read -r -d '' app; do
-            found_app=1
-            # This checks the package's ad-hoc signature for structural integrity.
-            # It does not assert Apple Developer-ID signing or notarization.
-            codesign --verify --deep --strict --verbose=4 "$app"
-
-            executable="$app/Contents/MacOS/HA Desktop Widget"
-            architectures="$(lipo -archs "$executable")"
-            if [[ " $architectures " != *" x86_64 "* || " $architectures " != *" arm64 "* ]]; then
-              echo "Expected a universal macOS executable; found architectures: $architectures" >&2
-              exit 1
-            fi
-          done < <(find dist -type d -name 'HA Desktop Widget.app' -print0)
-
-          if [[ "$found_app" -eq 0 ]]; then
-            echo "No packaged macOS .app bundle found under dist." >&2
-            exit 1
-          fi
-
-      # Launches the app from the mounted .dmg and from the update .zip with --smoke-test.
-      - name: Smoke launch macOS release files
-        timeout-minutes: 10
-        env:
-          RELEASE_VERSION: ${{ needs.validate.outputs.release_version }}
-        run: node scripts/smoke-launch-release.cjs dist "$RELEASE_VERSION"
-
-      - name: Upload macOS artifacts
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: release-macos
-          # Keep latest-mac.yml and blockmaps: builds v3.5.1 through v3.8.0-beta.1 still run
-          # autoUpdater.checkForUpdatesAndNotify() on darwin and fetch latest-mac.yml from the
-          # latest release on every launch. Dropping it 404s their update checks and strands
-          # them with no in-app update discovery, even though current builds disable
-          # Squirrel.Mac while macOS builds are ad-hoc signed (src/platform.cjs).
-          path: |
-            dist/*.dmg
-            dist/*-mac.zip
-            dist/*.blockmap
-            dist/*.yml
-            !dist/builder-debug.yml
-          if-no-files-found: error
-
-  # One build for each processor the Linux files come for, each on a runner with that processor:
-  # the app's native code is compiled where it is packed, and every file is launched where it can
-  # start, which an arm64 file built on an x64 runner could not be. `unpacked` is the folder
-  # electron-builder packs the app in.
-  build-linux:
-    needs: validate
-    strategy:
-      # One processor's failure does not stop the other's job, whose result a rehearsal wants too.
-      fail-fast: false
-      matrix:
-        include:
-          - arch: x64
-            runner: ubuntu-latest
-            rust_target: x86_64-unknown-linux-musl
-            unpacked: linux-unpacked
-          - arch: arm64
-            runner: ubuntu-24.04-arm
-            rust_target: aarch64-unknown-linux-musl
-            unpacked: linux-arm64-unpacked
-    runs-on: ${{ matrix.runner }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ needs.validate.outputs.release_sha }}
-          fetch-depth: 0
-
-      - name: Use Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '22'
-          cache: 'npm'
-
-      - name: Install Linux packaging dependencies
-        run: |
-          sudo apt-get update
-          # rpm brings rpmbuild, which packs the .rpm.
-          sudo apt-get install -y libarchive-tools fakeroot dpkg libcrypt1 rpm
-          # X11 dev headers required to compile the native uiohook-napi module
-          # (electron-builder install-app-deps rebuilds it from source on Linux).
-          # binding.gyp links -lX11 -lXrandr -lXtst -lXt.
-          sudo apt-get install -y libx11-dev libxrandr-dev libxtst-dev libxt-dev
-
-      - name: Align package versions to release tag
-        shell: bash
-        env:
-          RELEASE_VERSION: ${{ needs.validate.outputs.release_version }}
-        run: |
-          npm version "$RELEASE_VERSION" --no-git-tag-version --allow-same-version
-
-      - name: Install dependencies
-        run: npm ci
-
-      # dist:linux builds the windowtolayer layer-shell helper (vendor/windowtolayer)
-      # with cargo before packaging. Pin the toolchain to the same version as
-      # .mise.toml so release binaries do not silently drift with the runner image.
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master on 2026-10-26
-        with:
-          toolchain: 1.98.0
-          # The shipped helper is a static musl binary, so it needs no particular glibc.
-          targets: ${{ matrix.rust_target }}
-
-      - name: Cache Rust build
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: vendor/windowtolayer
-          key: ${{ matrix.arch }}
-
-      # dist:linux builds the helper for the runner's own processor; the flag has electron-builder
-      # pack for the same one, whatever its default.
-      - name: Build Linux artifacts (AppImage, deb and rpm)
-        env:
-          BUILD_ARCH: ${{ matrix.arch }}
-        run: |
-          npm run dist:linux -- "--$BUILD_ARCH" --publish never
-
-      # The Arch recipe is for x86_64 only.
-      - name: Build checksum-pinned Arch release bundle
-        if: matrix.arch == 'x64' && needs.validate.outputs.release_prerelease != 'true'
-        run: node scripts/build-arch-package.cjs
-
-      # First checks that everything in the packed app is built for this processor, that its
-      # keyboard hook loads and that its layer-shell helper starts (scripts/check-packaged-arch.cjs):
-      # the app does not load the hook on Linux, and only calls the helper under a Wayland
-      # compositor, so the launches below would pass without either.
-      #
-      # Then launches the AppImage, installs and launches the .deb, installs and launches the .rpm
-      # on Fedora in a container, and on a stable x64 release unpacks and launches the Arch tarball,
-      # each with --smoke-test. The AppImage is mounted the way people
-      # run it, with fusermount3 (the fuse3 package, which a desktop install has) and without the
-      # old FUSE 2 library that Ubuntu no longer installs: its static runtime does not need it,
-      # and the script refuses an AppImage whose runtime does. Lifting Ubuntu's AppArmor block on
-      # unprivileged user namespaces lets it start with Chromium's sandbox on, as it does on
-      # Fedora or Arch.
-      - name: Smoke launch Linux release files
-        timeout-minutes: 20
-        env:
-          RELEASE_VERSION: ${{ needs.validate.outputs.release_version }}
-          BUILD_ARCH: ${{ matrix.arch }}
-          UNPACKED: ${{ matrix.unpacked }}
-        run: |
-          sudo apt-get install -y fuse3 xvfb dbus
-          # For the record: what the AppImage's start script finds on a stock Ubuntu. It adds
-          # --no-sandbox itself when this probe fails (electron-builder's AppRun).
-          if unshare -Ur true 2>/dev/null; then
-            echo "Stock runner: an unprivileged user namespace is allowed."
-          else
-            echo "Stock runner: an unprivileged user namespace is refused."
-          fi
-          xvfb-run -a node scripts/check-packaged-arch.cjs "dist/$UNPACKED" "$BUILD_ARCH"
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          node scripts/smoke-launch-release.cjs dist "$RELEASE_VERSION"
-
-      - name: Upload Linux artifacts
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: release-linux-${{ matrix.arch }}
-          path: |
-            dist/*.AppImage
-            dist/*.deb
-            dist/*.rpm
-            dist/*-linux-x64.tar.gz
-            dist/PKGBUILD
-            dist/*.blockmap
-            dist/*.yml
-            !dist/builder-debug.yml
-          if-no-files-found: error
-
-  # Gathers the files of every build under their published names and checks they are exactly the
-  # release file set. It holds no secret, so a rehearsal runs it too.
-  assemble-release:
-    needs: [validate, build, build-mac, build-linux]
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout validated release commit
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ needs.validate.outputs.release_sha }}
-
-      - name: Download release artifacts
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: release-*
-          path: release-artifacts
-          merge-multiple: true
-
-      # Every file gets its published name first, so the checksum list and the attestation name
-      # the files people download.
-      - name: Prepare release files
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          debug_artifact="$(find release-artifacts -type f -name 'builder-debug.yml' -print -quit)"
-          if [[ -n "$debug_artifact" ]]; then
-            echo "Internal electron-builder metadata must not be published: $debug_artifact" >&2
-            exit 1
-          fi
-
-          mkdir release-files
-          count=0
-          while IFS= read -r -d '' artifact; do
-            base="$(basename "$artifact")"
-            normalized="${base/#HA Desktop Widget-/HA-Desktop-Widget-}"
-            normalized="${normalized/#HA.Desktop.Widget-/HA-Desktop-Widget-}"
-            if [[ -e "release-files/$normalized" ]]; then
-              echo "Two release artifacts are both named $normalized." >&2
-              exit 1
-            fi
-            mv "$artifact" "release-files/$normalized"
-            count=$((count + 1))
-          done < <(find release-artifacts -type f -print0)
-
-          if [[ "$count" -eq 0 ]]; then
-            echo "No release artifacts were downloaded." >&2
-            exit 1
-          fi
-
-      # An installed copy on Windows reads latest.yml on every processor, so the one file has to
-      # offer both installers. Each Windows job wrote a manifest for its own.
-      - name: Merge the Windows update manifests
-        run: node scripts/merge-windows-update-manifests.cjs release-files
-
-      # Nothing is signed until the files are exactly the release file set and every update
-      # manifest describes the files beside it (scripts/check-release-files.cjs). A release without
-      # latest.yml, or with one naming a file by its pre-rename name, would stop installed copies
-      # from updating.
-      - name: Check release file set
-        env:
-          RELEASE_VERSION: ${{ needs.validate.outputs.release_version }}
-        run: node scripts/check-release-files.cjs release-files "$RELEASE_VERSION"
-
-      # The table the release notes will start with (scripts/release-file-table.cjs), on this run's
-      # summary page. The publish job makes it again from the signed files, but a rehearsal stops
-      # before that job, so this is where a change to the files or to the table is first seen.
-      - name: Show the 'Which file?' table of the release notes
-        env:
-          RELEASE_TAG: ${{ needs.validate.outputs.release_tag }}
-        run: node scripts/release-file-table.cjs release-files "$RELEASE_TAG" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Upload release files
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: release-files
-          path: release-files/
-          if-no-files-found: error
-          retention-days: 7
+    if: needs.validate.outputs.candidate_id == ''
+    uses: ./.github/workflows/build-release.yml
+    with:
+      release_sha: ${{ needs.validate.outputs.release_sha }}
+      release_version: ${{ needs.validate.outputs.release_version }}
+      release_tag: ${{ needs.validate.outputs.release_tag }}
+      release_prerelease: ${{ needs.validate.outputs.release_prerelease }}
 
   publish-release:
-    needs: [validate, assemble-release]
-    # A rehearsal stops before anything is signed or published.
-    if: needs.validate.outputs.rehearsal != 'true'
+    needs: [validate, build-files]
+    # A skipped build is acceptable only for a verified nightly artifact.
+    if: >-
+      !cancelled() && needs.validate.result == 'success' &&
+      needs.validate.outputs.rehearsal == 'false' &&
+      ((needs.build-files.result == 'success' && !inputs.candidate_run) ||
+       (needs.build-files.result == 'skipped' && needs.validate.outputs.candidate_id != ''))
     runs-on: ubuntu-latest
     # Holds UPDATE_SIGNING_KEY and only accepts runs for v* tags.
     environment: release
@@ -706,9 +361,21 @@ jobs:
           fi
 
       - name: Download checked release files
+        if: needs.validate.outputs.candidate_id == ''
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: release-files
+          name: release-files-${{ needs.validate.outputs.release_tag }}-${{ github.run_attempt }}
+          path: release-files
+
+      - name: Download verified nightly artifact by immutable ID
+        if: needs.validate.outputs.candidate_id != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.candidate_run }}
+          artifact-ids: ${{ needs.validate.outputs.candidate_id }}
+          merge-multiple: true
+          digest-mismatch: error
           path: release-files
 
       # Checked again in the job that signs, so the key never signs a set this job has not seen
