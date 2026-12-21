@@ -225,7 +225,7 @@ describe('merging the manifests of a release folder', () => {
 });
 
 describe('where the merge happens', () => {
-  const workflow = fs.readFileSync(path.join(root, '.github/workflows/release.yml'), 'utf8');
+  const workflow = fs.readFileSync(path.join(root, '.github/workflows/build-release.yml'), 'utf8');
 
   const windowsJob = workflow.slice(
     workflow.indexOf('\n  build:\n'),
@@ -255,7 +255,7 @@ describe('where the merge happens', () => {
     const upload = windowsJob.slice(windowsJob.indexOf('      - name: Upload Windows artifacts'));
     expect(upload).toContain(
       [
-        '          name: release-windows-${{ matrix.arch }}',
+        '          name: platform-windows-${{ matrix.arch }}-${{ matrix.kind }}',
         '          path: |',
         '            dist/*.exe',
         '            dist/*.blockmap',
@@ -266,7 +266,7 @@ describe('where the merge happens', () => {
     );
   });
 
-  it('both Windows build jobs start what they built, and no step may fail quietly', () => {
+  it('all Windows build jobs start what they built, and no step may fail quietly', () => {
     const smoke = windowsJob.slice(
       windowsJob.indexOf('      - name: Smoke launch Windows release files')
     );
@@ -276,11 +276,12 @@ describe('where the merge happens', () => {
         '      - name: Smoke launch Windows release files',
         '        timeout-minutes: 10',
         '        env:',
-        '          RELEASE_VERSION: ${{ needs.validate.outputs.release_version }}',
-        '        run: node scripts/smoke-launch-release.cjs dist "$env:RELEASE_VERSION"',
+        '          RELEASE_VERSION: ${{ inputs.release_version }}',
+        '          WINDOWS_KIND: ${{ matrix.kind }}',
+        '        run: node scripts/smoke-launch-release.cjs dist "$env:RELEASE_VERSION" "$env:WINDOWS_KIND"',
       ].join('\n')
     );
-    expect(windowsJob).toContain('    name: build (${{ matrix.arch }})\n');
+    expect(windowsJob).toContain('    name: build (${{ matrix.arch }}, ${{ matrix.kind }})\n');
     expect(workflow).not.toContain('continue-on-error');
   });
 
@@ -301,6 +302,7 @@ describe('where the merge happens', () => {
   });
 
   it('a pull request that changes the merge rehearses a release', () => {
-    expect(workflow).toContain('      - scripts/merge-windows-update-manifests.cjs\n');
+    const trigger = fs.readFileSync(path.join(root, '.github/workflows/release.yml'), 'utf8');
+    expect(trigger).toContain('      - scripts/merge-windows-update-manifests.cjs\n');
   });
 });

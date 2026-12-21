@@ -386,7 +386,7 @@ describe('package metadata', () => {
   it('builds every one of them with npm run dist:linux', () => {
     const { scripts } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
     expect(scripts['dist:linux']).toMatch(/electron-builder --linux AppImage deb rpm$/);
-    const release = fs.readFileSync(path.join(root, '.github/workflows/release.yml'), 'utf8');
+    const release = fs.readFileSync(path.join(root, '.github/workflows/build-release.yml'), 'utf8');
     const job = release.split('\n  build-linux:\n')[1].split('\n  assemble-release:\n')[0];
     // Each runner builds the layer-shell helper for its own processor.
     expect(job).toMatch(
@@ -411,12 +411,10 @@ describe('package metadata', () => {
       ].join('\n')
     );
     // The release takes the files of every build job.
-    expect(release).toMatch(/pattern: release-\*\n/);
+    expect(release).toMatch(/pattern: platform-\*\n/);
     // Each set of files is uploaded under its own name, and the Arch bundle is built once.
-    expect(job).toContain('name: release-linux-${{ matrix.arch }}');
-    expect(job).toContain(
-      "if: matrix.arch == 'x64' && needs.validate.outputs.release_prerelease != 'true'"
-    );
+    expect(job).toContain('name: platform-linux-${{ matrix.arch }}');
+    expect(job).toContain("if: matrix.arch == 'x64' && inputs.release_prerelease != 'true'");
   });
 
   it('builds the Windows installer for x64 and for Windows on Arm, the portable build for x64', () => {
@@ -499,9 +497,15 @@ describe('package metadata', () => {
     const { scripts } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
     expect(scripts.dist).toMatch(/electron-builder --win nsis portable$/);
     expect(scripts['dist:win']).toMatch(/electron-builder --win nsis$/);
-    const release = fs.readFileSync(path.join(root, '.github/workflows/release.yml'), 'utf8');
+    const release = fs.readFileSync(path.join(root, '.github/workflows/build-release.yml'), 'utf8');
     const job = release.split('\n  build:\n')[1].split('\n  build-mac:\n')[0];
-    expect(job).toMatch(/- arch: x64\n {12}runner: windows-latest\n {12}script: dist\n/);
+    expect(job).toMatch(
+      /- arch: x64\n {12}runner: windows-latest\n {12}script: dist:win\n {12}kind: nsis-setup\n/
+    );
+    expect(job).toMatch(
+      /- arch: x64\n {12}runner: windows-latest\n {12}script: dist:portable\n {12}kind: portable\n/
+    );
+    expect(scripts['dist:portable']).toMatch(/electron-builder --win portable$/);
     expect(job).toMatch(/- arch: arm64\n {12}runner: windows-11-arm\n {12}script: dist:win\n/);
     expect(job).toContain('runs-on: ${{ matrix.runner }}');
     expect(job).toContain('BUILD_SCRIPT: ${{ matrix.script }}');
@@ -510,9 +514,9 @@ describe('package metadata', () => {
     // One job's failure does not hide what the other would have shown.
     expect(job).toContain('fail-fast: false');
     // Each set of files is uploaded under its own name, and the release waits for both.
-    expect(job).toContain('name: release-windows-${{ matrix.arch }}');
-    expect(release).toContain('needs: [validate, build, build-mac, build-linux]');
-    expect(release).toMatch(/pattern: release-\*\n/);
+    expect(job).toContain('name: platform-windows-${{ matrix.arch }}-${{ matrix.kind }}');
+    expect(release).toContain('needs: [build, build-mac, build-linux]');
+    expect(release).toMatch(/pattern: platform-\*\n/);
   });
 
   describe('the .rpm', () => {

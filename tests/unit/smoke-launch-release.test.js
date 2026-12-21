@@ -245,7 +245,7 @@ describe('the .rpm, which is installed and started on Fedora in a container', ()
 
   test('the release workflow gives the Linux launches time for the container', () => {
     const release = fs.readFileSync(
-      path.resolve(__dirname, '../../.github/workflows/release.yml'),
+      path.resolve(__dirname, '../../.github/workflows/build-release.yml'),
       'utf8'
     );
     const step = release.slice(release.indexOf('- name: Smoke launch Linux release files'));
@@ -254,7 +254,7 @@ describe('the .rpm, which is installed and started on Fedora in a container', ()
 
   test('the release workflow installs rpmbuild and uploads the .rpm it builds', () => {
     const release = fs.readFileSync(
-      path.resolve(__dirname, '../../.github/workflows/release.yml'),
+      path.resolve(__dirname, '../../.github/workflows/build-release.yml'),
       'utf8'
     );
     const job = release.split('\n  build-linux:\n')[1].split('\n  assemble-release:\n')[0];
@@ -491,7 +491,7 @@ describe('the AppImage runtime a release ships', () => {
 
   test('the release workflow does not install libfuse2 for the launch, so the launch proves it too', () => {
     const release = fs.readFileSync(
-      path.resolve(__dirname, '../../.github/workflows/release.yml'),
+      path.resolve(__dirname, '../../.github/workflows/build-release.yml'),
       'utf8'
     );
     expect(release).not.toMatch(/libfuse2/);
@@ -583,4 +583,15 @@ describe('the build a Windows installer puts in place', () => {
       }
     }
   );
+});
+
+test('the separate Windows jobs together launch exactly the original downloads', () => {
+  const whole = planLaunches('win32', WINDOWS, '4.3.0', 'x64');
+  const separate = ['nsis-setup', 'portable'].flatMap((kind) =>
+    planLaunches('win32', WINDOWS, '4.3.0', 'x64', kind)
+  );
+  expect(separate).toEqual(whole);
+  expect(() => planLaunches('win32', [], '4.3.0', 'x64', 'portable')).toThrow();
+  expect(() => planLaunches('win32', WINDOWS_ARM64, '4.3.0', 'arm64', 'portable')).toThrow();
+  expect(() => planLaunches('linux', LINUX, '4.3.0', 'x64', 'deb')).toThrow();
 });
