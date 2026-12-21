@@ -34,7 +34,8 @@ assembled files. Only a non-rehearsal run on `main` can tag a beta.
 
 The read-only build workflow runs the Windows installers and portable executable on separate
 runners. Beta portable builds use 7-Zip level 3 to trade some download size for faster packaging.
-The installer settings are unchanged. Artifact transfers skip recompression of the packaged files.
+Prerelease Debian and RPM packages use gzip for the same reason. Stable package compression stays
+unchanged. Artifact transfers skip recompression of the packaged files.
 
 After assembly, Nightly Beta waits for successful CI, checks the current main commit and version
 again, then tags it and starts Release on the tag. Release accepts the original files only from
