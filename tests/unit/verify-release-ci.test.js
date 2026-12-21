@@ -61,7 +61,7 @@ test('rejects skipped jobs and skipped coverage even in green runs', () => {
     jobs.find((job) => job.name === name).conclusion = 'skipped';
     expect(() => verifyReleaseCI(repo, sha, api)).toThrow('CI job did not pass');
   }
-  for (const name of ['lint-and-test', 'lint-and-test-linux']) {
+  for (const name of ['windows-coverage', 'lint-and-test-linux']) {
     const { jobs, api } = fixture();
     jobs
       .find((job) => job.name === name)
@@ -71,7 +71,7 @@ test('rejects skipped jobs and skipped coverage even in green runs', () => {
 });
 
 test('CI runs both coverage suites and release verifies them before the fresh audit', () => {
-  for (const name of ['lint-and-test', 'lint-and-test-linux']) {
+  for (const name of ['windows-coverage', 'lint-and-test-linux']) {
     const step = ci.jobs[name].steps.find((step) => step.name === 'Run tests with coverage');
     expect(step.run).toBe('npm run test:coverage -- --maxWorkers=3');
   }
@@ -83,4 +83,18 @@ test('CI runs both coverage suites and release verifies them before the fresh au
   );
   for (const { run } of steps)
     expect(run || '').not.toMatch(/npm (?:test|run (?:test|lint|repo:check|format:check))/);
+});
+
+test('the existing required check fails unless both parallel Windows jobs pass', () => {
+  const gate = ci.jobs['lint-and-test'];
+  expect(gate.needs).toEqual(['windows-coverage', 'windows-package']);
+  expect(gate.if).toBe('always()');
+  expect(gate.steps[0].env).toEqual({
+    COVERAGE: '${{ needs.windows-coverage.result }}',
+    PACKAGE: '${{ needs.windows-package.result }}',
+  });
+  expect(gate.steps[0].run).toBe('test "$COVERAGE" = success && test "$PACKAGE" = success');
+  for (const name of gate.needs) {
+    expect(ci.jobs[name]['runs-on']).toBe('windows-latest');
+  }
 });

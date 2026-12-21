@@ -4,12 +4,18 @@ const { execFileSync } = require('node:child_process');
 
 const required = {
   audit: ['Audit dependency tree'],
-  'lint-and-test': [
+  'lint-and-test': ['Require both Windows jobs'],
+  'windows-coverage': ['Run tests with coverage'],
+  'windows-package': [
     'Run linter',
     'Lint stylesheets',
     'Check formatting',
     'Check repository hygiene',
-    'Run tests with coverage',
+    'Build renderer',
+    'Build panel preview',
+    'Package Windows app',
+    'Check the packaged app is built for x64 throughout',
+    'Smoke launch packaged Windows app',
   ],
   'lint-and-test-linux': ['Run linter', 'Lint stylesheets', 'Run tests with coverage'],
   'package-macos': ['Verify universal macOS app'],
