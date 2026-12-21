@@ -10,17 +10,7 @@ const LOG_LEVELS = {
   debug: 3,
 };
 
-let currentLevel = LOG_LEVELS.warn;
-
-/**
- * Set the current log level
- * @param {'error' | 'warn' | 'info' | 'debug'} level
- */
-export function setLevel(level) {
-  if (LOG_LEVELS[level] !== undefined) {
-    currentLevel = LOG_LEVELS[level];
-  }
-}
+const currentLevel = LOG_LEVELS.warn;
 
 /**
  * Format log message with timestamp
@@ -69,7 +59,6 @@ const log = {
       });
     },
   },
-  setLevel,
 };
 
 export default log;

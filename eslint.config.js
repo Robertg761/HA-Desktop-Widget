@@ -30,25 +30,6 @@ module.exports = [
       'babel.config.js',
       'scripts/*.cjs',
       'scripts/**/*.cjs',
-      'src/cloud-sync-client.cjs',
-      'src/main-config-store.cjs',
-      'src/profile-sync-engine.cjs',
-      'src/desktop-pin-ipc.cjs',
-      'src/address-check.cjs',
-      'src/ha-deep-links.cjs',
-      'src/ha-oauth.cjs',
-      'src/ha-protocol.cjs',
-      'src/ipc-routes.cjs',
-      'src/i18n-main.cjs',
-      'src/layer-shell.cjs',
-      'src/linux-startup.cjs',
-      'src/login-item.cjs',
-      'src/main-logging.cjs',
-      'src/net-fetch.cjs',
-      'src/platform.cjs',
-      'src/renderer-crash-recovery.cjs',
-      'src/preload-api.cjs',
-      'src/usage-ping.cjs',
     ],
     languageOptions: {
       ecmaVersion: 2021,
@@ -57,6 +38,16 @@ module.exports = [
         ...globals.node,
       },
     },
+    rules: {
+      'no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
+      'no-console': 'off',
+    },
+  },
+  // CommonJS modules in src run in the main process, the preload, the renderer or several of
+  // them, so none is given an environment's globals: each names the ones it uses in a
+  // /* global */ comment. That keeps a Node-only global out of a module the renderer loads too.
+  {
+    files: ['src/**/*.cjs'],
     rules: {
       'no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
       'no-console': 'off',

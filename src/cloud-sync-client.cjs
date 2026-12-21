@@ -1,3 +1,5 @@
+/* global process, Buffer, setTimeout, clearTimeout, URL, URLSearchParams, AbortController, AbortSignal */
+
 const fs = require('fs');
 const http = require('http');
 const path = require('path');

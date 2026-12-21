@@ -1,3 +1,5 @@
+/* global console, Buffer, setTimeout, clearTimeout, queueMicrotask, URL, URLSearchParams, AbortController */
+
 const fs = require('fs');
 const http = require('http');
 const path = require('path');

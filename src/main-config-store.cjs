@@ -1,3 +1,5 @@
+/* global setTimeout, clearTimeout */
+
 /**
  * The config store: the one place the main process's config lives, changes and reaches disk.
  *

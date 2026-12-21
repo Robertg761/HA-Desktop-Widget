@@ -1,3 +1,5 @@
+/* global process */
+
 const path = require('path');
 const {
   getLinuxStartupExecutablePath,
