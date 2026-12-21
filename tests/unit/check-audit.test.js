@@ -1989,6 +1989,21 @@ describe('CI wiring', () => {
     expect(auditJob).toContain("node-version: '22'");
   });
 
+  it('checks the Windows beta install before packaging and refreshes the audit on the tag', () => {
+    const workflow = fs.readFileSync(
+      path.join(ROOT, '.github/workflows/build-release.yml'),
+      'utf8'
+    );
+    const windows = workflow.split('  build-mac:')[0];
+    const install = windows.indexOf('run: npm ci');
+    const audit = windows.indexOf('run: node scripts/check-audit.cjs');
+    expect(install).toBeGreaterThan(-1);
+    expect(audit).toBeGreaterThan(install);
+    expect(audit).toBeLessThan(windows.indexOf('- name: Build Windows artifacts'));
+    expect(release).toContain("if: env.REHEARSAL != 'true' && !inputs.candidate_run");
+    expect(release).toContain('run: node scripts/verify-beta-artifact.cjs');
+  });
+
   it('gates a release on the same checker, after dependencies are installed', () => {
     const validateJob = release.slice(
       release.indexOf('\n  validate:'),

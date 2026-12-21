@@ -20,6 +20,14 @@ function fixture() {
     name,
     conclusion: 'success',
   }));
+  jobs.push({
+    name: 'build-beta / build (x64, nsis-setup)',
+    conclusion: 'success',
+    steps: ['Install dependencies', 'Audit installed beta dependencies'].map((name) => ({
+      name,
+      conclusion: 'success',
+    })),
+  });
   const artifacts = [
     {
       id: 7,
@@ -115,4 +123,10 @@ test('only the main tagging job can dispatch publication after the unsigned buil
   expect(release.jobs.validate.steps.find((step) => step.id === 'candidate').run).toBe(
     'node scripts/verify-beta-artifact.cjs'
   );
+});
+
+test.each([0, 1])('requires the successful beta install and audit (%i)', (i) => {
+  const { api, jobs } = fixture();
+  jobs[2].steps[i].conclusion = 'skipped';
+  expect(() => verifyBetaArtifact(input, api)).toThrow('Missing Windows beta check');
 });

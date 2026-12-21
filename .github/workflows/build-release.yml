@@ -2,6 +2,9 @@ name: Build and check release files
 
 on:
   workflow_call:
+    outputs:
+      artifact_name:
+        value: ${{ jobs.assemble-release.outputs.artifact_name }}
     inputs:
       release_tag:
         required: true
@@ -68,12 +71,21 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Nightly builds perform the post-install audit here, in parallel with other platforms.
+      # The tag workflow checks the result and also refreshes the audit against its own lockfile.
+      - name: Audit installed beta dependencies
+        if: matrix.arch == 'x64' && matrix.kind == 'nsis-setup' && inputs.release_prerelease == 'true'
+        run: node scripts/check-audit.cjs
+
       # Build and launch the portable app separately from the x64 installer.
       - name: Build Windows artifacts (NSIS)
         env:
           BUILD_SCRIPT: ${{ matrix.script }}
+          BETA_PORTABLE: ${{ matrix.kind == 'portable' && inputs.release_prerelease == 'true' }}
           BUILD_ARCH: ${{ matrix.arch }}
         run: |
+          # The standalone portable payload otherwise uses the slowest 7-Zip preset.
+          if ($env:BETA_PORTABLE -eq 'true') { $env:ELECTRON_BUILDER_COMPRESSION_LEVEL = '3' }
           npm run $env:BUILD_SCRIPT -- "--$env:BUILD_ARCH" --publish never
 
       # Every program and library in the app is built for the job's processor, and the keyboard
@@ -324,6 +336,8 @@ jobs:
   # Gathers the files of every build under their published names and checks they are exactly the
   # release file set. It holds no secret, so a rehearsal runs it too.
   assemble-release:
+    outputs:
+      artifact_name: release-files-${{ inputs.release_tag }}-${{ github.run_attempt }}
     needs: [build, build-mac, build-linux]
     runs-on: ubuntu-latest
     steps:

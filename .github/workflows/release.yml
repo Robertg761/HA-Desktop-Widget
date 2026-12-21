@@ -76,7 +76,7 @@ jobs:
       promoted_from: ${{ steps.promotion.outputs.promoted_from }}
       rehearsal: ${{ env.REHEARSAL }}
       candidate_id: ${{ steps.candidate.outputs.artifact_id }}
-    runs-on: windows-latest
+    runs-on: ${{ inputs.candidate_run && 'ubuntu-latest' || 'windows-latest' }}
     steps:
       - name: Checkout
         if: env.REHEARSAL != 'true'
@@ -286,8 +286,9 @@ jobs:
           console.log(`Validated release tag ${releaseTag} against package metadata.`);
           '@ | node -
 
+      # A candidate must prove the Windows install and post-install audit already passed.
       - name: Install dependencies
-        if: env.REHEARSAL != 'true'
+        if: env.REHEARSAL != 'true' && !inputs.candidate_run
         run: npm ci
 
       - name: Audit dependency tree
@@ -364,7 +365,7 @@ jobs:
         if: needs.validate.outputs.candidate_id == ''
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: release-files-${{ needs.validate.outputs.release_tag }}-${{ github.run_attempt }}
+          name: ${{ needs.build-files.outputs.artifact_name }}
           path: release-files
 
       - name: Download verified nightly artifact by immutable ID

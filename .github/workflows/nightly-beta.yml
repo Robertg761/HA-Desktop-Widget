@@ -143,6 +143,7 @@ jobs:
   tag-beta:
     needs: [prepare-beta, build-beta]
     if: github.ref == 'refs/heads/main' && inputs.rehearsal != true
+    timeout-minutes: 30
     permissions:
       actions: write
       contents: write
@@ -171,7 +172,13 @@ jobs:
           pending="$(gh run list --workflow ci.yml --branch main --commit "$main_sha" \
             --json databaseId,status --jq '[.[] | select(.status != "completed")][0].databaseId // empty')"
           if [[ -n "$pending" ]]; then
-            gh run watch "$pending" --interval 15 --exit-status
+            endpoint="repos/$GITHUB_REPOSITORY/actions/runs/$pending"
+            status="$(gh api "$endpoint" --jq .status)"
+            while [[ "$status" != completed ]]; do
+              sleep 15
+              status="$(gh api "$endpoint" --jq .status)"
+            done
+            [[ "$(gh api "$endpoint" --jq .conclusion)" == success ]] || exit 1
             git fetch origin main --tags
             [[ "$main_sha" == "$(git rev-parse origin/main)" ]] || exit 1
           fi

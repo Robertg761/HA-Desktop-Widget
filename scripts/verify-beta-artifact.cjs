@@ -29,6 +29,15 @@ function verifyBetaArtifact({ repo, sha, tag, runId }, api) {
     const job = jobs.find((item) => item.name === name);
     if (job?.conclusion !== 'success') throw new Error(`Missing successful ${name}`);
   }
+  const installer = jobs.find((job) => job.name === 'build-beta / build (x64, nsis-setup)');
+  for (const step of ['Install dependencies', 'Audit installed beta dependencies']) {
+    if (
+      installer?.conclusion !== 'success' ||
+      !installer.steps.some((item) => item.name === step && item.conclusion === 'success')
+    ) {
+      throw new Error(`Missing Windows beta check: ${step}`);
+    }
+  }
   const name = `release-files-${tag}-${run.run_attempt}`;
   const { artifacts } = api(`${base}/artifacts?per_page=100`);
   const matching = artifacts.filter((item) => item.name === name);

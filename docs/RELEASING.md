@@ -25,25 +25,44 @@ the workflow would not start on its own. With the bump landed first, as above, i
 the version to commit, and commits only the website's two files for the release (see
 [Publishing the website](#publishing-the-website)).
 
+## Timing a beta
+
+Start **Nightly Beta** on `main` as soon as the push lands. The unsigned builds can run while CI
+tests that commit. For a benchmark on a branch, dispatch **CI** and **Nightly Beta** together on
+the same commit, selecting **rehearsal** for Nightly Beta. The latter stops after inspecting the
+assembled files. Only a non-rehearsal run on `main` can tag a beta.
+
+The read-only build workflow runs the Windows installers and portable executable on separate
+runners. Beta portable builds use 7-Zip level 3 to trade some download size for faster packaging.
+The installer settings are unchanged. Artifact transfers skip recompression of the packaged files.
+
+After assembly, Nightly Beta waits for successful CI, checks the current main commit and version
+again, then tags it and starts Release on the tag. Release accepts the original files only from
+a successful Nightly Beta run in this repository for the tagged commit. It checks the run attempt,
+assembly, Windows install and audit, tagging job and versioned artifact. The protected signing job
+downloads that artifact by ID with digest verification, checks the tag and file set again, then
+signs, attests and publishes. If the artifact expires, dispatch Release on the existing tag with
+`candidate_run` empty to rebuild. Stable releases always rebuild.
+
 ## Release safety net
 
-Before building a tag, Release checks the successful CI run for that commit on `main` (push or
+Before publishing a tag, Release checks the successful CI run for that commit on `main` (push or
 manual dispatch). Windows and Linux both run the full Jest suite with coverage. Release verifies
 that the required jobs and steps passed, including lint, formatting and repository hygiene.
 If a run is missing, run CI on `main` while it still points to the release commit. A pull request
 run can test a different merge commit and cannot be used here.
 
 Release checks that version alignment changes only the three package version fields and runs
-the audit again because new advisories can appear after CI. The installers are still built and
-tested from the tag.
+the audit again because new advisories can appear after CI. Nightly builds run the post-install
+audit on Windows and refresh it from the lockfile in the tag workflow.
 
 A release publishes nothing until every file people download has been started and the files have
 been checked as a set (see `docs/adr/0001-exact-release-file-set-before-signing.md`).
 
 - **Smoke launches**: each build job runs `scripts/smoke-launch-release.cjs` before uploading its
-  files. Windows installs the `Setup.exe` silently and launches the installed app, then launches
-  the portable `.exe`; the installer for Windows on Arm is built, installed and launched by a
-  second job on a `windows-11-arm` runner, which also reads the installed program to see that it
+  files. Windows installs the `Setup.exe` silently and launches the installed app. A parallel job
+  launches the portable `.exe`. The installer for Windows on Arm is built, installed and launched by a
+  third job on a `windows-11-arm` runner, which also reads the installed program to see that it
   is the arm64 build, since Windows on Arm would start an x64 one too. macOS launches the app from the mounted `.dmg` and from the update `.zip`.
   Linux launches the AppImage, installs and launches the `.deb`, installs the `.rpm` with `dnf` on
   the current Fedora in a container and launches it there, and on a stable release unpacks and
@@ -67,7 +86,7 @@ been checked as a set (see `docs/adr/0001-exact-release-file-set-before-signing.
   asks for the manifest of its own processor (`latest-linux-arm64.yml` on 64-bit ARM), so each
   Linux manifest must offer its own three files and none of the other's. Windows has one
   manifest for both processors: an installed copy reads `latest.yml` whatever its processor and
-  takes the installer with that processor in its name. Each Windows job writes a `latest.yml`
+  takes the installer with that processor in its name. Each Windows installer job writes a `latest.yml`
   for its own installer, so `scripts/merge-windows-update-manifests.cjs` adds the arm64 job's
   entry to the x64 job's file before the check, which then wants both installers in it, the x64
   one first. A new kind of download, or a renamed one, is added to the list in the same pull
