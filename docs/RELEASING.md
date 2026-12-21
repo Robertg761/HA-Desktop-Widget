@@ -25,7 +25,7 @@ the workflow would not start on its own. With the bump landed first, as above, i
 the version to commit, and commits only the website's two files for the release (see
 [Publishing the website](#publishing-the-website)).
 
-## Timing a beta
+## Timing releases
 
 Start **Nightly Beta** on `main` as soon as the push lands. The unsigned builds can run while CI
 tests that commit. For a benchmark on a branch, dispatch **CI** and **Nightly Beta** together on
@@ -33,9 +33,14 @@ the same commit, selecting **rehearsal** for Nightly Beta. The latter stops afte
 assembled files. Only a non-rehearsal run on `main` can tag a beta.
 
 The read-only build workflow runs the Windows installers and portable executable on separate
-runners. Beta portable builds use 7-Zip level 3 to trade some download size for faster packaging.
-Prerelease Debian and RPM packages use gzip for the same reason. Stable package compression stays
-unchanged. Artifact transfers skip recompression of the packaged files.
+runners. Both channels use compression level 3 for Windows portable and macOS archives, and gzip for
+Debian and RPM packages. This trades some download size for faster packaging. Artifact transfers
+skip recompression of the packaged files.
+
+To time a stable build, run **Release** with **rehearsal** selected and the tag left empty.
+This includes the Arch package and its launch, both audits, version checks and file assembly.
+Tag checks, signing, publication and recording the release require a real release. Time a promotion
+from its start after the beta waiting period. The promoted commit must already have passed CI.
 
 After assembly, Nightly Beta waits for successful CI, checks the current main commit and version
 again, then tags it and starts Release on the tag. Release accepts the original files only from
@@ -54,8 +59,8 @@ If a run is missing, run CI on `main` while it still points to the release commi
 run can test a different merge commit and cannot be used here.
 
 Release checks that version alignment changes only the three package version fields and runs
-the audit again because new advisories can appear after CI. Nightly builds run the post-install
-audit on Windows and refresh it from the lockfile in the tag workflow.
+the audit again because new advisories can appear after CI. Both channels audit after installation
+on the Windows x64 installer runner and check the lockfile independently in the tag workflow.
 
 A release publishes nothing until every file people download has been started and the files have
 been checked as a set (see `docs/adr/0001-exact-release-file-set-before-signing.md`).

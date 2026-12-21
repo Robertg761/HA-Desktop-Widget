@@ -71,21 +71,21 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # Nightly builds perform the post-install audit here, in parallel with other platforms.
+      # Run the post-install audit on the Windows x64 installer for every release.
       # The tag workflow checks the result and also refreshes the audit against its own lockfile.
-      - name: Audit installed beta dependencies
-        if: matrix.arch == 'x64' && matrix.kind == 'nsis-setup' && inputs.release_prerelease == 'true'
+      - name: Audit installed release dependencies
+        if: matrix.arch == 'x64' && matrix.kind == 'nsis-setup'
         run: node scripts/check-audit.cjs
 
       # Build and launch the portable app separately from the x64 installer.
       - name: Build Windows artifacts (NSIS)
         env:
           BUILD_SCRIPT: ${{ matrix.script }}
-          BETA_PORTABLE: ${{ matrix.kind == 'portable' && inputs.release_prerelease == 'true' }}
+          PORTABLE_BUILD: ${{ matrix.kind == 'portable' }}
           BUILD_ARCH: ${{ matrix.arch }}
         run: |
           # The standalone portable payload otherwise uses the slowest 7-Zip preset.
-          if ($env:BETA_PORTABLE -eq 'true') { $env:ELECTRON_BUILDER_COMPRESSION_LEVEL = '3' }
+          if ($env:PORTABLE_BUILD -eq 'true') { $env:ELECTRON_BUILDER_COMPRESSION_LEVEL = '3' }
           npm run $env:BUILD_SCRIPT -- "--$env:BUILD_ARCH" --publish never
 
       # Every program and library in the app is built for the job's processor, and the keyboard
@@ -152,6 +152,7 @@ jobs:
       - name: Build macOS artifacts
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
+          ELECTRON_BUILDER_COMPRESSION_LEVEL: '3'
         run: |
           npm run dist:mac -- --publish never
 
@@ -277,13 +278,8 @@ jobs:
       - name: Build Linux artifacts (AppImage, deb and rpm)
         env:
           BUILD_ARCH: ${{ matrix.arch }}
-          PRERELEASE: ${{ inputs.release_prerelease }}
         run: |
-          options=()
-          if [[ "$PRERELEASE" == true ]]; then
-            options=(--config.deb.compression=gz --config.rpm.compression=gzip)
-          fi
-          npm run dist:linux -- "--$BUILD_ARCH" --publish never "${options[@]}"
+          npm run dist:linux -- "--$BUILD_ARCH" --publish never --config.deb.compression=gz --config.rpm.compression=gzip
 
       # The Arch recipe is for x86_64 only.
       - name: Build checksum-pinned Arch release bundle

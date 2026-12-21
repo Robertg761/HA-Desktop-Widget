@@ -130,7 +130,18 @@ jobs:
           # The app cannot delete its own profile while Windows still holds its
           # file handles, so remove any retained smoke profile after exit.
           Get-ChildItem -Path $env:TEMP -Directory -Filter 'ha-desktop-widget-smoke-*' -ErrorAction SilentlyContinue |
-            ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction Stop }
+            ForEach-Object {
+              $profileDir = $_.FullName
+              for ($attempt = 0; (Test-Path -LiteralPath $profileDir); $attempt++) {
+                try {
+                  Remove-Item -LiteralPath $profileDir -Recurse -Force -ErrorAction Stop
+                  break
+                } catch {
+                  if ($attempt -ge 20) { throw }
+                  Start-Sleep -Milliseconds 250
+                }
+              }
+            }
           if ($process.ExitCode -ne 0) {
             throw "Packaged Windows smoke test failed with exit code $($process.ExitCode)."
           }

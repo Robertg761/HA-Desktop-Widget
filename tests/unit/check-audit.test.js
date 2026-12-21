@@ -1989,7 +1989,7 @@ describe('CI wiring', () => {
     expect(auditJob).toContain("node-version: '22'");
   });
 
-  it('checks the Windows beta install before packaging and refreshes the audit on the tag', () => {
+  it('checks the Windows release install before packaging and refreshes the audit on the tag', () => {
     const workflow = fs.readFileSync(
       path.join(ROOT, '.github/workflows/build-release.yml'),
       'utf8'
@@ -2000,20 +2000,18 @@ describe('CI wiring', () => {
     expect(install).toBeGreaterThan(-1);
     expect(audit).toBeGreaterThan(install);
     expect(audit).toBeLessThan(windows.indexOf('- name: Build Windows artifacts'));
-    expect(release).toContain("if: env.REHEARSAL != 'true' && !inputs.candidate_run");
+    expect(windows.slice(install, audit)).toContain(
+      "if: matrix.arch == 'x64' && matrix.kind == 'nsis-setup'\n"
+    );
     expect(release).toContain('run: node scripts/verify-beta-artifact.cjs');
   });
 
-  it('gates a release on the same checker, after dependencies are installed', () => {
-    const validateJob = release.slice(
-      release.indexOf('\n  validate:'),
-      release.indexOf('\n  build:')
-    );
-    const installed = validateJob.indexOf('run: npm ci');
+  it('runs a fresh lockfile audit before building or accepting a nightly artifact', () => {
+    const validateJob = release.split('  validate:')[1].split('  build-files:')[0];
     const audited = validateJob.indexOf('run: node scripts/check-audit.cjs');
-
-    expect(installed).toBeGreaterThan(-1);
-    expect(audited).toBeGreaterThan(installed);
+    expect(audited).toBeGreaterThan(validateJob.indexOf('- name: Verify aligned package versions'));
+    expect(audited).toBeLessThan(validateJob.indexOf('run: node scripts/verify-beta-artifact.cjs'));
+    expect(validateJob).not.toContain('run: npm ci');
     expect(release).not.toMatch(/run:\s*npm audit/);
     expect(release.match(/check-audit\.cjs/g)).toHaveLength(1);
   });

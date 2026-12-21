@@ -23,7 +23,7 @@ function fixture() {
   jobs.push({
     name: 'build-beta / build (x64, nsis-setup)',
     conclusion: 'success',
-    steps: ['Install dependencies', 'Audit installed beta dependencies'].map((name) => ({
+    steps: ['Install dependencies', 'Audit installed release dependencies'].map((name) => ({
       name,
       conclusion: 'success',
     })),

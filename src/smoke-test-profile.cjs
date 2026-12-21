@@ -18,7 +18,7 @@ function isSafeSmokeTestProfilePath(profilePath, tempRoot) {
   );
 }
 
-function removeSmokeTestProfile(profilePath, tempRoot, fsModule = fs) {
+function removeSmokeTestProfile(profilePath, tempRoot, fsModule = fs, platform = process.platform) {
   if (!isSafeSmokeTestProfilePath(profilePath, tempRoot)) {
     return {
       success: false,
@@ -30,9 +30,9 @@ function removeSmokeTestProfile(profilePath, tempRoot, fsModule = fs) {
     fsModule.rmSync(path.resolve(profilePath), {
       recursive: true,
       force: true,
-      // Windows refuses to delete files the still-running Chromium process has
-      // open, so give EBUSY/EPERM retries a few seconds to let handles close.
-      maxRetries: 20,
+      // Chromium can hold Windows handles until app.exit(). Let the launcher retry
+      // after exit instead of blocking that exit for 52.5 seconds on a locked file.
+      maxRetries: platform === 'win32' ? 0 : 20,
       retryDelay: 250,
     });
     return { success: true };

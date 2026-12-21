@@ -93,12 +93,16 @@ describe('release workflow hardening', () => {
     expect(release).toContain("format('release-rehearsal-{0}', github.head_ref || github.ref)");
     expect(release).toContain('A rehearsal does not take a release tag');
     const validate = release.split('  validate:')[1].split('  build-files:')[0];
-    for (const step of [
-      'Verify successful CI for release commit',
+    expect(validate).toContain(
+      "- name: Verify successful CI for release commit\n        if: env.REHEARSAL != 'true'"
+    );
+    for (const name of [
+      'Align package versions to release tag',
       'Verify aligned package versions',
       'Audit dependency tree',
     ]) {
-      expect(validate).toContain(`- name: ${step}\n        if: env.REHEARSAL != 'true'`);
+      const step = validate.split(`- name: ${name}\n`)[1].split('      - ')[0];
+      expect(step).not.toContain('        if:');
     }
   });
 

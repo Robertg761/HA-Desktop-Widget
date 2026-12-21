@@ -30,7 +30,7 @@ function verifyBetaArtifact({ repo, sha, tag, runId }, api) {
     if (job?.conclusion !== 'success') throw new Error(`Missing successful ${name}`);
   }
   const installer = jobs.find((job) => job.name === 'build-beta / build (x64, nsis-setup)');
-  for (const step of ['Install dependencies', 'Audit installed beta dependencies']) {
+  for (const step of ['Install dependencies', 'Audit installed release dependencies']) {
     if (
       installer?.conclusion !== 'success' ||
       !installer.steps.some((item) => item.name === step && item.conclusion === 'success')

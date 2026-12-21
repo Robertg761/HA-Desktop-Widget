@@ -406,13 +406,8 @@ describe('package metadata', () => {
         '- name: Build Linux artifacts (AppImage, deb and rpm)',
         '        env:',
         '          BUILD_ARCH: ${{ matrix.arch }}',
-        '          PRERELEASE: ${{ inputs.release_prerelease }}',
         '        run: |',
-        '          options=()',
-        '          if [[ "$PRERELEASE" == true ]]; then',
-        '            options=(--config.deb.compression=gz --config.rpm.compression=gzip)',
-        '          fi',
-        '          npm run dist:linux -- "--$BUILD_ARCH" --publish never "${options[@]}"',
+        '          npm run dist:linux -- "--$BUILD_ARCH" --publish never --config.deb.compression=gz --config.rpm.compression=gzip',
       ].join('\n')
     );
     // The release takes the files of every build job.

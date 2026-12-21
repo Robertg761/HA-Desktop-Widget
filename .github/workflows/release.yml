@@ -76,7 +76,7 @@ jobs:
       promoted_from: ${{ steps.promotion.outputs.promoted_from }}
       rehearsal: ${{ env.REHEARSAL }}
       candidate_id: ${{ steps.candidate.outputs.artifact_id }}
-    runs-on: ${{ inputs.candidate_run && 'ubuntu-latest' || 'windows-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         if: env.REHEARSAL != 'true'
@@ -87,7 +87,7 @@ jobs:
 
       # A rehearsal builds the pull request's (or the chosen branch's) own commit as the version in
       # its package.json, a stable version, so the Arch files are built and launched too. CI runs
-      # the lint, tests and audit for it, so it skips the release checks below.
+      # the lint and tests. Rehearsals still exercise version alignment and both audits.
       - name: Checkout rehearsal commit
         if: env.REHEARSAL == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -225,19 +225,17 @@ jobs:
         run: node scripts/verify-release-ci.cjs
 
       - name: Align package versions to release tag
-        if: env.REHEARSAL != 'true'
         shell: pwsh
         env:
-          RELEASE_VERSION: ${{ steps.release_meta.outputs.release_version }}
+          RELEASE_VERSION: ${{ steps.release_meta.outputs.release_version || steps.rehearsal_meta.outputs.release_version }}
         run: |
           npm version $env:RELEASE_VERSION --no-git-tag-version --allow-same-version
 
       - name: Verify aligned package versions
-        if: env.REHEARSAL != 'true'
         shell: pwsh
         env:
-          RELEASE_TAG: ${{ steps.release_meta.outputs.release_tag }}
-          RELEASE_VERSION: ${{ steps.release_meta.outputs.release_version }}
+          RELEASE_TAG: ${{ steps.release_meta.outputs.release_tag || steps.rehearsal_meta.outputs.release_tag }}
+          RELEASE_VERSION: ${{ steps.release_meta.outputs.release_version || steps.rehearsal_meta.outputs.release_version }}
         run: |
           @'
           const fs = require('fs');
@@ -286,13 +284,8 @@ jobs:
           console.log(`Validated release tag ${releaseTag} against package metadata.`);
           '@ | node -
 
-      # A candidate must prove the Windows install and post-install audit already passed.
-      - name: Install dependencies
-        if: env.REHEARSAL != 'true' && !inputs.candidate_run
-        run: npm ci
-
+      # Check the lockfile before building. The Windows installer job also audits after npm ci.
       - name: Audit dependency tree
-        if: env.REHEARSAL != 'true'
         # Same gate as CI, so a tag cannot ship past an advisory CI would have
         # failed on. Electron is a devDependency, but its runtime ships in every
         # package, so the audit includes the build toolchain. High and critical
