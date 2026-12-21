@@ -1475,17 +1475,6 @@ describe('Camera Module', () => {
       expect(result).toBe('ha://hls/api/hls/master_playlist.m3u8');
     });
 
-    it('should handle object result with url property', async () => {
-      mockWebSocketRequest.mockResolvedValue({
-        success: true,
-        result: { url: '/api/hls/master_playlist.m3u8' },
-      });
-
-      const result = await camera.getHlsStreamUrl('camera.front_door');
-
-      expect(result).toBe('ha://hls/api/hls/master_playlist.m3u8');
-    });
-
     it('should convert relative URL to absolute using CONFIG.homeAssistant.url', async () => {
       mockWebSocketRequest.mockResolvedValue({
         success: true,

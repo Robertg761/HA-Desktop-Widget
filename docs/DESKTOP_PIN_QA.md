@@ -67,7 +67,11 @@ changes to pinned desktop tiles.
 
 Before release, keep targeted coverage passing for the desktop-pin paths:
 
-- `tests/unit/ui.test.js`
+- `tests/unit/ui-desktop-pins.test.js`
+- `tests/unit/ui-tile-settings.test.js`
+- `tests/unit/ui-tiles.test.js`
+- `tests/unit/ui-pages.test.js`
+- `tests/unit/ui-actions.test.js`
 - `tests/unit/renderer-desktop-pin.test.js`
 - `tests/unit/desktop-pin-bounds.test.js`
 - `tests/unit/desktop-pin-resize-main.test.js`
@@ -77,7 +81,7 @@ Before release, keep targeted coverage passing for the desktop-pin paths:
 Useful focused command:
 
 ```bash
-npm test -- --runTestsByPath tests/unit/ui.test.js tests/unit/renderer-desktop-pin.test.js tests/unit/desktop-pin-bounds.test.js tests/unit/desktop-pin-resize-main.test.js tests/unit/css-cascade-regressions.test.js tests/integration/settings-config.test.js
+npm test -- --runTestsByPath tests/unit/ui-desktop-pins.test.js tests/unit/ui-tile-settings.test.js tests/unit/ui-tiles.test.js tests/unit/ui-pages.test.js tests/unit/ui-actions.test.js tests/unit/renderer-desktop-pin.test.js tests/unit/desktop-pin-bounds.test.js tests/unit/desktop-pin-resize-main.test.js tests/unit/css-cascade-regressions.test.js tests/integration/settings-config.test.js
 ```
 
 The visual snapshot run (`npm run snapshots`, see [TESTING.md](TESTING.md)) has a `pin-*`

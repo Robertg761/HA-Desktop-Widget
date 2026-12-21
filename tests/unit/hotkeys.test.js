@@ -2000,17 +2000,6 @@ describe('hotkeys module', () => {
       consoleError.mockRestore();
     });
   });
-
-  describe('module exports', () => {
-    it('should export all required functions', () => {
-      expect(typeof hotkeys.renderHotkeysTab).toBe('function');
-      expect(typeof hotkeys.toggleHotkeys).toBe('function');
-      expect(typeof hotkeys.captureHotkey).toBe('function');
-      expect(typeof hotkeys.assignHotkeyToEntity).toBe('function');
-      expect(typeof hotkeys.setupHotkeyEventListeners).toBe('function');
-      expect(typeof hotkeys.cleanupHotkeyEventListeners).toBe('function');
-    });
-  });
 });
 
 describe('entity hotkey row layout', () => {

@@ -314,6 +314,16 @@ describe('WeatherEffectsManager', () => {
     manager.destroy();
   });
 
+  it('wraps rain crossing the left edge back to the right edge', () => {
+    const manager = new WeatherEffectsManager('weather-effects-canvas');
+    manager.setEffect('rainy');
+    const drop = manager.particles[0];
+    Object.assign(drop, { x: 0, y: 0, vx: -1 });
+    manager.updateAndDrawRain();
+    expect(drop.x).toBe(manager.width);
+    manager.destroy();
+  });
+
   it('should run loop and invoke draw functions without error', () => {
     jest.useFakeTimers();
     const manager = new WeatherEffectsManager('weather-effects-canvas');

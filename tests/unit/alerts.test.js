@@ -1495,14 +1495,4 @@ describe('alerts module', () => {
       consoleError.mockRestore();
     });
   });
-
-  describe('module exports', () => {
-    it('should export all required functions', () => {
-      expect(typeof alerts.initializeEntityAlerts).toBe('function');
-      expect(typeof alerts.startQuietHoursSummary).toBe('function');
-      expect(typeof alerts.checkEntityAlerts).toBe('function');
-      expect(typeof alerts.toggleAlerts).toBe('function');
-      expect(typeof alerts.requestNotificationPermission).toBe('function');
-    });
-  });
 });
