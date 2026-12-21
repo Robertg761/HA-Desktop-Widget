@@ -48,7 +48,23 @@ a successful Nightly Beta run in this repository for the tagged commit. It check
 assembly, Windows install and audit, tagging job and versioned artifact. The protected signing job
 downloads that artifact by ID with digest verification, checks the tag and file set again, then
 signs, attests and publishes. If the artifact expires, dispatch Release on the existing tag with
-`candidate_run` empty to rebuild. Stable releases always rebuild.
+`candidate_run` empty to rebuild. Manual stable releases also rebuild from the tag.
+
+At 14:07 UTC, **Prepare stable release** looks for a beta at least 71 hours old when automatic
+promotion is enabled. It dispatches a read-only Release rehearsal on that beta tag. This builds
+the stable version from source, including Arch, and runs the same audits and launch checks.
+The 14:37 UTC promotion still independently requires 72 hours by default. It checks the tags,
+main ancestry, CI and current dependency advisories again. Release looks for the matching
+successful preparation on the exact beta tag and commit, checks the jobs and steps from that
+attempt, then downloads the stable artifact by ID with digest verification. A missing, incomplete
+or expired preparation triggers a full build. A digest or file check failure blocks signing.
+To force a fresh build, run Release on the stable tag without a candidate or promotion input
+(ensure the version has its own changelog section first).
+
+To measure only the handoff, dispatch **Release** with **rehearsal** selected and set
+`candidate_run` to a successful full rehearsal run ID on the same ref and commit. This verifies
+the source, downloads and checks the files without signing, tagging or publishing. Branch
+rehearsals cannot supply a real promotion. Report build time and handoff time separately.
 
 ## Release safety net
 

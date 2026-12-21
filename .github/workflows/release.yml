@@ -12,6 +12,8 @@ on:
       - .github/workflows/build-release.yml
       - .github/workflows/nightly-beta.yml
       - scripts/verify-beta-artifact.cjs
+      - scripts/find-stable-build.cjs
+      - .github/workflows/prepare-stable.yml
       - scripts/verify-release-ci.cjs
       - electron-builder.yml
       - package.json
@@ -42,7 +44,7 @@ on:
         default: ''
         type: string
       candidate_run:
-        description: Successful Nightly Beta run that built this beta from main
+        description: Nightly Beta run for beta publication, or a matching Release run for a read-only rehearsal
         required: false
         type: string
       promoted_from:
@@ -75,7 +77,8 @@ jobs:
       release_sha: ${{ steps.release_meta.outputs.release_sha || steps.rehearsal_meta.outputs.release_sha }}
       promoted_from: ${{ steps.promotion.outputs.promoted_from }}
       rehearsal: ${{ env.REHEARSAL }}
-      candidate_id: ${{ steps.candidate.outputs.artifact_id }}
+      candidate_id: ${{ steps.candidate.outputs.artifact_id || steps.stable.outputs.artifact_id }}
+      source_run: ${{ steps.stable.outputs.run_id || inputs.candidate_run }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -92,11 +95,21 @@ jobs:
         if: env.REHEARSAL == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Verify stable preparation tag
+        id: preparation
+        if: env.REHEARSAL == 'true' && github.ref_type == 'tag'
+        shell: bash
+        run: |
+          [[ "$GITHUB_REF" =~ ^refs/tags/v([0-9]+\.[0-9]+\.[0-9]+)-beta\.[0-9]+$ ]]
+          echo "version=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+
       - id: rehearsal_meta
         name: Resolve rehearsal version
         if: env.REHEARSAL == 'true'
         shell: bash
         env:
+          STABLE_VERSION: ${{ steps.preparation.outputs.version }}
           RELEASE_TAG_INPUT: ${{ github.event.inputs.release_tag }}
         run: |
           set -euo pipefail
@@ -104,7 +117,10 @@ jobs:
             echo "A rehearsal does not take a release tag; leave release_tag empty." >&2
             exit 1
           fi
-          version="$(node -p "require('./package.json').version")"
+          version="$STABLE_VERSION"
+          if [[ -z "$version" ]]; then
+            version="$(node -p "require('./package.json').version")"
+          fi
           if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "package.json version $version is not a stable version to rehearse." >&2
             exit 1
@@ -303,6 +319,19 @@ jobs:
           RELEASE_TAG: ${{ steps.release_meta.outputs.release_tag }}
         run: node scripts/verify-beta-artifact.cjs
 
+      - name: Find checked stable packages
+        id: stable
+        if: >-
+          (steps.promotion.outputs.promoted_from != '' && !inputs.candidate_run) ||
+          (env.REHEARSAL == 'true' && inputs.candidate_run != '')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ steps.release_meta.outputs.release_sha || steps.rehearsal_meta.outputs.release_sha }}
+          RELEASE_TAG: ${{ steps.release_meta.outputs.release_tag || steps.rehearsal_meta.outputs.release_tag }}
+          PROMOTED_FROM: ${{ steps.promotion.outputs.promoted_from }}
+          CANDIDATE_RUN: ${{ inputs.candidate_run }}
+        run: node scripts/find-stable-build.cjs
+
   build-files:
     needs: validate
     if: needs.validate.outputs.candidate_id == ''
@@ -313,9 +342,30 @@ jobs:
       release_tag: ${{ needs.validate.outputs.release_tag }}
       release_prerelease: ${{ needs.validate.outputs.release_prerelease }}
 
+  rehearse-handoff:
+    needs: validate
+    if: needs.validate.outputs.rehearsal == 'true' && needs.validate.outputs.candidate_id != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.validate.outputs.release_sha }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.validate.outputs.source_run }}
+          artifact-ids: ${{ needs.validate.outputs.candidate_id }}
+          merge-multiple: true
+          digest-mismatch: error
+          path: release-files
+      - name: Check release file set
+        env:
+          RELEASE_VERSION: ${{ needs.validate.outputs.release_version }}
+        run: node scripts/check-release-files.cjs release-files "$RELEASE_VERSION"
+
   publish-release:
     needs: [validate, build-files]
-    # A skipped build is acceptable only for a verified nightly artifact.
+    # A skipped build is acceptable only for a verified artifact.
     if: >-
       !cancelled() && needs.validate.result == 'success' &&
       needs.validate.outputs.rehearsal == 'false' &&
@@ -361,12 +411,12 @@ jobs:
           name: ${{ needs.build-files.outputs.artifact_name }}
           path: release-files
 
-      - name: Download verified nightly artifact by immutable ID
+      - name: Download verified artifact by immutable ID
         if: needs.validate.outputs.candidate_id != ''
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           github-token: ${{ github.token }}
-          run-id: ${{ inputs.candidate_run }}
+          run-id: ${{ needs.validate.outputs.source_run }}
           artifact-ids: ${{ needs.validate.outputs.candidate_id }}
           merge-multiple: true
           digest-mismatch: error
