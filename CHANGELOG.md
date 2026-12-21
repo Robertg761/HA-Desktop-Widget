@@ -43,6 +43,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Live tray values are in every build, no longer only in betas. Right-click a tile and choose **Show in Tray** to give an entity its own tray icon or macOS menu-bar value.
 - Desktop pin windows open with less to load: the weather and seasonal effects and Command Search are loaded only by the main window.
 
+### Fixed
+
+- Pinned fans now stop spinning and show Off when Home Assistant remembers the previous speed after switching off (#403).
+
 ## [4.2.2] - 2026-12-12
 
 ### Added
