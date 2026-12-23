@@ -2050,5 +2050,9 @@
   "Failed to remove alert: {{error}}": {
     "retiredIn": "4.3.0",
     "reason": "Its IPC handler went with the unused setEntityAlert and removeEntityAlert bridge methods"
+  },
+  "If this takes a while, check the Home Assistant URL and sign-in in Settings.": {
+    "retiredIn": "4.2.4",
+    "reason": "Quick Access keeps saved tiles in place while the connection panel reports progress."
   }
 }
