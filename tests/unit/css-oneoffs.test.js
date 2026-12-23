@@ -1211,11 +1211,6 @@ describe('stylesheet one-offs', () => {
         '.spinner',
       ],
       [
-        'the connecting icon',
-        '<div class="status-message is-connecting"><div class="status-message-icon"><svg></svg></div></div>',
-        'svg',
-      ],
-      [
         'the waiting bar',
         '<div class="connection-progress"><div class="connection-progress-bar"></div></div>',
         '.connection-progress-bar',

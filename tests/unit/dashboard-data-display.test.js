@@ -158,6 +158,43 @@ describe('dashboard data display', () => {
     jest.restoreAllMocks();
   });
 
+  it('fills saved tiles from live events after an empty snapshot without switching pages', () => {
+    const ids = ['light.desk', 'switch.fan'];
+    state.setConfig({
+      ...state.CONFIG,
+      favoriteEntities: ids,
+      customTabs: [{ id: 'all', name: 'All', entityIds: ids }],
+      activeTabId: 'all',
+    });
+    ui.renderActiveTab();
+    liveUpdate(entity('light.desk', 'on'));
+    expect(document.querySelector('#quick-controls .is-connecting')).toBeNull();
+    expect(tile('light.desk').dataset.active).toBe('true');
+    expect(tile('switch.fan').classList).toContain('unavailable-entity');
+    liveUpdate(entity('switch.fan', 'on'));
+    expect(tile('switch.fan').dataset.active).toBe('true');
+  });
+
+  it('accepts the selected weather entity when it first appears after an empty snapshot', () => {
+    state.setConfig({
+      ...state.CONFIG,
+      primaryCards: ['weather', 'time'],
+      selectedWeatherEntity: 'weather.home',
+      favoriteEntities: ['light.desk'],
+    });
+    ui.renderActiveTab();
+    state.setEntityState(entity('weather.home', 'sunny', { temperature: 15 }));
+    expect(ui.isEntityVisible('weather.home')).toBe(true);
+  });
+
+  it('keeps the setup prompt for an unconfigured widget', () => {
+    state.setConfig({ ...state.CONFIG, homeAssistant: { token: 'YOUR_LONG_LIVED_ACCESS_TOKEN' } });
+    ui.renderActiveTab();
+    expect(document.querySelector('#quick-controls .status-message-title').textContent).toBe(
+      'Set up your connection'
+    );
+  });
+
   describe('locks and alarm panels', () => {
     it.each([
       ['lock.door', 'locked', undefined, null],
