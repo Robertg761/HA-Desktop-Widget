@@ -1031,7 +1031,6 @@
   "This player can't be controlled from here.": "Dieser Player lässt sich von hier aus nicht steuern.",
   "This cover can't be moved from here.": "Dieser Rollladen lässt sich von hier aus nicht bewegen.",
   "Set up your connection": "Verbindung einrichten",
-  "If this takes a while, check the Home Assistant URL and sign-in in Settings.": "Wenn das länger dauert, prüfe die Home-Assistant-URL und die Anmeldung in den Einstellungen.",
   "Updated {{time}}": "Aktualisiert {{time}}",
   "Edit alert": "Warnung bearbeiten",
   "Add alert": "Warnung hinzufügen",

@@ -45,6 +45,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Fix Quick Access getting stuck on “Connecting to Home Assistant” when entities arrive after an empty first response. Saved tiles and the selected weather card now update without switching pages.
 - Pinned fans now stop spinning and show Off when Home Assistant remembers the previous speed after switching off (#403).
 
 ## [4.2.2] - 2026-12-12

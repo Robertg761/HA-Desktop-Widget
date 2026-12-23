@@ -12292,9 +12292,8 @@ body.first-run-active .modal {
   color: var(--text-primary);
 }
 
-/* The connection panel is the one explanation of a missing connection; the legacy placeholder
-   in the tile area would contradict it (for example "Connecting..." beside "Authentication
-   failed"). */
+/* The connection panel is the one explanation of a missing connection; the setup prompt
+   in the tile area would contradict it during credential recovery. */
 body.widget-state-active #quick-controls .status-message {
   display: none;
 }
@@ -14745,13 +14744,12 @@ body.theme-light .form-help code {
    one above, so the rules there can change without moving this. */
 @media (prefers-reduced-motion: reduce) {
   /* An indicator that says something is still happening is not decoration: frozen, the ring, the
-     connecting icon and the waiting bar read as a stalled app (the bar as a finished one). These
+     waiting bar and the busy indicators read as a stalled app (the bar as a finished one). These
      keep turning, slowly. Both rules are !important, so their classes decide over the * of the block
      above. */
   .spinner,
   [aria-busy='true']::after,
-  #settings-modal .profile-sync-status[data-busy='true']::before,
-  .status-message.is-connecting .status-message-icon svg {
+  #settings-modal .profile-sync-status[data-busy='true']::before {
     animation-duration: 1.6s !important;
     animation-iteration-count: infinite !important;
   }
@@ -18725,7 +18723,7 @@ body.density-compact #quick-controls .control-item.sensor-numeric-entity .contro
   display: none;
 }
 
-/* Quick Access before the first connection, or while it is still connecting. */
+/* Quick Access setup prompt. */
 #quick-controls .status-message {
   grid-column: 1 / -1;
   display: flex;
@@ -18750,29 +18748,11 @@ body.density-compact #quick-controls .control-item.sensor-numeric-entity .contro
   font-size: var(--font-size-icon);
 }
 
-.status-message.is-connecting .status-message-icon svg {
-  animation: status-message-spin 1.6s linear infinite;
-}
-
-@keyframes status-message-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 .status-message-title {
   margin: 0;
   color: var(--text-primary);
   font-size: var(--font-size-md);
   font-weight: var(--font-weight-semibold);
-}
-
-.status-message-url {
-  margin: 0;
-  color: var(--text-dim);
-  font-family: var(--font-mono, monospace);
-  font-size: var(--font-size-xs-plus);
-  overflow-wrap: anywhere;
 }
 
 .status-message-detail {

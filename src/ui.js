@@ -3478,8 +3478,9 @@ function refreshVisibleEntityCache() {
     }
     isTimeCardVisible = slotOne === 'time' || slotTwo === 'time';
 
-    const selectedWeatherEntity = resolveSelectedWeatherEntityId();
-    addVisibleEntityCandidate(nextVisibleIds, selectedWeatherEntity);
+    // A selected weather entity can arrive after the first render, even after a fallback.
+    addVisibleEntityCandidate(nextVisibleIds, state.CONFIG?.selectedWeatherEntity);
+    addVisibleEntityCandidate(nextVisibleIds, resolveSelectedWeatherEntityId());
 
     addVisibleEntityCandidate(nextVisibleIds, state.CONFIG?.primaryMediaPlayer);
 
@@ -4824,7 +4825,7 @@ function renderActiveTab() {
     updateMediaTile();
     refreshVisibleEntityCache();
     if (Object.keys(state.STATES).length === 0) {
-      showNoConnectionMessage();
+      showSetupIfNeeded();
     }
   } catch (error) {
     console.error('[UI] Error rendering active tab:', error);
@@ -17616,7 +17617,7 @@ function callMediaTileService(action) {
 }
 
 // --- Misc UI ---
-function showNoConnectionMessage() {
+function showSetupIfNeeded() {
   try {
     const container = document.getElementById('quick-controls');
     if (!container) return;
@@ -17627,17 +17628,16 @@ function showNoConnectionMessage() {
       !state.CONFIG.homeAssistant ||
       (state.CONFIG.homeAssistant.token === 'YOUR_LONG_LIVED_ACCESS_TOKEN' &&
         state.CONFIG.homeAssistant.authMethod !== 'oauth');
-    const title = needsSetup ? t('Set up your connection') : t('Connecting to Home Assistant...');
-    const detail = needsSetup
-      ? t(
-          'Connect your Home Assistant server to start building a compact control panel for your desktop.'
-        )
-      : t('If this takes a while, check the Home Assistant URL and sign-in in Settings.');
+    // The connection panel owns connection progress. An empty state map can be followed by
+    // individual updates, which need the saved tiles in the grid to replace them in place.
+    if (!needsSetup) return;
+    const detail = t(
+      'Connect your Home Assistant server to start building a compact control panel for your desktop.'
+    );
     container.innerHTML = `
-      <div class="status-message${needsSetup ? '' : ' is-connecting'}" role="status">
-        <span class="status-message-icon" aria-hidden="true">${lineIconMarkup(needsSetup ? 'settings' : 'refresh-cw')}</span>
-        <h3 class="status-message-title">${utils.escapeHtml(title)}</h3>
-        ${needsSetup ? '' : `<p class="status-message-url">${utils.escapeHtml(state.CONFIG.homeAssistant.url || '')}</p>`}
+      <div class="status-message" role="status">
+        <span class="status-message-icon" aria-hidden="true">${lineIconMarkup('settings')}</span>
+        <h3 class="status-message-title">${utils.escapeHtml(t('Set up your connection'))}</h3>
         <p class="status-message-detail">${utils.escapeHtml(detail)}</p>
         <button type="button" class="btn btn-secondary status-message-action">${utils.escapeHtml(t('Open Settings'))}</button>
       </div>`;
@@ -17645,7 +17645,7 @@ function showNoConnectionMessage() {
       .querySelector('.status-message-action')
       ?.addEventListener('click', () => document.getElementById('settings-btn')?.click());
   } catch (error) {
-    console.error('Error showing no connection message:', error);
+    console.error('Error showing setup prompt:', error);
   }
 }
 
