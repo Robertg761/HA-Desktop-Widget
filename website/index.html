@@ -29,6 +29,7 @@
   <link rel="preload" href="/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/plus-jakarta-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/dusk.css">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -89,6 +90,7 @@
       <nav class="nav-links" aria-label="Site">
         <a href="/#features">Features</a>
         <a href="/#screenshots">Screenshots</a>
+        <a href="/guides">Guides</a>
         <a href="/companion">Companion</a>
         <a href="/faq">FAQ</a>
         <a class="nav-sponsor" href="https://github.com/sponsors/robertg761" target="_blank" rel="noopener"><svg class="ico ico-heart" aria-hidden="true"><use href="/assets/icons.svg#i-heart"/></svg>Sponsor</a>
@@ -99,6 +101,7 @@
           <nav class="nav-menu-panel" aria-label="Menu">
             <a href="/#features">Features</a>
             <a href="/#screenshots">Screenshots</a>
+            <a href="/guides">Guides</a>
             <a href="/companion">Companion</a>
             <a href="/faq">FAQ</a>
             <a class="nav-sponsor" href="https://github.com/sponsors/robertg761" target="_blank" rel="noopener"><svg class="ico ico-heart" aria-hidden="true"><use href="/assets/icons.svg#i-heart"/></svg>Sponsor</a>
@@ -117,41 +120,31 @@
 
   <main id="main">
     <section class="hero">
-      <h1>Home Assistant,<br><span class="h1-soft">without the browser tab.</span></h1>
-      <p class="lede">
-        HA Desktop Widget is a free, open-source Home Assistant desktop app for Windows, macOS and
-        Linux. It keeps a live WebSocket connection to your Home Assistant, so your lights, cameras
-        and sensors sit in a frosted-glass panel on your desktop. Sign in on Home Assistant's own page.
-      </p>
-      <div class="cta-row">
-        <a class="btn btn-primary" href="/download">
-          <svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-download"/></svg>
-          <span data-download-label>Download</span>
-        </a>
-        <a class="btn btn-quiet" href="https://github.com/Robertg761/HA-Desktop-Widget" target="_blank" rel="noopener">
-          <svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-github"/></svg>
-          Star on GitHub
-          <span class="btn-count" data-stars hidden></span>
-        </a>
+      <div class="intro">
+        <p class="eyebrow">Free &amp; open source</p>
+        <h1>Home Assistant,<br><span class="h1-soft">without the<br>browser tab.</span></h1>
+        <p class="lede">HA Desktop Widget is a free app for your desktop. Dim the lights, check the front door, or pin a sensor while you work.</p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="/download">
+            <svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-download"/></svg>
+            <span data-download-label>Download</span>
+          </a>
+          <a class="btn btn-quiet" href="https://github.com/Robertg761/HA-Desktop-Widget" target="_blank" rel="noopener">
+            <svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-github"/></svg>
+            Star on GitHub
+            <span class="btn-count" data-stars hidden></span>
+          </a>
+        </div>
+        <p class="systems">Available for <a href="/windows">Windows</a>, <a href="/mac">macOS</a> and <a href="/linux">Linux</a></p>
+        <p class="proof" id="proof"></p>
       </div>
-      <ul class="facts" aria-label="At a glance">
-        <li>No account for core features</li>
-        <li>No telemetry by default</li>
-        <li>MIT licensed</li>
-        <li>Windows, macOS and Linux</li>
-      </ul>
-      <p class="proof" id="proof"></p>
 
       <!-- The live demo: a desktop wallpaper with the widget sitting on it. -->
       <div class="stage-wrap">
         <a class="skip-link skip-demo" href="#features">Skip the demo</a>
         <div class="stage" id="stage">
           <canvas id="weather-canvas" aria-hidden="true"></canvas>
-          <div class="stage-bar" aria-hidden="true">
-            <span class="stage-bar-left"><img src="/assets/icon.png" alt="" width="14" height="14"> Desktop</span>
-            <span id="stage-clock"></span>
-          </div>
-
+          <p class="try"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linejoin="round"><path d="M4 4l6 17 3-8 8-3zM15 15l6 6"/></svg> Try the demo <span>·</span> Tap a tile or hold a light to dim it</p>
           <div class="widget" id="widget-demo">
             <div class="widget-head">
               <button class="conn" id="conn-dot" aria-label="Show connection details" title="Connection details"><span></span></button>
@@ -228,8 +221,6 @@
             </div>
           </div>
 
-          <p class="stage-hint" id="demo-hint">Click a tile. Hold a light to dim it, or pin one to the desktop.</p>
-
           <div class="dock">
             <div class="dock-group">
               <span class="dock-label">Accent</span>
@@ -263,9 +254,14 @@
       </noscript>
     </section>
 
+    <ul class="facts" aria-label="At a glance">
+      <li>No extra account for core features</li>
+      <li>No telemetry by default</li>
+      <li>MIT licensed</li>
+    </ul>
     <section id="features" class="section">
       <header class="section-head reveal">
-        <h2>Everything you reach for, none of the dashboard.</h2>
+        <h2>A closer look at the widget.</h2>
       </header>
 
       <div class="bento bento-home">
@@ -364,7 +360,7 @@
 
     <section id="screenshots" class="section">
       <header class="section-head reveal">
-        <h2>The real thing.</h2>
+        <h2>See it in action.</h2>
         <p class="section-sub">Every picture here is the app itself, captured from a real window.</p>
       </header>
       <div class="gallery">
@@ -453,7 +449,7 @@
     <section class="section" id="compare">
       <header class="section-head reveal">
         <h2>Which Home Assistant desktop app?</h2>
-        <p class="section-sub">Home Assistant has no official Windows or Linux app. HA Desktop Widget controls your home from the desktop. To make your PC report sensors to Home Assistant, use a PC agent such as HASS.Agent. See the <a href="/home-assistant-desktop-apps">full comparison of Home Assistant desktop apps</a>, the <a href="/home-assistant-tray-app">tray app options</a>, the <a href="/guides/control-home-assistant-from-your-computer">guide to controlling Home Assistant from your computer</a>, or the head to head pages for <a href="/vs/hass-agent">HASS.Agent</a>, <a href="/vs/prism-desktop">Prism Desktop</a>, <a href="/vs/ha-desktop-rikodev">HA Desktop by RikoDEV</a> and <a href="/vs/snapdash">Snapdash</a>.</p>
+        <p class="section-sub">Want to control your lights from your PC, or report PC sensors back to Home Assistant? <a href="/home-assistant-desktop-apps">Compare desktop apps →</a></p>
       </header>
     </section>
 

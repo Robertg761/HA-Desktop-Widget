@@ -28,6 +28,7 @@
   <link rel="preload" href="/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/plus-jakarta-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/dusk.css">
   <script defer src="/_vercel/insights/script.js"></script>
 </head>
 <body>
@@ -41,6 +42,7 @@
       <nav class="nav-links" aria-label="Site">
         <a href="/#features">Features</a>
         <a href="/#screenshots">Screenshots</a>
+        <a href="/guides">Guides</a>
         <a href="/companion">Companion</a>
         <a href="/faq">FAQ</a>
         <a class="nav-sponsor" href="https://github.com/sponsors/robertg761" target="_blank" rel="noopener"><svg class="ico ico-heart" aria-hidden="true"><use href="/assets/icons.svg#i-heart"/></svg>Sponsor</a>
@@ -51,6 +53,7 @@
           <nav class="nav-menu-panel" aria-label="Menu">
             <a href="/#features">Features</a>
             <a href="/#screenshots">Screenshots</a>
+            <a href="/guides">Guides</a>
             <a href="/companion">Companion</a>
             <a href="/faq">FAQ</a>
             <a class="nav-sponsor" href="https://github.com/sponsors/robertg761" target="_blank" rel="noopener"><svg class="ico ico-heart" aria-hidden="true"><use href="/assets/icons.svg#i-heart"/></svg>Sponsor</a>
@@ -69,10 +72,12 @@
 
   <main id="main">
     <section class="page-hero dl-hero">
-      <img class="dl-icon" src="/assets/icon-180.png" alt="" width="72" height="72">
-      <h1>Download HA Desktop Widget</h1>
-      <p class="lede">Free for Windows, macOS and Linux.</p>
-
+      <div class="intro">
+        <div class="eyebrow">Free &amp; open source</div>
+        <h1>Download<br><span class="h1-soft">HA Desktop Widget</span></h1>
+        <p class="lede">Free for Windows, macOS and Linux.</p>
+        <a class="all-builds" href="#all">See all downloads ↓</a>
+      </div>
       <div class="rec" id="recommend">
         <div class="rec-buttons">
           <a class="btn btn-primary btn-lg" id="rec-primary" href="#all">
@@ -120,32 +125,32 @@
         <li data-os="windows">
           <span class="dl-os">Windows</span>
           <span class="dl-links">
-            <a data-asset="win-setup" href="https://github.com/Robertg761/HA-Desktop-Widget/releases/download/v4.2.2/HA-Desktop-Widget-4.2.2-win-x64-Setup.exe">Installer<span class="dl-size" data-size>113 MB</span></a>
-            <a data-asset="win-portable" href="https://github.com/Robertg761/HA-Desktop-Widget/releases/download/v4.2.2/HA-Desktop-Widget-4.2.2-win-x64-Portable.exe">Portable<span class="dl-size" data-size>102 MB</span></a>
-            <a data-asset="win-arm64-setup" data-asset-when-released href="https://github.com/Robertg761/HA-Desktop-Widget/releases/download/v4.2.2/HA-Desktop-Widget-4.2.2-win-arm64-Setup.exe">Installer for Arm<span class="dl-size" data-size>107 MB</span></a>
+            <a data-asset="win-setup" href="https://github.com/Robertg761/HA-Desktop-Widget/releases/download/v4.2.3/HA-Desktop-Widget-4.2.3-win-x64-Setup.exe">Installer<span class="dl-size" data-size>113 MB</span></a>
+            <a data-asset="win-portable" href="https://github.com/Robertg761/HA-Desktop-Widget/releases/download/v4.2.3/HA-Desktop-Widget-4.2.3-win-x64-Portable.exe">Portable<span class="dl-size" data-size>102 MB</span></a>
+            <a data-asset="win-arm64-setup" data-asset-when-released href="https://github.com/Robertg761/HA-Desktop-Widget/releases/download/v4.2.3/HA-Desktop-Widget-4.2.3-win-arm64-Setup.exe">Installer for Arm<span class="dl-size" data-size>107 MB</span></a>
           </span>
         </li>
         <li data-os="mac">
           <span class="dl-os">macOS</span>
           <span class="dl-links">
-            <a data-asset="mac-dmg" href="https://github.com/Robertg761/HA-Desktop-Widget/releases/download/v4.2.2/HA-Desktop-Widget-4.2.2-universal.dmg">.dmg<span class="dl-size" data-size>217 MB</span></a>
-            <a data-asset="mac-zip" href="https://github.com/Robertg761/HA-Desktop-Widget/releases/download/v4.2.2/HA-Desktop-Widget-4.2.2-universal-mac.zip">.zip<span class="dl-size" data-size>209 MB</span></a>
+            <a data-asset="mac-dmg" href="https://github.com/Robertg761/HA-Desktop-Widget/releases/download/v4.2.3/HA-Desktop-Widget-4.2.3-universal.dmg">.dmg<span class="dl-size" data-size>217 MB</span></a>
+            <a data-asset="mac-zip" href="https://github.com/Robertg761/HA-Desktop-Widget/releases/download/v4.2.3/HA-Desktop-Widget-4.2.3-universal-mac.zip">.zip<span class="dl-size" data-size>210 MB</span></a>
           </span>
         </li>
         <li data-os="linux">
           <span class="dl-os">Linux</span>
           <span class="dl-links">
-            <a data-asset="linux-deb" href="https://github.com/Robertg761/HA-Desktop-Widget/releases/download/v4.2.2/HA-Desktop-Widget-4.2.2-linux-amd64.deb">.deb<span class="dl-size" data-size>100 MB</span></a>
-            <a data-asset="linux-appimage" href="https://github.com/Robertg761/HA-Desktop-Widget/releases/download/v4.2.2/HA-Desktop-Widget-4.2.2-linux-x86_64.AppImage">AppImage<span class="dl-size" data-size>116 MB</span></a>
-            <a data-asset="linux-rpm" data-asset-when-released href="https://github.com/Robertg761/HA-Desktop-Widget/releases/download/v4.2.2/HA-Desktop-Widget-4.2.2-linux-x86_64.rpm">.rpm<span class="dl-size" data-size>89 MB</span></a>
+            <a data-asset="linux-deb" href="https://github.com/Robertg761/HA-Desktop-Widget/releases/download/v4.2.3/HA-Desktop-Widget-4.2.3-linux-amd64.deb">.deb<span class="dl-size" data-size>100 MB</span></a>
+            <a data-asset="linux-appimage" href="https://github.com/Robertg761/HA-Desktop-Widget/releases/download/v4.2.3/HA-Desktop-Widget-4.2.3-linux-x86_64.AppImage">AppImage<span class="dl-size" data-size>116 MB</span></a>
+            <a data-asset="linux-rpm" data-asset-when-released href="https://github.com/Robertg761/HA-Desktop-Widget/releases/download/v4.2.3/HA-Desktop-Widget-4.2.3-linux-x86_64.rpm">.rpm<span class="dl-size" data-size>89 MB</span></a>
           </span>
         </li>
         <li data-os="linux-arm" data-asset-when-released>
           <span class="dl-os">Linux on ARM</span>
           <span class="dl-links">
-            <a data-asset="linux-arm64-deb" href="https://github.com/Robertg761/HA-Desktop-Widget/releases/download/v4.2.2/HA-Desktop-Widget-4.2.2-linux-arm64.deb">.deb<span class="dl-size" data-size>95 MB</span></a>
-            <a data-asset="linux-arm64-appimage" href="https://github.com/Robertg761/HA-Desktop-Widget/releases/download/v4.2.2/HA-Desktop-Widget-4.2.2-linux-arm64.AppImage">AppImage<span class="dl-size" data-size>116 MB</span></a>
-            <a data-asset="linux-arm64-rpm" href="https://github.com/Robertg761/HA-Desktop-Widget/releases/download/v4.2.2/HA-Desktop-Widget-4.2.2-linux-aarch64.rpm">.rpm<span class="dl-size" data-size>84 MB</span></a>
+            <a data-asset="linux-arm64-deb" href="https://github.com/Robertg761/HA-Desktop-Widget/releases/download/v4.2.3/HA-Desktop-Widget-4.2.3-linux-arm64.deb">.deb<span class="dl-size" data-size>95 MB</span></a>
+            <a data-asset="linux-arm64-appimage" href="https://github.com/Robertg761/HA-Desktop-Widget/releases/download/v4.2.3/HA-Desktop-Widget-4.2.3-linux-arm64.AppImage">AppImage<span class="dl-size" data-size>116 MB</span></a>
+            <a data-asset="linux-arm64-rpm" href="https://github.com/Robertg761/HA-Desktop-Widget/releases/download/v4.2.3/HA-Desktop-Widget-4.2.3-linux-aarch64.rpm">.rpm<span class="dl-size" data-size>84 MB</span></a>
           </span>
         </li>
       </ul>
