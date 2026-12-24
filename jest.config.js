@@ -43,7 +43,7 @@ module.exports = {
     '^@hadw/renderer/(.*)$': '<rootDir>/packages/widget-renderer/src/$1',
     '\\.css$': '<rootDir>/tests/mocks/style-stub.js',
   },
-  transformIgnorePatterns: ['/node_modules/(?!(sortablejs|hls.js)/)'],
+  transformIgnorePatterns: ['/node_modules/(?!(sortablejs|hls.js|@babel/parser)/)'],
   coverageThreshold: {
     global: {
       statements: 60,
