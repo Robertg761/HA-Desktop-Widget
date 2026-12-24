@@ -242,6 +242,23 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
         }
       });
 
+      it('runs each tap once when the touchscreen sends a delayed click', async () => {
+        jest.useFakeTimers();
+        try {
+          const [bedroom] = renderLights();
+          for (let tap = 1; tap <= 2; tap++) {
+            touch('pointerdown', bedroom);
+            touch('pointerup', bedroom);
+            await jest.advanceTimersByTimeAsync(300);
+            press('click', bedroom);
+            expect(mockCallService).toHaveBeenCalledTimes(tap);
+          }
+        } finally {
+          jest.clearAllTimers();
+          jest.useRealTimers();
+        }
+      });
+
       it('runs a tile tapped by touch once, and opens its controls on a touch long press', () => {
         jest.useFakeTimers();
         try {
@@ -254,6 +271,7 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
           touch('pointerdown', livingRoom);
           jest.advanceTimersByTime(500);
           touch('pointerup', livingRoom);
+          press('click', livingRoom);
           expect(document.querySelector('.brightness-modal')).toBeTruthy();
           expect(mockCallService).toHaveBeenCalledTimes(1);
         } finally {
