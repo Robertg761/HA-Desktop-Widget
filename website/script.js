@@ -15,7 +15,7 @@ const store = {
     try { localStorage.setItem('hdw-' + key, JSON.stringify(value)); } catch { /* private mode */ }
   },
 };
-const narrowQuery = matchMedia('(max-width: 760px)');
+const narrowQuery = matchMedia('(max-width: 1179px)');
 const finePointer = matchMedia('(pointer: fine)');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const icon = (name) => `<svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-${name}"/></svg>`;
@@ -141,10 +141,9 @@ function renderTile(id, pinned = false) {
   return slot;
 }
 
-const hint = document.getElementById('demo-hint');
 let interacted = false;
 function markInteracted() {
-  if (!interacted && hint) { interacted = true; hint.classList.add('dim'); }
+  interacted = true;
 }
 
 function toggleEntity(id) {
@@ -335,7 +334,7 @@ function pin(id, x, y) {
   const n = pinnedEls.size;
   // Two columns fit left of the widget on a wide stage; one column otherwise.
   const cols = stage.clientWidth >= 1020 ? 2 : 1;
-  placePinned(slot, x ?? 24 + (n % cols) * 128, y ?? 54 + Math.floor(n / cols) * 118);
+  placePinned(slot, x ?? 4 + (n % cols) * 128, y ?? 62 + Math.floor(n / cols) * 110);
   pinnedEls.set(id, slot);
   paint(id);
   savePins();
@@ -391,17 +390,13 @@ tabs.addEventListener('click', (ev) => {
 });
 showPage('home');
 
-/* A first visit starts with one tile already pinned on the wallpaper, so the empty half of the
-   desktop shows what pins are. Once the pins are the visitor's (moved, added or removed), they are
-   kept as left, an empty set included. */
+/* Restore tiles pinned by this visitor on wide screens. */
 if (!narrowQuery.matches) {
   const savedPins = store.get('pins', null);
   if (savedPins) {
     Object.entries(savedPins).forEach(([id, p]) => {
       if (ENTITIES[id]) pin(id, p.x, p.y);
     });
-  } else {
-    pin('sensor.office', 48, 64);
   }
 }
 
@@ -450,7 +445,6 @@ paintMedia();
 
 const timeEl = document.getElementById('clock-time');
 const dateEl = document.getElementById('clock-date');
-const stageClock = document.getElementById('stage-clock');
 function tick() {
   const now = new Date();
   const t = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -459,9 +453,6 @@ function tick() {
   dateEl.textContent = now
     .toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })
     .toUpperCase();
-  if (stageClock) {
-    stageClock.textContent = `${now.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}  ${t}`;
-  }
 }
 tick();
 setTimeout(function align() {
@@ -604,7 +595,7 @@ new IntersectionObserver(([entry]) => {
 /* Nothing says "this is live" like watching it get used: if the visitor hasn't
    touched anything a couple of seconds in, a ghost cursor drifts up, clicks the
    shelf lights on and off, and hands over. Any real input cancels it. The
-   toggles bypass toggleEntity so the hint doesn't count them as the visitor. */
+   toggles bypass toggleEntity so they don't count as visitor input. */
 (async function ghostDemo() {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -669,5 +660,4 @@ new IntersectionObserver(([entry]) => {
   if (cancelled) return;
   ghost.classList.remove('show');
   setTimeout(() => ghost?.remove(), 400);
-  if (!interacted && hint) hint.textContent = 'Your turn. Hold a light to dim it, or pin one to the desktop.';
 })();

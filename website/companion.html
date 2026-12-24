@@ -28,6 +28,7 @@
   <link rel="preload" href="/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/plus-jakarta-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/dusk.css">
   <script defer src="/_vercel/insights/script.js"></script>
 </head>
 <body>
@@ -41,6 +42,7 @@
       <nav class="nav-links" aria-label="Site">
         <a href="/#features">Features</a>
         <a href="/#screenshots">Screenshots</a>
+        <a href="/guides">Guides</a>
         <a href="/companion" aria-current="page">Companion</a>
         <a href="/faq">FAQ</a>
         <a class="nav-sponsor" href="https://github.com/sponsors/robertg761" target="_blank" rel="noopener"><svg class="ico ico-heart" aria-hidden="true"><use href="/assets/icons.svg#i-heart"/></svg>Sponsor</a>
@@ -51,6 +53,7 @@
           <nav class="nav-menu-panel" aria-label="Menu">
             <a href="/#features">Features</a>
             <a href="/#screenshots">Screenshots</a>
+            <a href="/guides">Guides</a>
             <a href="/companion" aria-current="page">Companion</a>
             <a href="/faq">FAQ</a>
             <a class="nav-sponsor" href="https://github.com/sponsors/robertg761" target="_blank" rel="noopener"><svg class="ico ico-heart" aria-hidden="true"><use href="/assets/icons.svg#i-heart"/></svg>Sponsor</a>
@@ -69,16 +72,18 @@
 
   <main id="main">
     <section class="page-hero">
-      <h1>Your desktops, inside Home Assistant.</h1>
-      <p class="lede">An optional integration that lets your automations control the widget on every computer.</p>
-      <div class="cta-row">
-        <a class="btn btn-primary" href="#install">Install</a>
-        <a class="btn btn-quiet" href="https://github.com/Robertg761/HA-Desktop-Widget-Companion" target="_blank" rel="noopener">
-          <svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-github"/></svg>
-          GitHub
-        </a>
+      <div class="intro">
+        <div class="eyebrow">Companion integration</div>
+        <h1>Your desktops,<br><span class="h1-soft">inside Home Assistant.</span></h1>
+        <p class="lede">An optional integration that lets your automations control the widget on every computer.</p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="#install">Install</a>
+          <a class="btn btn-quiet" href="https://github.com/Robertg761/HA-Desktop-Widget-Companion" target="_blank" rel="noopener">
+            <svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-github"/></svg>
+            GitHub
+          </a>
+        </div>
       </div>
-
       <div class="ha-device reveal" role="group" aria-label="Example of a desktop as a Home Assistant device">
         <div class="ha-device-head">
           <span class="tile-icon"><svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-monitor"/></svg></span>
