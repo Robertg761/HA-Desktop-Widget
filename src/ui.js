@@ -14983,7 +14983,9 @@ function setupPressAndHoldToggle(div, entity, onLongPress) {
         reorganizeMode: isReorganizeMode,
       });
 
-      if (blocked || wasLongPress) {
+      // Let click alone run a touch tap. Chromium can deliver it after the
+      // shortPressHandled timer has cleared, toggling the tile a second time.
+      if (blocked || wasLongPress || e.pointerType === 'touch') {
         return;
       }
 

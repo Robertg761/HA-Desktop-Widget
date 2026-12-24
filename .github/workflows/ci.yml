@@ -52,6 +52,33 @@ jobs:
           PACKAGE: ${{ needs.windows-package.result }}
         run: test "$COVERAGE" = success && test "$PACKAGE" = success
 
+      - name: Fetch commit history for identity checks
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+
+      - name: Reject placeholder authors and committers
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          TIP: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          # Manual runs and the first push to a new branch have no prior tip.
+          if [[ -z "$BASE" || "$BASE" =~ ^0+$ ]]; then
+            range=(-1 "$TIP")
+          else
+            range=("$BASE..$TIP")
+          fi
+          git log --format='%H%x09%ae%x09%ce' "${range[@]}" | awk -F '\t' '
+            tolower($2) == "x@x" || tolower($3) == "x@x" {
+              print "::error::Commit " $1 " uses x@x. Correct the Git author or committer."
+              failed = 1
+            }
+            END { exit failed }
+          '
+
   windows-coverage:
     runs-on: windows-latest
     steps:
