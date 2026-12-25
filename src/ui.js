@@ -8195,6 +8195,10 @@ function setDesktopPinControlInteraction(entityId, nextState = {}) {
   if (!entityId) return null;
   const current = desktopPinControlInteractionState.get(entityId) || {};
   const merged = { ...current, ...nextState };
+  if (nextState.active && current.releaseTimer) {
+    clearTimeout(current.releaseTimer);
+    merged.releaseTimer = null;
+  }
   desktopPinControlInteractionState.set(entityId, merged);
   return merged;
 }
