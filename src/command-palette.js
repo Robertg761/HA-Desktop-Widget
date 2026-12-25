@@ -1,4 +1,5 @@
 import state from './state.js';
+import { getScriptFields } from './script-fields.js';
 import * as utils from './utils.js';
 import {
   openEntityDetailModal,
@@ -520,6 +521,11 @@ async function executeHighlightedResult() {
         );
       ensureConnected();
       if (!allowed()) throw new Error(t('Entity is unavailable'));
+      if (selected.domain === 'script' && getScriptFields(state.SERVICES, current.entity_id)) {
+        // The tile's form validates and submits the named script service.
+        openEntityDetailModal(current);
+        return;
+      }
       let code = null;
       if (
         selected.domain === 'alarm_control_panel' &&
