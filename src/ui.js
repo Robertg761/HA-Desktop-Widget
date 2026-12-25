@@ -5308,7 +5308,8 @@ function executeQuickAccessControl(entity, command, value) {
   switch (`${controls.kind}:${command}`) {
     case 'light:power':
     case 'fan:power':
-      if (!!value !== (liveEntity.state === 'on')) {
+      // The popup already shows the first press while the server is catching up.
+      if (!!value !== (getEntityForDisplay(liveEntity).state === 'on')) {
         runEntityAction(liveEntity, value ? 'turn_on' : 'turn_off');
       }
       return true;
