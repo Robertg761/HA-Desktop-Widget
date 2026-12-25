@@ -8217,6 +8217,16 @@ function scheduleDesktopPinControlInteractionRelease(entityId, delayMs = 300) {
   }
   const releaseTimer = setTimeout(() => {
     clearDesktopPinControlInteraction(entityId);
+    // The last position report may have arrived under the preview. A stopped
+    // cover need not send another event after this timer expires.
+    if (getEntityDomain(entityId) === 'cover') {
+      const live = state.STATES?.[entityId];
+      if (!live || live.state === 'unavailable') return;
+      document.querySelectorAll('.desktop-pin-cover-control').forEach((root) => {
+        if (root.dataset.entityId === entityId)
+          applyDesktopPinCoverVisualState(root, getDesktopPinCoverValue(live));
+      });
+    }
   }, delayMs);
   desktopPinControlInteractionState.set(entityId, {
     ...current,
