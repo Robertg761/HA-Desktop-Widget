@@ -1440,6 +1440,16 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
 
     afterEach(() => jest.useRealTimers());
 
+    it('honours a second power press before the device replies', async () => {
+      ui.executeQuickAccessControl(light, 'power', false);
+      ui.executeQuickAccessControl(light, 'power', true);
+      await jest.advanceTimersByTimeAsync(0);
+      expect(mockCallService.mock.calls.map(([, service]) => service)).toEqual([
+        'turn_off',
+        'turn_on',
+      ]);
+    });
+
     it('describes what the controls popup can adjust', () => {
       expect(ui.describeQuickAccessTile('light.desk').controlState).toMatchObject({
         kind: 'light',
