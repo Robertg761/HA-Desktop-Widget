@@ -581,7 +581,9 @@ function createEntityActions({
     if (entity.state === 'unavailable') clearPending(entityId);
     const desired = desiredState.get(entityId);
     if (isOnOffState(desired)) {
-      if (entity.state === desired) {
+      // An attribute update can repeat the original state while the opposite
+      // command is in flight. Only a state we actually requested can settle it.
+      if (entity.state === desired && lastRequestedState.get(entityId) === desired) {
         clearPending(entityId);
         debug('entity.toggle_finalized', { entityId, domain, state: entity.state });
         return entity;

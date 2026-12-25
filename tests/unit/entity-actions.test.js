@@ -955,6 +955,15 @@ describe('running an action', () => {
       });
     });
 
+    it('keeps a second tap when an attribute update repeats the original state', async () => {
+      const subject = put(light('off'));
+      const first = actions.run(subject, 'toggle');
+      actions.run(subject, 'toggle');
+      actions.observe(put(light('off', { brightness: 80 })));
+      await first;
+      expect(callService.mock.calls.map(([, service]) => service)).toEqual(['turn_on', 'turn_off']);
+    });
+
     it('sends the final state of taps made while a call is out, once', async () => {
       let answer;
       callService.mockImplementationOnce(
