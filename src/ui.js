@@ -18121,9 +18121,9 @@ function showBrightnessSlider(light, { replaces = null, focusSelector = null } =
     let lightCommandsInFlight = 0;
     let missedLiveUpdate = false;
     const cancelPendingLightCommands = () => {
-      clearTimeout(brightnessDebounceTimer);
-      clearTimeout(colorTempDebounceTimer);
-      clearTimeout(colorDebounceTimer);
+      brightnessDebounceTimer?.cancel();
+      colorTempDebounceTimer?.cancel();
+      colorDebounceTimer?.cancel();
       brightnessDebounceTimer = colorTempDebounceTimer = colorDebounceTimer = null;
       lightCommandRevision += 1;
     };
@@ -18162,9 +18162,9 @@ function showBrightnessSlider(light, { replaces = null, focusSelector = null } =
       isClosing = true;
       entityDetailClosers.delete(closeModal);
       unsubscribe();
-      if (brightnessDebounceTimer) clearTimeout(brightnessDebounceTimer);
-      if (colorTempDebounceTimer) clearTimeout(colorTempDebounceTimer);
-      if (colorDebounceTimer) clearTimeout(colorDebounceTimer);
+      brightnessDebounceTimer?.cancel();
+      colorTempDebounceTimer?.cancel();
+      colorDebounceTimer?.cancel();
       void dialogs.closeDialog(modal, { remove: true });
     };
     // An account or server change closes this dialog with its timers and subscription.
@@ -18196,8 +18196,8 @@ function showBrightnessSlider(light, { replaces = null, focusSelector = null } =
         setReadout(formatPercent(value));
         updateIconAndAccent(value);
         if (value > 0) lastOnBrightness = value;
-        clearTimeout(brightnessDebounceTimer);
-        brightnessDebounceTimer = setTimeout(() => {
+        brightnessDebounceTimer?.cancel();
+        brightnessDebounceTimer = queueControlChange(slider, 120, () => {
           brightnessDebounceTimer = null;
           const brightness = Math.round((value / 100) * 255);
           const nextIsOn = brightness > 0;
@@ -18218,7 +18218,7 @@ function showBrightnessSlider(light, { replaces = null, focusSelector = null } =
             lightIsOn = nextIsOn;
             updateTurnButton();
           });
-        }, 120);
+        });
       };
       slider.addEventListener('input', (e) => {
         const value = parseInt(e.target.value, 10) || 0;
@@ -18249,8 +18249,8 @@ function showBrightnessSlider(light, { replaces = null, focusSelector = null } =
         );
         showColorTemp(kelvin);
         colorTempSlider.classList.remove('is-unset');
-        clearTimeout(colorTempDebounceTimer);
-        colorTempDebounceTimer = setTimeout(() => {
+        colorTempDebounceTimer?.cancel();
+        colorTempDebounceTimer = queueControlChange(colorTempSlider, 150, () => {
           colorTempDebounceTimer = null;
           lightIsOn = true;
           updateTurnButton();
@@ -18272,7 +18272,7 @@ function showBrightnessSlider(light, { replaces = null, focusSelector = null } =
             confirmedColorTemp = kelvin;
             confirmedLightIsOn = true;
           });
-        }, 150);
+        });
       });
     }
 
@@ -18280,8 +18280,8 @@ function showBrightnessSlider(light, { replaces = null, focusSelector = null } =
       const rgb = hexToRgb(hexColor);
       if (!rgb) return;
       if (colorPicker) colorPicker.value = rgbToHex([rgb.r, rgb.g, rgb.b]);
-      clearTimeout(colorDebounceTimer);
-      colorDebounceTimer = setTimeout(() => {
+      colorDebounceTimer?.cancel();
+      colorDebounceTimer = queueControlChange(colorPicker, 150, () => {
         colorDebounceTimer = null;
         lightIsOn = true;
         updateTurnButton();
@@ -18302,7 +18302,7 @@ function showBrightnessSlider(light, { replaces = null, focusSelector = null } =
           confirmedColorHex = rgbToHex([rgb.r, rgb.g, rgb.b]);
           confirmedLightIsOn = true;
         });
-      }, 150);
+      });
     };
 
     if (colorPicker) {
@@ -18502,6 +18502,22 @@ function climateRangeMarkup(capabilities, { pin = false, unit = '' } = {}) {
   return pin ? `<div class="desktop-pin-climate-range">${rows}</div>` : rows;
 }
 
+// A slider emits input during the drag and change when the value is committed.
+// Send that last value immediately so closing the dialog cannot discard it.
+function queueControlChange(input, delay, send) {
+  const cancel = () => {
+    clearTimeout(timeout);
+    input?.removeEventListener('change', commit);
+  };
+  const commit = () => {
+    cancel();
+    void send();
+  };
+  const timeout = setTimeout(commit, delay);
+  input?.addEventListener('change', commit);
+  return { cancel };
+}
+
 function bindClimateRangeControls(root, entity, capabilities, onChange, unit = '') {
   const low = root.querySelector('[data-climate-range="low"]');
   const high = root.querySelector('[data-climate-range="high"]');
@@ -18542,7 +18558,7 @@ function bindClimateRangeControls(root, entity, capabilities, onChange, unit = '
       }
     },
     cancel() {
-      clearTimeout(timer);
+      timer?.cancel();
       revision += 1;
       pending = false;
     },
@@ -18571,8 +18587,8 @@ function bindClimateRangeControls(root, entity, capabilities, onChange, unit = '
       const requestRevision = ++revision;
       pending = true;
       apply(range);
-      clearTimeout(timer);
-      timer = setTimeout(async () => {
+      timer?.cancel();
+      timer = queueControlChange(input, 300, async () => {
         const { ok } = await callServiceWithUiRollback(
           entity,
           'climate',
@@ -18589,7 +18605,7 @@ function bindClimateRangeControls(root, entity, capabilities, onChange, unit = '
         if (requestRevision !== revision) return;
         pending = false;
         if (ok) confirmed = range;
-      }, 300);
+      });
     });
   });
   climateRangeControllers.set(root, controller);
@@ -18952,8 +18968,8 @@ function showClimateControls(climateEntity, { replaces = null, focusSelector = n
       isClosing = true;
       entityDetailClosers.delete(closeModal);
       unsubscribe();
-      if (temperatureDebounceTimer) clearTimeout(temperatureDebounceTimer);
-      if (humidityDebounceTimer) clearTimeout(humidityDebounceTimer);
+      temperatureDebounceTimer?.cancel();
+      humidityDebounceTimer?.cancel();
       rangeController?.cancel();
       void dialogs.closeDialog(modal, { remove: true });
     };
@@ -18996,8 +19012,8 @@ function showClimateControls(climateEntity, { replaces = null, focusSelector = n
             ? `[data-chip-group="${group}"] [data-mode="${focused.dataset.mode}"]`
             : null;
         isClosing = true;
-        clearTimeout(temperatureDebounceTimer);
-        clearTimeout(humidityDebounceTimer);
+        temperatureDebounceTimer?.cancel();
+        humidityDebounceTimer?.cancel();
         rangeController?.cancel();
         unsubscribe();
         entityDetailClosers.delete(closeModal);
@@ -19052,8 +19068,8 @@ function showClimateControls(climateEntity, { replaces = null, focusSelector = n
         const value = parseFloat(e.target.value);
         setTargetReadout(value);
 
-        clearTimeout(temperatureDebounceTimer);
-        temperatureDebounceTimer = setTimeout(() => {
+        temperatureDebounceTimer?.cancel();
+        temperatureDebounceTimer = queueControlChange(slider, 300, () => {
           temperatureDebounceTimer = null;
           temperatureCommandsInFlight += 1;
           callServiceWithUiRollback(
@@ -19074,7 +19090,7 @@ function showClimateControls(climateEntity, { replaces = null, focusSelector = n
             // Apply a state Home Assistant pushed while this change was pending.
             if (missedLiveUpdate) syncFromEntity(state.STATES?.[climateEntity.entity_id]);
           });
-        }, 300);
+        });
       });
     }
 
@@ -19082,8 +19098,8 @@ function showClimateControls(climateEntity, { replaces = null, focusSelector = n
       humiditySlider.addEventListener('input', (e) => {
         const value = parseInt(e.target.value, 10);
         setHumidityReadout(value);
-        clearTimeout(humidityDebounceTimer);
-        humidityDebounceTimer = setTimeout(() => {
+        humidityDebounceTimer?.cancel();
+        humidityDebounceTimer = queueControlChange(humiditySlider, 300, () => {
           humidityDebounceTimer = null;
           optionCommandsInFlight += 1;
           callServiceWithUiRollback(
@@ -19099,7 +19115,7 @@ function showClimateControls(climateEntity, { replaces = null, focusSelector = n
             optionCommandsInFlight -= 1;
             if (ok) confirmedHumidity = value;
           });
-        }, 300);
+        });
       });
     }
 
@@ -19125,7 +19141,7 @@ function showClimateControls(climateEntity, { replaces = null, focusSelector = n
     modeButtons.forEach((btn) => {
       btn.addEventListener('click', () => {
         const mode = btn.getAttribute('data-mode');
-        clearTimeout(temperatureDebounceTimer);
+        temperatureDebounceTimer?.cancel();
         temperatureDebounceTimer = null;
         rangeController?.cancel();
 
@@ -19358,7 +19374,7 @@ function showFanControls(fanEntity, { replaces = null, focusSelector = null } = 
       isClosing = true;
       entityDetailClosers.delete(closeModal);
       unsubscribe();
-      if (speedDebounceTimer) clearTimeout(speedDebounceTimer);
+      speedDebounceTimer?.cancel();
       void dialogs.closeDialog(modal, { remove: true });
     };
     // An account or server change closes this dialog with its timers and subscription.
@@ -19396,8 +19412,8 @@ function showFanControls(fanEntity, { replaces = null, focusSelector = null } = 
         setSpeedReadout(speed);
         updateIcon(speed);
 
-        clearTimeout(speedDebounceTimer);
-        speedDebounceTimer = setTimeout(() => {
+        speedDebounceTimer?.cancel();
+        speedDebounceTimer = queueControlChange(slider, 200, () => {
           speedDebounceTimer = null;
           const service = speed > 0 ? 'set_percentage' : 'turn_off';
           const serviceData =
@@ -19411,7 +19427,7 @@ function showFanControls(fanEntity, { replaces = null, focusSelector = null } = 
           }).then(({ ok }) => {
             if (ok) confirmedSpeed = speed;
           });
-        }, 200);
+        });
       });
     }
 
@@ -19425,7 +19441,7 @@ function showFanControls(fanEntity, { replaces = null, focusSelector = null } = 
       if (nextEntity.state !== 'unavailable' && getFanSignature(nextEntity) !== openedSignature) {
         // The controls were decided when the dialog opened, so rebuild it in place, keeping focus.
         isClosing = true;
-        clearTimeout(speedDebounceTimer);
+        speedDebounceTimer?.cancel();
         entityDetailClosers.delete(closeModal);
         unsubscribe();
         showFanControls(nextEntity, {
@@ -19735,8 +19751,8 @@ function showCoverControls(coverEntity, { replaces = null, focusSelector = null 
       isClosing = true;
       entityDetailClosers.delete(closeModal);
       unsubscribe();
-      if (positionDebounceTimer) clearTimeout(positionDebounceTimer);
-      if (tiltDebounceTimer) clearTimeout(tiltDebounceTimer);
+      positionDebounceTimer?.cancel();
+      tiltDebounceTimer?.cancel();
       void dialogs.closeDialog(modal, { remove: true });
     };
     // An account or server change closes this dialog with its timers and subscription.
@@ -19761,8 +19777,8 @@ function showCoverControls(coverEntity, { replaces = null, focusSelector = null 
         setPositionReadout(position);
         updateVisual(position);
 
-        clearTimeout(positionDebounceTimer);
-        positionDebounceTimer = setTimeout(() => {
+        positionDebounceTimer?.cancel();
+        positionDebounceTimer = queueControlChange(slider, 300, () => {
           positionDebounceTimer = null;
           callCoverService(
             'set_cover_position',
@@ -19778,7 +19794,7 @@ function showCoverControls(coverEntity, { replaces = null, focusSelector = null 
           ).then(({ ok }) => {
             if (ok) confirmedPosition = position;
           });
-        }, 300);
+        });
       });
     }
 
@@ -19786,8 +19802,8 @@ function showCoverControls(coverEntity, { replaces = null, focusSelector = null 
       tiltSlider.addEventListener('input', (e) => {
         const tilt = parseInt(e.target.value, 10);
         setTiltReadout(tilt);
-        clearTimeout(tiltDebounceTimer);
-        tiltDebounceTimer = setTimeout(() => {
+        tiltDebounceTimer?.cancel();
+        tiltDebounceTimer = queueControlChange(tiltSlider, 300, () => {
           tiltDebounceTimer = null;
           callCoverService(
             'set_cover_tilt_position',
@@ -19799,13 +19815,13 @@ function showCoverControls(coverEntity, { replaces = null, focusSelector = null 
           ).then(({ ok }) => {
             if (ok) confirmedTilt = tilt;
           });
-        }, 300);
+        });
       });
     }
 
     tiltButtons.forEach((btn) => {
       btn.addEventListener('click', () => {
-        clearTimeout(tiltDebounceTimer);
+        tiltDebounceTimer?.cancel();
         tiltDebounceTimer = null;
         const action = btn.getAttribute('data-action');
         const previousTilt = confirmedTilt;
@@ -19830,7 +19846,7 @@ function showCoverControls(coverEntity, { replaces = null, focusSelector = null 
     // Action buttons
     actionButtons.forEach((btn) => {
       btn.addEventListener('click', () => {
-        clearTimeout(positionDebounceTimer);
+        positionDebounceTimer?.cancel();
         positionDebounceTimer = null;
         const action = btn.getAttribute('data-action');
         const previousPosition = confirmedPosition;
@@ -19872,8 +19888,8 @@ function showCoverControls(coverEntity, { replaces = null, focusSelector = null 
       if (nextEntity.state !== 'unavailable' && getCoverSignature(nextEntity) !== openedSignature) {
         // The controls were decided when the dialog opened, so rebuild it in place, keeping focus.
         isClosing = true;
-        clearTimeout(positionDebounceTimer);
-        clearTimeout(tiltDebounceTimer);
+        positionDebounceTimer?.cancel();
+        tiltDebounceTimer?.cancel();
         entityDetailClosers.delete(closeModal);
         unsubscribe();
         showCoverControls(nextEntity, {
