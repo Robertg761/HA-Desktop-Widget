@@ -705,6 +705,8 @@ function createEntityActions({
     }
     const current = optimisticState.get(entityId) ?? entity.state;
     const next = desired || (current === 'on' ? 'off' : 'on');
+    // A queued speed can start the fan again after a power press.
+    if (domain === 'fan') cancelDebounced(`${entityId}:percentage`);
     clearConfirmationTimer(entityId);
     rememberBrightness(entity);
     desiredState.set(entityId, next);

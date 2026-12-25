@@ -930,6 +930,15 @@ describe('running an action', () => {
     const light = (state, attributes = {}) =>
       entity('light.desk', state, { friendly_name: 'Desk', brightness: 200, ...attributes });
 
+    it('drops pending fan speed when power is switched off', async () => {
+      const fan = put(entity('fan.office', 'on', { supported_features: 1 }));
+      const speed = actions.run(fan, 'percentage', 80);
+      await actions.run(fan, 'toggle');
+      jest.advanceTimersByTime(200);
+      await expect(speed).resolves.toMatchObject({ superseded: true });
+      expect(callService.mock.calls.map(([, service]) => service)).toEqual(['turn_off']);
+    });
+
     it('shows the state asked for at once, before Home Assistant answers', () => {
       put(light('on'));
       callService.mockImplementationOnce(() => new Promise(() => {}));
