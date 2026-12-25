@@ -696,8 +696,11 @@ function createEntityActions({
 
   function switchOnOff(entity, domain, desired, options) {
     const entityId = entity.entity_id;
-    // A switch press wins over a brightness the slider has not sent yet.
-    if (domain === 'light') cancelDebounced(`${entityId}:brightness`);
+    // Both sliders call turn_on, so neither should undo a later power press.
+    if (domain === 'light') {
+      cancelDebounced(`${entityId}:brightness`);
+      cancelDebounced(`${entityId}:color_temp`);
+    }
     const current = optimisticState.get(entityId) ?? entity.state;
     const next = desired || (current === 'on' ? 'off' : 'on');
     clearConfirmationTimer(entityId);

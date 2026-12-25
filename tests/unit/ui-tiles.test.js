@@ -1454,6 +1454,13 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
       expect(ui.describeQuickAccessTile('switch.plug').controlState).toBeNull();
     });
 
+    it('cancels a queued colour temperature when power is switched off', async () => {
+      ui.executeQuickAccessControl(light, 'color_temp', 3300);
+      ui.executeQuickAccessControl(light, 'power', false);
+      await jest.advanceTimersByTimeAsync(200);
+      expect(mockCallService.mock.calls.map(([, service]) => service)).toEqual(['turn_off']);
+    });
+
     it('applies popup changes with the same service calls as the widget', () => {
       expect(ui.executeQuickAccessControl(light, 'brightness', 30)).toBe(true);
       expect(ui.executeQuickAccessControl(light, 'brightness', 40)).toBe(true);
