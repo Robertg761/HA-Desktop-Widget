@@ -18511,7 +18511,13 @@ function bindClimateRangeControls(root, entity, capabilities, onChange, unit = '
   let timer;
   let pending = false;
   const edited = new Set();
+  // A service response can precede the device report. Protect each changed
+  // bound against stale reports until it is echoed, with a bounded grace period.
+  const awaitingEcho = new Map();
   const serviceData = () => {
+    for (const input of edited) {
+      awaitingEcho.set(input, { value: Number(input.value), until: Date.now() + 8000 });
+    }
     edited.clear();
     return {
       entity_id: entity.entity_id,
@@ -18544,12 +18550,22 @@ function bindClimateRangeControls(root, entity, capabilities, onChange, unit = '
   };
   const controller = {
     sync(range) {
-      if (pending && edited.size && Number.isFinite(range.low) && Number.isFinite(range.high)) {
+      for (const [input, sent] of awaitingEcho) {
+        if (Date.now() >= sent.until || (input === low ? range.low : range.high) === sent.value)
+          awaitingEcho.delete(input);
+      }
+      if (
+        (edited.size || awaitingEcho.size) &&
+        Number.isFinite(range.low) &&
+        Number.isFinite(range.high)
+      ) {
         // Rebase the untouched bound on changes from another controller.
         confirmed = range;
         const next = {
-          low: edited.has(low) ? displayedRange.low : range.low,
-          high: edited.has(high) ? displayedRange.high : range.high,
+          low: edited.has(low) ? displayedRange.low : (awaitingEcho.get(low)?.value ?? range.low),
+          high: edited.has(high)
+            ? displayedRange.high
+            : (awaitingEcho.get(high)?.value ?? range.high),
         };
         if (next.low > next.high) {
           controller.cancel();
@@ -18570,12 +18586,13 @@ function bindClimateRangeControls(root, entity, capabilities, onChange, unit = '
       revision += 1;
       pending = false;
       edited.clear();
+      awaitingEcho.clear();
     },
   };
   [low, high].forEach((input) => {
     const release = () => {
       if (draggedInput === input) draggedInput = null;
-      if (!pending) applyAroundHeld(confirmed);
+      if (!pending && !awaitingEcho.size) applyAroundHeld(confirmed);
     };
     input.addEventListener('pointerdown', () => {
       draggedInput = input;
@@ -18605,7 +18622,10 @@ function bindClimateRangeControls(root, entity, capabilities, onChange, unit = '
           'set_temperature',
           serviceData(),
           () => {
-            if (requestRevision === revision) apply(confirmed);
+            if (requestRevision === revision) {
+              awaitingEcho.clear();
+              apply(confirmed);
+            }
           }
         );
         if (requestRevision !== revision) return;
