@@ -18510,6 +18510,15 @@ function bindClimateRangeControls(root, entity, capabilities, onChange, unit = '
   let revision = 0;
   let timer;
   let pending = false;
+  const edited = new Set();
+  const serviceData = () => {
+    edited.clear();
+    return {
+      entity_id: entity.entity_id,
+      target_temp_low: displayedRange.low,
+      target_temp_high: displayedRange.high,
+    };
+  };
   let displayedRange = confirmed;
   let draggedInput = null;
   // A screen reader says each target with its unit ("20 °C"), as it does for the single target.
@@ -18535,7 +18544,22 @@ function bindClimateRangeControls(root, entity, capabilities, onChange, unit = '
   };
   const controller = {
     sync(range) {
-      if (pending) onChange(displayedRange);
+      if (pending && edited.size && Number.isFinite(range.low) && Number.isFinite(range.high)) {
+        // Rebase the untouched bound on changes from another controller.
+        confirmed = range;
+        const next = {
+          low: edited.has(low) ? displayedRange.low : range.low,
+          high: edited.has(high) ? displayedRange.high : range.high,
+        };
+        if (next.low > next.high) {
+          controller.cancel();
+          apply(range);
+        } else {
+          // The queued call holds this same draft until it is sent.
+          Object.assign(displayedRange, next);
+          apply(displayedRange);
+        }
+      } else if (pending) onChange(displayedRange);
       else {
         confirmed = range;
         applyAroundHeld(range);
@@ -18545,6 +18569,7 @@ function bindClimateRangeControls(root, entity, capabilities, onChange, unit = '
       clearTimeout(timer);
       revision += 1;
       pending = false;
+      edited.clear();
     },
   };
   [low, high].forEach((input) => {
@@ -18569,6 +18594,7 @@ function bindClimateRangeControls(root, entity, capabilities, onChange, unit = '
       if (!Number.isFinite(range.low) || !Number.isFinite(range.high) || range.low > range.high)
         return;
       const requestRevision = ++revision;
+      edited.add(input);
       pending = true;
       apply(range);
       clearTimeout(timer);
@@ -18577,11 +18603,7 @@ function bindClimateRangeControls(root, entity, capabilities, onChange, unit = '
           entity,
           'climate',
           'set_temperature',
-          {
-            entity_id: entity.entity_id,
-            target_temp_low: range.low,
-            target_temp_high: range.high,
-          },
+          serviceData(),
           () => {
             if (requestRevision === revision) apply(confirmed);
           }
