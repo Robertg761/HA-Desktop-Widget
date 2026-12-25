@@ -400,6 +400,18 @@ describe('Home Assistant session', () => {
       expect(transport.failConnection).toHaveBeenCalledWith(socket);
     });
 
+    it('extends the snapshot deadline once if the subscription times out first', async () => {
+      start();
+      transport.logIn();
+      const timeout = () => Object.assign(new Error('timeout'), { code: 'timeout' });
+      transport.requests.find((r) => r.payload.event_type === 'state_changed').reject(timeout());
+      transport.latest('get_states').reject(new Error('connection lost'));
+      await settle();
+      transport.logIn();
+      expect(transport.latest('get_states').options.timeoutMs).toBe(180000);
+      expect(transport.failConnection).toHaveBeenCalledTimes(1);
+    });
+
     it('waits twice as long after each timeout, up to four times the first wait, until the states arrive', async () => {
       start();
       for (let attempt = 0; attempt < 4; attempt += 1) {
