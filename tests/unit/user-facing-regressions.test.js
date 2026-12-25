@@ -513,6 +513,19 @@ describe('User-facing audit regressions', () => {
         (name) => name.textContent
       );
 
+    it('asks for required fields before running a script from search', async () => {
+      paletteState.setServices({
+        script: { announce: { fields: { message: { required: true } } }, turn_on: {} },
+      });
+      paletteState.setStates({
+        'script.announce': entity('script.announce', 'off', { friendly_name: 'Announce' }),
+      });
+      pressEnter(search('Run Announce'));
+      await jest.advanceTimersByTimeAsync(0);
+      expect(document.querySelector('.script-fields-modal #script-field-0')).not.toBeNull();
+      expect(mockCallService).not.toHaveBeenCalled();
+    });
+
     it('says what a device with palette commands is now, and switches nothing', async () => {
       const input = search('Kettle');
       // The result for the device ranks above its Turn on row, which is what would act.
