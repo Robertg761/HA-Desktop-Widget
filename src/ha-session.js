@@ -56,6 +56,7 @@ export function createHaSession({ transport, debug = () => {} }) {
   // between happened before Home Assistant took the snapshot, which already includes them.
   let awaitingStatesSnapshot = false;
   let authenticated = false;
+  let stateSubscriptionId;
   let getStatesId;
   let getServicesId;
   let getConfigId;
@@ -368,9 +369,6 @@ export function createHaSession({ transport, debug = () => {} }) {
     awaitingStatesSnapshot = true;
     registryInFlight.clear();
     registryNeedsRefetch.clear();
-    transport.request({ type: 'subscribe_events', event_type: 'state_changed' }).catch((error) => {
-      log.warn('State change subscription request failed:', error);
-    });
     // The first snapshot is the one request that can legitimately take a long time. Giving up
     // at the usual 15 s tore the socket down and asked Home Assistant to serialise every entity
     // again, so a large instance never finished loading.
@@ -382,6 +380,27 @@ export function createHaSession({ transport, debug = () => {} }) {
         WS_INITIAL_STATES_TIMEOUT_MS *
         Math.min(2 ** snapshotTimeoutsInARow, MAX_SNAPSHOT_TIMEOUT_GROWTH),
     };
+    // The subscription reply can share a frame with the slow initial snapshot.
+    const socket = transport.ws;
+    const subscription = transport.request(
+      {
+        type: 'subscribe_events',
+        event_type: 'state_changed',
+      },
+      bootstrapOptions
+    );
+    stateSubscriptionId = subscription.id;
+    subscription.catch((error) => {
+      if (socket !== transport.ws || stateSubscriptionId !== subscription.id) return;
+      log.warn('State change subscription request failed:', error);
+      getStatesId = null;
+      // This timer starts first. Closing the socket rejects get_states before
+      // its timer can count the slow snapshot, so count it here instead.
+      if (error?.code === 'timeout' && awaitingStatesSnapshot) {
+        snapshotTimeoutsInARow += 1;
+        transport.failConnection(socket, 'snapshot-timeout');
+      } else transport.failConnection(socket);
+    });
     const statesReq = transport.request({ type: 'get_states' }, bootstrapOptions);
     const servicesReq = transport.request({ type: 'get_services' }, bootstrapOptions);
     const areasReq = requestRegistry('area', bootstrapOptions);
@@ -416,6 +435,7 @@ export function createHaSession({ transport, debug = () => {} }) {
         }
       })
       .catch((error) => {
+        if (getStatesId !== statesReq.id) return;
         // Home Assistant answered the login, so it is running and the address is right; it is
         // the states that are slow. The close says so in its own words, not as a server that is
         // down.
@@ -489,6 +509,13 @@ export function createHaSession({ transport, debug = () => {} }) {
 
   function receiveResult(msg) {
     log.debug(`Received result for message ID: ${msg.id}`);
+    // A failed subscription and the snapshot can arrive in the same frame.
+    // Invalidate the snapshot before the transport dispatches the next result.
+    if (msg.id === stateSubscriptionId && msg.success === false) {
+      getStatesId = null;
+      transport.failConnection(transport.ws);
+      return;
+    }
     if (msg.success === false || !msg.result) {
       log.debug(`Result message with no result data: ${msg.id}`);
       return;
