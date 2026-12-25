@@ -106,6 +106,31 @@ describe('Home Assistant session', () => {
       expect(transport.sent).toEqual([]);
     });
 
+    it('reconnects when the live state subscription is denied', async () => {
+      start();
+      const snapshot = jest.fn();
+      session.on('snapshot', snapshot);
+      transport.logIn();
+      const request = transport.requests.find((r) => r.payload.event_type === 'state_changed');
+      const error = { type: 'result', id: request.id, success: false };
+      transport.emit('message', error);
+      request.resolve(error);
+      transport.answer('get_states', [favoriteEntity]);
+      await settle();
+      expect(snapshot).not.toHaveBeenCalled();
+      expect(transport.failConnection).toHaveBeenCalledTimes(1);
+    });
+
+    it('recovers when the state subscription times out', async () => {
+      start();
+      transport.logIn();
+      transport.requests
+        .find((r) => r.payload.event_type === 'state_changed')
+        .reject(new Error('timeout'));
+      await settle();
+      expect(transport.failConnection).toHaveBeenCalledWith(transport.ws);
+    });
+
     it('announces an accepted login before asking for anything', () => {
       start();
       const requestsAtLogin = [];
@@ -166,10 +191,13 @@ describe('Home Assistant session', () => {
       ]) {
         expect(transport.latest(type).options).toEqual({ timeoutMs: 90000 });
       }
-      // The subscriptions are answered before the snapshot.
+      // Only the live state feed is required for a usable snapshot.
       transport.requests
         .filter(({ payload }) => payload.type === 'subscribe_events')
-        .forEach(({ options }) => expect(options).toBeUndefined());
+        .forEach(({ payload, options }) => {
+          if (payload.event_type === 'state_changed') expect(options).toEqual({ timeoutMs: 90000 });
+          else expect(options).toBeUndefined();
+        });
     });
 
     it('stores the services, registries, and Home Assistant time zone and units', () => {
