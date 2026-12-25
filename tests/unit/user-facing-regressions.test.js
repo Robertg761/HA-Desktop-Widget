@@ -728,6 +728,49 @@ describe('User-facing audit regressions', () => {
     expect(valueText(pin, 'high')).toBe('24°C');
   });
 
+  it.each([
+    ['cover', { current_position: 40, supported_features: 15 }, 'cover', 'set_cover_position'],
+    ['fan', { percentage: 30, supported_features: 1 }, 'fan', 'set_percentage'],
+    ['light', { brightness: 150, supported_color_modes: ['brightness'] }, 'brightness', 'turn_on'],
+    [
+      'climate',
+      { temperature: 19, min_temp: 7, max_temp: 35, supported_features: 1 },
+      'climate',
+      'set_temperature',
+    ],
+  ])(
+    'sends the final %s slider value once on release before closing',
+    async (domain, attrs, id, service) => {
+      ui.openEntityDetailModal(
+        entity(
+          domain + '.commit',
+          domain === 'climate' ? 'heat' : domain === 'cover' ? 'open' : 'on',
+          attrs
+        )
+      );
+      inputValue('#' + id + '-slider', 22).dispatchEvent(new Event('change', { bubbles: true }));
+      document.querySelector('#' + id + '-close').click();
+      await jest.advanceTimersByTimeAsync(400);
+      expect(mockCallService.mock.calls.map(([, name]) => name)).toEqual([service]);
+    }
+  );
+
+  it('keeps a committed range adjustment when closing immediately', async () => {
+    ui.openEntityDetailModal(rangeClimate());
+    inputValue('[data-climate-range="low"]', 20).dispatchEvent(
+      new Event('change', { bubbles: true })
+    );
+    document.querySelector('#climate-close').click();
+    await jest.advanceTimersByTimeAsync(400);
+    expect(mockCallService.mock.calls).toEqual([
+      [
+        'climate',
+        'set_temperature',
+        { entity_id: 'climate.range', target_temp_low: 20, target_temp_high: 24 },
+      ],
+    ]);
+  });
+
   it('cancels pending range changes when the dialog closes', async () => {
     ui.openEntityDetailModal(rangeClimate());
     inputValue('[data-climate-range="low"]', 20);
