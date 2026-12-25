@@ -417,24 +417,19 @@ describe('persistent notification helpers', () => {
         expect(websocket.callService).not.toHaveBeenCalled();
       });
 
-      test('clears them with one service call once confirmed', async () => {
-        load('a', 'b', 'c');
+      test('preserves arrivals while confirmation is open', async () => {
+        load('a', 'b');
         confirm.mockResolvedValue(true);
         websocket.callService.mockResolvedValue({});
-
         dismissAll().click();
+        load('a', 'b', 'c');
         await nextTick();
-
-        expect(websocket.callService).toHaveBeenCalledTimes(1);
-        expect(websocket.callService).toHaveBeenCalledWith(
-          'persistent_notification',
-          'dismiss_all',
-          {}
-        );
-        expect(dismissAll().hasAttribute('aria-disabled')).toBe(false);
+        expect(
+          websocket.callService.mock.calls.map(([, , data]) => data.notification_id).sort()
+        ).toEqual(['a', 'b']);
       });
 
-      test('dismisses them one by one when Home Assistant has no dismiss_all', async () => {
+      test('dismisses confirmed notifications individually and re-enables the button', async () => {
         load('a', 'b');
         confirm.mockResolvedValue(true);
         websocket.callService.mockImplementation(async (domain, service) => {
@@ -448,6 +443,7 @@ describe('persistent notification helpers', () => {
         const dismissals = websocket.callService.mock.calls.filter(
           ([, service]) => service === 'dismiss'
         );
+        expect(dismissAll().hasAttribute('aria-disabled')).toBe(false);
         expect(dismissals.map(([, , data]) => data.notification_id).sort()).toEqual(['a', 'b']);
         expect(showToast).not.toHaveBeenCalled();
       });
@@ -480,7 +476,7 @@ describe('persistent notification helpers', () => {
         await nextTick();
 
         expect(confirm).toHaveBeenCalledTimes(1);
-        expect(websocket.callService).toHaveBeenCalledTimes(1);
+        expect(websocket.callService).toHaveBeenCalledTimes(2);
       });
     });
 

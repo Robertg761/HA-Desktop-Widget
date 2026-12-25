@@ -424,8 +424,8 @@ function dismissPersistentNotification(notificationId, button) {
     });
 }
 
-// Clears every notification, for the backlog an integration failure leaves behind. Home Assistant has
-// a service for it; if this one's does not know it, each notification is dismissed on its own.
+// Only dismiss the IDs counted in the question. A global dismissal would also
+// clear notifications arriving during confirmation or while the request travels.
 async function dismissAllPersistentNotifications(button) {
   const ids = Array.from(activeNotifications.keys());
   if (ids.length < 2 || isPending(button)) return;
@@ -440,16 +440,21 @@ async function dismissAllPersistentNotifications(button) {
   // The question hands focus back to this button as it closes, so it must still be able to take it.
   setPending(button, true);
   try {
-    try {
-      await websocket.callService('persistent_notification', 'dismiss_all', {});
-    } catch {
+    let failed = false;
+    // Bound the number of concurrent requests even after a long outage.
+    const batchSize = 10;
+    for (let i = 0; i < ids.length; i += batchSize) {
       const results = await Promise.allSettled(
-        ids.map((id) =>
-          websocket.callService('persistent_notification', 'dismiss', { notification_id: id })
-        )
+        ids
+          .slice(i, i + batchSize)
+          .filter((id) => activeNotifications.has(id))
+          .map((id) =>
+            websocket.callService('persistent_notification', 'dismiss', { notification_id: id })
+          )
       );
-      if (results.some((result) => result.status === 'rejected')) throw new Error('dismiss failed');
+      if (results.some((result) => result.status === 'rejected')) failed = true;
     }
+    if (failed) throw new Error('dismiss failed');
   } catch (error) {
     console.error('Error dismissing all persistent notifications:', error);
     showToast(t('Could not dismiss notifications'), 'error');
