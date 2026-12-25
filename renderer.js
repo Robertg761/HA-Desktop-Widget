@@ -293,7 +293,7 @@ function clearReconnectTimer() {
 // widget already knows about, after the condition may have ended ("front door open for 10 minutes"
 // notifying about a door closed while the Wi-Fi was down).
 function closeWebSocket() {
-  alerts.suspendEntityAlerts?.();
+  suspendAlertRules();
   websocket.close();
 }
 
@@ -765,9 +765,17 @@ function drawStateChanges(changes) {
   }
 }
 
+let alertRulesSuspended = false;
+function suspendAlertRules() {
+  alertRulesSuspended = true;
+  alerts.suspendEntityAlerts?.();
+}
+
 // Starts the alert rules, or brings them up to date. The favorites a reconnect kept hold the
 // widget's own state, not Home Assistant's, so the rules do not judge them.
 function initializeAlertRules() {
+  // A config save during an outage must not restart timers on cached readings.
+  if (alertRulesSuspended) return;
   alerts.initializeEntityAlerts({ held: haSession.keptFavoriteIds() });
 }
 
@@ -2426,6 +2434,7 @@ haSession.on('snapshot', ({ entityIds }) => {
   uiUtils.showLoading(false);
 
   if (!IS_SPECIAL_PIN_MODE) {
+    alertRulesSuspended = false;
     initializeAlertRules();
     alerts.startQuietHoursSummary?.();
   }
@@ -2447,7 +2456,7 @@ haSession.on('ha-config', ({ timeZoneChanged, unitSystem }) => {
 
 websocket.on('close', (closeInfo = {}) => {
   try {
-    alerts.suspendEntityAlerts?.();
+    suspendAlertRules();
     if (!IS_DESKTOP_PIN_MODE) setTrayEntityConnectionState(false);
     if (
       closeInfo?.intentional ||

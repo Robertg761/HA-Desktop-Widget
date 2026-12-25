@@ -623,6 +623,18 @@ describe('Renderer stale favorite state handling', () => {
     expect(mockElectronAPI.publishHaSnapshot).not.toHaveBeenCalled();
   });
 
+  it('keeps alert timers suspended on config updates until a fresh snapshot', async () => {
+    await loadRenderer();
+    receiveStates([otherEntity]);
+    mockWebsocket.emit('close', {});
+    mockAlerts.initializeEntityAlerts.mockClear();
+    triggerMockEvent('configUpdated', createConfig({ ui: { theme: 'light' } }));
+    await flushPromises();
+    expect(mockAlerts.initializeEntityAlerts).not.toHaveBeenCalled();
+    receiveStates([otherEntity]);
+    expect(mockAlerts.initializeEntityAlerts).toHaveBeenCalledTimes(1);
+  });
+
   it('reinitializes entity alerts when a running renderer receives updated config', async () => {
     await loadRenderer();
     mockAlerts.initializeEntityAlerts.mockClear();
