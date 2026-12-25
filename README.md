@@ -239,7 +239,7 @@ A lock or alarm panel that needs a code gets no button, and neither does an enti
 
 ### Sensor history
 
-Click a numeric sensor tile to open its larger chart. Select **1 hour**, **6 hours**, **24 hours**, or **7 days** and use **Refresh** to fetch new readings. Minimum, maximum, and sample average describe the recorded numeric values. The average is not time-weighted. History availability depends on Home Assistant's recorder and retention settings; an empty period and a failed request have separate messages.
+Click a numeric sensor tile to open its larger chart. Select **1 hour**, **6 hours**, **24 hours**, **7 days**, **30 days**, or **90 days** and use **Refresh** to fetch new readings. The history average weights each reading by the time it held and excludes periods marked unknown or unavailable. Long-term statistics use the average of the recorded period means. History availability depends on Home Assistant's recorder and retention settings; an empty period and a failed request have separate messages.
 
 ### Connection diagnostics
 

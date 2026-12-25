@@ -48,7 +48,11 @@ function computeTimeWeightedAverage(series, { start, end } = {}) {
     .filter(
       (point) => point && isFiniteNumber(point.value) && Number.isFinite(Number(point.timestamp))
     )
-    .map((point) => ({ value: point.value, timestamp: Number(point.timestamp) }))
+    .map((point) => ({
+      value: point.value,
+      timestamp: Number(point.timestamp),
+      validUntil: point.validUntil,
+    }))
     .filter((point) => point.timestamp <= windowEnd)
     .sort((a, b) => a.timestamp - b.timestamp);
   if (!points.length) return null;
@@ -62,7 +66,8 @@ function computeTimeWeightedAverage(series, { start, end } = {}) {
   used.forEach((point, index) => {
     const from = Math.max(point.timestamp, windowStart);
     const to = index + 1 < used.length ? used[index + 1].timestamp : windowEnd;
-    const length = Math.max(0, to - from);
+    const until = isFiniteNumber(point.validUntil) ? Math.min(to, point.validUntil) : to;
+    const length = Math.max(0, until - from);
     weighted += point.value * length;
     duration += length;
   });

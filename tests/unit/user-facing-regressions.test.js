@@ -757,6 +757,28 @@ describe('User-facing audit regressions', () => {
     });
   });
 
+  it('excludes time without a reading from the sensor average', async () => {
+    const sensor = entity('sensor.watts', '0', { unit_of_measurement: 'W', device_class: 'power' });
+    state.setStates({ [sensor.entity_id]: sensor });
+    const now = Date.now() / 1000;
+    mockRequest.mockResolvedValue({
+      result: {
+        [sensor.entity_id]: [
+          { s: '100', lu: now - 86400 },
+          { s: 'unavailable', lu: now - 82800 },
+          { s: '0', lu: now - 3600 },
+        ],
+      },
+    });
+    ui.openEntityDetailModal(sensor);
+    await jest.advanceTimersByTimeAsync(0);
+    expect(
+      [...document.querySelectorAll('.sensor-history-figure')].map((el) =>
+        el.textContent.replace(/\s/g, ' ')
+      )
+    ).toContain('Average 50 W');
+  });
+
   it('shows a to-do load error and retries without claiming the list is empty', async () => {
     mockCallServiceWithResponse.mockRejectedValueOnce(new Error('Offline')).mockResolvedValueOnce({
       'todo.retry': { items: [{ uid: 'one', summary: 'Milk', status: 'needs_action' }] },

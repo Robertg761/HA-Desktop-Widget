@@ -5745,7 +5745,11 @@ function parseSensorHistoryTimestamp(entry, { preferLastUpdated = false } = {}) 
   return Date.now();
 }
 
-function normalizeSensorHistoryResponse(response, entityId, { allowBareArray = true } = {}) {
+function normalizeSensorHistoryResponse(
+  response,
+  entityId,
+  { allowBareArray = true, trackGaps = false } = {}
+) {
   const result = response?.result ?? response;
   // Home Assistant keys the result by entity id. The bare-array shape is a fallback, and is only
   // safe for a single-entity request — in a batch it would hand every sensor the same series.
@@ -5761,7 +5765,7 @@ function normalizeSensorHistoryResponse(response, entityId, { allowBareArray = t
   const attribute = getGraphSeriesAttribute(entityId);
   let lastAttributes = null;
 
-  return entries
+  const points = entries
     .map((entry) => {
       let rawValue;
       if (attribute) {
@@ -5776,7 +5780,7 @@ function normalizeSensorHistoryResponse(response, entityId, { allowBareArray = t
       // Not Number(): a missing or unavailable reading must stay missing rather than becoming a 0
       // that reads as a real measurement and drags the shared scale with it.
       const value = toFiniteNumber(rawValue);
-      if (value === null) return null;
+      if (value === null && !trackGaps) return null;
       return {
         value,
         timestamp: parseSensorHistoryTimestamp(entry, { preferLastUpdated: !!attribute }),
@@ -5784,6 +5788,16 @@ function normalizeSensorHistoryResponse(response, entityId, { allowBareArray = t
     })
     .filter(Boolean)
     .sort((a, b) => a.timestamp - b.timestamp);
+
+  if (!trackGaps) return points;
+  // End the preceding reading at the first missing sample. Charts still receive
+  // only numeric points, while the average can exclude the unobserved interval.
+  return points.filter((point, index) => {
+    if (point.value !== null) return true;
+    const previous = points[index - 1];
+    if (previous && previous.value !== null) previous.validUntil = point.timestamp;
+    return false;
+  });
 }
 
 function assertSuccessfulWebSocketResponse(response, fallbackMessage) {
