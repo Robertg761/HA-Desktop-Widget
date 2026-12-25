@@ -677,6 +677,42 @@ describe('User-facing audit regressions', () => {
     );
   });
 
+  it('keeps the first bound while its echo is outstanding during a second edit', async () => {
+    const climate = rangeClimate();
+    state.setStates({ [climate.entity_id]: climate });
+    ui.openEntityDetailModal(climate);
+    inputValue('[data-climate-range="low"]', 20);
+    await jest.advanceTimersByTimeAsync(310);
+    inputValue('[data-climate-range="high"]', 25);
+    state.setEntityState({
+      ...climate,
+      attributes: { ...climate.attributes, current_temperature: 22 },
+    });
+    await jest.advanceTimersByTimeAsync(310);
+    expect(mockCallService).toHaveBeenLastCalledWith('climate', 'set_temperature', {
+      entity_id: climate.entity_id,
+      target_temp_low: 20,
+      target_temp_high: 25,
+    });
+  });
+
+  it('preserves a live high target while the low target is pending', async () => {
+    const climate = rangeClimate();
+    state.setStates({ [climate.entity_id]: climate });
+    ui.openEntityDetailModal(climate);
+    inputValue('[data-climate-range="low"]', 20);
+    state.setEntityState({
+      ...climate,
+      attributes: { ...climate.attributes, target_temp_high: 28 },
+    });
+    await jest.advanceTimersByTimeAsync(310);
+    expect(mockCallService).toHaveBeenCalledWith('climate', 'set_temperature', {
+      entity_id: climate.entity_id,
+      target_temp_low: 20,
+      target_temp_high: 28,
+    });
+  });
+
   it('edits both thermostat bounds in one range service call', async () => {
     ui.openEntityDetailModal(rangeClimate());
     expect(document.querySelector('#climate-slider')).toBeNull();
