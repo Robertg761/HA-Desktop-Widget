@@ -773,8 +773,9 @@ function initializeAlertRules() {
 
 // A state the widget put there itself is not news from Home Assistant, so no alert rule hears it.
 function checkAlertsForStateChanges(changes) {
-  changes.forEach(({ entity, local }) => {
-    if (entity && !local) alerts.checkEntityAlerts(entity.entity_id, entity.state);
+  changes.forEach(({ entityId, entity, local }) => {
+    // A removed entity has no reading. Let the evaluator disarm its duration timer.
+    if (!local) alerts.checkEntityAlerts(entityId, entity?.state);
   });
 }
 

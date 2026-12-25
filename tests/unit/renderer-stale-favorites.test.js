@@ -678,6 +678,19 @@ describe('Renderer stale favorite state handling', () => {
   });
 
   describe('alert rules', () => {
+    it('passes removals to the alert rules so they cancel pending notifications', async () => {
+      await loadRenderer();
+      receiveStates([otherEntity]);
+      mockWebsocket.emit('message', {
+        type: 'event',
+        event: {
+          event_type: 'state_changed',
+          data: { entity_id: otherEntity.entity_id, new_state: null },
+        },
+      });
+      expect(mockAlerts.checkEntityAlerts).toHaveBeenCalledWith(otherEntity.entity_id, undefined);
+    });
+
     it('lets the alert rules hear a pulse that turns on and back off inside one batch', async () => {
       await loadRenderer();
       receiveStates([favoriteEntity, otherEntity]);

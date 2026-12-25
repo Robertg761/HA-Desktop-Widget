@@ -101,6 +101,15 @@ describe('alert evaluator and the states no reading comes with', () => {
       evaluator.reset(states('sensor.door', 'on'));
     });
 
+    it('cancels a pending alert if the entity is removed', () => {
+      build({ onSpecificState: true, targetState: 'on', durationSeconds: 60 });
+      evaluator.reset(states('sensor.door', 'off'));
+      evaluator.check('sensor.door', 'on');
+      evaluator.check('sensor.door', undefined);
+      jest.advanceTimersByTime(60000);
+      expect(notify).not.toHaveBeenCalled();
+    });
+
     it('notifies once when the entity goes offline, which it never did', () => {
       evaluator.check('sensor.door', 'unavailable');
       expect(notify).toHaveBeenCalledTimes(1);
