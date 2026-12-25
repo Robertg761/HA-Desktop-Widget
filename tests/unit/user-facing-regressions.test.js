@@ -1180,6 +1180,32 @@ describe('User-facing audit regressions', () => {
     });
   });
 
+  it('keeps a new cover drag active past the previous preview timeout', async () => {
+    const cover = entity('cover.gate', 'open', { current_position: 90, supported_features: 15 });
+    state.setStates({ [cover.entity_id]: cover });
+    ui.renderDesktopPinnedTile(cover.entity_id, cover);
+    document.querySelector('.desktop-pin-cover-action[data-action="close_cover"]').click();
+    await jest.advanceTimersByTimeAsync(600);
+    const slider = document.querySelector('.desktop-pin-cover-slider');
+    slider.dispatchEvent(new Event('pointerdown'));
+    inputValue('.desktop-pin-cover-slider', 65);
+    await jest.advanceTimersByTimeAsync(120);
+    expect(slider.value).toBe('65');
+  });
+
+  it('shows a partially closed cover after the pin preview expires', async () => {
+    const cover = entity('cover.gate', 'open', { current_position: 90, supported_features: 15 });
+    state.setStates({ [cover.entity_id]: cover });
+    ui.renderDesktopPinnedTile(cover.entity_id, cover);
+    document.querySelector('.desktop-pin-cover-action[data-action="close_cover"]').click();
+    const stopped = { ...cover, attributes: { ...cover.attributes, current_position: 45 } };
+    state.setEntityState(stopped);
+    ui.renderDesktopPinnedTile(stopped.entity_id, stopped);
+    await jest.advanceTimersByTimeAsync(750);
+    expect(document.querySelector('.desktop-pin-cover-position').textContent).toBe('45%');
+    expect(document.querySelector('.desktop-pin-cover-control').dataset.state).toBe('open');
+  });
+
   it('cancels pending movement when Stop is pressed on a desktop pin', async () => {
     const cover = entity('cover.pin_stop', 'open', {
       current_position: 40,
