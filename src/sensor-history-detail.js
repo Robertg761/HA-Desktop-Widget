@@ -99,7 +99,7 @@ function mountSensorHistoryDetail({ body, modal, entity, websocket, normalize, r
           });
           if (response?.success === false)
             throw new Error(response.error?.message || 'History request failed');
-          data.series = normalize(response, entity.entity_id)
+          data.series = normalize(response, entity.entity_id, { trackGaps: true })
             .filter((point) => Number.isFinite(point.timestamp) && point.timestamp <= end)
             .map((point) => ({ ...point, timestamp: Math.max(start, point.timestamp) }));
         }
