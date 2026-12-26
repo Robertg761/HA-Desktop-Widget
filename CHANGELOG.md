@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.2.4] - 2026-12-26
+
+### Connection and window behavior
+
+- Find Home Assistant again after setup. In **Settings > General**, choose **Scan local network**, pick an address, then select **Connect with Home Assistant**.
+- Drag the widget by the dotted grip or title bar while Settings is open. **Always on top** takes effect immediately, and you can save it before entering a server address. On macOS, turning it off also lets other apps take over the screen when you switch to them.
+- Quick Access and the weather card now fill in when Home Assistant first returns an empty list and sends the devices later.
+- The widget reconnects if the subscription to live updates fails. Large setups get more time to send their initial state.
+
+### Device controls
+
+- A tap on a touchscreen toggles a Quick Access tile once (#410). Rapid power presses keep your last choice, including from the Omarchy bar.
+- Closing a control just after releasing a slider now sends the final value. Switching a light or fan off cancels queued changes that could turn it back on.
+- When you edit one end of a thermostat range, the other end stays in sync with Home Assistant. Delayed readings no longer undo your edits.
+- A pinned fan stops spinning when switched off, even if it remembers its speed (#403). A pinned cover shows the reported position after you finish dragging.
+- Command Search asks for a script's fields before running it, just like the script's tile.
+
+### Alerts and history
+
+- Changing settings while offline keeps alert timers paused. Removing a device cancels its pending alerts.
+- **Dismiss all** leaves notifications that arrived while you were confirming the action.
+- Sensor history averages now exclude periods when the sensor was unavailable.
+
+## [4.2.3] - 2026-12-20
+
 ### Added
 
 - Switch things from the tray without opening the widget. The tray menu has a **Quick Access** submenu with up to 15 of your favorites, the page you are on first: lights, switches, fans, helpers and humidifiers to switch, scenes, scripts and buttons to run, and players to play or pause. Locks, alarm panels, covers, valves and sirens are left out, because a menu cannot ask before it acts.
@@ -42,11 +67,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Live tray values are in every build, no longer only in betas. Right-click a tile and choose **Show in Tray** to give an entity its own tray icon or macOS menu-bar value.
 - Desktop pin windows open with less to load: the weather and seasonal effects and Command Search are loaded only by the main window.
-
-### Fixed
-
-- Fix Quick Access getting stuck on “Connecting to Home Assistant” when entities arrive after an empty first response. Saved tiles and the selected weather card now update without switching pages.
-- Pinned fans now stop spinning and show Off when Home Assistant remembers the previous speed after switching off (#403).
 
 ## [4.2.2] - 2026-12-12
 
