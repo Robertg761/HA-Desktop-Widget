@@ -694,6 +694,25 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
         expect(value.dataset.pinTextFitted).toBeUndefined();
       });
 
+      it('keeps the unit when fractional overflow rounds away in scrollWidth', () => {
+        render(sensor('14016'));
+        const value = text('.desktop-pin-panel-value');
+        value.style.textOverflow = 'ellipsis';
+        Object.defineProperty(value, 'clientWidth', { configurable: true, value: 124 });
+        Object.defineProperty(value, 'scrollWidth', { configurable: true, value: 124 });
+        value.getBoundingClientRect = () => ({ width: 124 });
+        const range = jest.spyOn(document, 'createRange').mockImplementation(() => ({
+          selectNodeContents() {},
+          getBoundingClientRect: () => ({ width: value.style.fontSize ? 114 : 124.25 }),
+        }));
+        try {
+          ui.fitDesktopPinTexts(document.getElementById('desktop-pin-content'));
+          expect(value.style.fontSize).toBe('27.5px');
+        } finally {
+          range.mockRestore();
+        }
+      });
+
       it('stops a reading at three quarters of its size and a name at its usual size', () => {
         render(sensor('123456789012345.6'));
         const value = text('.desktop-pin-panel-value');

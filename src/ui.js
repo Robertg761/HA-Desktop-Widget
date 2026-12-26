@@ -9121,6 +9121,11 @@ function isDesktopPinTextCut(element, root) {
   range.selectNodeContents(element);
   const text = range.getBoundingClientRect?.();
   if (!text?.width) return false;
+  // Chromium can replace the unit with an ellipsis even when scrollWidth and clientWidth
+  // round to the same pixel. Compare the unrounded text and box widths too (#264).
+  if (style.textOverflow === 'ellipsis' && text.width > element.getBoundingClientRect().width) {
+    return true;
+  }
   for (let box = element.parentElement; box; box = box.parentElement) {
     const bounds = box.getBoundingClientRect();
     if (text.left < bounds.left - 0.5 || text.right > bounds.right + 0.5) return true;

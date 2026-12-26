@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.2.5] - 2026-12-26
+
+### Desktop pins
+
+- Desktop pins now shrink readings that are a fraction of a pixel too wide, keeping the unit visible on values such as **14,016 W** ([#264](https://github.com/Robertg761/HA-Desktop-Widget/issues/264)).
+
 ## [4.2.4] - 2026-12-26
 
 ### Connection and window behavior
