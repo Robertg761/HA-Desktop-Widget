@@ -452,7 +452,7 @@
       aria-labelledby="settings-title"
     >
       <div class="modal-content">
-        <div class="modal-header">
+        <div class="modal-header drag-region">
           <h2 id="settings-title" data-i18n="Settings">Settings</h2>
           <button
             id="close-settings"
@@ -689,7 +689,9 @@
               </p>
             </div>
             <section class="settings-group">
-              <h4 class="settings-group-caption" data-i18n="Home Assistant">Home Assistant</h4>
+              <div id="ha-connection-heading" class="settings-group-caption-row">
+                <h4 class="settings-group-caption" data-i18n="Home Assistant">Home Assistant</h4>
+              </div>
               <div class="settings-group-body">
                 <div class="form-group">
                   <label for="ha-url" data-i18n="Home Assistant URL">Home Assistant URL</label>

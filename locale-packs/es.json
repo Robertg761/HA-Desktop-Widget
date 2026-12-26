@@ -2,7 +2,7 @@
   "locale": "es",
   "displayName": "Español",
   "englishName": "Spanish",
-  "version": "1.2.126",
+  "version": "1.2.127",
   "minAppVersion": "3.4.1",
   "notes": "Spanish language pack for HA Desktop Widget.",
   "messages": {
@@ -2593,6 +2593,9 @@
     "Grid": "Red",
     "Battery": "Batería",
     "Importing": "Importando",
-    "Exporting": "Exportando"
+    "Exporting": "Exportando",
+    "Scan local network": "Buscar en la red local",
+    "Could not scan the local network.": "No se pudo buscar en la red local.",
+    "On macOS 15 or later, check System Settings > Privacy & Security > Local Network.": "En macOS 15 o posterior, revisa Ajustes del Sistema > Privacidad y seguridad > Red local."
   }
 }

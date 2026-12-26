@@ -2073,5 +2073,8 @@
   "Grid": "Netz",
   "Battery": "Batterie",
   "Importing": "Bezug",
-  "Exporting": "Einspeisung"
+  "Exporting": "Einspeisung",
+  "Scan local network": "Lokales Netzwerk durchsuchen",
+  "Could not scan the local network.": "Das lokale Netzwerk konnte nicht durchsucht werden.",
+  "On macOS 15 or later, check System Settings > Privacy & Security > Local Network.": "Prüfe ab macOS 15 die Berechtigung unter Systemeinstellungen > Datenschutz & Sicherheit > Lokales Netzwerk."
 }

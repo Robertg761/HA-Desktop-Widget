@@ -283,7 +283,13 @@ function createPopupWindowPresenter(options = {}) {
     if (stickyElevation) {
       if (shouldReleaseElevationOnBlur()) {
         schedule(() => {
-          if (elevated && stickyElevation) blurReleaseArmed = true;
+          if (!elevated || !stickyElevation) return;
+          blurReleaseArmed = true;
+          // A Mac can finish switching Spaces during the activation grace period. If focus
+          // never came back, there will be no second blur to lower the popup.
+          if (platform === 'darwin' && safeCall(targetWindow, 'isFocused') === false) {
+            handleWindowBlur(targetWindow);
+          }
         }, releaseDelay);
       }
     } else {

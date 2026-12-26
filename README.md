@@ -102,6 +102,12 @@ On a Mac the app belongs in **Applications**. Opened from anywhere else (the dis
 
 ### First-Time Setup
 
+Setup searches the local network when you reach the address step. To search again any time,
+open **Settings > General** and choose **Scan local network** beside **Home Assistant**. Pick a
+result to fill the URL field, then choose **Connect with Home Assistant**. On macOS 15 or later,
+if nothing appears, check that HA Desktop Widget has access under **System Settings > Privacy &
+Security > Local Network** and choose **Scan again**.
+
 1. **Get your Home Assistant URL**: Use the address you normally open in your browser, such as `http://homeassistant.local:8123`, `http://192.168.1.10:8123` or `https://your-ha-domain.com`. Home Assistant OS installed since 2026.8 answers without the `:8123`. If the port you type finds nothing, the app tries Home Assistant's other usual port (8123 or none) by itself, and a Nabu Casa address (`*.ui.nabu.casa`) gets `https://` when you leave the scheme out
 2. **Connect the widget**: Enter that URL and click **Connect**. The app opens Home Assistant in
    your system browser so you can sign in and approve it; your Home Assistant password never enters
@@ -182,6 +188,12 @@ works.
 ## How to Use
 
 ### Choosing a display
+
+Drag the widget by its title bar. With Settings open, drag the bar beside the dotted grip at the
+top. **Settings > General > Window & behavior > Always on top** takes effect as you switch it.
+**Save and close** keeps the change even before you connect to Home Assistant. **Cancel** restores
+the saved setting. On a Mac, turning it off keeps the widget on its own desktop when you switch
+apps. The popup hotkey can still bring it over a full-screen app when you ask.
 
 On Windows, macOS, and Linux X11, choose the widget's display in **Settings > General > Window & behavior > Display**, or use **Move to Monitor** in the tray menu. The choice stays on this computer. If the display disconnects, the widget moves to an available display and returns when the selected one reconnects. Dragging onto another connected display updates the selection. **Automatic** remembers the last window position without choosing a preferred display. Individual desktop pins keep their own positions. Linux desktop-layer mode continues to use its tray monitor menu.
 

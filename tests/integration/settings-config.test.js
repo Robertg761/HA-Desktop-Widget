@@ -238,8 +238,10 @@ function createSettingsModalDOM() {
     <div class="modal-content">
       <h2>Settings</h2>
 
+      <div id="ha-connection-heading"></div>
       <label for="ha-url">Home Assistant URL</label>
       <input type="text" id="ha-url" />
+      <input type="text" id="ha-fallback-url" />
 
       <div id="ha-oauth-status" class="hidden"></div>
       <p id="secure-storage-notice" class="hidden">No keyring</p>
@@ -9617,6 +9619,221 @@ describe('Settings + Config Integration', () => {
         oauthStatus: 'connected',
       };
     };
+
+    describe('local Home Assistant discovery', () => {
+      const scan = () => document.querySelector('#ha-connection-heading button');
+      const results = () => document.querySelectorAll('#ha-discovery .ha-discovery-item');
+      const address = () => document.getElementById('ha-url');
+      const server = { name: 'Home <b>west</b>', url: 'http://ha.local:8123' };
+
+      beforeEach(() => {
+        mockElectronAPI.discoverHomeAssistant = jest.fn();
+      });
+      afterEach(() => {
+        delete mockElectronAPI.discoverHomeAssistant;
+        mockElectronAPI.platform = 'test';
+      });
+
+      test('scans on demand, preserves a draft and treats a picked result like a typed address', async () => {
+        oauthConnected();
+        let finish;
+        mockElectronAPI.discoverHomeAssistant.mockReturnValueOnce(
+          new Promise((resolve) => {
+            finish = resolve;
+          })
+        );
+        await settings.openSettings();
+        expect(scan().textContent).toBe('Scan local network');
+        expect(mockElectronAPI.discoverHomeAssistant).not.toHaveBeenCalled();
+        scan().click();
+        scan().click();
+        expect(scan().disabled).toBe(true);
+        expect(mockElectronAPI.discoverHomeAssistant).toHaveBeenCalledTimes(1);
+        expect(document.querySelector('#ha-discovery [role="status"]').textContent).toBe(
+          'Scanning local network...'
+        );
+        address().value = 'draft.local';
+        finish({ servers: [server, { name: 'Other', url: 'http://other.local' }] });
+        await flushAsync();
+        expect(address().value).toBe('draft.local');
+        expect(scan().disabled).toBe(false);
+        expect(results()).toHaveLength(2);
+        expect(results()[0].textContent).toContain(server.name);
+        expect(results()[0].querySelector('b')).toBeNull();
+        expect(results()[0].querySelector('.ha-discovery-url').dir).toBe('ltr');
+        results()[0].click();
+        expect(document.activeElement).toBe(address());
+        expect(address().value).toBe(server.url);
+        expect(document.getElementById('connect-ha-oauth-btn').dataset.action).toBe('reconnect');
+        expect(results()).toHaveLength(0);
+        expect(state.CONFIG.homeAssistant.url).toBe('https://ha.example.test');
+        expect(mockElectronAPI.startHomeAssistantOAuth).not.toHaveBeenCalled();
+        expect(mockElectronAPI.updateConfig).not.toHaveBeenCalled();
+      });
+
+      test('offers a retry after no results or an error and clears URL errors on selection', async () => {
+        mockElectronAPI.platform = 'darwin';
+        mockElectronAPI.discoverHomeAssistant
+          .mockResolvedValueOnce({ servers: [] })
+          .mockRejectedValueOnce(new Error('unavailable'))
+          .mockResolvedValueOnce({ servers: [server] });
+        await settings.openSettings();
+        const status = document.querySelector('#ha-discovery [role="status"]');
+        address().value = '';
+        document.getElementById('connect-ha-oauth-btn').click();
+        expect(fieldError('ha-url')).toBe('Home Assistant URL cannot be empty');
+        scan().click();
+        await flushAsync();
+        expect(status.textContent).toContain('No local Home Assistant servers found.');
+        expect(status.textContent).toContain('Privacy & Security > Local Network');
+        expect(scan().textContent).toBe('Scan again');
+        scan().click();
+        await flushAsync();
+        expect(status.textContent).toContain('Could not scan the local network.');
+        scan().click();
+        await flushAsync();
+        results()[0].click();
+        expect(fieldError('ha-url')).toBeNull();
+        expect(address().value).toBe(server.url);
+      });
+
+      test('translates an open result list without scanning again or changing the names', async () => {
+        const i18n = require('../../src/i18n.js');
+        const german = require('../../locales/de.json');
+        mockElectronAPI.discoverHomeAssistant.mockResolvedValue({ servers: [server] });
+        await settings.openSettings();
+        scan().click();
+        await flushAsync();
+        try {
+          i18n.setLocaleBootstrap({ activeLocale: 'de', messages: german });
+          i18n.translateDocument(document);
+          expect(scan().textContent).toBe(german['Scan again']);
+          expect(document.querySelector('#ha-discovery [role="status"]').textContent).toBe(
+            german['Found on your local network:']
+          );
+          expect(results()[0].textContent).toContain(server.name);
+          expect(mockElectronAPI.discoverHomeAssistant).toHaveBeenCalledTimes(1);
+        } finally {
+          i18n.setLocaleBootstrap({ activeLocale: 'en', messages: {} });
+        }
+      });
+
+      test('reveals results in a short panel unless the person has scrolled away', async () => {
+        const panel = document.getElementById('ha-connection-heading').parentElement;
+        panel.classList.add('modal-body');
+        mockElectronAPI.discoverHomeAssistant.mockResolvedValue({ servers: [server] });
+        await settings.openSettings();
+        const section = document.getElementById('ha-discovery');
+        section.scrollIntoView = jest.fn();
+        scan().focus();
+        scan().click();
+        expect(section.scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
+        await flushAsync();
+        expect(section.scrollIntoView).toHaveBeenCalledTimes(2);
+        expect(document.activeElement).toBe(scan());
+
+        scan().click();
+        panel.scrollTop = 300;
+        address().focus();
+        await flushAsync();
+        expect(section.scrollIntoView).toHaveBeenCalledTimes(3);
+        expect(document.activeElement).toBe(address());
+      });
+
+      test('a late scan cannot populate a reopened form or reenable its busy button', async () => {
+        let finish;
+        let finishNew;
+        mockElectronAPI.discoverHomeAssistant
+          .mockReturnValueOnce(
+            new Promise((resolve) => {
+              finish = resolve;
+            })
+          )
+          .mockReturnValueOnce(
+            new Promise((resolve) => {
+              finishNew = resolve;
+            })
+          );
+        await settings.openSettings();
+        scan().click();
+        settings.closeSettings();
+        await settings.openSettings();
+        expect(document.querySelectorAll('#ha-connection-heading button')).toHaveLength(1);
+        scan().click();
+        finish({ servers: [server] });
+        await flushAsync();
+        expect(results()).toHaveLength(0);
+        expect(scan().disabled).toBe(true);
+        finishNew({ servers: [server] });
+        await flushAsync();
+        expect(results()).toHaveLength(1);
+        expect(scan().disabled).toBe(false);
+      });
+    });
+
+    describe('window settings before connecting', () => {
+      beforeEach(() => {
+        state.CONFIG.homeAssistant = {
+          url: '',
+          authMethod: 'token',
+          token: 'YOUR_LONG_LIVED_ACCESS_TOKEN',
+        };
+        mockElectronAPI.platform = 'darwin';
+        mockElectronAPI.previewWindowEffects = jest.fn().mockResolvedValue(undefined);
+      });
+
+      afterEach(() => {
+        mockElectronAPI.platform = 'test';
+      });
+
+      test('turning off Always on top previews it immediately and Cancel releases the preview', async () => {
+        await settings.openSettings();
+        document.getElementById('always-on-top').click();
+        expect(mockElectronAPI.previewWindowEffects).toHaveBeenCalledWith({ alwaysOnTop: false });
+        expect(state.CONFIG.alwaysOnTop).toBe(true);
+        settings.closeSettings();
+        expect(mockElectronAPI.previewWindowEffects).toHaveBeenCalledWith({ alwaysOnTop: null });
+        expect(mockElectronAPI.setAlwaysOnTop).not.toHaveBeenCalled();
+        expect(mockElectronAPI.updateConfig).not.toHaveBeenCalled();
+      });
+
+      test('Save keeps Always on top off when setup is still blank', async () => {
+        mockElectronAPI.setAlwaysOnTop.mockResolvedValueOnce({ success: true, applied: true });
+        mockElectronAPI.getWindowState.mockResolvedValueOnce({ alwaysOnTop: false });
+        await settings.openSettings();
+        document.getElementById('always-on-top').click();
+        await settings.saveSettings();
+        expect(fieldError('ha-url')).toBeNull();
+        expect(state.CONFIG.alwaysOnTop).toBe(false);
+        expect(state.CONFIG.homeAssistant).toMatchObject({
+          url: '',
+          token: 'YOUR_LONG_LIVED_ACCESS_TOKEN',
+        });
+        expect(mockElectronAPI.setAlwaysOnTop).toHaveBeenCalledWith(false);
+        expect(mockWebsocket.connect).not.toHaveBeenCalled();
+        expect(document.getElementById('settings-modal').classList).toContain('hidden');
+      });
+
+      test('saving before setup leaves missing credentials alone', async () => {
+        state.CONFIG.homeAssistant = { url: '' };
+        await settings.openSettings();
+        await settings.saveSettings();
+        expect(mockElectronAPI.updateConfig).toHaveBeenCalled();
+        expect(state.CONFIG.homeAssistant.token).toBeUndefined();
+        expect(mockWebsocket.connect).not.toHaveBeenCalled();
+      });
+
+      test.each([
+        ['ha-token', 'new-token'],
+        ['ha-fallback-url', 'http://other.local:8123'],
+      ])('%s still needs a server address', async (field, value) => {
+        await settings.openSettings();
+        document.getElementById(field).value = value;
+        await settings.saveSettings();
+        expect(fieldError('ha-url')).toBe('Home Assistant URL cannot be empty');
+        expect(mockElectronAPI.updateConfig).not.toHaveBeenCalled();
+      });
+    });
 
     describe('the Save button', () => {
       test('a second press while a save is running does nothing, and the button says it is busy', async () => {

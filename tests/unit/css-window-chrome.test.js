@@ -43,6 +43,21 @@ describe('the title bar as a drag handle', () => {
     expect(region('.connection-indicator')).toBe('no-drag');
   });
 
+  it('uses the Settings title bar as the handle while it covers the widget header', () => {
+    const html = fs.readFileSync(path.resolve(__dirname, '../../index.html'), 'utf8');
+    const settings = new DOMParser()
+      .parseFromString(html, 'text/html')
+      .getElementById('settings-modal');
+    render('', settings.outerHTML);
+    expect(region('#settings-modal .modal-header')).toBe('drag');
+    expect(region('#close-settings')).toBe('no-drag');
+    expect(region('#settings-modal .modal-content')).toBe('no-drag');
+    expect(document.querySelector('#ha-url').closest('.drag-region')).toBeNull();
+
+    document.body.classList.add('layer-drag-enabled');
+    expect(region('#settings-modal .modal-header')).toBe('no-drag');
+  });
+
   // Electron ignores what is painted over a drag region, so a control of a dialog in the top 41px
   // (outside the header buttons, which are no-drag themselves) would start a window drag instead
   // of being clicked.

@@ -2,7 +2,7 @@
   "locale": "ar",
   "displayName": "العربية",
   "englishName": "Arabic",
-  "version": "1.2.127",
+  "version": "1.2.128",
   "minAppVersion": "3.4.1",
   "notes": "Arabic language pack for HA Desktop Widget.",
   "messages": {
@@ -2593,6 +2593,9 @@
     "Grid": "الشبكة",
     "Battery": "البطارية",
     "Importing": "استيراد",
-    "Exporting": "تصدير"
+    "Exporting": "تصدير",
+    "Scan local network": "فحص الشبكة المحلية",
+    "Could not scan the local network.": "تعذّر فحص الشبكة المحلية.",
+    "On macOS 15 or later, check System Settings > Privacy & Security > Local Network.": "في macOS 15 أو أحدث، تحقّق من إعدادات النظام > الخصوصية والأمان > الشبكة المحلية."
   }
 }

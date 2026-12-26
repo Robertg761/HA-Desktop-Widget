@@ -2073,5 +2073,8 @@
   "Grid": "Grid",
   "Battery": "Battery",
   "Importing": "Importing",
-  "Exporting": "Exporting"
+  "Exporting": "Exporting",
+  "Scan local network": "Scan local network",
+  "Could not scan the local network.": "Could not scan the local network.",
+  "On macOS 15 or later, check System Settings > Privacy & Security > Local Network.": "On macOS 15 or later, check System Settings > Privacy & Security > Local Network."
 }

@@ -719,7 +719,11 @@ describe('package metadata', () => {
       if (value === null || value === undefined) delete plist[key];
     }
 
-    expect(Object.keys(plist).filter((key) => key.endsWith('UsageDescription'))).toEqual([]);
+    expect(Object.keys(plist).filter((key) => key.endsWith('UsageDescription'))).toEqual([
+      'NSLocalNetworkUsageDescription',
+    ]);
+    expect(plist.NSLocalNetworkUsageDescription).toContain('Home Assistant');
+    expect(plist.NSBonjourServices).toEqual(['_home-assistant._tcp']);
     expect(plist).toMatchObject({ CFBundleName: 'Electron', LSUIElement: true });
   });
 });

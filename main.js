@@ -1174,11 +1174,12 @@ const popupWindowPresenter = createPopupWindowPresenter({
   },
   getWorkAreas: () => electronScreen.getAllDisplays().map((display) => display.workArea),
   supportsWindowPositioning: !usesCompositorOwnedPlacement,
-  // Linux has press-only global shortcuts, and toggle-mode popups on other platforms
-  // likewise have no key-release event. In both cases, blur is the safe point to stop
-  // holding Electron's screen-saver window level.
+  // Linux and toggle-mode popups have no key-release event. On a Mac with Always on top
+  // off, leaving the widget must also give up access to other apps' full-screen Spaces.
   shouldReleaseElevationOnBlur: () =>
-    usesLinuxPopupHotkeyBackend || !!config?.popupHotkeyToggleMode,
+    usesLinuxPopupHotkeyBackend ||
+    !!config?.popupHotkeyToggleMode ||
+    (process.platform === 'darwin' && !wantsAlwaysOnTop()),
   requestCompositorRaise: layerShellRaiser
     ? () => layerShellRaiser.raise()
     : kwinWindowRaiser
@@ -2735,10 +2736,19 @@ function hideMainWindowToTray() {
 
 // How many callers have asked the widget to let other windows cover it for now.
 let alwaysOnTopSuspensions = 0;
+let previewAlwaysOnTop = null;
 
 /** Whether the main window should sit above other windows right now. */
 function wantsAlwaysOnTop() {
-  return !!config?.alwaysOnTop && alwaysOnTopSuspensions === 0;
+  return (previewAlwaysOnTop ?? !!config?.alwaysOnTop) && alwaysOnTopSuspensions === 0;
+}
+
+// Only Settings owns the preview. Closing or reloading it goes back to the current saved value,
+// including changes made through the menu bar while the form was open.
+function setAlwaysOnTopPreview(value) {
+  if (isLayerShellChildProcess || previewAlwaysOnTop === value) return;
+  previewAlwaysOnTop = value;
+  applyAlwaysOnTopPreference();
 }
 
 /**
@@ -2770,14 +2780,19 @@ function suspendAlwaysOnTop() {
 /**
  * Push the user's always-on-top preference onto the main window.
  *
- * While a popup raise is in flight the window sits above full-screen content on purpose;
- * writing the preference then would drop it behind the video mid-popup, so the presenter
- * applies it when the raise ends instead.
+ * A popup normally holds its level until it hides. On macOS, turning off Always on top must
+ * also end that temporary raise, including its pending timers and full-screen Spaces access.
  */
 function applyAlwaysOnTopPreference() {
   if (!mainWindow || mainWindow.isDestroyed()) return false;
-  if (popupWindowPresenter.isElevated()) return false;
-  mainWindow.setAlwaysOnTop(wantsAlwaysOnTop());
+  const onTop = wantsAlwaysOnTop();
+  if (popupWindowPresenter.isElevated()) {
+    if (process.platform === 'darwin' && !onTop) {
+      return popupWindowPresenter.releaseElevation(mainWindow);
+    }
+    return false;
+  }
+  mainWindow.setAlwaysOnTop(onTop);
   popupWindowPresenter.syncWorkspaceVisibility(mainWindow);
   return true;
 }
@@ -5452,9 +5467,13 @@ function createWindow() {
   });
 
   // A reload or renderer failure must not leave old readings looking live.
-  mainWindow.webContents.on('did-start-loading', () => invalidateHaConnectionState('connecting'));
+  mainWindow.webContents.on('did-start-loading', () => {
+    invalidateHaConnectionState('connecting');
+    setAlwaysOnTopPreview(null);
+  });
   mainWindow.webContents.on('render-process-gone', () => {
     setHotkeyRecording(false);
+    setAlwaysOnTopPreview(null);
     invalidateHaConnectionState('disconnected');
   });
   rendererRecovery.watchMainWindow(mainWindow.webContents);
@@ -5998,6 +6017,7 @@ function buildTrayContextMenu() {
         void runSerializedConfigMutation(async () => {
           const previousValue = !!config.alwaysOnTop;
           config.alwaysOnTop = requestedValue;
+          previewAlwaysOnTop = null;
           applyAlwaysOnTopPreference();
           const persistence = await configStore.apply(null, { origin: 'local' });
           if (!persistence.success) {
@@ -8181,6 +8201,9 @@ function getPreviewFrostedGlassOverride() {
 
 ipcRoutes.handle('preview-window-effects', (_sender, effects = {}) => {
   if (!mainWindow) return;
+  if (typeof effects.alwaysOnTop === 'boolean' || effects.alwaysOnTop === null) {
+    setAlwaysOnTopPreview(effects.alwaysOnTop);
+  }
   if (typeof effects.frostedGlass === 'boolean') {
     previewFrostedGlassOverride = effects.frostedGlass;
     applyFrostedGlass(getPreviewFrostedGlassOverride());
@@ -8207,15 +8230,12 @@ ipcRoutes.handle('set-always-on-top', async (_sender, value) => {
   config.alwaysOnTop = flag;
   let applied = false;
   try {
-    if (popupWindowPresenter.isElevated()) {
-      // A popup raise keeps the window above full-screen content until it hides; the new
-      // preference is what the presenter falls back to when that raise ends.
-      applied = !!mainWindow && !mainWindow.isDestroyed();
-    } else {
-      applyAlwaysOnTopPreference();
-      // Standing aside for a browser sign-in, the window is rightly not on top whatever was chosen.
-      applied = mainWindow?.isAlwaysOnTop?.() === wantsAlwaysOnTop();
-    }
+    previewAlwaysOnTop = null;
+    applyAlwaysOnTopPreference();
+    applied =
+      !!mainWindow &&
+      !mainWindow.isDestroyed() &&
+      (popupWindowPresenter.isElevated() || mainWindow.isAlwaysOnTop() === wantsAlwaysOnTop());
   } catch (error) {
     log.warn('Failed to set always on top:', error.message);
   }
@@ -8223,9 +8243,7 @@ ipcRoutes.handle('set-always-on-top', async (_sender, value) => {
   if (!persistence.success) {
     config.alwaysOnTop = previousFlag;
     try {
-      if (!popupWindowPresenter.isElevated()) {
-        applyAlwaysOnTopPreference();
-      }
+      applyAlwaysOnTopPreference();
     } catch (error) {
       log.warn('Failed to restore always on top:', error.message);
     }

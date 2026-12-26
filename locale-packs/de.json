@@ -2,7 +2,7 @@
   "locale": "de",
   "displayName": "Deutsch",
   "englishName": "German",
-  "version": "1.2.126",
+  "version": "1.2.127",
   "minAppVersion": "3.4.1",
   "notes": "German language pack for HA Desktop Widget.",
   "messages": {
@@ -2593,6 +2593,9 @@
     "Grid": "Netz",
     "Battery": "Batterie",
     "Importing": "Bezug",
-    "Exporting": "Einspeisung"
+    "Exporting": "Einspeisung",
+    "Scan local network": "Lokales Netzwerk durchsuchen",
+    "Could not scan the local network.": "Das lokale Netzwerk konnte nicht durchsucht werden.",
+    "On macOS 15 or later, check System Settings > Privacy & Security > Local Network.": "Prüfe ab macOS 15 die Berechtigung unter Systemeinstellungen > Datenschutz & Sicherheit > Lokales Netzwerk."
   }
 }

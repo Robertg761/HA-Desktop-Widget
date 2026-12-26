@@ -235,6 +235,7 @@ describe('owner connection lifecycle', () => {
     const runtime = loadTrayRuntime('linux');
     runtime.omarchyBarPublisher = { update: jest.fn() };
     runtime.setHotkeyRecording = jest.fn();
+    runtime.setAlwaysOnTopPreview = jest.fn();
     runtime.config.desktopPins = { 'light.office': {} };
     runtime.syncTrayEntitiesWithConfig();
     const handlers = new Map();
@@ -246,6 +247,9 @@ describe('owner connection lifecycle', () => {
     const end = mainSource.indexOf('  // Load the index.html file', start);
     vm.runInNewContext(mainSource.slice(start, end), runtime);
     handlers.get(eventName)();
+    if (eventName !== 'unresponsive') {
+      expect(runtime.setAlwaysOnTopPreview).toHaveBeenCalledWith(null);
+    }
     expect(runtime.latestHaConnectionState).toBe(expectedState);
     expect(runtime.sendDesktopPinUpdate).toHaveBeenCalledWith('light.office', {
       type: 'connection',

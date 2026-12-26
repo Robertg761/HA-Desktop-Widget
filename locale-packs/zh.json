@@ -2,7 +2,7 @@
   "locale": "zh",
   "displayName": "简体中文",
   "englishName": "Chinese (Simplified)",
-  "version": "1.2.126",
+  "version": "1.2.127",
   "minAppVersion": "3.4.1",
   "notes": "Simplified Chinese language pack for HA Desktop Widget.",
   "messages": {
@@ -2593,6 +2593,9 @@
     "Grid": "电网",
     "Battery": "电池",
     "Importing": "取电",
-    "Exporting": "馈电"
+    "Exporting": "馈电",
+    "Scan local network": "扫描局域网",
+    "Could not scan the local network.": "无法扫描局域网。",
+    "On macOS 15 or later, check System Settings > Privacy & Security > Local Network.": "在 macOS 15 或更高版本上，请检查“系统设置 > 隐私与安全性 > 本地网络”。"
   }
 }

@@ -259,8 +259,10 @@ describe('the tray menu', () => {
 
     it('turns it off again from the same menu', async () => {
       const context = loadTrayMenu({ alwaysOnTop: true });
+      context.previewAlwaysOnTop = true;
       alwaysOnTopItem(context).click({ checked: false });
       await Promise.resolve();
+      expect(context.previewAlwaysOnTop).toBeNull();
       await Promise.resolve();
       expect(context.config.alwaysOnTop).toBe(false);
     });

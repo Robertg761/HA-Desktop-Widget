@@ -156,6 +156,9 @@ mac:
     # The widget lives in the menu bar and has no Dock icon. app.dock.hide() does the same at
     # runtime, after the Dock has already drawn (and bounced) the icon at every launch.
     LSUIElement: true
+    NSLocalNetworkUsageDescription: HA Desktop Widget searches your local network for Home Assistant and connects to the server you choose.
+    NSBonjourServices:
+      - _home-assistant._tcp
     # Electron's own Info.plist says why an app would use the camera, the microphone, audio capture
     # and Bluetooth ("This app needs access to the camera"). The widget uses none of them (its
     # session denies every such permission, see src/session-permissions.cjs), and a bundle that

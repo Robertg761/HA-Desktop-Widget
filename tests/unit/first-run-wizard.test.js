@@ -197,6 +197,29 @@ describe('First-run wizard', () => {
     expect(heading()).toBe('Enter your Home Assistant URL');
   });
 
+  it('scans automatically on the address step and uses a picked server only after Next', async () => {
+    const { wizard } = setup();
+    const discover = jest.fn().mockResolvedValue({
+      servers: [{ name: 'Kitchen', url: 'http://kitchen.local:8123' }],
+    });
+    window.electronAPI.discoverHomeAssistant = discover;
+    wizard.sync();
+    expect(discover).not.toHaveBeenCalled();
+    await click('Next');
+    expect(discover).toHaveBeenCalledTimes(1);
+    await click('Next');
+    expect(statusText()).toContain('Home Assistant URL cannot be empty');
+
+    document.querySelector('#first-run-discovery .ha-discovery-item').click();
+    const input = document.getElementById('first-run-ha-url');
+    expect(input.value).toBe('http://kitchen.local:8123');
+    expect(document.activeElement).toBe(input);
+    expect(statusText()).toBe('');
+    expect(window.electronAPI.startHomeAssistantOAuth).not.toHaveBeenCalled();
+    await click('Next');
+    expect(document.querySelector('.first-run-url').textContent).toBe(input.value);
+  });
+
   it('authorizes the address with its scheme added, then opens the Starter with no step between', async () => {
     const { wizard, app } = setup();
     wizard.sync();

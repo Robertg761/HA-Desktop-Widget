@@ -5,6 +5,7 @@ import alertSnooze from './alert-snooze.js';
 import alertPopup from './alert-popup.cjs';
 import addressCheck from './address-check.cjs';
 import { initializeSettingsSearch } from './settings-search.js';
+import { renderLocalDiscovery } from './local-discovery.js';
 import { initializeSettingsFiles } from './settings-files-ui.js';
 import { createWindowDisplaySettings } from './window-display-settings.js';
 import { createEmojiSupportCheck } from './emoji-support.js';
@@ -140,6 +141,7 @@ function isBuiltinLanguagePack(pack) {
 }
 
 let previewState = null;
+let hasAlwaysOnTopPreview = false;
 let previewRaf = null;
 let previewAccent = null;
 let pendingAccent = null;
@@ -3645,6 +3647,16 @@ function cancelPreviewWindowEffects() {
   previewRaf = null;
 }
 
+// Preview the switch immediately, independently of the opacity slider's animation frame.
+// Passing null releases the preview without overwriting a newer saved preference.
+function previewAlwaysOnTop(value) {
+  if (value === null && !hasAlwaysOnTopPreview) return;
+  hasAlwaysOnTopPreview = value !== null;
+  window.electronAPI
+    ?.previewWindowEffects?.({ alwaysOnTop: value })
+    .catch((error) => log.warn('Failed to preview always on top:', error));
+}
+
 /**
  * Restore the window's visual effects from the saved preview state.
  *
@@ -6392,6 +6404,7 @@ const PROFILE_SYNCED_SETTINGS = Object.values(settingsFields.SYNC_SECTION_FIELDS
   .filter((key) => key !== 'ui');
 // The config the open form was filled from.
 let settingsFormBaseConfig = null;
+let removeLocalDiscovery;
 let windowDisplaySettings = null;
 export function refreshWindowDisplaySettings() {
   if (isSettingsModalOpen()) void windowDisplaySettings?.load();
@@ -6519,6 +6532,11 @@ async function openSettings(uiHooks) {
     }
     void refreshSecureStorageNotice();
     bindHomeAssistantOAuthUi();
+    removeLocalDiscovery?.();
+    removeLocalDiscovery = renderLocalDiscovery(haUrl, {
+      id: 'ha-discovery',
+      actionRow: document.getElementById('ha-connection-heading'),
+    });
     updateHomeAssistantAuthUi();
     bindConnectionTestUi();
     setSettingsConnectionTestStatus('', '');
@@ -6532,9 +6550,13 @@ async function openSettings(uiHooks) {
     });
     void windowDisplaySettings.load();
     if (alwaysOnTop) {
+      previewAlwaysOnTop(null);
       alwaysOnTop.checked =
         !state.CONFIG.desktopCapabilities?.layerMode && state.CONFIG.alwaysOnTop !== false;
       alwaysOnTop.disabled = !!state.CONFIG.desktopCapabilities?.layerMode;
+      alwaysOnTop.onchange = () => {
+        if (!alwaysOnTop.disabled) previewAlwaysOnTop(alwaysOnTop.checked);
+      };
     }
     if (hideOnBlur) {
       hideOnBlur.checked =
@@ -6801,6 +6823,9 @@ async function openSettings(uiHooks) {
  * Restores window effect previews and theme previews that were active while the settings modal was open, clears pending preview state, hides the theme tooltip, removes hotkey listeners, and hides/releases the settings modal's focus trap.
  */
 function closeSettings() {
+  previewAlwaysOnTop(null);
+  removeLocalDiscovery?.();
+  removeLocalDiscovery = null;
   clearTimeout(primaryCardSearchTimer);
   clearTimeout(customEntityIconSearchTimer);
   primaryCardPage = 0;
@@ -7333,6 +7358,14 @@ async function persistSettings() {
     if (!canProceedWithSave) return;
 
     const usesOAuth = currentConfig.homeAssistant?.authMethod === 'oauth';
+    // A new installation can save window preferences before setup. Keep checking the primary
+    // address when someone clears a saved URL or enters a token or fallback without a server.
+    const needsServerAddress =
+      prevHaUrl ||
+      haUrl?.value.trim() ||
+      haFallbackUrl?.value.trim() ||
+      !isPlaceholderOrEmptyToken(prevHaToken) ||
+      haToken?.value.trim();
     // OAuth connection fields are main-process-owned and changed only through
     // Connect/Disconnect. Saving unrelated settings must not echo access tokens.
     if (usesOAuth) {
@@ -7354,7 +7387,7 @@ async function persistSettings() {
         );
         return;
       }
-    } else if (haUrl) {
+    } else if (haUrl && needsServerAddress) {
       const validation = validateHomeAssistantUrl(haUrl.value);
       if (!validation.valid) {
         // Settings has many pages, and this is rarely the one Save was pressed from.
@@ -7388,7 +7421,7 @@ async function persistSettings() {
       }
     }
 
-    if (haToken && !usesOAuth) {
+    if (haToken && !usesOAuth && needsServerAddress) {
       const nextToken = haToken.value.trim();
       const currentToken = currentConfig.homeAssistant?.token || '';
       const shouldPreservePlaceholderToken =

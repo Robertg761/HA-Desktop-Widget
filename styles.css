@@ -874,6 +874,26 @@ body:not(.desktop-pin-mode):not(.frosted-glass) :is(.widget-header, .widget-cont
   -webkit-app-region: no-drag;
 }
 
+/* Settings fills the window, so its header takes over from the covered title bar. The same
+   drag-region class lets a desktop layer use its own pointer handler instead. */
+.modal-header.drag-region {
+  -webkit-app-region: drag;
+  user-select: none;
+  cursor: move;
+}
+
+.modal-header.drag-region::before {
+  content: '';
+  flex: 0 0 12px;
+  height: 18px;
+  background: radial-gradient(circle, currentColor 1.3px, transparent 1.5px) 0 0 / 6px 6px;
+  color: var(--text-secondary);
+}
+
+.modal-header.drag-region button {
+  -webkit-app-region: no-drag;
+}
+
 .desktop-pin-shell {
   --desktop-pin-ui-font: 'Inter', 'Segoe UI', sans-serif;
   --desktop-pin-display-font: 'Plus Jakarta Sans', 'Segoe UI', sans-serif;
@@ -9401,6 +9421,7 @@ body.theme-light:not(.high-contrast)
 #settings-modal .modal-header h2 {
   font-size: var(--font-size-base);
   margin: 0;
+  margin-inline-end: auto;
 }
 
 #settings-modal .close-btn {
@@ -11830,31 +11851,50 @@ body.first-run-active .modal {
   white-space: nowrap;
 }
 
-.first-run-discovery {
-  margin-top: 10px;
+.first-run-content .ha-discovery,
+#ha-discovery:has([role='status']:not(:empty)) {
+  margin-top: var(--space-2);
 }
 
-.first-run-discovery-header {
+#ha-connection-heading {
+  flex-wrap: wrap;
+  row-gap: var(--space-1);
+}
+
+.ha-discovery-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   color: var(--text-secondary);
-  font-size: var(--font-size-xs);
+  font-size: var(--font-size-sm);
+  line-height: 1.4;
 }
 
-.first-run-discovery-list {
+.ha-discovery-header > span:not(:empty) {
+  flex: 1 1 12em;
+  overflow-wrap: anywhere;
+}
+
+.ha-discovery-header .btn,
+#ha-connection-heading .btn {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.ha-discovery-list:not(:empty) {
   display: flex;
   flex-direction: column;
   gap: 6px;
   margin-top: 6px;
 }
 
-.first-run-discovery-item {
+.ha-discovery-item {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
   width: 100%;
   padding: 8px 10px;
   border: 1px solid var(--border-color);
@@ -11864,19 +11904,18 @@ body.first-run-active .modal {
   font: inherit;
   font-size: var(--font-size-sm);
   text-align: start;
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 
-.first-run-discovery-item:hover {
+.ha-discovery-item:hover,
+.ha-discovery-item:focus-visible {
   border-color: var(--accent);
 }
 
-.first-run-discovery-url {
+.ha-discovery-url {
   color: var(--text-secondary);
   font-size: var(--font-size-xs);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* The URL and Authorize steps can say something under their text (a rejected address, the pairing's

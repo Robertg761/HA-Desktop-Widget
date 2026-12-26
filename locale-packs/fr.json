@@ -2,7 +2,7 @@
   "locale": "fr",
   "displayName": "Français",
   "englishName": "French",
-  "version": "1.2.126",
+  "version": "1.2.127",
   "minAppVersion": "3.4.1",
   "notes": "French language pack for HA Desktop Widget.",
   "messages": {
@@ -2593,6 +2593,9 @@
     "Grid": "Réseau",
     "Battery": "Batterie",
     "Importing": "Import",
-    "Exporting": "Export"
+    "Exporting": "Export",
+    "Scan local network": "Analyser le réseau local",
+    "Could not scan the local network.": "Impossible d'analyser le réseau local.",
+    "On macOS 15 or later, check System Settings > Privacy & Security > Local Network.": "Sous macOS 15 ou version ultérieure, vérifiez Réglages Système > Confidentialité et sécurité > Réseau local."
   }
 }

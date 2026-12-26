@@ -40,12 +40,16 @@ function createWindow() {
   };
 }
 
-function loadMain({ alwaysOnTop = true, pair = async () => ({ success: true }) } = {}) {
+function loadMain({
+  alwaysOnTop = true,
+  platform = 'win32',
+  pair = async () => ({ success: true }),
+} = {}) {
   const handlers = {};
   const order = [];
   const mainWindow = createWindow();
   const context = vm.createContext({
-    process: { platform: 'win32' },
+    process: { platform },
     config: { alwaysOnTop, windowPosition: { x: 300, y: 200 }, windowSize: {} },
     mainWindow,
     isLayerShellChildProcess: false,
@@ -61,8 +65,7 @@ function loadMain({ alwaysOnTop = true, pair = async () => ({ success: true }) }
       prepareToShow: jest.fn(),
       suspend: () => () => order.push('auto-hide resumed'),
     },
-    createPopupWindowPresenter: (options) =>
-      createPopupWindowPresenter({ ...options, platform: 'win32' }),
+    createPopupWindowPresenter: (options) => createPopupWindowPresenter({ ...options, platform }),
     ipcRoutes: {
       handle: (name, handler) => {
         handlers[name] = handler;
@@ -90,12 +93,74 @@ function loadMain({ alwaysOnTop = true, pair = async () => ({ success: true }) }
       sliceMain('let alwaysOnTopSuspensions = 0;', 'function focusDesktopPinWindow(') +
       sliceMain("ipcRoutes.handle('start-home-assistant-oauth'", '// Opens the waiting sign-in') +
       sliceMain("ipcRoutes.handle('get-window-state'", "ipcRoutes.handle('choose-profile-sync") +
-      sliceMain("ipcRoutes.handle('set-always-on-top'", 'async function updateLayerDrag(') +
+      sliceMain("ipcRoutes.handle('preview-window-effects'", 'async function updateLayerDrag(') +
       '\nthis.popupWindowPresenter = popupWindowPresenter;',
     context
   );
   return { context, handlers, mainWindow, order };
 }
+
+describe('Always on top and macOS full-screen Spaces', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  const expectRestingWindow = (window, onTop) => {
+    expect(window.state.onTop).toBe(onTop);
+    expect(window.setVisibleOnAllWorkspaces).toHaveBeenLastCalledWith(onTop, {
+      visibleOnFullScreen: false,
+      skipTransformProcessType: true,
+    });
+  };
+
+  it('drops a raised popup immediately on preview and restores the preference on Cancel', () => {
+    const { context, handlers, mainWindow } = loadMain({ platform: 'darwin' });
+    context.popupWindowPresenter.showAboveFullScreen(mainWindow);
+    handlers['preview-window-effects']({}, { alwaysOnTop: false });
+    expectRestingWindow(mainWindow, false);
+    expect(context.config.alwaysOnTop).toBe(true);
+    jest.runAllTimers();
+    expectRestingWindow(mainWindow, false);
+
+    // Bringing the widget forward again should still respect the open form.
+    context.popupWindowPresenter.showAboveFullScreen(mainWindow, { keepElevated: false });
+    jest.runAllTimers();
+    expectRestingWindow(mainWindow, false);
+    handlers['preview-window-effects']({}, { alwaysOnTop: null });
+    expectRestingWindow(mainWindow, true);
+  });
+
+  it('turning the setting off cancels a pending raise and reports the real window level', async () => {
+    const { context, handlers, mainWindow } = loadMain({ platform: 'darwin' });
+    context.popupWindowPresenter.showAboveFullScreen(mainWindow);
+    const result = await handlers['set-always-on-top']({}, false);
+    expect(result).toEqual({ success: true, applied: true });
+    expect(context.popupWindowPresenter.isElevated()).toBe(false);
+    expectRestingWindow(mainWindow, false);
+    jest.runAllTimers();
+    expectRestingWindow(mainWindow, false);
+    expect(handlers['get-window-state']()).toEqual({ alwaysOnTop: false });
+  });
+
+  it('releases the popup when another app takes focus with Always on top off', () => {
+    const { context, mainWindow } = loadMain({ platform: 'darwin', alwaysOnTop: false });
+    context.popupWindowPresenter.showAboveFullScreen(mainWindow);
+    jest.runAllTimers();
+    expect(mainWindow.state.onTop).toBe(true);
+    expect(context.popupWindowPresenter.handleWindowBlur(mainWindow)).toBe(true);
+    expectRestingWindow(mainWindow, false);
+  });
+
+  it('the preview cannot override a temporary suspension for browser sign-in', () => {
+    const { context, handlers, mainWindow } = loadMain({ platform: 'darwin', alwaysOnTop: false });
+    const resume = context.suspendAlwaysOnTop();
+    handlers['preview-window-effects']({}, { alwaysOnTop: true });
+    expectRestingWindow(mainWindow, false);
+    resume();
+    expectRestingWindow(mainWindow, true);
+    handlers['preview-window-effects']({}, { alwaysOnTop: null });
+    expectRestingWindow(mainWindow, false);
+  });
+});
 
 describe('"Always on top" while a browser sign-in is pending', () => {
   it('lets the browser cover the widget, then goes back on top before the widget is raised', async () => {

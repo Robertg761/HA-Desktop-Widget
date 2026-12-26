@@ -2,7 +2,7 @@
   "locale": "hi",
   "displayName": "हिन्दी",
   "englishName": "Hindi",
-  "version": "1.2.127",
+  "version": "1.2.128",
   "minAppVersion": "3.4.1",
   "notes": "Hindi language pack for HA Desktop Widget.",
   "messages": {
@@ -2593,6 +2593,9 @@
     "Grid": "ग्रिड",
     "Battery": "बैटरी",
     "Importing": "आयात",
-    "Exporting": "निर्यात"
+    "Exporting": "निर्यात",
+    "Scan local network": "स्थानीय नेटवर्क स्कैन करें",
+    "Could not scan the local network.": "स्थानीय नेटवर्क स्कैन नहीं हो सका।",
+    "On macOS 15 or later, check System Settings > Privacy & Security > Local Network.": "macOS 15 या बाद के संस्करण में, सिस्टम सेटिंग्स > गोपनीयता और सुरक्षा > स्थानीय नेटवर्क देखें।"
   }
 }

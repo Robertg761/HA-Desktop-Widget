@@ -417,6 +417,31 @@ describe('popup window presenter', () => {
   describe('macOS Spaces', () => {
     const restingOptions = { visibleOnFullScreen: false, skipTransformProcessType: true };
 
+    test.each([true, false])(
+      'checks focus after an early blur (focus returned: %s)',
+      (returned) => {
+        const macWindow = createWindowMock();
+        const { presenter } = createPresenter({
+          platform: 'darwin',
+          shouldReleaseElevationOnBlur: () => true,
+        });
+
+        presenter.showAboveFullScreen(macWindow);
+        macWindow.isFocused.mockReturnValue(false);
+        expect(presenter.handleWindowBlur(macWindow)).toBe(false);
+        macWindow.isFocused.mockReturnValue(returned);
+        jest.runOnlyPendingTimers();
+        expect(presenter.isElevated()).toBe(returned);
+        if (!returned) {
+          expect(macWindow.setAlwaysOnTop).toHaveBeenLastCalledWith(false);
+          expect(macWindow.setVisibleOnAllWorkspaces).toHaveBeenLastCalledWith(
+            false,
+            restingOptions
+          );
+        }
+      }
+    );
+
     test('an always-on-top widget follows the user across Spaces, but not onto full-screen ones', () => {
       const macWindow = createWindowMock();
       const { presenter } = createPresenter({
