@@ -1,0 +1,70 @@
+{
+  "darwin-arm64": [
+    {
+      "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.12.16%2B20261215-aarch64-apple-darwin-install_only_stripped.tar.gz",
+      "size": 22754654,
+      "sha256": "608715a9847420a9928bdf8d2fb8138b85fdd688880a5f957c25513160597255"
+    },
+    {
+      "url": "https://files.pythonhosted.org/packages/5b/e1/1ee06e70eb2136797abe847d386e7c0e830b67ad1d43f364dd04fa50d338/numpy-2.3.5-cp312-cp312-macosx_14_0_arm64.whl",
+      "size": 5088378,
+      "sha256": "612a95a17655e213502f60cfb9bf9408efdc9eb1d5f50535cc6eb365d11b42b5"
+    },
+    {
+      "url": "https://files.pythonhosted.org/packages/5b/a5/adeec1cbf9881b7c7259c33111408f618ff849b6474cd73652ff628a6ef6/pycolmap-3.13.0-cp312-cp312-macosx_14_0_arm64.whl",
+      "size": 14541939,
+      "sha256": "6ea432f1f9b1dab0e805678d5280d55fbe034a12c3a5fa5bd3c85792d523b27a"
+    }
+  ],
+  "darwin-x64": [
+    {
+      "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.12.16%2B20261215-x86_64-apple-darwin-install_only_stripped.tar.gz",
+      "size": 22298272,
+      "sha256": "c6383b7e07bfda82bde259e716b1a66b57e794601bc883c4a60a14d5685fa995"
+    },
+    {
+      "url": "https://files.pythonhosted.org/packages/44/37/e669fe6cbb2b96c62f6bbedc6a81c0f3b7362f6a59230b23caa673a85721/numpy-2.3.5-cp312-cp312-macosx_10_13_x86_64.whl",
+      "size": 16733873,
+      "sha256": "74ae7b798248fe62021dbf3c914245ad45d1a6b0cb4a29ecb4b31d0bfbc4cc3e"
+    },
+    {
+      "url": "https://files.pythonhosted.org/packages/41/42/c3182cc3fac15fa30b1002a74f0907142db19479f7974a6d79e754bfc7e1/pycolmap-3.12.5-cp312-cp312-macosx_13_0_x86_64.whl",
+      "size": 16161271,
+      "sha256": "93a060b3be22224a2c02345959dc2839b2e0e4a238d7fddf4a1723cfd836cd8a"
+    }
+  ],
+  "win32-x64": [
+    {
+      "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.12.16%2B20261215-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "size": 22404750,
+      "sha256": "51ce1061f62891598a63d3adefd55d4e6381ac82f2d2dbc7fe352511789831da"
+    },
+    {
+      "url": "https://files.pythonhosted.org/packages/2d/57/8aeaf160312f7f489dea47ab61e430b5cb051f59a98ae68b7133ce8fa06a/numpy-2.3.5-cp312-cp312-win_amd64.whl",
+      "size": 12782922,
+      "sha256": "86945f2ee6d10cdfd67bcb4069c1662dd711f7e2a4343db5cecec06b87cf31aa"
+    },
+    {
+      "url": "https://files.pythonhosted.org/packages/48/64/31018a15af2ad0da922946a4f28c31de2ead79ad8f08a5cd0961a1d87fda/pycolmap-3.13.0-cp312-cp312-win_amd64.whl",
+      "size": 18661604,
+      "sha256": "070e7554cfb9f0443876a055153547a4b54addbec77519f10269b4601dde63b1"
+    }
+  ],
+  "linux-x64": [
+    {
+      "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.12.16%2B20261215-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz",
+      "size": 31010528,
+      "sha256": "482ab7e324d42b0701f9ae88a8a86e9591b84a9a89d69e91d760796474609aad"
+    },
+    {
+      "url": "https://files.pythonhosted.org/packages/b6/23/2a1b231b8ff672b4c450dac27164a8b2ca7d9b7144f9c02d2396518352eb/numpy-2.3.5-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "size": 16606086,
+      "sha256": "0d8163f43acde9a73c2a33605353a4f1bc4798745a8b1d73183b28e5b435ae28"
+    },
+    {
+      "url": "https://files.pythonhosted.org/packages/aa/c2/73bdc187c4b8c819b4a0d13523d98b8a72ce18fb689d613c3554fd14b5ab/pycolmap-3.13.0-cp312-cp312-manylinux_2_28_x86_64.whl",
+      "size": 20337524,
+      "sha256": "fd1b676c2f8ecf7f18e5a9240347ad4946ccd0c83bc92f5fdc39a498ae6c998b"
+    }
+  ]
+}

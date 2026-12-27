@@ -1,0 +1,475 @@
+:root {
+  color-scheme: dark;
+  font:
+    16px/1.45 system-ui,
+    -apple-system,
+    sans-serif;
+  background: #0e1720;
+  color: #f3f8fc;
+  --mint: #83ecd5;
+  --quiet: #b3c4d1;
+  /* The phone is a standalone document, independent of widget styles. */
+  --font-size-sm: 0.8125rem;
+  --font-size-base: 0.875rem;
+  --font-size-md: 1.0625rem;
+  --font-size-5xl: 2.5rem;
+  --radius-xs: 0.125rem;
+  --radius-sm: 0.25rem;
+  --radius-lg: 0.75rem;
+  --radius-tile: 0.875rem;
+  --radius-xl: 1rem;
+  --radius-2xl: 1.5rem;
+  --radius-full: 9999px;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+[hidden],
+#status:empty,
+#info:empty {
+  display: none !important;
+}
+main {
+  max-inline-size: 520px;
+  margin-inline: auto;
+  padding: max(18px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
+}
+header,
+.actions,
+#meters {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+header {
+  margin-block-end: 20px;
+  letter-spacing: -0.02em;
+}
+.logo {
+  stroke: var(--mint);
+  fill: none;
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+  inline-size: 28px;
+}
+#countdown {
+  margin: -8px 0;
+  margin-inline-start: auto;
+  inline-size: auto;
+  min-block-size: 44px;
+  padding: 6px 12px;
+  border-radius: var(--radius-full);
+  font-size: var(--font-size-base);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+#countdown::before {
+  content: '';
+  background: #ff837a;
+  border-radius: var(--radius-xs);
+  inline-size: 12px;
+  block-size: 12px;
+}
+.room {
+  display: block;
+  max-inline-size: 360px;
+  inline-size: 100%;
+  margin: 0 auto 14px;
+}
+h1 {
+  font-size: clamp(25px, 7vw, 34px);
+  line-height: 1.14;
+  letter-spacing: -0.035em;
+  margin: 0 0 12px;
+}
+p {
+  color: var(--quiet);
+  margin: 0 0 20px;
+}
+small,
+footer {
+  display: block;
+  margin: 16px auto 0;
+  text-align: center;
+  color: var(--quiet);
+  font-size: var(--font-size-sm);
+}
+footer {
+  max-inline-size: 36ch;
+}
+button {
+  display: block;
+  inline-size: 100%;
+  min-block-size: 52px;
+  margin-block-start: 10px;
+  font: inherit;
+  font-weight: 620;
+  border-radius: var(--radius-tile);
+  padding: 12px 14px;
+  color: inherit;
+  background: #233544;
+  border: 1px solid #334a5a;
+  touch-action: manipulation;
+}
+#lensFields {
+  border: 1px solid #395366;
+  border-radius: var(--radius-tile);
+  margin: 0 0 14px;
+  padding: 6px 12px 12px;
+  min-inline-size: 0;
+}
+#lensFields legend {
+  color: var(--quiet);
+  font-size: var(--font-size-base);
+}
+.lens {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+}
+.lens input,
+.lens select {
+  min-inline-size: 0;
+  inline-size: 100%;
+  background: #162631;
+  color: inherit;
+  border: 1px solid #416075;
+  border-radius: var(--radius-sm);
+  font: inherit;
+  padding: 8px;
+  min-block-size: 44px;
+}
+.lens select {
+  flex: 1.4;
+}
+.lens label {
+  min-inline-size: 0;
+  flex: 1;
+}
+.lens span {
+  font-size: var(--font-size-sm);
+}
+#shape {
+  display: block;
+  max-inline-size: 100%;
+  margin: 0 auto;
+  background: #091822;
+  border-radius: var(--radius-xl);
+}
+#motionNote {
+  margin-block-start: 6px;
+}
+#upload {
+  inline-size: 100%;
+  margin-block-start: 16px;
+  accent-color: var(--mint);
+}
+button:active {
+  filter: brightness(0.85);
+}
+button:disabled {
+  opacity: 0.48;
+}
+button.primary {
+  background: var(--mint);
+  color: #042b29;
+  border: 0;
+}
+.actions {
+  gap: 8px;
+}
+.actions button {
+  flex: 1;
+  min-inline-size: 0;
+  padding-inline: 8px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.actions button.primary {
+  flex: 1.5;
+}
+#status,
+.warning {
+  font-size: var(--font-size-base);
+  color: #ffda99;
+  background: #2e2b27;
+  border-radius: var(--radius-lg);
+  padding: 12px 15px;
+  margin-block: 12px;
+}
+.finder {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  background: #060b10;
+  border-radius: var(--radius-2xl);
+  height: 65vh;
+  height: clamp(
+    260px,
+    calc(100dvh - 218px - env(safe-area-inset-top) - env(safe-area-inset-bottom)),
+    790px
+  );
+}
+#live {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+#download,
+#saveShape {
+  display: block;
+  color: var(--mint);
+  font-size: var(--font-size-base);
+  text-align: center;
+  padding: 14px 6px;
+}
+#clip {
+  /* Keep Retake and Send still as the video dimensions become available. */
+  width: 100%;
+  height: 52vh;
+  object-fit: contain;
+  border-radius: var(--radius-xl);
+  background: #060b10;
+  display: block;
+  margin-block-end: 12px;
+}
+#target {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 48px;
+  height: 48px;
+  box-shadow: 0 0 2px 1px #112;
+  background: radial-gradient(circle, #fff 0 2px, #102331 3px 4px, transparent 5px);
+  border: 2px solid #fff;
+  border-radius: 50%;
+}
+#meters,
+#prompt {
+  position: absolute;
+  inset-inline: 12px;
+  gap: 6px;
+}
+#meters {
+  top: 12px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+#meters > :not(:empty),
+#prompt {
+  color: white;
+  background: rgb(7 17 25 / 88%);
+  padding: 8px 12px;
+  border-radius: var(--radius-lg);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+#meters #quality:not(:empty) {
+  color: #ffda99;
+}
+#prompt {
+  bottom: 12px;
+  line-height: 1.35;
+  font-size: var(--font-size-md);
+  padding: 13px 14px;
+}
+#steps {
+  display: flex;
+  gap: 5px;
+  margin-block-start: 16px;
+}
+#steps i {
+  flex: 1;
+  height: 4px;
+  background: #354b5b;
+  border-radius: var(--radius-sm);
+}
+#steps .current {
+  background: var(--mint);
+}
+#steps .passed {
+  background: #55a497;
+}
+#done {
+  text-align: center;
+  padding-block-start: 15vh;
+}
+.success {
+  font-size: var(--font-size-5xl);
+  display: grid;
+  place-items: center;
+  margin: 0 auto 20px;
+  inline-size: 80px;
+  block-size: 80px;
+  border-radius: 50%;
+  background: #1c4244;
+  color: var(--mint);
+}
+/* Give a long action its own line on compact phones. */
+@media (orientation: portrait) and (max-width: 440px) {
+  .lens:has(#feetField:not([hidden])) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lens:has(#feetField:not([hidden])) select {
+    grid-column: 1 / -1;
+  }
+  #recordRow,
+  #markRow {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-block-start: 10px;
+  }
+  #recordRow button,
+  #markRow button {
+    margin: 0;
+    font-size: var(--font-size-base);
+  }
+  #recordRow #close {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    min-block-size: 44px;
+  }
+  #recordRow:has(#record[hidden]) #outline {
+    grid-column: 1 / -1;
+  }
+  #markRow #mark {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    font-size: 1em;
+  }
+  #markRow:has(#exitMarks:not([hidden])) #mark {
+    grid-column: 1;
+  }
+  #markRow:has(#exitMarks:not([hidden])) #walk {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  #camera:has(#markRow:not([hidden])) .finder {
+    height: clamp(
+      245px,
+      calc(100dvh - 233px - env(safe-area-inset-top) - env(safe-area-inset-bottom)),
+      790px
+    );
+  }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  main {
+    max-inline-size: 920px;
+    padding: 10px max(12px, env(safe-area-inset-left)) 12px;
+  }
+  header:has(+ #intro[hidden]) {
+    margin-block-end: 6px;
+  }
+  #camera {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(175px, 28%);
+    align-items: center;
+    gap: 10px;
+  }
+  .finder {
+    grid-row: 1/4;
+    height: calc(100dvh - 65px);
+    min-height: 230px;
+  }
+  #steps,
+  .actions {
+    grid-column: 2;
+  }
+  .actions {
+    flex-direction: column;
+    gap: 3px;
+  }
+  #prompt {
+    font-size: var(--font-size-base);
+  }
+  .room {
+    float: inline-start;
+    width: 44%;
+    margin-inline-end: 20px;
+  }
+}
+#footprint {
+  position: absolute;
+  top: clamp(66px, 15%, 100px);
+  inset-inline-end: 13px;
+  width: clamp(70px, 22dvw, 96px);
+  aspect-ratio: 1;
+  border-radius: var(--radius-xl);
+  background: rgb(7 17 25 / 85%);
+  pointer-events: none;
+}
+#sweep {
+  position: absolute;
+  top: 88px;
+  inset-inline-end: 13px;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: rgb(7 17 25 / 85%);
+}
+/* Avoid covering a wrapped instruction with the corner sketch or ring. */
+.finder:has(#quality:not(:empty)) :is(#sweep, #footprint) {
+  top: 114px;
+}
+@media (max-height: 440px) {
+  .finder:has(#quality:not(:empty)) :is(#sweep, #footprint) {
+    visibility: hidden;
+  }
+}
+#sweep i {
+  position: absolute;
+  top: 6px;
+  left: 30px;
+  transform-origin: 2px 26px;
+  width: 4px;
+  height: 9px;
+  border-radius: var(--radius-xs);
+  background: #607182;
+}
+#sweep i:nth-child(2) {
+  transform: rotate(30deg);
+}
+#sweep i:nth-child(3) {
+  transform: rotate(60deg);
+}
+#sweep i:nth-child(4) {
+  transform: rotate(90deg);
+}
+#sweep i:nth-child(5) {
+  transform: rotate(120deg);
+}
+#sweep i:nth-child(6) {
+  transform: rotate(150deg);
+}
+#sweep i:nth-child(7) {
+  transform: rotate(180deg);
+}
+#sweep i:nth-child(8) {
+  transform: rotate(210deg);
+}
+#sweep i:nth-child(9) {
+  transform: rotate(240deg);
+}
+#sweep i:nth-child(10) {
+  transform: rotate(270deg);
+}
+#sweep i:nth-child(11) {
+  transform: rotate(300deg);
+}
+#sweep i:nth-child(12) {
+  transform: rotate(330deg);
+}
+#sweep .seen {
+  background: var(--mint);
+}
+#sweep .here {
+  background: #fff;
+  height: 15px;
+}

@@ -123,6 +123,16 @@ function createElectronApi(ipcRenderer, platform) {
     platform,
 
     signalRendererReady: () => invoke('renderer-ready'),
+    startRoomCapture: (address, temporary) => invoke('start-room-capture', address, temporary),
+    revealRoomCertificate: (id) => invoke('reveal-room-certificate', id),
+    readRoomCapture: (id) => invoke('read-room-capture', id),
+    stopRoomCapture: (id) => invoke('stop-room-capture', id),
+    roomEngineReady: () => invoke('room-engine-ready'),
+    roomEngineStatus: () => invoke('room-engine-status'),
+    installRoomEngine: () => invoke('install-room-engine'),
+    cancelRoomEngineInstall: () => invoke('cancel-room-engine-install'),
+    reconstructRoom: (frames) => invoke('reconstruct-room', frames),
+    cancelRoomReconstruction: () => invoke('cancel-room-reconstruction'),
     getConfig: async () => {
       const result = await invoke('get-config');
       const revision = getConfigRevision(result);

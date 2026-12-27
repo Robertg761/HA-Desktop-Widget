@@ -173,6 +173,7 @@ const IS_SMOKE_TEST_MODE = process.argv.includes('--smoke-test');
 const IS_SOURCE_DEV_RUN = IS_DEV_MODE && !app.isPackaged;
 const IS_CLIMATE_DEMO_MODE =
   IS_DEV_MODE && !app.isPackaged && process.argv.includes('--demo-climate');
+const IS_HOME_SCAN_DEMO = IS_CLIMATE_DEMO_MODE && process.argv.includes('--home-scan');
 const IS_CLIMATE_DEMO_OVERLAY_MODE =
   IS_DEV_MODE &&
   !app.isPackaged &&
@@ -181,12 +182,14 @@ const IS_CLIMATE_DEMO_OVERLAY_MODE =
 let smokeTestUserDataPath = '';
 let smokeTestTempRootPath = '';
 
-// The demo gets a fresh temporary Electron profile, so it cannot read or write
-// a user's Home Assistant token, favorites, pins, or other production settings.
+// Both demos run disconnected. The 3D prototype keeps its own profile so
+// reviewed rooms survive relaunch, except during an isolated test run.
 if (IS_CLIMATE_DEMO_MODE) {
-  const demoUserDataPath = fs.mkdtempSync(
-    path.join(app.getPath('temp'), 'ha-desktop-widget-climate-demo-')
-  );
+  const demoUserDataPath =
+    IS_HOME_SCAN_DEMO && !IS_ISOLATED_PROFILE
+      ? app.getPath('userData') + '-3d-demo'
+      : fs.mkdtempSync(path.join(app.getPath('temp'), 'ha-desktop-widget-climate-demo-'));
+  fs.mkdirSync(demoUserDataPath, { recursive: true, mode: 0o700 });
   app.setPath('userData', demoUserDataPath);
   log.info(`Starting isolated development climate demo: ${demoUserDataPath}`);
 } else if (IS_SMOKE_TEST_MODE) {
@@ -1704,7 +1707,7 @@ function watchDevReloadTarget(targetPath, options = {}) {
 }
 
 function startDevLiveReloadWatchers() {
-  if (!IS_DEV_MODE || devReloadWatchersStarted) return;
+  if (!IS_DEV_MODE || IS_HOME_SCAN_DEMO || devReloadWatchersStarted) return;
   devReloadWatchersStarted = true;
 
   watchDevReloadTarget(path.join(__dirname, 'index.html'));
@@ -1829,6 +1832,12 @@ function sanitizeConfigForRenderer(inputConfig) {
   delete cloned.developmentDemo;
   if (IS_CLIMATE_DEMO_MODE) {
     cloned.developmentDemo = { climate: true, mode: 'isolated' };
+    if (IS_HOME_SCAN_DEMO) {
+      cloned.developmentDemo.homeScan = true;
+      cloned.developmentDemo.sampleVideo = fs.existsSync(
+        path.join(__dirname, 'out', 'home-scan', 'test-room.mp4')
+      );
+    }
   } else if (IS_CLIMATE_DEMO_OVERLAY_MODE) {
     cloned.developmentDemo = { climate: true, mode: 'overlay' };
   }
@@ -4259,7 +4268,9 @@ function enableDevelopmentClimateDemo() {
       url: '',
       token: HOME_ASSISTANT_TOKEN_PLACEHOLDER,
     },
-    favoriteEntities: ['climate.demo_air_conditioner'],
+    favoriteEntities: IS_HOME_SCAN_DEMO
+      ? ['light.demo_room_lamp', 'sensor.demo_room_temperature']
+      : ['climate.demo_air_conditioner'],
     customTabs: [],
     activeTabId: '',
     desktopPins: {},
@@ -5567,7 +5578,7 @@ function createWindow() {
   windowAutoHide.prepareToShow();
 
   // Open DevTools in development mode
-  if (IS_DEV_MODE) {
+  if (IS_DEV_MODE && !IS_HOME_SCAN_DEMO) {
     mainWindow.webContents.openDevTools({ mode: 'detach' });
   }
 
@@ -8331,6 +8342,52 @@ ipcRoutes.handle('set-desktop-blur', async (_sender, enabled) => {
   return { ...result, status: await hyprlandBlur.getDesktopBlurStatus() };
 });
 
+// The hosted page pairs with the renderer directly. No HA state or
+// credentials are sent to the scanner. Keep local hosting an explicit choice.
+const testRoomCertificate = IS_SOURCE_DEV_RUN && process.env.HADW_SCAN_TEST_CA === '1';
+const roomCapture = require('./src/home-scan/session.cjs').createCaptureSessions({
+  hostedOrigin: testRoomCertificate
+    ? null
+    : (IS_SOURCE_DEV_RUN && process.env.HADW_SCAN_ORIGIN) || 'https://scan.hadesktopwidget.com',
+  issueCertificate: testRoomCertificate
+    ? (address) => require('./scripts/home-scan/test-certificate.cjs').makeTestCertificate(address)
+    : null,
+  locale: () => ({
+    language: mainLocale(),
+    messages: Object.fromEntries(
+      Object.entries(require('./src/home-scan/phone-text.json')).map(([id, key]) => [
+        id,
+        mainT(key),
+      ])
+    ),
+  }),
+});
+const roomEngine = require('./src/home-scan/engine.cjs').createVideoMatcher({
+  directory: path.join(userDataPath, 'home-scan'),
+  packaged: app.isPackaged,
+  override: process.env.HADW_SCAN_PYTHON,
+});
+ipcRoutes.handle('start-room-capture', ({ webContents }, address, temporary) =>
+  roomCapture.start(webContents, address, temporary)
+);
+ipcRoutes.handle('reveal-room-certificate', async ({ webContents }, id) => {
+  const file = roomCapture.certificatePath(webContents, id);
+  if (!file) return false;
+  return (await revealFile(shell, file)).success;
+});
+ipcRoutes.handle('read-room-capture', ({ webContents }, id) => roomCapture.read(webContents, id));
+ipcRoutes.handle('stop-room-capture', (_sender, id) => {
+  if (typeof id === 'string') roomCapture.stop(id);
+});
+ipcRoutes.handle('room-engine-ready', () => roomEngine.available());
+ipcRoutes.handle('room-engine-status', () => roomEngine.status());
+ipcRoutes.handle('install-room-engine', () => roomEngine.install());
+ipcRoutes.handle('cancel-room-engine-install', () => roomEngine.cancelInstall());
+ipcRoutes.handle('reconstruct-room', ({ webContents }, frames) =>
+  roomEngine.run(webContents, frames)
+);
+ipcRoutes.handle('cancel-room-reconstruction', ({ webContents }) => roomEngine.cancel(webContents));
+
 // What the first-run welcome step needs to know about the desktop, and nothing else. Unlike
 // get-desktop-integration it never asks safe storage which backend it uses: on KDE, or GNOME with a
 // locked keyring, that question alone opens an unlock prompt over the first screen.
@@ -11030,6 +11087,8 @@ app.on('before-quit', (event) => {
 });
 
 app.on('will-quit', () => {
+  roomCapture.close();
+  roomEngine.close();
   if (quitRequestedAt !== null) {
     log.info(`Quit: windows closed after ${Date.now() - quitRequestedAt} ms`);
   }

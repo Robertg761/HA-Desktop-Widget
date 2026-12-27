@@ -129,3 +129,70 @@ describe('development climate demo', () => {
     controller.dispose();
   });
 });
+
+test('the 3D Home fixture links its local room to a simulated lamp and thermometer without using the network', async () => {
+  const state = {
+    CONFIG: { developmentDemo: { homeScan: true } },
+    setStates(states) {
+      this.STATES = states;
+    },
+    setEntityState(entity) {
+      this.STATES[entity.entity_id] = entity;
+    },
+    setServices(services) {
+      this.SERVICES = services;
+    },
+    setUnitSystem: jest.fn(),
+    setFloors: jest.fn(),
+    setDeviceRegistry: jest.fn(),
+    setAreas: jest.fn(),
+    setEntityRegistry: jest.fn(),
+  };
+  const network = jest.fn();
+  const websocket = { callService: network };
+  const onEntityUpdated = jest.fn();
+  const demo = installClimateDemo({ state, websocket, onEntityUpdated });
+  expect(state.setAreas).toHaveBeenCalledWith(
+    expect.objectContaining({
+      demo_room: { area_id: 'demo_room', name: 'Demo room', floor_id: 'ground' },
+      demo_office: expect.objectContaining({ floor_id: 'upstairs' }),
+    })
+  );
+  expect(state.setFloors.mock.calls[0][0].upstairs.level).toBe(1);
+  expect(state.setEntityRegistry).toHaveBeenCalledWith(
+    expect.arrayContaining([
+      expect.objectContaining({ entity_id: 'light.demo_room_lamp', area_id: 'demo_room' }),
+      expect.objectContaining({ entity_id: 'sensor.demo_room_temperature', area_id: 'demo_room' }),
+      expect.objectContaining({ entity_id: 'binary_sensor.demo_door', device_id: 'demo_contact' }),
+      expect.objectContaining({ entity_id: 'switch.demo_outlet', area_id: null }),
+    ])
+  );
+  demo.simulate();
+  expect(state.STATES['binary_sensor.demo_motion'].state).toBe('on');
+  demo.simulate();
+  expect(state.STATES['binary_sensor.demo_motion'].state).toBe('off');
+  await websocket.callService('switch', 'toggle', { entity_id: 'switch.demo_outlet' });
+  expect(state.STATES['switch.demo_outlet'].state).toBe('on');
+  await websocket.callService('cover', 'set_cover_position', {
+    entity_id: 'cover.demo_blinds',
+    position: 0,
+  });
+  expect(state.STATES['cover.demo_blinds'].state).toBe('closed');
+  await websocket.callService('climate', 'set_temperature', {
+    entity_id: DEV_CLIMATE_DEMO_ENTITY_ID,
+    temperature: 20,
+  });
+  expect(state.STATES[DEV_CLIMATE_DEMO_ENTITY_ID].attributes.temperature).toBe(20);
+  expect(state.STATES['sensor.demo_room_temperature'].attributes.device_class).toBe('temperature');
+  for (const mode of ['on', 'off']) {
+    await websocket.callService('light', 'turn_' + mode, { entity_id: 'light.demo_room_lamp' });
+    expect(onEntityUpdated).toHaveBeenLastCalledWith(
+      expect.objectContaining({ entity_id: 'light.demo_room_lamp', state: mode })
+    );
+  }
+  await expect(
+    websocket.callService('light', 'turn_on', { entity_id: 'light.anything_else' })
+  ).rejects.toThrow();
+  expect(network).not.toHaveBeenCalled();
+  demo.dispose();
+});

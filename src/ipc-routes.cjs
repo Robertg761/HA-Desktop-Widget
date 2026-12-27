@@ -54,6 +54,18 @@ const IPC_ROUTES = deepFreeze({
   'get-desktop-companion-state': { roles: MAIN },
   'apply-desktop-companion-command': { roles: MAIN },
 
+  // One short-lived phone upload and one cancellable reconstruction at a time.
+  'start-room-capture': { roles: MAIN },
+  'reveal-room-certificate': { roles: MAIN },
+  'read-room-capture': { roles: MAIN },
+  'stop-room-capture': { roles: MAIN },
+  'room-engine-ready': { roles: MAIN },
+  'room-engine-status': { roles: MAIN },
+  'install-room-engine': { roles: MAIN },
+  'cancel-room-engine-install': { roles: MAIN },
+  'reconstruct-room': { roles: MAIN },
+  'cancel-room-reconstruction': { roles: MAIN },
+
   // Desktop pins
   'pin-entity-to-desktop': { roles: MAIN, queue: CONFIG_QUEUE },
   'unpin-entity-from-desktop': { roles: MAIN, queue: CONFIG_QUEUE },

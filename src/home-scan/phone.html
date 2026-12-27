@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#0e1720" />
+    <title>3D Home</title>
+    <link href="/phone.css" rel="stylesheet" />
+    <script type="module" src="/phone.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <svg class="logo" aria-hidden="true" viewBox="0 0 32 32">
+          <path d="m16 2 13 7.5v13L16 30 3 22.5v-13Z M3 9.5 16 17l13-7.5M16 17v13M9.5 6l13 7.5v6" />
+        </svg>
+        <b data-text="app"></b>
+        <button type="button" id="countdown" hidden></button>
+      </header>
+      <section id="intro" hidden>
+        <svg class="room" aria-hidden="true" viewBox="0 0 320 182">
+          <defs>
+            <pattern id="grid" width="32" height="16" patternUnits="userSpaceOnUse">
+              <path d="M0 0 32 16M0 16 32 0" stroke="#53738d" opacity=".3" stroke-width=".7" />
+            </pattern>
+            <linearGradient id="floor">
+              <stop stop-color="#1c5061" />
+              <stop offset="1" stop-color="#21445a" />
+            </linearGradient>
+          </defs>
+          <path fill="url(#grid)" d="M0 0h320v182H0z" />
+          <g stroke-linejoin="round">
+            <path d="M48 105 160 49l112 56-112 56z" fill="url(#floor)" stroke="#81ddea" />
+            <path d="m48 105 112-56V10L48 66z" fill="#284960" stroke="#7cacc1" />
+            <path d="M160 10v39l112 56V66Z" fill="#213c50" stroke="#7cacc1" />
+            <path d="M76 91V65l29-14v25M191 39l40 20v16l-40-20z" stroke="#8bbace" fill="#112533" />
+            <path d="M48 105v8l112 56 112-56v-8l-112 56z" fill="#305869" stroke="#8cb9c7" />
+            <path d="m160 104-50-29 50-26 41 21z" opacity=".24" fill="#64f0d9" />
+            <path
+              stroke="#77efdc"
+              fill="none"
+              stroke-dasharray="4 5"
+              d="m160 104-50-29m50 29V49m0 55 41-34"
+            />
+          </g>
+          <g fill="#94f6df" stroke="#0d4849" stroke-width="1.5">
+            <circle cx="160" cy="104" r="5" />
+            <circle cx="160" cy="49" r="4" />
+            <circle cx="48" cy="105" r="4" />
+            <circle cx="272" cy="105" r="4" />
+            <circle cx="160" cy="161" r="4" />
+          </g>
+        </svg>
+        <h1 data-text="title"></h1>
+        <p id="about" data-text="how"></p>
+        <div id="options">
+          <p class="warning" id="limited" data-text="limited" hidden></p>
+          <fieldset id="lensFields">
+            <legend data-text="lens"></legend>
+            <div class="lens">
+              <select id="units">
+                <option value="m" data-text="metres"></option>
+                <option value="ft" data-text="imperial"></option>
+              </select>
+              <label id="metric"
+                ><span data-text="metres"></span>
+                <input
+                  type="number"
+                  id="lens"
+                  inputmode="decimal"
+                  min="0.5"
+                  max="2.5"
+                  step="any"
+                  value="1.5"
+                />
+              </label>
+              <label id="feetField" hidden
+                ><span data-text="feet"></span>
+                <input type="number" id="feet" inputmode="numeric" min="1" max="8" />
+              </label>
+              <label id="inchField" hidden
+                ><span data-text="inches"></span>
+                <input type="number" id="inch" inputmode="decimal" min="0" max="11.99" step="any" />
+              </label>
+            </div>
+          </fieldset>
+          <button type="button" class="primary" id="open" data-text="start"></button>
+          <button type="button" class="primary" id="native" data-text="native" hidden></button>
+          <input type="file" id="shoot" accept="video/*" capture="environment" hidden />
+          <button type="button" id="choose" data-text="file"></button>
+          <input type="file" id="pick" accept="video/*" hidden />
+          <small data-text="size"></small>
+        </div>
+      </section>
+      <section id="camera" hidden>
+        <div class="finder">
+          <video id="live" playsinline muted autoplay></video>
+          <div id="target" aria-hidden="true"></div>
+          <canvas id="footprint" width="192" height="192" aria-hidden="true" hidden></canvas>
+          <div id="sweep" aria-hidden="true" hidden></div>
+          <div id="meters"><b id="counter"></b><span id="quality"></span></div>
+          <div id="prompt" aria-live="polite"></div>
+        </div>
+        <div id="steps" hidden><i></i><i></i><i></i><i></i></div>
+        <div id="recordRow" class="actions">
+          <button type="button" id="close" data-text="close"></button>
+          <button type="button" id="outline" data-text="outline" disabled></button>
+          <button type="button" id="record" class="primary" data-text="record"></button>
+        </div>
+        <small id="motionNote" data-text="needMotion"></small>
+        <div id="markRow" class="actions" hidden>
+          <button type="button" id="exitMarks" data-text="close" hidden></button>
+          <button type="button" id="undo" data-text="undo"></button>
+          <button type="button" id="mark" class="primary" data-text="mark"></button>
+          <button type="button" id="walk" data-text="skip"></button>
+        </div>
+        <div id="walkRow" class="actions" hidden>
+          <button type="button" id="stop" data-text="stop"></button>
+          <button type="button" id="next" class="primary" data-text="next"></button>
+        </div>
+      </section>
+      <section id="review" hidden>
+        <h1 id="reviewTitle" data-text="review"></h1>
+        <canvas id="shape" width="192" height="192" hidden></canvas>
+        <video id="clip" playsinline controls preload="metadata"></video>
+        <p id="info"></p>
+        <div class="actions">
+          <button type="button" id="again" data-text="again"></button>
+          <button type="button" id="send" class="primary" data-text="send"></button>
+        </div>
+        <progress id="upload" max="1" hidden></progress>
+        <a id="saveShape" download="3D-Home-outline.json" data-text="saveShape" hidden></a>
+        <a id="download" download data-text="download"></a>
+      </section>
+      <section id="done" hidden>
+        <div class="success" aria-hidden="true">✓</div>
+        <h1 id="complete" data-text="complete"></h1>
+        <p data-text="return"></p>
+      </section>
+      <p role="status" id="status"></p>
+      <button id="retry" type="button" hidden data-text="retry"></button>
+      <footer id="privacy" hidden></footer>
+    </main>
+  </body>
+</html>

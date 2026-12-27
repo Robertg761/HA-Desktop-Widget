@@ -14,13 +14,15 @@ function collectTranslateKeys() {
   const files = [
     'renderer.js',
     'main.js',
+    'development/dev-home-demo.js',
     ...listSources('src'),
+    ...listSources('src/home-scan').filter((file) => !file.endsWith('/phone.js')),
     ...listSources('packages/widget-renderer/src'),
   ];
   // Prettier switches to double quotes for keys with an apostrophe ("you're").
   const keyPattern =
     /\b(?:t|mainT|translateInContext)\(\s*(?:'((?:[^'\\]|\\.)+)'|"((?:[^"\\]|\\.)+)")/g;
-  const keys = new Set();
+  const keys = new Set(Object.values(require('../../src/home-scan/phone-text.json')));
 
   files.forEach((file) => {
     const text = fs.readFileSync(path.resolve(__dirname, '../../', file), 'utf8');

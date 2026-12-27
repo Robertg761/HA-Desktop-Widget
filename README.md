@@ -539,6 +539,8 @@ git clone https://github.com/Robertg761/HA-Desktop-Widget.git
 cd HA-Desktop-Widget
 npm install
 npm run dev   # Development mode (separate app and DevTools windows)
+npm run setup:3d # Optional local video matching environment for 3D Home
+npm run dev:3d # 3D Home demo with phone capture, no Home Assistant login
 npm run dev:climate-demo # Isolated simulated Fahrenheit air-conditioner demo (no HA required)
 npm start     # Regular run (builds the renderer, then starts Electron)
 npm run lint  # Run ESLint
@@ -562,6 +564,8 @@ the x64 and the arm64 set on a runner of each kind.
 The Windows scripts build for the processor of the computer they run on as well. Add `-- --x64`
 or `-- --arm64` to name one; a release builds the x64 installer and portable build on an x64
 runner and the arm64 installer on a Windows on Arm runner.
+
+Open the cube for [3D Home](docs/3d-home.md). Start with a map of your Home Assistant areas, draw rooms, trace a local plan, or measure corners with a phone. You can send an outline without recording video. The optional video matcher runs on your computer. Pairing uses the internet and transfers go directly over home Wi-Fi. Join walls and doorways, choose a room thermometer, place devices and follow alerts across floors.
 
 [CONTRIBUTING.md](CONTRIBUTING.md#climate-ui-demo) describes `npm run dev:climate-demo` and its
 `dev:climate-overlay` variant. [docs/RELEASING.md](docs/RELEASING.md) covers release channels,

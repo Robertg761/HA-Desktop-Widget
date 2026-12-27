@@ -1,0 +1,29 @@
+name = "ha-desktop-widget-home-scan"
+main = "index.js"
+compatibility_date = "2026-09-01"
+workers_dev = false
+preview_urls = false
+
+[build]
+command = "node ../../scripts/home-scan/build-scanner.cjs"
+watch_dir = ["../../src/home-scan", "../../locale-packs", "../../scripts/home-scan/build-scanner.cjs"]
+
+[observability]
+enabled = false
+
+[[routes]]
+pattern = "scan.hadesktopwidget.com"
+custom_domain = true
+
+[[ratelimits]]
+name = "PAIR_LIMITER"
+namespace_id = "1005"
+simple = { limit = 30, period = 60 }
+
+[[durable_objects.bindings]]
+name = "PAIRS"
+class_name = "ScanPair"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["ScanPair"]

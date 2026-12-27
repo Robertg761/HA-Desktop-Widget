@@ -4,3 +4,6 @@ website/
 vendor/
 # Capture rig and website screenshot scripts with their own formatting (also excluded from ESLint).
 promo/
+# The scanner's generated deployment bundle and local Workers simulator.
+services/home-scan/.generated/
+services/home-scan/.wrangler/

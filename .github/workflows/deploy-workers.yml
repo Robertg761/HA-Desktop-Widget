@@ -1,8 +1,8 @@
 name: Deploy Workers
 
 # Deploys the Cloudflare Workers in this repository from main: the usage counter
-# (services/usage-counter), Cloud Sync (cloud-sync-service, its production config) and card
-# donations (services/donations). Run it by hand after merging a change to one of them.
+# (services/usage-counter), Cloud Sync (cloud-sync-service, its production config), card donations
+# (services/donations) and the 3D Home scanner. Run by hand after merging a change.
 #
 # Needs two secrets in the "production" environment, which only main may deploy to and which waits
 # for a reviewer's approval. A workflow file changed on another branch therefore cannot read them:
@@ -24,6 +24,7 @@ on:
           - usage-counter
           - cloud-sync
           - donations
+          - home-scan
 
 permissions:
   contents: read
@@ -84,4 +85,9 @@ jobs:
       - name: Deploy donations
         if: inputs.worker == 'all' || inputs.worker == 'donations'
         working-directory: services/donations
+        run: npx --yes "wrangler@$WRANGLER_VERSION" deploy
+
+      - name: Deploy the 3D Home scanner
+        if: inputs.worker == 'all' || inputs.worker == 'home-scan'
+        working-directory: services/home-scan
         run: npx --yes "wrangler@$WRANGLER_VERSION" deploy

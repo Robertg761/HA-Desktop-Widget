@@ -10,6 +10,7 @@ module.exports = [
       '.codex/**',
       '.worktrees/**',
       'node_modules/**',
+      'services/home-scan/.wrangler/**',
       'dist/**',
       'dist-renderer/**',
       'dist-preload/**',

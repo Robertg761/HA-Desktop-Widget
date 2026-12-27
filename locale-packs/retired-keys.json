@@ -1363,15 +1363,7 @@
     "retiredIn": "4.0.0",
     "reason": "Spelled the American way like the rest of the interface"
   },
-  "All devices": {
-    "retiredIn": "4.0.0",
-    "reason": "The starter page list says entities, as the rest of the dialog does"
-  },
   "Rooms are unavailable. Choose from your devices instead.": {
-    "retiredIn": "4.0.0",
-    "reason": "The starter page list says entities, as the rest of the dialog does"
-  },
-  "Search devices": {
     "retiredIn": "4.0.0",
     "reason": "The starter page list says entities, as the rest of the dialog does"
   },

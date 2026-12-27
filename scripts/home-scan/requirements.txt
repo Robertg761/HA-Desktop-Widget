@@ -1,0 +1,4 @@
+pycolmap==3.12.5 ; sys_platform == "darwin" and platform_machine == "x86_64"
+pycolmap==3.13.0 ; sys_platform != "darwin" or platform_machine != "x86_64"
+numpy==1.26.4 ; python_version < "3.13"
+numpy==2.3.5 ; python_version >= "3.13"

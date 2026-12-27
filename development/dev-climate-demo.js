@@ -1,5 +1,7 @@
 // Development-only climate-control fixture. It is enabled exclusively by the
 // main-process --demo-climate flag and never contacts Home Assistant.
+import { installHomeDemo } from './dev-home-demo.js';
+
 export const DEV_CLIMATE_DEMO_ENTITY_ID = 'climate.demo_air_conditioner';
 
 const DEMO_HVAC_MODES = ['off', 'cool', 'dry', 'fan_only', 'auto'];
@@ -73,6 +75,18 @@ export function installClimateDemo({
 }) {
   let entity = createDemoClimateEntity();
   const originalCallService = websocket.callService;
+  // The disconnected 3D Home prototype exercises the same registries and
+  // action path as a real HA area. Never install these in the connected overlay.
+  const homeScan = !overlay && state.CONFIG?.developmentDemo?.homeScan === true;
+  if (homeScan)
+    Object.assign(entity.attributes, {
+      current_temperature: 23,
+      temperature: 22,
+      min_temp: 16,
+      max_temp: 30,
+      temperature_unit: '°C',
+      unit_of_measurement: '°C',
+    });
 
   const publish = () => {
     entity = {
@@ -108,10 +122,13 @@ export function installClimateDemo({
     },
   });
   if (!overlay) {
-    state.setUnitSystem({ ...state.UNIT_SYSTEM, temperature: '°F' });
+    state.setUnitSystem({ ...state.UNIT_SYSTEM, temperature: homeScan ? '°C' : '°F' });
   }
 
+  const home = homeScan ? installHomeDemo(state, onEntityUpdated, entity) : null;
+
   websocket.callService = (domain, service, serviceData = {}, ...rest) => {
+    if (home?.control(domain, service, serviceData)) return Promise.resolve();
     if (domain !== 'climate' || serviceData.entity_id !== DEV_CLIMATE_DEMO_ENTITY_ID) {
       if (overlay) {
         return originalCallService.call(websocket, domain, service, serviceData, ...rest);
@@ -124,7 +141,10 @@ export function installClimateDemo({
     const attributes = { ...entity.attributes };
     switch (service) {
       case 'set_temperature': {
-        const temperature = clampDemoTemperature(serviceData.temperature);
+        const temperature =
+          home && Number.isFinite(Number(serviceData.temperature))
+            ? Math.max(16, Math.min(30, Math.round(Number(serviceData.temperature))))
+            : clampDemoTemperature(serviceData.temperature);
         if (temperature === null)
           return Promise.reject(new Error('Demo temperature must be numeric.'));
         entity = { ...entity, attributes: { ...attributes, temperature } };
@@ -177,6 +197,7 @@ export function installClimateDemo({
 
   return {
     ensureEntity,
+    simulate: home?.simulate,
     dispose() {
       websocket.callService = originalCallService;
     },

@@ -10,6 +10,8 @@ export default defineConfig(({ mode }) => {
   const isProduction = mode === 'production';
 
   return {
+    // Electron loads index.html from file://. Preload each lazy chunk beside the bundle.
+    base: './',
     build: {
       outDir: 'dist-renderer',
       emptyOutDir: true,

@@ -254,6 +254,7 @@ let oauthAuthRefreshInFlight = false;
 let oauthReauthorization = { pending: false, error: '', stage: '' };
 function updateMainConnectionState(nextState) {
   mainConnectionState = nextState;
+  window.dispatchEvent?.(new Event('ha-connection-change'));
   if (nextState === 'connected') {
     lastManualRetryAt = 0;
     retryFeedbackUntil = 0;
@@ -1427,7 +1428,11 @@ function renderMainStatePanel() {
 // Whether the First-run wizard should be showing now; the wizard decides the rest.
 function maybeShowFirstRunWizard() {
   return getFirstRunWizard().sync({
-    blocked: IS_DESKTOP_PIN_MODE || isSecureStoragePending() || needsTokenReentry(),
+    blocked:
+      IS_DESKTOP_PIN_MODE ||
+      state.CONFIG?.developmentDemo?.homeScan === true ||
+      isSecureStoragePending() ||
+      needsTokenReentry(),
   });
 }
 
@@ -1593,13 +1598,19 @@ function startConfiguredRuntime() {
   return true;
 }
 
+function developmentDemoStatus() {
+  return state.CONFIG?.developmentDemo?.homeScan
+    ? t('3D Home demo · No Home Assistant connection')
+    : t('Development climate demo — no Home Assistant connection');
+}
+
 function startClimateDemoRuntime({ overlay = false } = {}) {
   if (IS_DESKTOP_PIN_MODE || !isClimateDemoConfig(state.CONFIG)) return false;
 
   document.body.dataset.developmentDemo = 'climate';
   if (!overlay) {
     updateMainConnectionState('demo');
-    setConnectedStatus(t('Development climate demo — no Home Assistant connection'));
+    setConnectedStatus(developmentDemoStatus());
   }
   if (!climateDemoController) {
     climateDemoController = installClimateDemo({
@@ -1867,7 +1878,7 @@ async function refreshLocaleBootstrap() {
 function refreshConnectionStatusLanguage() {
   if (IS_DESKTOP_PIN_MODE) return;
   if (mainConnectionState === 'demo') {
-    setConnectedStatus(t('Development climate demo — no Home Assistant connection'));
+    setConnectedStatus(developmentDemoStatus());
   } else if (mainConnectionState === 'connected') {
     setConnectedStatus();
   } else if (usesOAuth() && !isConfigured(state.CONFIG)) {
@@ -3076,6 +3087,7 @@ async function init() {
         startConfiguredRuntime();
       }
       startClimateDemoRuntime({ overlay });
+      if (state.CONFIG.developmentDemo?.homeScan) void openHomeScan();
       return;
     }
 
@@ -3131,12 +3143,32 @@ function reenableSettingsToggle(toggle, hadFocus) {
   }
 }
 
-/**
- * Attach event listeners and wire up interactive UI controls, modals, and settings handlers.
- *
- * Sets up button clicks, input/change handlers, modal open/close behavior, quick-controls and weather interactions,
- * media controls, hotkeys registration and management, alert toggles, preview hooks for window effects, and focus/trap utilities.
- */
+async function openHomeScan() {
+  if (IS_SPECIAL_PIN_MODE || !window.electronAPI?.startRoomCapture) return;
+  try {
+    const { openHome } = await import('./src/home-scan/desktop.js');
+    openHome({
+      api: window.electronAPI,
+      session: haSession,
+      connection: () => mainConnectionState,
+      simulate: climateDemoController?.simulate,
+      openSettings: openSettingsModal,
+      retry: retryConnection,
+      openControls: (entity) => ui.openEntityControls(entity),
+      openTimeline: (id) => ui.openEntityActivityTimeline(id),
+      runLight: (entity) => ui.runEntityAction(entity, 'toggle'),
+      flashLight: (entity) =>
+        websocket.callService('light', 'turn_on', {
+          entity_id: entity.entity_id,
+          flash: 'short',
+        }),
+    });
+  } catch (error) {
+    log.error('Could not open 3D Home', error);
+    dialogs.showToast(t('Could not open 3D Home.'), 'error');
+  }
+}
+
 function getCommandPaletteAppCommands(config = state.CONFIG) {
   const commands = [
     {
@@ -3170,6 +3202,15 @@ function getCommandPaletteAppCommands(config = state.CONFIG) {
     },
   ];
 
+  if (window.electronAPI?.startRoomCapture && !IS_SPECIAL_PIN_MODE) {
+    commands.push({
+      id: 'home-scan',
+      label: t('3D Home'),
+      icon: 'box',
+      keywords: '3d home model floor plan room camera scan video',
+      run: openHomeScan,
+    });
+  }
   const activeHaBaseUrl =
     (typeof websocket?.getActiveUrl === 'function' ? websocket.getActiveUrl() : '') ||
     config?.homeAssistant?.url ||
@@ -3248,9 +3289,21 @@ function getCommandPaletteAppCommands(config = state.CONFIG) {
   return commands;
 }
 
+/**
+ * Attach event listeners and wire up interactive UI controls, modals, and settings handlers.
+ *
+ * Sets up button clicks, input/change handlers, modal open/close behavior, quick-controls and weather interactions,
+ * media controls, hotkeys registration and management, alert toggles, preview hooks for window effects, and focus/trap utilities.
+ */
 function wireUI() {
   try {
     initializeDashboardTools();
+    const homeButton = document.getElementById('home-scan-btn');
+    if (homeButton && window.electronAPI?.startRoomCapture && !IS_SPECIAL_PIN_MODE) {
+      setLineIconContent(homeButton, 'box');
+      homeButton.classList.remove('hidden');
+      homeButton.onclick = openHomeScan;
+    }
     if (!IS_DESKTOP_PIN_MODE) {
       void import('./src/command-palette.js')
         .then((commandPalette) => {
