@@ -52,10 +52,10 @@
     },
     {
       "@type": "Question",
-      "name": "Which one needs a long-lived access token?",
+      "name": "Do I need to create a long-lived access token for either app?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Prism's README asks for one at first launch. HA Desktop Widget signs in through Home Assistant's own page, and a token is an advanced option."
+        "text": "No. Both apps let you sign in on Home Assistant's own page in your browser. Entering a long-lived access token in Settings is optional."
       }
     }
   ]
@@ -106,7 +106,7 @@
       <div class="eyebrow"><a href="/alternatives">← Compare apps</a></div>
       <h1>HA Desktop Widget vs Prism Desktop</h1>
     </header>
-    <p>Both are free, MIT licensed Home Assistant desktop apps for Windows, macOS and Linux, and both keep a live WebSocket connection to Home Assistant. <b>Prism Desktop</b> is a tray dashboard with a floating camera window. <b>HA Desktop Widget</b> is a frosted-glass panel with desktop pins, alerts and sensor graphs. This page is written by the HA Desktop Widget project, so it checks each Prism claim against Prism's own README and says where Prism is ahead.</p>
+    <p>Both apps are free, MIT-licensed Home Assistant clients for Windows, macOS and Linux. They support browser sign-in and 24-hour sensor graphs. <b>Prism Desktop</b> is a tray dashboard with a floating camera window. <b>HA Desktop Widget</b> is a frosted-glass panel with desktop pins, alerts and graphs that compare several sensors. The HA Desktop Widget project wrote this comparison using Prism's own documentation.</p>
 
     <h2>At a glance</h2>
     <table>
@@ -115,11 +115,11 @@
         <tr><th scope="row">Platforms</th><td>Windows 10 and 11 (x64), macOS 13 or later, 64-bit Linux</td><td>Windows, macOS (Intel and Apple Silicon), Linux</td></tr>
         <tr><th scope="row">Price and licence</th><td>Free, MIT. Optional Cloud Sync is USD 24 a year; folder sync is free.</td><td>Free, MIT</td></tr>
         <tr><th scope="row">Built with</th><td>Electron</td><td>Python and Qt</td></tr>
-        <tr><th scope="row">Home Assistant sign-in</th><td>Browser sign-in on Home Assistant's own page. A long-lived token is an advanced option.</td><td>Home Assistant URL and a long-lived access token</td></tr>
+        <tr><th scope="row">Home Assistant sign-in</th><td>Sign in through your browser or enter a long-lived access token in Settings.</td><td>Prism 2.0 opens Home Assistant in your browser. You can also enter a long-lived access token in Settings.</td></tr>
         <tr><th scope="row">Live connection</th><td>WebSocket</td><td>WebSocket, with REST for service calls and camera images</td></tr>
         <tr><th scope="row">Camera</th><td>Live or snapshot preview on a tile, a larger viewer, and a pop-up card with a live camera on an alert</td><td>Camera tile, plus a Picture-in-Picture window that stays on top and can be opened from a Home Assistant automation</td></tr>
         <tr><th scope="row">Desktop pins</th><td>Yes. Pin tiles as movable, resizable desktop windows.</td><td>Not listed in its README</td></tr>
-        <tr><th scope="row">Sensor graphs</th><td>Yes. Up to seven sensors on one 24-hour graph, plus per-sensor history.</td><td>Not listed in its README</td></tr>
+        <tr><th scope="row">Sensor graphs</th><td>See one sensor's history or compare up to seven sensors on one 24-hour graph.</td><td>In the new design, a tile can show a 24-hour line graph for one sensor if Home Assistant keeps statistics for it.</td></tr>
         <tr><th scope="row">Alerts</th><td>Rules in the app: state change, exact state or threshold, with duration, cooldown and quiet hours. Optional pop-up card with buttons.</td><td>Home Assistant alerts arrive as desktop notifications. It can register as a mobile app device, which gives Home Assistant a notify service.</td></tr>
         <tr><th scope="row">Global hotkeys</th><td>Entity hotkeys and a popup hotkey</td><td>App toggle and per-entity shortcuts. Its README says per-entity shortcuts are not supported on GNOME Wayland or KDE.</td></tr>
         <tr><th scope="row">Voice</th><td>Not yet</td><td>Assist (beta), off by default</td></tr>
@@ -127,12 +127,12 @@
         <tr><th scope="row">Install</th><td>Windows installer or portable .exe, macOS .dmg or .zip, Linux AppImage, .deb or Arch package</td><td>Windows installer or portable .exe, macOS .dmg or .zip, Linux AppImage, Nix flake</td></tr>
       </tbody>
     </table>
-    <p class="fine-print">Prism Desktop facts are from its <a href="https://github.com/lasselian/prism-desktop" target="_blank" rel="noopener">GitHub README</a>, read on December 5, 2026. A feature marked not listed may still exist. Check its README for the latest.</p>
+    <p class="fine-print">We checked Prism Desktop's <a href="https://github.com/lasselian/prism-desktop" target="_blank" rel="noopener">GitHub README</a> and <a href="https://github.com/lasselian/prism-desktop/releases/tag/2.0" target="_blank" rel="noopener">2.0 release notes</a> on December 27, 2026. A feature marked not listed may still exist.</p>
 
     <h2>Pick HA Desktop Widget if</h2>
     <ul>
-      <li>you would rather sign in on Home Assistant's page than create and paste a long-lived token</li>
-      <li>you want tiles pinned to the desktop and sensors on a graph</li>
+      <li>you want to pin individual tiles to your desktop</li>
+      <li>you want to compare several sensors on one graph, such as the temperatures in different rooms</li>
       <li>you want alerts that you set up inside the app, such as a door left open for five minutes, with a pop-up card and a live camera</li>
       <li>you use hotkeys on Linux, where Prism says per-entity shortcuts are not supported on GNOME Wayland or KDE</li>
     </ul>
@@ -150,8 +150,8 @@
     <p>Yes. Both are MIT licensed. HA Desktop Widget also has an optional paid Cloud Sync, and folder sync is free.</p>
     <h3>Can I run both?</h3>
     <p>Yes. They are separate apps and both connect to Home Assistant, so you can try each.</p>
-    <h3>Which one needs a long-lived access token?</h3>
-    <p>Prism's README asks for one at first launch. HA Desktop Widget signs in through Home Assistant's own page, and a token is an advanced option.</p>
+    <h3>Do I need to create a long-lived access token for either app?</h3>
+    <p>No. Both apps let you sign in on Home Assistant's own page in your browser. Entering a long-lived access token in Settings is optional.</p>
 
     <p><a class="btn btn-primary" href="/download">Download HA Desktop Widget</a></p>
     <p>See also <a href="/vs/hass-agent">HA Desktop Widget vs HASS.Agent</a>, <a href="/alternatives/hass-agent">Alternatives to HASS.Agent</a> and the <a href="/guides">guides</a>.</p>
