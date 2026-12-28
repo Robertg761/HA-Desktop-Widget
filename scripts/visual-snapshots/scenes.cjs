@@ -10,6 +10,7 @@
  *            entityAlerts)
  *   size     { width, height } to resize the window to
  *   media    CDP media features to emulate, e.g. forced-colors
+ *   failCallsFor  additional entity ids whose service calls the mock rejects during this scene
  *   extraStates  (now) => entity states the home has only for this scene; the runner adds them
  *            before the scene and takes them away afterwards (see buildLandingLights)
  *   setup    async (ctx) that drives the UI; may return { capture } to photograph another
@@ -1346,10 +1347,9 @@ const TOASTS_CLEAR_OF_OFFLINE_PANEL = `(() => {
     return (box.top >= panel.bottom || box.bottom <= panel.top) && box.top >= header.bottom;
   });
 })()`;
-// A full stack of three while Home Assistant is away, each a command that could not reach it: one
-// from the palette, the media card's play button and a switch's tile. Three errors, because errors
-// stay until they are dismissed.
-async function raiseThreeOfflineErrors(ctx) {
+// These refusals arrive while the controls are still live. They must stay readable when
+// the offline panel appears. The palette no longer offers a command after disconnection.
+async function raiseThreeErrors(ctx) {
   await raiseRefusedCommand(ctx);
   await ctx.click('#media-tile-play');
   await ctx.click('#quick-controls .control-item[data-entity-id="switch.compound_name"]');
@@ -4503,6 +4503,38 @@ const scenes = [
   // Home Assistant goes away with a full page of tiles: the panel is above them without a scroll,
   // and they are dimmed.
   { name: 'layout-offline', size: DEFAULT_SIZE, config: edgePage, setup: showOffline },
+  {
+    name: 'layout-offline-brightness',
+    size: NARROW_SIZE,
+    setup: async (ctx) => {
+      await openBrightness(ctx);
+      await ctx.waitForSelector('.brightness-modal #brightness-slider');
+      await ctx.goOffline();
+      await ctx.expect(
+        `document.querySelector('.brightness-modal .device-offline-retry')?.getClientRects().length > 0 &&
+          document.querySelector('.brightness-modal #brightness-slider')?.disabled &&
+          document.querySelector('.brightness-modal .brightness-preset-btn')?.disabled &&
+          document.querySelector('.brightness-modal #turn-off-btn')?.disabled`,
+        'the last known brightness is read-only with Retry in view'
+      );
+    },
+  },
+  {
+    name: 'layout-offline-palette',
+    size: NARROW_SIZE,
+    setup: async (ctx) => {
+      await openPaletteFor(ctx, 'Desk lamp');
+      await ctx.waitForSelector('.command-palette-result-action');
+      await ctx.goOffline();
+      await ctx.expect(
+        `document.querySelector('.command-palette-panel .device-offline-retry')?.getClientRects().length > 0 &&
+          document.querySelector('.command-palette-input')?.value === 'Desk lamp' &&
+          document.querySelector('.command-palette-result-name')?.textContent === 'Desk lamp' &&
+          !document.querySelector('.command-palette-result-action')`,
+        'search retains the lamp and removes its command while offline'
+      );
+    },
+  },
   { name: 'layout-offline-narrow', size: NARROW_SIZE, config: edgePage, setup: showOffline },
   // Retry against a refused connection: the panel says the retry did not get through, and when.
   {
@@ -4515,7 +4547,7 @@ const scenes = [
       await ctx.waitForSelector('.widget-state-note');
     },
   },
-  // A command that fails while Home Assistant is away: its error toast waits at the bottom, over
+  // A command fails just before Home Assistant goes away. Its error stays at the bottom, over
   // the dimmed tiles, and leaves the panel that says what is wrong in view. It once docked above
   // the panel's buttons, which put it over the panel's own message until it was dismissed.
   {
@@ -4524,8 +4556,8 @@ const scenes = [
     config: edgePage,
     keepToasts: true,
     setup: async (ctx) => {
-      await showOffline(ctx);
       await raiseRefusedCommand(ctx);
+      await showOffline(ctx);
       await ctx.waitForExpression(TOASTS_CLEAR_OF_OFFLINE_PANEL, 'the toast clear of the panel');
     },
   },
@@ -4537,20 +4569,21 @@ const scenes = [
     config: edgePage,
     keepToasts: true,
     setup: async (ctx) => {
-      await showOffline(ctx);
       await raiseRefusedCommand(ctx);
+      await showOffline(ctx);
       await ctx.waitForExpression(TOASTS_CLEAR_OF_OFFLINE_PANEL, 'the toast clear of the panel');
     },
   },
   // Three toasts fit neither under the panel nor between it and the header.
   {
     name: 'layout-offline-toasts',
+    failCallsFor: ['media_player.living_room', 'switch.compound_name'],
     size: DEFAULT_SIZE,
     config: edgePage,
     keepToasts: true,
     setup: async (ctx) => {
+      await raiseThreeErrors(ctx);
       await showOffline(ctx);
-      await raiseThreeOfflineErrors(ctx);
       await ctx.waitForExpression(TOASTS_CLEAR_OF_OFFLINE_PANEL, 'the toasts clear of the panel');
     },
   },

@@ -706,12 +706,12 @@ function createResultRow(item, index) {
   }
   main.append(name);
   const detail = entity && targetDetails.get(entity.entity_id);
-  if (detail) main.append(createElement('span', 'command-palette-result-detail', detail));
+  if (detail) main.append(' ', createElement('span', 'command-palette-result-detail', detail));
   const lastKnown =
     entity && hasLiveState() && !hasLiveState(entity.entity_id)
       ? t('Offline · last known value')
       : '';
-  if (lastKnown) main.append(createElement('span', 'command-palette-last-known', lastKnown));
+  if (lastKnown) main.append(' ', createElement('span', 'command-palette-last-known', lastKnown));
 
   const meta = createElement('span', 'command-palette-result-meta');
   // A command row says what kind of row it is, not the entity's state before the command runs (a
@@ -741,21 +741,12 @@ function createResultRow(item, index) {
   );
   // Long type names ("Panel de control de alarma") end in an ellipsis; the title keeps them whole.
   domain.title = domain.textContent;
-  meta.append(domain, value);
-  if (item.service || detail) {
-    row.setAttribute(
-      'aria-label',
-      [
-        item.actionLabel,
-        item.targetName || displayName,
-        detail,
-        kind || domain.textContent,
-        value.textContent,
-        lastKnown,
-      ]
-        .filter(Boolean)
-        .join(', ')
-    );
+  meta.append(domain, ' ', value);
+  // The type pill can be hidden in a narrow window. Entity rows take their accessible
+  // name from the visible text, including the room or ID and any last-known notice.
+  // Commands keep their kind even when only the glyph fits.
+  if (item.service) {
+    row.setAttribute('aria-label', [name.textContent, detail, kind].filter(Boolean).join(' '));
   }
 
   if (
@@ -780,7 +771,7 @@ function createResultRow(item, index) {
     row.setAttribute('aria-keyshortcuts', 'Control+Enter Meta+Enter');
   }
 
-  row.append(icon, main, meta);
+  row.append(icon, main, ' ', meta);
   row.addEventListener('mousemove', (event) => {
     const position = `${event.screenX},${event.screenY}`;
     const moved = lastPointerPosition !== null && position !== lastPointerPosition;

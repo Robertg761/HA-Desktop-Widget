@@ -643,12 +643,12 @@ describe('command palette during an outage', () => {
     palette.openCommandPalette();
     search('Desk lamp');
     const stale = element('.command-palette-last-known').closest('[role="option"]');
-    expect(stale.getAttribute('aria-label')).toContain('light.lamp');
-    expect(stale.getAttribute('aria-label')).toContain(offlineLabel);
+    expect(stale.hasAttribute('aria-label')).toBe(false);
+    expect(stale.textContent).toContain(`Desk lamp light.lamp ${offlineLabel}`);
     const live = all('.command-palette-result').find((row) =>
-      row.getAttribute('aria-label')?.includes('light.other')
+      row.textContent.includes('Desk lamp light.other')
     );
-    expect(live.getAttribute('aria-label')).not.toContain(offlineLabel);
+    expect(live.textContent).not.toContain(offlineLabel);
     deviceReported('light.lamp');
     expect(element('.command-palette-last-known')).toBeNull();
     expect(resultNames().filter((name) => name === 'Turn off Desk lamp')).toHaveLength(2);

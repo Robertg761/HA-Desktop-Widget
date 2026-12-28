@@ -95,7 +95,8 @@ describe('identifying the command and its target before activation', () => {
     const entities = rows().filter((row) => row.querySelector('.command-palette-result-ha-link'));
     expect(entities.map(detail)).toEqual(['Hallway', 'Kitchen']);
     entities.forEach((row) => {
-      expect(row.getAttribute('aria-label')).toContain(detail(row));
+      expect(row.hasAttribute('aria-label')).toBe(false);
+      expect(row.textContent).toContain(`Ceiling light ${detail(row)}`);
       expect(row.querySelector('.command-palette-result-ha-link').title).toContain(detail(row));
     });
 
@@ -105,7 +106,7 @@ describe('identifying the command and its target before activation', () => {
       expect(row.querySelector('.command-palette-result-action').textContent).toBe('Turn on');
       expect(row.querySelector('.command-palette-result-target').textContent).toBe('Ceiling light');
       expect(row.getAttribute('aria-label')).toContain(detail(row));
-      expect(row.getAttribute('aria-label')).toContain('Command');
+      expect(row.getAttribute('aria-label')).toBe(`Turn on Ceiling light ${detail(row)} Command`);
     }
     expect(new Set(rows().map((row) => row.getAttribute('aria-label'))).size).toBe(2);
     rows()[0].click();
@@ -296,8 +297,7 @@ describe('identifying the command and its target before activation', () => {
         found.add(action.textContent);
         expect(target.textContent).toBe(name);
         expect(detail(row)).toBeUndefined();
-        expect(row.getAttribute('aria-label')).toContain(action.textContent);
-        expect(row.getAttribute('aria-label')).toContain(name);
+        expect(row.getAttribute('aria-label')).toContain(`${action.textContent} ${name}`);
         expect(resolvedValue(row, 'flex', narrow)).toBe('none');
         expectWrapping(action);
         expectWrapping(target);
