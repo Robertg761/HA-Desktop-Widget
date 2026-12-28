@@ -2,7 +2,7 @@
   "locale": "zh",
   "displayName": "简体中文",
   "englishName": "Chinese (Simplified)",
-  "version": "1.2.130",
+  "version": "1.2.131",
   "minAppVersion": "3.4.1",
   "notes": "Simplified Chinese language pack for HA Desktop Widget.",
   "messages": {
@@ -2604,6 +2604,8 @@
     "Move {{name}}": "移动 {{name}}",
     "Move {{name}} to the position of {{target}}": "将 {{name}} 移到 {{target}} 的位置",
     "Press Enter or Space to pick up or drop a tile. Use the arrow keys to choose a position. Escape cancels. {{modifier}}+arrow keys move the tile directly.": "按 Enter 或空格键选中或放下磁贴。用方向键选择位置，按 Esc 取消。按 {{modifier}}+方向键可直接移动磁贴。",
-    "Move canceled": "已取消移动"
+    "Move canceled": "已取消移动",
+    "Search entities for primary cards": "搜索要在主卡片上显示的实体",
+    "Search entities for custom icons": "搜索要自定义图标的实体"
   }
 }

@@ -18106,9 +18106,9 @@ body.theme-light
   display: block;
 }
 
-/* Inside the picker disclosures the search box and list speak for themselves. */
-#settings-modal #primary-cards-body .form-group > label,
-#settings-modal #custom-entity-icons-body .form-group > label {
+/* Only the lists use aria-labelledby. The search fields need their .sr-only labels. */
+#settings-modal #primary-cards-list-label,
+#settings-modal #custom-entity-icons-list-label {
   display: none;
 }
 

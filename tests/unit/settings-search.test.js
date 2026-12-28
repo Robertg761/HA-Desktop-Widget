@@ -48,17 +48,19 @@ describe('settings search', () => {
     expect(details.open).toBe(true);
     expect(document.activeElement.id).toBe('ha-token');
   });
-  test('opens custom disclosures through their hydration handler', () => {
-    const section = document.getElementById('custom-entity-icons-section');
+  test.each([
+    ['primary-cards', 'Search entities for primary cards'],
+    ['custom-entity-icons', 'Search entities for custom icons'],
+  ])('opens the %s disclosure through its hydration handler and focuses its search', (id, name) => {
+    const section = document.getElementById(`${id}-section`);
     const toggle = section.querySelector('.section-toggle');
     toggle.onclick = jest.fn(() => section.classList.remove('collapsed'));
-    const label = section.querySelector('label');
-    // "Search entities" is also on the top cards; the group says which result is this one.
-    search(label.textContent.trim())
-      .find((button) => button.lastChild.textContent.endsWith('Custom entity icons'))
+    search('Search entities')
+      .find((button) => button.firstChild.textContent === name)
       .click();
     expect(toggle.onclick).toHaveBeenCalledTimes(1);
     expect(section.classList.contains('collapsed')).toBe(false);
+    expect(document.activeElement.id).toBe(`${id}-search`);
   });
   const titles = (results) => results.map((button) => button.firstChild.textContent);
 
@@ -388,12 +390,14 @@ describe('settings search', () => {
   });
   test('does not index generated entity list rows', () => {
     const list = document.getElementById('custom-entity-icons-list');
+    // The search field itself also matches these words. Adding rows must not add results.
+    const before = titles(search('Custom icon for'));
     for (const id of ['light.one', 'light.two', 'light.three']) {
       const input = document.createElement('input');
       input.setAttribute('aria-label', `Custom icon for ${id}`);
       list.appendChild(input);
     }
-    expect(search('Custom icon for')).toHaveLength(0);
+    expect(titles(search('Custom icon for'))).toEqual(before);
   });
   test('does not index buttons generated for alerts or language packs', () => {
     const removeResults = () =>

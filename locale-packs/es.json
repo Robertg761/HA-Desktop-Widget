@@ -2,7 +2,7 @@
   "locale": "es",
   "displayName": "Español",
   "englishName": "Spanish",
-  "version": "1.2.130",
+  "version": "1.2.131",
   "minAppVersion": "3.4.1",
   "notes": "Spanish language pack for HA Desktop Widget.",
   "messages": {
@@ -2604,6 +2604,8 @@
     "Move {{name}}": "Mover {{name}}",
     "Move {{name}} to the position of {{target}}": "Mover {{name}} a la posición de {{target}}",
     "Press Enter or Space to pick up or drop a tile. Use the arrow keys to choose a position. Escape cancels. {{modifier}}+arrow keys move the tile directly.": "Pulsa Intro o Espacio para seleccionar o colocar una tarjeta. Elige la posición con las flechas. Pulsa Esc para cancelar. Para mover la tarjeta directamente, pulsa {{modifier}}+flechas.",
-    "Move canceled": "Movimiento cancelado"
+    "Move canceled": "Movimiento cancelado",
+    "Search entities for primary cards": "Buscar entidades para las tarjetas principales",
+    "Search entities for custom icons": "Buscar entidades para asignarles iconos personalizados"
   }
 }

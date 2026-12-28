@@ -2,7 +2,7 @@
   "locale": "fr",
   "displayName": "Français",
   "englishName": "French",
-  "version": "1.2.130",
+  "version": "1.2.131",
   "minAppVersion": "3.4.1",
   "notes": "French language pack for HA Desktop Widget.",
   "messages": {
@@ -2604,6 +2604,8 @@
     "Move {{name}}": "Déplacer {{name}}",
     "Move {{name}} to the position of {{target}}": "Déplacer {{name}} à la place de {{target}}",
     "Press Enter or Space to pick up or drop a tile. Use the arrow keys to choose a position. Escape cancels. {{modifier}}+arrow keys move the tile directly.": "Appuyez sur Entrée ou Espace pour sélectionner ou déposer une vignette. Choisissez sa position avec les flèches. Appuyez sur Échap pour annuler. Pour déplacer directement la vignette, utilisez {{modifier}}+flèches.",
-    "Move canceled": "Déplacement annulé"
+    "Move canceled": "Déplacement annulé",
+    "Search entities for primary cards": "Rechercher des entités à afficher sur les cartes principales",
+    "Search entities for custom icons": "Rechercher des entités pour personnaliser leurs icônes"
   }
 }
