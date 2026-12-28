@@ -122,13 +122,10 @@ function bindTabListOrientation(tablist) {
 }
 
 /**
- * Give an icon-only tab list a label for the tab under the pointer or focus.
+ * Name the tab under the pointer or focus while the rail shows icons alone.
  *
- * The Settings rail shows icons and keeps each page's name only for screen readers. A native `title`
- * appears for the mouse alone, so a keyboard user tabbing the rail saw a ring round a bare icon (a
- * house, a grid, a wrench) and learned the page by opening it. One shared label element is placed
- * beside the tab, outside the rail, whose own overflow would clip a tooltip drawn inside it.
- * It reads the tab's visually hidden `.tab-link-label`, so there is nothing more to translate.
+ * A native `title` only appears for the mouse. One shared label serves keyboard users too, outside
+ * the scrolling rail so it cannot be clipped. It reads the tab's translated `.tab-link-label`.
  *
  * @param {HTMLElement} tablist - The rail.
  * @param {string} tabSelector - Selector for the tab buttons inside it.
@@ -152,6 +149,8 @@ function bindTabTooltips(tablist, tabSelector, host = tablist.closest('.modal-co
     const label = tab.querySelector('.tab-link-label')?.textContent.trim();
     if (!label) return;
     const bubble = ensure();
+    // The same container query that reveals the names hides the tooltip.
+    if (window.getComputedStyle(bubble).display === 'none') return hide();
     bubble.textContent = label;
     bubble.classList.add('visible');
     const hostRect = host.getBoundingClientRect();
@@ -185,9 +184,10 @@ function bindTabTooltips(tablist, tabSelector, host = tablist.closest('.modal-co
     if (tab && host.contains(event.relatedTarget) && tab.matches(':focus-visible')) show(tab);
   });
   tablist.addEventListener('focusout', hide);
-  // Choosing a page makes its title the label; scrolling the rail moves the tab away from it.
+  // Choosing a page makes its title the label. Scrolling or resizing can move the tab away from it.
   tablist.addEventListener('click', hide);
   tablist.addEventListener('scroll', hide, { passive: true });
+  window.addEventListener('resize', hide);
 }
 
 export {
