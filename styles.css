@@ -12211,6 +12211,10 @@ body.first-run-active .modal {
 
 .right-now-all-off {
   margin-inline-start: auto;
+  max-width: 100%;
+  white-space: normal;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 
 .right-now-summary.is-empty {

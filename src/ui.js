@@ -48,6 +48,7 @@ import { getTileColorStyle, hexToRgb, miredsToKelvin } from './color-math.js';
 import {
   formatDate,
   formatNumber,
+  getFormatLocale,
   getLocaleState,
   isolateLtr,
   t,
@@ -870,13 +871,22 @@ function getRightNowEntityIds() {
  */
 function refreshRightNowPage(changedEntityIds = []) {
   scheduleRightNowAlarmDotSync(changedEntityIds);
-  if (!isRightNowPageShowing() || !changedEntityIds.length || rightNowRefreshTimer) return;
+  if (!isRightNowPageShowing() || !changedEntityIds.length) return;
+  // While tile changes are batched, the button must drop anything that went off or offline.
+  // New targets join it once the page shows them.
+  if (changedEntityIds.some((id) => rightNowPage?.groups.on.includes(id))) {
+    const summary = document.getElementById('right-now-summary');
+    if (summary) syncRightNowTurnOffButton(summary);
+  }
+  if (rightNowRefreshTimer) return;
   rightNowRefreshTimer = setTimeout(() => {
     rightNowRefreshTimer = null;
     if (!isRightNowPageShowing()) return;
     const next = computeRightNowPage();
     const drawn = rightNowShownIds.filter((id) => !rightNowLingerUntil.has(id));
+    // The last light or fan can move between On and Offline without changing tile order.
     const same =
+      next.groups.on.length === rightNowPage?.groups.on.length &&
       next.entityIds.length === drawn.length &&
       next.entityIds.every((id, index) => id === drawn[index]);
     if (!same) renderQuickControls();
@@ -1071,20 +1081,49 @@ function leaveRightNowPage({ render = true } = {}) {
   return true;
 }
 
-// Lights and fans that are on, by domain, for the one button that switches them all off.
+function rightNowTurnOffLabel(ids) {
+  const count = formatNumber(ids.length);
+  const hasLights = ids.some((id) => getEntityDomain(id) === 'light');
+  const hasFans = ids.some((id) => getEntityDomain(id) === 'fan');
+  if (hasLights && hasFans) return t('Turn off lights and fans ({{count}})', { count });
+  if (hasLights) return t('Turn off lights ({{count}})', { count });
+  return t('Turn off fans ({{count}})', { count });
+}
+
+// Keep the same button and its focus as targets change. Its text is also its accessible name.
+// Return the ids behind that label for the click to act on.
+function syncRightNowTurnOffButton(summary) {
+  const ids = getRightNowTurnOffIds(state.STATES, rightNowPage?.groups.on);
+  let button = summary.querySelector('.right-now-all-off');
+  // A single light or fan already has its own tile.
+  if (ids.length < 2) {
+    button?.remove();
+    return [];
+  }
+  if (!button) {
+    button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn btn-secondary btn-sm right-now-all-off';
+    button.addEventListener('click', () => void turnOffRightNowDevices(button));
+    summary.appendChild(button);
+  }
+  const label = rightNowTurnOffLabel(ids);
+  if (button.textContent !== label) button.textContent = label;
+  return ids;
+}
+
 async function turnOffRightNowDevices(button) {
-  // Lights and fans only: see getRightNowTurnOffIds for what the button leaves alone.
-  const entities = getRightNowTurnOffIds(state.STATES, rightNowPage?.groups?.on).map(
-    (id) => state.STATES[id]
-  );
+  if (!button.isConnected) return;
+  // A state can arrive between frames, before the renderer gets the change feed.
+  const entities = syncRightNowTurnOffButton(button.parentElement).map((id) => state.STATES[id]);
   if (!entities.length) return;
-  if (button) button.disabled = true;
+  const reenable = dialogs.disableControlsKeepingFocus([button]);
   try {
     // Each through the action runner, as a tile click is: the tiles show off at once, and a
     // failure is reported there.
     await Promise.all(entities.map((entity) => runEntityAction(entity, 'turn_off')));
   } finally {
-    if (button?.isConnected) button.disabled = false;
+    reenable();
   }
 }
 
@@ -1101,7 +1140,7 @@ const RIGHT_NOW_SUMMARY_GROUPS = [
   { group: 'offline', label: 'Offline', icon: 'triangle-alert' },
 ];
 
-// The line above the tiles: how many of each kind, and a way to switch everything off. With
+// The line above the tiles: how many of each kind, and a way to switch off lights and fans. With
 // nothing on the page it says so, in place of the tiles.
 function syncRightNowSummary(container, showing) {
   let summary = document.getElementById('right-now-summary');
@@ -1119,15 +1158,16 @@ function syncRightNowSummary(container, showing) {
   }
   const groups = rightNowPage?.groups || {};
   const total = rightNowPage?.entityIds?.length || 0;
-  // What the button would switch off, which is fewer than the On group once switches, thermostats
-  // or vacuums are in it.
-  const onCount = getRightNowTurnOffIds(state.STATES, groups.on).length;
   const signature = JSON.stringify([
-    getLocaleState?.().locale || '',
+    getLocaleState().activeLocale,
+    getFormatLocale(),
     RIGHT_NOW_SUMMARY_GROUPS.map(({ group }) => groups[group]?.length || 0),
-    onCount,
   ]);
-  if (summary.dataset.signature === signature) return;
+  if (summary.dataset.signature === signature) {
+    // The same On count can now be two fans in place of two lights.
+    if (total) syncRightNowTurnOffButton(summary);
+    return;
+  }
   summary.dataset.signature = signature;
   summary.classList.toggle('is-empty', total === 0);
 
@@ -1170,17 +1210,10 @@ function syncRightNowSummary(container, showing) {
     chip.append(glyph, value, text);
     chips.appendChild(chip);
   });
-  const children = [chips];
-  // One light is its own tile's click; the button is for switching off several at once.
-  if (onCount > 1) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'btn btn-secondary btn-sm right-now-all-off';
-    button.textContent = t('Turn all off');
-    button.addEventListener('click', () => void turnOffRightNowDevices(button));
-    children.push(button);
-  }
-  summary.replaceChildren(...children);
+  const previousChips = summary.querySelector('.right-now-chips');
+  if (previousChips) previousChips.replaceWith(chips);
+  else summary.replaceChildren(chips);
+  syncRightNowTurnOffButton(summary);
 }
 
 function formatDynamicPageSourceLabel(source) {
