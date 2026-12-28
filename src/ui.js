@@ -179,7 +179,7 @@ import {
 } from './tab-navigation.js';
 import { duplicateQuickAccessView } from './page-duplication.js';
 import { releasePageUrl } from './update-thanks.js';
-import { createPressConfirmation } from './press-confirmation.js';
+import { createPressConfirmation, preventRepeatedEnter } from './press-confirmation.js';
 import { getRendererHost } from '@hadw/renderer/host.js';
 import {
   attachOpenInHomeAssistantHeaderButton,
@@ -10542,6 +10542,7 @@ function createDesktopPinToggleEntityControlElement(entity) {
   // is. A lock's names what it does and is never drawn as the selected one: "Unlock" lit up while
   // the door was locked read as if it were unlocked.
   if (isSwitch) setDesktopPinPowerButtonState(action, isOn);
+  if (isLock) action.addEventListener('keydown', preventRepeatedEnter);
   bindDesktopPinButton(action, () => {
     const live = state.STATES?.[entity.entity_id] || entity;
     if (isLock && live.state === 'locked' && !pinUnlockConfirmation.confirm(action)) return;

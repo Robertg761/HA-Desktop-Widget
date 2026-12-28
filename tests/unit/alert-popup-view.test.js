@@ -3,6 +3,7 @@
  */
 
 const { mountAlertPopup, initializeAlertPopup } = require('../../src/alert-popup-view.js');
+const { holdKey } = require('../helpers/chromium-keyboard.js');
 const { setRendererHost } = require('../../packages/widget-renderer/src/host.js');
 const { createElectronHost } = require('../../packages/widget-renderer/src/electron-host.js');
 
@@ -151,7 +152,9 @@ describe('a pop-up alert card', () => {
       ],
     });
     const button = container.querySelector('.alert-popup-action');
-    button.click();
+    const held = holdKey(button, 'Enter');
+    held.repeat();
+    held.release();
     expect(send).not.toHaveBeenCalled();
     expect(button.querySelector('.alert-popup-action-label').textContent).toBe('Confirm: Disarm');
     button.click();
@@ -180,6 +183,25 @@ describe('a pop-up alert card', () => {
 
     button.click();
     expect(send).toHaveBeenCalledWith(0);
+  });
+
+  it.each([
+    ['Enter', 'Enter'],
+    ['Space', ' '],
+  ])('requires a second press to unlock after holding %s', (_name, key) => {
+    mount();
+    const button = container.querySelector('.alert-popup-action');
+    const held = holdKey(button, key);
+    jest.advanceTimersByTime(410);
+    held.repeat();
+    expect(held.repeat().defaultPrevented).toBe(key === 'Enter');
+    expect(send).not.toHaveBeenCalled();
+    held.release();
+    expect(button.dataset.confirming).toBe('true');
+    expect(send).not.toHaveBeenCalled();
+
+    holdKey(button, key).release();
+    expect(send.mock.calls).toEqual([[0]]);
   });
 
   it('runs any other button at one press', () => {
