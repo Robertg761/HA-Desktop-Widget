@@ -2078,5 +2078,6 @@
   "On macOS 15 or later, check System Settings > Privacy & Security > Local Network.": "Prüfe ab macOS 15 die Berechtigung unter Systemeinstellungen > Datenschutz & Sicherheit > Lokales Netzwerk.",
   "Turn off lights and fans ({{count}})": "Lichter und Ventilatoren ausschalten ({{count}})",
   "Turn off lights ({{count}})": "Lichter ausschalten ({{count}})",
-  "Turn off fans ({{count}})": "Ventilatoren ausschalten ({{count}})"
+  "Turn off fans ({{count}})": "Ventilatoren ausschalten ({{count}})",
+  "Add devices": "Geräte hinzufügen"
 }

@@ -77,8 +77,18 @@ describe('stylesheet cascade regressions', () => {
             </div>${otherPage}
           </div>
         </div>
-        <button class="qa-tab-add" data-focus-visible><span>Add page</span></button>
-        <div class="section-buttons"></div>
+        <button class="qa-tab-add" data-focus-visible>
+          <svg class="entity-line-icon"></svg><span>Add page</span>
+        </button>
+        <div class="section-buttons">
+          <button class="section-btn" id="undo-dashboard-btn"><svg></svg></button>
+          <button class="section-btn" id="reorganize-quick-controls-btn">
+            <svg class="entity-line-icon"></svg><span class="qa-action-label">Edit</span>
+          </button>
+          <button class="section-btn" id="manage-quick-controls-btn">
+            <svg class="entity-line-icon"></svg><span class="qa-action-label">Add devices</span>
+          </button>
+        </div>
       </div>`;
 
     // The pages scroll inside the bar; the bar is the pill, so it keeps its shape.
@@ -198,13 +208,38 @@ describe('stylesheet cascade regressions', () => {
       expect(resolvedValue(document.querySelector('.quick-access-tab'), 'max-width')).toBe('100%');
     });
 
-    it('gives up the words of Add page in a narrow window, and keeps them otherwise', () => {
-      render('reorganize', strip('reorganize'));
-      const label = document.querySelector('.qa-tab-add span');
-      expect(resolvedValue(label, 'display')).toBeNull();
-      expect(resolvedValue(label, 'display', { viewport: { width: 360, height: 600 } })).toBe(
-        'none'
-      );
+    it.each(['ltr', 'rtl'])('keeps the icons when the action labels give way (%s)', (dir) => {
+      render('', `<div dir="${dir}">${strip()}</div>`);
+      const labels = [...document.querySelectorAll('.qa-tab-add span, .section-btn span')];
+      const visibleLabels = (width) =>
+        labels
+          .filter((label) => resolvedValue(label, 'display', { viewport: { width } }) !== 'none')
+          .map((label) => label.textContent);
+      expect(visibleLabels(320)).toEqual([]);
+      expect(visibleLabels(400)).toEqual([]);
+      expect(visibleLabels(401)).toEqual(['Add page']);
+      expect(visibleLabels(500)).toEqual(['Add page', 'Edit', 'Add devices']);
+      document.querySelector('.section-buttons').classList.add('icons-only');
+      expect(visibleLabels(500)).toEqual(['Add page']);
+      for (const icon of document.querySelectorAll(
+        '.qa-tab-add svg, #manage-quick-controls-btn svg'
+      )) {
+        const narrow = { viewport: { width: 320, height: 360 } };
+        expect(resolvedValue(icon, 'display', narrow)).toBe('block');
+        expect(resolvedValue(icon, 'font-size', narrow)).toBe('1.125rem');
+        expect(resolvedValue(icon, 'flex-shrink', narrow)).toBe('0');
+      }
+    });
+
+    it('uses the gaps for 44px touch targets without taking more of the narrow page strip', () => {
+      render('', strip());
+      const touch = { viewport: { width: 320, height: 360 }, pointer: 'coarse' };
+      for (const button of document.querySelectorAll('.qa-tab-add, .section-btn')) {
+        expect(resolvedValue(button, 'min-width', touch)).toBe('44px');
+        expect(resolvedValue(button, 'min-height', touch)).toBe('44px');
+      }
+      expect(resolvedValue(document.querySelector('.section-buttons'), 'gap', touch)).toBe('0');
+      expect(resolvedValue(document.querySelector('.quick-access-header'), 'gap', touch)).toBe('0');
     });
   });
 

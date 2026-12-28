@@ -2078,5 +2078,6 @@
   "On macOS 15 or later, check System Settings > Privacy & Security > Local Network.": "On macOS 15 or later, check System Settings > Privacy & Security > Local Network.",
   "Turn off lights and fans ({{count}})": "Turn off lights and fans ({{count}})",
   "Turn off lights ({{count}})": "Turn off lights ({{count}})",
-  "Turn off fans ({{count}})": "Turn off fans ({{count}})"
+  "Turn off fans ({{count}})": "Turn off fans ({{count}})",
+  "Add devices": "Add devices"
 }

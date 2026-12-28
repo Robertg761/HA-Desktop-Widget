@@ -2,7 +2,7 @@
   "locale": "de",
   "displayName": "Deutsch",
   "englishName": "German",
-  "version": "1.2.128",
+  "version": "1.2.129",
   "minAppVersion": "3.4.1",
   "notes": "German language pack for HA Desktop Widget.",
   "messages": {
@@ -2599,6 +2599,7 @@
     "On macOS 15 or later, check System Settings > Privacy & Security > Local Network.": "Prüfe ab macOS 15 die Berechtigung unter Systemeinstellungen > Datenschutz & Sicherheit > Lokales Netzwerk.",
     "Turn off lights and fans ({{count}})": "Lichter und Ventilatoren ausschalten ({{count}})",
     "Turn off lights ({{count}})": "Lichter ausschalten ({{count}})",
-    "Turn off fans ({{count}})": "Ventilatoren ausschalten ({{count}})"
+    "Turn off fans ({{count}})": "Ventilatoren ausschalten ({{count}})",
+    "Add devices": "Geräte hinzufügen"
   }
 }

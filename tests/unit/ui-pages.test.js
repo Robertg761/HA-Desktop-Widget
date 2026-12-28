@@ -6,6 +6,7 @@ const {
   ui,
   state,
   dialogs,
+  reportResize,
   sampleStates,
 } = require('../helpers/ui-harness.js');
 
@@ -686,6 +687,109 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
       expect(document.querySelector('.qa-tab-add')).not.toBeNull();
     });
 
+    describe('space for the Quick Access actions', () => {
+      // Model both sizes of the toolbar. Measuring the compact toolbar would bring back the
+      // labels on the next resize even when the expanded toolbar still doesn't fit.
+      const renderHeader = (sizes, source) => {
+        const header = tabBar.parentElement;
+        const toolbar = document.createElement('div');
+        toolbar.className = 'section-buttons';
+        toolbar.appendChild(document.getElementById('reorganize-quick-controls-btn'));
+        header.appendChild(toolbar);
+        setPages([
+          { id: 'home', name: 'Home', entityIds: [], source },
+          { id: 'bedroom', name: 'Bedroom', entityIds: [] },
+        ]);
+        ui.renderActiveTab();
+        const add = header.querySelector('.qa-tab-add');
+        const iconsOnly = () => toolbar.classList.contains('icons-only');
+        Object.defineProperty(header, 'clientWidth', { get: () => sizes.header });
+        Object.defineProperty(add, 'offsetWidth', { get: () => sizes.add });
+        Object.defineProperty(toolbar, 'offsetWidth', {
+          get: () => (iconsOnly() ? 80 : sizes.toolbar),
+        });
+        reportResize(header);
+        return { header, add, iconsOnly };
+      };
+
+      it('hides long translated labels before they crowd out the pages, keeping focus', () => {
+        // At 500px the header has 472px. The English controls fit, the French ones don't.
+        const sizes = { header: 472, add: 92, toolbar: 183 };
+        const { header, add, iconsOnly } = renderHeader(sizes);
+        add.focus();
+        expect(iconsOnly()).toBe(false);
+
+        sizes.add = 136;
+        sizes.toolbar = 261;
+        reportResize(add);
+        expect(iconsOnly()).toBe(true);
+        sizes.header = 490;
+        reportResize(header);
+        expect(iconsOnly()).toBe(true);
+        sizes.header = 610;
+        reportResize(header);
+        expect(iconsOnly()).toBe(false);
+        expect(document.activeElement).toBe(add);
+      });
+
+      it('remeasures when Done and Edit differ in width without a window resize', () => {
+        const sizes = { header: 560, add: 136, toolbar: 261 };
+        const { iconsOnly } = renderHeader(sizes);
+        expect(iconsOnly()).toBe(true);
+        sizes.toolbar = 232;
+        ui.toggleReorganizeMode();
+        expect(iconsOnly()).toBe(false);
+        sizes.toolbar = 261;
+        ui.toggleReorganizeMode();
+        expect(iconsOnly()).toBe(true);
+      });
+
+      it('leaves room for the fourth button and sync icon when editing a synced page', () => {
+        const sizes = { header: 472, add: 92, toolbar: 183 };
+        const { header, iconsOnly } = renderHeader(sizes, { kind: 'area', id: 'kitchen' });
+        expect(iconsOnly()).toBe(false);
+        ui.toggleReorganizeMode();
+        expect(tabBar.querySelector('.qa-tab-sync')).not.toBeNull();
+        expect(iconsOnly()).toBe(true);
+        sizes.header = 540;
+        reportResize(header);
+        expect(iconsOnly()).toBe(false);
+      });
+    });
+
+    it('keeps Done and its Escape hint through a language change, then restores Edit', () => {
+      const i18n = require('../../src/i18n.js');
+      const { messages } = require('../../locale-packs/ar.json');
+      const button = document.getElementById('reorganize-quick-controls-btn');
+      const doneName = 'Save and exit reorganize mode (Esc)';
+      setPages([{ id: 'home', name: 'Home', entityIds: [] }]);
+      button.focus();
+      ui.toggleReorganizeMode();
+      expect(button.classList.contains('reorganize-active')).toBe(true);
+      expect(button.querySelector('svg').dataset.icon).toBe('check');
+      expect(button.querySelector('.qa-action-label').textContent).toBe('Done');
+      expect(button.getAttribute('aria-label')).toBe(doneName);
+
+      try {
+        i18n.setLocaleBootstrap({ activeLocale: 'ar', messages });
+        i18n.translateDocument();
+        ui.renderActiveTab();
+        expect(button.textContent).toBe(messages.Done);
+        expect(button.title).toBe(messages[doneName]);
+        expect(button.getAttribute('aria-label')).toBe(messages[doneName]);
+        expect(document.querySelector('.qa-tab-add').textContent).toBe(messages['Add page']);
+
+        button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        expect(button.classList.contains('reorganize-active')).toBe(false);
+        expect(button.querySelector('svg').dataset.icon).toBe('pencil');
+        expect(button.textContent).toBe(messages.Edit);
+        expect(button.getAttribute('aria-label')).toBe(messages['Reorganize Quick Access']);
+        expect(document.activeElement).toBe(button);
+      } finally {
+        i18n.setLocaleBootstrap({ activeLocale: 'en', messages: {} });
+      }
+    });
+
     describe('Add page outside reorganize mode', () => {
       const flush = async () => {
         for (let i = 0; i < 20; i += 1) await Promise.resolve();
@@ -702,13 +806,23 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
         expect(tabBar.nextElementSibling).toBe(add);
         expect(add.getAttribute('aria-label')).toBe('Add page');
         expect(add.textContent).toBe('Add page');
+        expect(add.querySelector('svg').dataset.icon).toBe('file-plus');
+        expect(add.querySelector('svg').getAttribute('aria-hidden')).toBe('true');
       });
 
-      it('adds a page beside the ones that hold something', async () => {
-        setPages([{ id: 'default', name: 'Home', entityIds: ['light.desk'] }]);
+      it('adds a light to the current page, then creates a second page from the page icon', async () => {
+        setPages([{ id: 'default', name: 'Home', entityIds: [] }]);
+        state.setStates({ 'light.bedroom': sampleStates['light.bedroom'] });
         ui.renderActiveTab();
+        document.body.insertAdjacentHTML('beforeend', '<div id="quick-controls-list"></div>');
+        ui.populateQuickControlsList();
+        document.querySelector('#quick-controls-list [data-entity-id="light.bedroom"]').click();
+        await flush();
+        expect(state.CONFIG.customTabs.map((page) => page.entityIds)).toEqual([['light.bedroom']]);
 
-        document.querySelector('.qa-tab-add').click();
+        const add = document.querySelector('.qa-tab-add');
+        add.removeAttribute('title');
+        add.querySelector('svg').dispatchEvent(new MouseEvent('click', { bubbles: true }));
         const modal = document.getElementById('add-page-modal');
         expect(modal.querySelector('h2').textContent).toBe('Add page');
         // The ordinary dialog: likely names, and an empty page unless a room is chosen.
@@ -718,6 +832,10 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
         await flush();
 
         expect(state.CONFIG.customTabs.map((page) => page.name)).toEqual(['Home', 'Bedroom']);
+        expect(state.CONFIG.customTabs.map((page) => page.entityIds)).toEqual([
+          ['light.bedroom'],
+          [],
+        ]);
         expect(state.CONFIG.activeTabId).toBe(state.CONFIG.customTabs[1].id);
         expect(dialogs.showToast).toHaveBeenCalledWith('Page added', 'success', 1600);
       });

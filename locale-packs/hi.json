@@ -2,7 +2,7 @@
   "locale": "hi",
   "displayName": "हिन्दी",
   "englishName": "Hindi",
-  "version": "1.2.129",
+  "version": "1.2.130",
   "minAppVersion": "3.4.1",
   "notes": "Hindi language pack for HA Desktop Widget.",
   "messages": {
@@ -2599,6 +2599,7 @@
     "On macOS 15 or later, check System Settings > Privacy & Security > Local Network.": "macOS 15 या बाद के संस्करण में, सिस्टम सेटिंग्स > गोपनीयता और सुरक्षा > स्थानीय नेटवर्क देखें।",
     "Turn off lights and fans ({{count}})": "लाइटें और पंखे बंद करें ({{count}})",
     "Turn off lights ({{count}})": "लाइटें बंद करें ({{count}})",
-    "Turn off fans ({{count}})": "पंखे बंद करें ({{count}})"
+    "Turn off fans ({{count}})": "पंखे बंद करें ({{count}})",
+    "Add devices": "डिवाइस जोड़ें"
   }
 }

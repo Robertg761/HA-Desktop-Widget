@@ -1571,9 +1571,22 @@ function restoreQuickAccessTabFocus(scroller, control) {
   target?.focus({ preventScroll: true });
 }
 
-// Add page lives beside the strip rather than in it, so it stays in reach however many pages
-// scroll, and it is there in and out of reorganize mode: the "+" among the section buttons adds
-// entities, not pages. One element is kept between renders, so it keeps focus too.
+// Leave room for the page name, its three edit buttons, both fades and the two header gaps.
+// A synced page has another button and a sync icon. Reserve those throughout reorganizing
+// so the actions stay in place when switching pages.
+function fitQuickAccessActionLabels(header) {
+  const toolbar = header?.querySelector('.section-buttons');
+  const addButton = header?.querySelector('.qa-tab-add');
+  if (!toolbar || !addButton) return;
+
+  toolbar.classList.remove('icons-only');
+  const remaining = header.clientWidth - addButton.offsetWidth - toolbar.offsetWidth;
+  const hasSyncControls = isReorganizeMode && state.CONFIG?.customTabs?.some(isDynamicPage);
+  toolbar.classList.toggle('icons-only', remaining < (hasSyncControls ? 224 : 184));
+}
+
+// Add page stays beside the scrolling strip in and out of reorganize mode. Keeping one button
+// between renders preserves focus.
 function syncQuickAccessAddPageButton(tabBar) {
   let addBtn = tabBar.nextElementSibling?.classList.contains('qa-tab-add')
     ? tabBar.nextElementSibling
@@ -1583,7 +1596,7 @@ function syncQuickAccessAddPageButton(tabBar) {
     addBtn = document.createElement('button');
     addBtn.type = 'button';
     addBtn.className = 'qa-tab-add';
-    setIconContent(addBtn, 'add', { size: 14 });
+    setLineIconContent(addBtn, 'file-plus');
     addBtn.appendChild(document.createElement('span'));
     addBtn.addEventListener('click', (event) => {
       event.preventDefault();
@@ -1602,6 +1615,14 @@ function syncQuickAccessAddPageButton(tabBar) {
       showAddPageModal({ starter: firstPageToMake });
     });
     tabBar.after(addBtn);
+    // The strip itself resizes when the labels go away. Watch the header and Add page, whose
+    // widths don't depend on that decision.
+    if (typeof ResizeObserver === 'function') {
+      const header = tabBar.parentElement;
+      const observer = new ResizeObserver(() => fitQuickAccessActionLabels(header));
+      observer.observe(header);
+      observer.observe(addBtn);
+    }
   }
   addBtn.title = t('Add page');
   addBtn.setAttribute('aria-label', t('Add page'));
@@ -3876,6 +3897,23 @@ function renderPrimaryCards() {
   }
 }
 
+function syncReorganizeButton() {
+  const button = document.getElementById('reorganize-quick-controls-btn');
+  if (!button) return;
+
+  // A language change while reorganizing must keep the Done action and its Escape hint.
+  const name = isReorganizeMode ? 'Save and exit reorganize mode (Esc)' : 'Reorganize Quick Access';
+  button.dataset.i18nTitle = name;
+  button.dataset.i18nAriaLabel = name;
+  button.classList.toggle('reorganize-active', isReorganizeMode);
+  const label = document.createElement('span');
+  label.className = 'qa-action-label';
+  label.dataset.i18n = isReorganizeMode ? 'Done' : 'Edit';
+  button.replaceChildren(createLineIcon(isReorganizeMode ? 'check' : 'pencil'), label);
+  translateDocument(button);
+  fitQuickAccessActionLabels(button.closest('.quick-access-header'));
+}
+
 function toggleReorganizeMode() {
   try {
     // Clear any active long-press timers to prevent state inconsistency
@@ -3887,17 +3925,11 @@ function toggleReorganizeMode() {
 
     isReorganizeMode = !isReorganizeMode;
     const container = document.getElementById('quick-controls');
-    const btn = document.getElementById('reorganize-quick-controls-btn');
+    syncReorganizeButton();
 
     if (isReorganizeMode) {
       quickAccessOrderChanged = false;
       container.classList.add('reorganize-mode');
-      if (btn) {
-        setLineIconContent(btn, 'check');
-        btn.classList.add('reorganize-active');
-        btn.title = t('Save and exit reorganize mode (Esc)');
-        btn.setAttribute('aria-label', t('Save and exit reorganize mode (Esc)'));
-      }
 
       // Initialize SortableJS for drag-and-drop
       sortableInstance = Sortable.create(container, {
@@ -3951,12 +3983,6 @@ function toggleReorganizeMode() {
       closeAddPageModal();
       clearPickedUpTile();
       container.classList.remove('reorganize-mode');
-      if (btn) {
-        setLineIconContent(btn, 'grip-vertical');
-        btn.classList.remove('reorganize-active');
-        btn.title = t('Reorganize Quick Access');
-        btn.setAttribute('aria-label', t('Reorganize Quick Access'));
-      }
       saveQuickAccessOrder();
       removeRemoveButtons();
       removeEscapeKeyListener();

@@ -4489,6 +4489,7 @@ body.first-run-active .widget-content > * {
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: var(--space-2);
   min-width: 24px;
   min-height: 24px;
   line-height: 1;
@@ -4813,23 +4814,36 @@ body.first-run-active .widget-content > * {
   box-shadow: none;
 }
 
-/* Add page sits beside the strip, in the header, typeset like the pages it adds to. */
+/* The actions use sentence case to distinguish them from page names and leave room for the strip. */
+.qa-tab-add,
+.qa-action-label {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+}
+
+.qa-tab-add svg,
+#manage-quick-controls-btn svg {
+  font-size: var(--font-size-lg);
+}
+
+/* Keep the grid and its plus legible in the same 24px target as the other toolbar icons. */
+#manage-quick-controls-btn {
+  padding-inline: 3px;
+}
+
 .qa-tab-add {
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
+  justify-content: center;
   gap: var(--space-2);
   min-height: 28px;
-  padding: 0 var(--space-3);
+  padding: 0 6px;
   border: 1px dashed var(--border-hover);
   border-radius: var(--radius-md);
   background: transparent;
   color: var(--text-secondary);
-  font-size: var(--font-size-xs-plus);
-  font-weight: var(--font-weight-semibold);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  white-space: nowrap;
   cursor: pointer;
   transition:
     background-color var(--transition-base),
@@ -4837,10 +4851,20 @@ body.first-run-active .widget-content > * {
     color var(--transition-base);
 }
 
-/* In a narrow window the button gives up its words (its name and tooltip remain). */
+/* The names stay on the buttons when only the icons fit. */
+.section-buttons.icons-only .qa-action-label {
+  display: none;
+}
+
+@media (max-width: 479px) {
+  .qa-action-label {
+    display: none;
+  }
+}
+
 @media (max-width: 400px) {
   .qa-tab-add {
-    padding: 0 6px;
+    padding: 0 4px;
   }
 
   .qa-tab-add span {
@@ -4848,14 +4872,19 @@ body.first-run-active .widget-content > * {
   }
 }
 
+/* The four 44px touch targets already include the space between icons. Recover the gaps for
+   the scrolling strip so it keeps its width when Add page gets the same target as the others. */
+@media (max-width: 400px) and (pointer: coarse) {
+  .section-header.quick-access-header,
+  .quick-access-header .section-buttons {
+    gap: 0;
+  }
+}
+
 .qa-tab-add:hover {
   border-color: var(--accent);
   color: var(--accent-text);
   background: var(--accent-bg);
-}
-
-.qa-tab-add svg {
-  display: block;
 }
 
 /* Add-page modal preset quick-pick chips */
@@ -16301,6 +16330,7 @@ body.software-glass.frosted-glass .modal-content {
   .segmented-option,
   .media-tile-btn,
   .control-btn,
+  .qa-tab-add,
   .section-btn {
     min-height: 44px !important;
     min-width: 44px;
