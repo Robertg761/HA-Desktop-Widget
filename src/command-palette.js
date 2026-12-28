@@ -19,6 +19,7 @@ import { compareNames, getCloseMatchScore, normalizeSearchText } from './format.
 import { renderEntityIcon, setLineIconContent } from './entity-icons.js';
 import { applyCloseButtonIcons } from './icons.js';
 import { getActiveQuickAccessTab } from './quick-access-tabs.js';
+import { entityAreaIds } from './room-dashboard.js';
 import { getActiveHomeAssistantBaseUrl, openEntityInHomeAssistant } from './ha-open-link.js';
 import haDeepLinks from './ha-deep-links.cjs';
 
@@ -43,6 +44,7 @@ let highlightedIndex = -1;
 let invalidatedSelection = null;
 let paletteCommands = null;
 let entityCommands = new WeakMap();
+let targetDetails = new Map();
 let appCommandsProvider = null;
 let hint = null;
 // Where the pointer last moved, so a row that renders under a still pointer does not take the
@@ -299,35 +301,53 @@ function updateHighlightedResult(nextIndex, { scroll = true } = {}) {
   });
 }
 
-// The words for each named command Entity Actions offers (describeEntity's commands).
-function getCommandLabel(description, service, name) {
-  switch (service) {
-    case 'turn_on':
-      // A scene or script is run, not turned on.
-      return description.click === 'activate'
-        ? t('Run {{name}}', { name })
-        : t('Turn on {{name}}', { name });
-    case 'turn_off':
-      return t('Turn off {{name}}', { name });
-    case 'lock':
-      return t('Lock {{name}}', { name });
-    case 'unlock':
-      return t('Unlock {{name}}', { name });
-    case 'alarm_arm_home':
-      return t('Arm {{name}} at home', { name });
-    case 'alarm_arm_away':
-      return t('Arm {{name}} away', { name });
-    case 'alarm_arm_night':
-      return t('Arm {{name}} at night', { name });
-    case 'alarm_arm_custom_bypass':
-      return t('Arm {{name}} with bypass', { name });
-    case 'alarm_arm_vacation':
-      return t('Arm {{name}} for vacation', { name });
-    case 'alarm_disarm':
-      return t('Disarm {{name}}', { name });
-    default:
-      return '';
+// The action on its own line, and the full sentence for search and the alarm code dialog.
+// The target can go anywhere in the translated sentence, even between parts of the action.
+const COMMAND_LABELS = {
+  turn_on: ['Turn on', 'Turn on {{name}}'],
+  turn_off: ['Turn off', 'Turn off {{name}}'],
+  run: ['Run', 'Run {{name}}'],
+  lock: ['Lock', 'Lock {{name}}'],
+  unlock: ['Unlock', 'Unlock {{name}}'],
+  alarm_arm_home: ['Arm home', 'Arm {{name}} at home'],
+  alarm_arm_away: ['Arm away', 'Arm {{name}} away'],
+  alarm_arm_night: ['Arm night', 'Arm {{name}} at night'],
+  alarm_arm_custom_bypass: ['Arm with bypass', 'Arm {{name}} with bypass'],
+  alarm_arm_vacation: ['Arm vacation', 'Arm {{name}} for vacation'],
+  alarm_disarm: ['Disarm', 'Disarm {{name}}'],
+};
+
+function targetKey(entity) {
+  const displayName = utils.getEntityDisplayName(entity);
+  return normalizeSearchValue(displayName) || displayName;
+}
+
+// Count entities before filtering or cutting the list. Of two lights called "Ceiling light",
+// only one may be off, and its Turn on row still needs to say which light it acts on.
+function getTargetDetails(entities) {
+  const byName = new Map();
+  for (const entity of entities) {
+    if (!entity?.entity_id) continue;
+    const name = targetKey(entity);
+    if (!byName.has(name)) byName.set(name, []);
+    byName.get(name).push(entity.entity_id);
   }
+  const details = new Map();
+  let areas;
+  for (const ids of byName.values()) {
+    if (ids.length < 2) continue;
+    areas ??= entityAreaIds(state.ENTITY_REGISTRY, state.DEVICE_REGISTRY);
+    const rooms = ids.map((id) => state.AREAS?.[areas.get(id)]?.name?.trim());
+    // Rooms can share a name too, and an account may have no access to the registry.
+    const distinct =
+      rooms.every(Boolean) && new Set(rooms.map(normalizeSearchValue)).size === ids.length;
+    ids.forEach((id, index) => details.set(id, distinct ? rooms[index] : id));
+  }
+  return details;
+}
+
+function withTargetDetail(label, detail) {
+  return detail ? `${label} · ${detail}` : label;
 }
 
 function buildEntityCommands(entity, services, cache) {
@@ -335,18 +355,27 @@ function buildEntityCommands(entity, services, cache) {
   // Only the commands that change something: a device that is on gets "Turn off".
   const description = describeEntity(entity, { services: services || {} });
   const name = utils.getEntityDisplayName(entity);
-  const commands = description.commands
-    .map((service) => [service, getCommandLabel(description, service, name)])
-    .filter(([, displayName]) => displayName)
-    .map(([service, displayName]) => ({
+  const commands = description.commands.flatMap((service) => {
+    // A scene or script is run, not turned on.
+    const key = service === 'turn_on' && description.click === 'activate' ? 'run' : service;
+    const [actionKey, sentenceKey] = COMMAND_LABELS[key] || [];
+    if (!actionKey) return [];
+    const actionLabel = t(actionKey);
+    const displayName = t(sentenceKey, { name });
+    const visibleLabel = `${actionLabel} ${name}`;
+    return {
       entity,
       displayName,
+      actionLabel,
+      targetName: name,
+      keywords: visibleLabel === displayName ? '' : visibleLabel,
       domain: description.domain,
       service,
       // Recency belongs to the device, not the action: after "Turn on" the palette offers
       // "Turn off", and that is the command the user most likely wants next.
       key: entity.entity_id,
-    }));
+    };
+  });
   cache?.set(entity, commands);
   return commands;
 }
@@ -514,6 +543,8 @@ async function executeHighlightedResult() {
     return;
   }
   const hasCommand = hasCommandDomain(selected.entity?.entity_id);
+  // Keep the selected room or ID for the code prompt after the palette closes.
+  const detail = targetDetails.get(selected.entity?.entity_id);
   closeCommandPalette();
   if (!selected.service && !selected.tabId && !selected.appCommandId && !selected.assistQuery) {
     // Opened entities are remembered too, so what is looked up often is where an empty search starts.
@@ -563,7 +594,7 @@ async function executeHighlightedResult() {
         const connection = JSON.stringify(state.CONFIG.homeAssistant);
         // The dialog repeats which command it is for ("Disarm Home alarm") on a button that says it.
         code = await requestAlarmCode(current, {
-          title: selected.displayName,
+          title: withTargetDetail(selected.displayName, detail),
           submitLabel: selected.service === 'alarm_disarm' ? t('Disarm') : t('Arm'),
         });
         if (code === null) return;
@@ -637,8 +668,19 @@ function createResultRow(item, index) {
   icon.setAttribute('aria-hidden', 'true');
 
   const main = createElement('span', 'command-palette-result-main');
-  const name = createElement('span', 'command-palette-result-name', displayName);
+  const name = createElement('span', 'command-palette-result-name');
+  if (item.service) {
+    name.append(
+      createElement('span', 'command-palette-result-action', item.actionLabel),
+      ' ',
+      createElement('span', 'command-palette-result-target', item.targetName)
+    );
+  } else {
+    name.textContent = displayName;
+  }
   main.append(name);
+  const detail = entity && targetDetails.get(entity.entity_id);
+  if (detail) main.append(createElement('span', 'command-palette-result-detail', detail));
 
   const meta = createElement('span', 'command-palette-result-meta');
   // A command row says what kind of row it is, not the entity's state before the command runs (a
@@ -669,6 +711,20 @@ function createResultRow(item, index) {
   // Long type names ("Panel de control de alarma") end in an ellipsis; the title keeps them whole.
   domain.title = domain.textContent;
   meta.append(domain, value);
+  if (item.service || detail) {
+    row.setAttribute(
+      'aria-label',
+      [
+        item.actionLabel,
+        item.targetName || displayName,
+        detail,
+        kind || domain.textContent,
+        value.textContent,
+      ]
+        .filter(Boolean)
+        .join(', ')
+    );
+  }
 
   if (
     entity &&
@@ -677,7 +733,9 @@ function createResultRow(item, index) {
   ) {
     const haAction = createElement('span', 'command-palette-result-ha-link');
     haAction.dataset.openInHa = entity.entity_id;
-    const label = t('Open {{name}} in Home Assistant', { name: displayName });
+    const label = t('Open {{name}} in Home Assistant', {
+      name: withTargetDetail(displayName, detail),
+    });
     haAction.title = label;
     haAction.setAttribute('aria-label', label);
     setLineIconContent(haAction, 'external-link');
@@ -809,27 +867,24 @@ function renderResults({ keepHighlight = false } = {}) {
         ]
       : [];
   } else {
-    // Cache the list across keystrokes and the translated commands of unchanged entities across
-    // live updates. Execution always re-reads the state and services.
-    paletteCommands ??= buildPaletteCommands(
-      entities,
-      state.CONFIG,
-      state.SERVICES,
-      entityCommands
-    );
+    // Cache translated actions across keystrokes. Build the name map from every device so
+    // filtering out one of two same-name entities never makes the other ambiguous.
+    if (!paletteCommands) {
+      paletteCommands = buildPaletteCommands(
+        entities,
+        state.CONFIG,
+        state.SERVICES,
+        entityCommands
+      );
+      targetDetails = getTargetDetails(entities);
+    }
     const entityRows = rankCommandPaletteEntities(entities, query).map((item) => ({
       ...item,
       key: `entity:${item.entity.entity_id}`,
     }));
     if (query.trim()) {
       const commands = paletteCommands
-        .map((item) => {
-          const labelScore = scoreCommandPaletteMatch(item.displayName, query);
-          const keywordScore = item.keywords
-            ? scoreCommandPaletteMatch(item.keywords, query, { fuzzy: false })
-            : 0;
-          return { ...item, score: Math.max(labelScore, keywordScore) };
-        })
+        .map((item) => ({ ...item, score: commandScore(item, query) }))
         .filter((item) => item.score > 0);
       ranked = [...entityRows, ...commands].sort((a, b) => b.score - a.score);
     } else {
@@ -910,19 +965,26 @@ function renderRows(nextResults, { keepHighlight, spoken }) {
   updateHighlightedResult(highlightedIndex < 0 ? null : highlightedIndex, { scroll });
 }
 
+function commandScore(item, query) {
+  const labelScore = scoreCommandPaletteMatch(item.displayName, query);
+  const keywordScore = item.keywords
+    ? scoreCommandPaletteMatch(item.keywords, query, { fuzzy: false })
+    : 0;
+  return Math.max(labelScore, keywordScore);
+}
+
 function matchesLiveQuery(entity, query) {
   if (!entity) return false;
   if (scoreCommandPaletteMatch(utils.getEntityDisplayName(entity), query)) return true;
   if (scoreEntityIdMatch(entity.entity_id, query)) return true;
   const commands = buildEntityCommands(entity, state.SERVICES, entityCommands);
-  return commands.some((item) => scoreCommandPaletteMatch(item.displayName, query));
+  return commands.some((item) => commandScore(item, query));
 }
 
 // A new reading or icon does not change how the list ranks. Only a new name or a different set
 // of commands can move the entity's rows or change which queries they match.
 function sameSearchTerms(previous, current, hasCommands) {
-  if (!previous || !current || previous === current) return false;
-  if (utils.getEntityDisplayName(previous) !== utils.getEntityDisplayName(current)) return false;
+  if (previous === current) return false;
   if (!hasCommands) return true;
   const before = buildEntityCommands(previous, state.SERVICES, entityCommands);
   const after = buildEntityCommands(current, state.SERVICES, entityCommands);
@@ -937,7 +999,11 @@ function refreshPalette(states, entityId, previous) {
   const query = input.value;
   const current = states?.[entityId];
   const hasCommands = entityId && hasCommandDomain(entityId);
-  if (!previous || !current || hasCommands) paletteCommands = null;
+  const nameChanged =
+    !previous ||
+    !current ||
+    utils.getEntityDisplayName(previous) !== utils.getEntityDisplayName(current);
+  if (nameChanged || hasCommands) paletteCommands = null;
   if (!entityId) entityCommands = new WeakMap();
   else if (current) entityCommands.delete(current);
   if (query.trimStart().startsWith('>')) return;
@@ -948,7 +1014,7 @@ function refreshPalette(states, entityId, previous) {
   const visible =
     invalidatedSelection?.entity?.entity_id === entityId ||
     results.some((item) => item.entity?.entity_id === entityId);
-  if (sameSearchTerms(previous, current, hasCommands)) {
+  if (!nameChanged && sameSearchTerms(previous, current, hasCommands)) {
     if (visible) {
       const updated = results.map((item) =>
         item.entity?.entity_id === entityId ? { ...item, entity: current } : item
@@ -959,11 +1025,15 @@ function refreshPalette(states, entityId, previous) {
   }
   // Matches below the cut still count towards the total. The first and last entity also add
   // and remove the Right now page command, even when the entity itself does not match.
+  // Even a device with no matching action can change the room or ID shown on another row.
+  const changedNames = nameChanged ? [previous, current].filter(Boolean).map(targetKey) : [];
   const firstOrLast = (!previous || !current) && Object.keys(states).length === (current ? 1 : 0);
   if (
     visible ||
     !query.trim() ||
     firstOrLast ||
+    (nameChanged &&
+      results.some(({ entity }) => entity && changedNames.includes(targetKey(entity)))) ||
     matchesLiveQuery(previous, query) ||
     matchesLiveQuery(current, query)
   ) {
@@ -1005,6 +1075,7 @@ function closeCommandPalette({ restoreFocus = true } = {}) {
   paletteCommands = null;
   entityCommands = new WeakMap();
   invalidatedSelection = null;
+  targetDetails.clear();
   unsubscribeStates?.();
   unsubscribeStates = null;
   input?.setAttribute('aria-expanded', 'false');

@@ -593,9 +593,9 @@ describe('command palette recents', () => {
       try {
         const { input, paletteState } = open();
         press(input, 'ArrowDown');
-        expect(selected().textContent).toContain('Coffee maker einschalten');
+        expect(selected().textContent).toContain('Einschalten Coffee maker');
         paletteState.setEntityState(coffee('on'));
-        expect(resultNames()).toEqual(['Coffee maker', 'Coffee maker ausschalten']);
+        expect(resultNames()).toEqual(['Coffee maker', 'Ausschalten Coffee maker']);
         expect(status().textContent).toBe('Coffee maker hat jetzt den Status „Ein“. Wähle erneut.');
         expect(hint().textContent).toBe(status().textContent);
       } finally {
@@ -1193,7 +1193,11 @@ describe('command palette recents', () => {
       });
       palette.openCommandPalette();
       search('arm away');
-      await run('Arm Home alarm away');
+      await run('Arm away Home alarm');
+      expect(requestCode).toHaveBeenCalledWith(alarm, {
+        title: 'Arm Home alarm away',
+        submitLabel: 'Arm',
+      });
       expect(websocket.callService).not.toHaveBeenCalled();
     });
     it.each([
@@ -2043,6 +2047,7 @@ describe('command palette recents', () => {
         activeLocale: 'de',
         messages: {
           'Turn off {{name}}': '{{name}} ausschalten',
+          'Turn off': 'Ausschalten',
           'Switch to {{name}}': 'Zu {{name}} wechseln',
           'Search entities, commands, and pages': 'Entitäten, Befehle und Seiten suchen',
           'Close command palette': 'Befehlspalette schließen',
@@ -2053,8 +2058,12 @@ describe('command palette recents', () => {
       paletteState.setStates({ 'light.bed_light': bedLight('on') });
       palette.openCommandPalette();
 
-      expect(resultNames()).toEqual(
-        expect.arrayContaining(['Bed Light ausschalten', 'Zu Kitchen wechseln'])
+      expect(resultNames()).toContain('Zu Kitchen wechseln');
+      expect(document.querySelector('.command-palette-result-action').textContent).toBe(
+        'Ausschalten'
+      );
+      expect(document.querySelector('.command-palette-result-target').textContent).toBe(
+        'Bed Light'
       );
       const input = document.querySelector('.command-palette-input');
       expect(input.placeholder).toBe('Entitäten, Befehle und Seiten suchen');

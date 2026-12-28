@@ -15309,6 +15309,7 @@ label.disabled {
 .command-palette-result {
   width: 100%;
   min-height: 44px;
+  flex: none;
   display: grid;
   /* The name is what is scanned for, so it keeps a floor and the type and state give way. */
   grid-template-columns: 30px minmax(140px, 1fr) minmax(0, auto);
@@ -15354,25 +15355,34 @@ label.disabled {
   line-height: 1;
 }
 
-/* Only the friendly name is shown, so it takes the full width of the row. */
+/* Keep the action and its target whole, including before the pointer reaches the row. Changing
+   the height on highlight would move the next command under the pointer. */
 .command-palette-result-main {
   min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 8px;
 }
 
 .command-palette-result-name,
-.command-palette-result-state {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.command-palette-result-action,
+.command-palette-result-target,
+.command-palette-result-detail {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .command-palette-result-name {
-  flex: 1 1 auto;
-  min-width: 0;
   font-size: var(--font-size-base);
+  font-weight: 600;
+}
+
+.command-palette-result-target,
+.command-palette-result-detail {
+  font-size: var(--font-size-sm);
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+.command-palette-result-detail {
   font-weight: 600;
 }
 
@@ -15406,6 +15416,9 @@ label.disabled {
   flex: 0 1 auto;
   min-width: 0;
   max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--text-secondary);
   font-size: var(--font-size-sm);
 }
@@ -15504,13 +15517,15 @@ label.disabled {
   display: none;
 }
 
-/* A narrow window gives the name the room an entity's type pill took, since the entity's icon says
-   much the same. A command or a page keeps a mark: a command row has its entity's icon, and only
-   the pill tells "Arm Home alarm away" from the alarm itself. The pill keeps its outline around a
-   glyph, play for a command and a window for a page, and its word stays for screen readers and in
-   its tooltip, so the name keeps the room. Kept as a word, the pill cut every "Arm Home alarm"
-   command off where the commands differ. */
+/* Give long targets more room beside the smaller icon, and keep the Command and Page marks as
+   glyphs. The entity's icon already says its type. The words stay available to screen readers. */
 @media (width <= 400px) {
+  .command-palette-result {
+    grid-template-columns: 28px minmax(156px, 1fr) minmax(0, auto);
+    padding: 6px;
+    gap: 6px;
+  }
+
   .command-palette-result-domain:not(.is-row-kind) {
     display: none;
   }
@@ -16250,6 +16265,16 @@ body.software-glass.frosted-glass .modal-content {
   font-size: var(--font-size-md);
   font-weight: var(--font-weight-semibold);
   letter-spacing: -0.01em;
+}
+
+/* An alarm command can end with its mode or the ID that tells two panels apart. Keep that
+   text reachable and leave room for the code field even with an exceptionally long name. */
+.alarm-code-modal .modal-header h2 {
+  display: block;
+  -webkit-line-clamp: unset;
+  line-clamp: unset;
+  max-height: 30dvh;
+  overflow: auto;
 }
 
 .modal-header .close-btn {
@@ -20698,6 +20723,8 @@ body:is(.high-contrast, .opaque-panels) #settings-modal .seasonal-option.is-disa
     .calendar-next-event-title,
     .calendar-next-event-when,
     .command-palette-result-name,
+    .command-palette-result-target,
+    .command-palette-result-detail,
     .command-palette-result-state,
     .entity-timeline-summary-state,
     .entity-timeline-state,
@@ -20726,6 +20753,8 @@ body:is(.high-contrast, .opaque-panels) #settings-modal .seasonal-option.is-disa
     .calendar-event-summary,
     .calendar-event-description,
     .command-palette-result-name,
+    .command-palette-result-target,
+    .command-palette-result-detail,
     .entity-timeline-summary-state,
     .entity-timeline-state,
     .entity-timeline-message,
