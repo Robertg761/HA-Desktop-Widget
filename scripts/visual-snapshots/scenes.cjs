@@ -1480,6 +1480,53 @@ async function openPrimaryCardsList(ctx) {
   await revealInSettings(ctx, '#primary-cards-section');
 }
 
+// A button can be inside Settings and still be under the list's sticky pager. Walk both card
+// positions in each direction and check the whole focus ring against the visible rows.
+async function walkPrimaryCardPages(ctx) {
+  await openPrimaryCardsList(ctx);
+  const shift = 8; // CDP's Shift modifier bit.
+  const buttons = `document.querySelectorAll('#primary-cards-list [data-primary-assign]')`;
+  for (const page of [1, 2]) {
+    if (page === 2) {
+      await ctx.ev(
+        `document.querySelector('#primary-cards-list [data-primary-page="next"]').focus()`
+      );
+      await ctx.pressKey('Enter', { keyCode: 13, text: '\r' });
+      await ctx.expect(
+        `document.activeElement?.dataset.primaryPage === 'next' &&
+          document.querySelector('#primary-cards-list [data-primary-page="previous"]').getAttribute('aria-disabled') === 'false'`,
+        'Next keeps focus on page two'
+      );
+    }
+    const count = await ctx.ev(`${buttons}.length`);
+    await ctx.ev(`document.getElementById('primary-cards-search').focus()`);
+    for (const reverse of [false, true]) {
+      // Tab past the last row to Previous, then Shift+Tab back through the same buttons.
+      if (reverse) await ctx.pressKey('Tab', { keyCode: 9 });
+      for (let stop = 0; stop < count; stop += 1) {
+        const index = reverse ? count - stop - 1 : stop;
+        await ctx.pressKey('Tab', { keyCode: 9, modifiers: reverse ? shift : 0 });
+        await ctx.expect(
+          `(() => {
+            const button = ${buttons}[${index}];
+            if (button !== document.activeElement) return false;
+            const list = document.getElementById('primary-cards-list');
+            const bounds = list.getBoundingClientRect();
+            const pager = list.querySelector('.primary-cards-pagination').getBoundingClientRect();
+            const box = button.getBoundingClientRect();
+            const style = getComputedStyle(button);
+            const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+            const left = bounds.left + list.clientLeft;
+            return box.top - ring >= bounds.top + list.clientTop && box.bottom + ring <= pager.top &&
+              box.left - ring >= left && box.right + ring <= left + list.clientWidth;
+          })()`,
+          `page ${page}, ${reverse ? 'Shift+Tab' : 'Tab'} to card button ${index + 1} clear of the pager`
+        );
+      }
+    }
+  }
+}
+
 // The value a select shows fits between its padding: measured in its own font, the selected
 // option's text is no wider than the box it is drawn in.
 const selectShowsItsValue = (selector) => `(() => {
@@ -4368,6 +4415,17 @@ const scenes = [
       await ctx.expect(listFitsSettingsPage('#primary-cards-list'), 'the list fits in the page');
     },
   },
+  ...[
+    ['es', 1],
+    ['es', 1.3],
+    ['es', 1.5],
+    ['en', 1.5],
+  ].map(([language, scale]) => ({
+    name: `focus-settings-primary-cards-${language}-s${Math.round(scale * 100)}`,
+    size: DEFAULT_SIZE,
+    ui: { language, scale },
+    setup: walkPrimaryCardPages,
+  })),
   {
     name: 'layout-settings-dashboard-de',
     size: DEFAULT_SIZE,
