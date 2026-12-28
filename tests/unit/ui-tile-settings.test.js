@@ -347,10 +347,12 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
       ui.enterReorganizeMode();
       expect(editMode()).toBe(true);
       const button = document.getElementById('reorganize-quick-controls-btn');
-      expect(button.getAttribute('aria-label')).toBe('Save and exit reorganize mode (Esc)');
+      expect(button.getAttribute('aria-label')).toBe('Done');
+      expect(button.title).toBe('Save and exit reorganize mode (Esc)');
       ui.exitReorganizeMode();
       expect(editMode()).toBe(false);
-      expect(button.getAttribute('aria-label')).toBe('Reorganize Quick Access');
+      expect(button.getAttribute('aria-label')).toBe('Edit');
+      expect(button.title).toBe('Reorganize Quick Access');
     });
 
     it("sets the tile's desktop pin text size and hides its icon, and a reset clears both", async () => {

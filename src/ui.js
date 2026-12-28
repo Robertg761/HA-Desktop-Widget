@@ -3904,11 +3904,12 @@ function syncReorganizeButton() {
   // A language change while reorganizing must keep the Done action and its Escape hint.
   const name = isReorganizeMode ? 'Save and exit reorganize mode (Esc)' : 'Reorganize Quick Access';
   button.dataset.i18nTitle = name;
-  button.dataset.i18nAriaLabel = name;
+  // Voice controls should accept the words printed on the button, even when only its icon fits.
+  button.dataset.i18nAriaLabel = isReorganizeMode ? 'Done' : 'Edit';
   button.classList.toggle('reorganize-active', isReorganizeMode);
   const label = document.createElement('span');
   label.className = 'qa-action-label';
-  label.dataset.i18n = isReorganizeMode ? 'Done' : 'Edit';
+  label.dataset.i18n = button.dataset.i18nAriaLabel;
   button.replaceChildren(createLineIcon(isReorganizeMode ? 'check' : 'pencil'), label);
   translateDocument(button);
   fitQuickAccessActionLabels(button.closest('.quick-access-header'));

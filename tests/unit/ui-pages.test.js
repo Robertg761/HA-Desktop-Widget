@@ -768,7 +768,8 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
       expect(button.classList.contains('reorganize-active')).toBe(true);
       expect(button.querySelector('svg').dataset.icon).toBe('check');
       expect(button.querySelector('.qa-action-label').textContent).toBe('Done');
-      expect(button.getAttribute('aria-label')).toBe(doneName);
+      expect(button.getAttribute('aria-label')).toBe('Done');
+      expect(button.title).toBe(doneName);
 
       try {
         i18n.setLocaleBootstrap({ activeLocale: 'ar', messages });
@@ -776,14 +777,15 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
         ui.renderActiveTab();
         expect(button.textContent).toBe(messages.Done);
         expect(button.title).toBe(messages[doneName]);
-        expect(button.getAttribute('aria-label')).toBe(messages[doneName]);
+        expect(button.getAttribute('aria-label')).toBe(messages.Done);
         expect(document.querySelector('.qa-tab-add').textContent).toBe(messages['Add page']);
 
         button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
         expect(button.classList.contains('reorganize-active')).toBe(false);
         expect(button.querySelector('svg').dataset.icon).toBe('pencil');
         expect(button.textContent).toBe(messages.Edit);
-        expect(button.getAttribute('aria-label')).toBe(messages['Reorganize Quick Access']);
+        expect(button.getAttribute('aria-label')).toBe(messages.Edit);
+        expect(button.title).toBe(messages['Reorganize Quick Access']);
         expect(document.activeElement).toBe(button);
       } finally {
         i18n.setLocaleBootstrap({ activeLocale: 'en', messages: {} });

@@ -309,12 +309,14 @@ describe('Renderer first-run Home Assistant authorization', () => {
       'text/html'
     );
     await loadRenderer({
+      config: tokenConfig(),
       bodyHtml: `<main class="widget-content">${page.querySelector('.quick-access-header').outerHTML}</main>${page.getElementById('quick-controls-modal').outerHTML}`,
     });
     const edit = document.getElementById('reorganize-quick-controls-btn');
     expect(edit.querySelector('svg').dataset.icon).toBe('pencil');
     expect(edit.querySelector('.qa-action-label').textContent).toBe('Edit');
-    expect(edit.getAttribute('aria-label')).toBe('Reorganize Quick Access');
+    expect(edit.getAttribute('aria-label')).toBe('Edit');
+    expect(edit.title).toBe('Reorganize Quick Access');
 
     const opener = document.getElementById('manage-quick-controls-btn');
     const modal = document.getElementById('quick-controls-modal');
@@ -323,7 +325,8 @@ describe('Renderer first-run Home Assistant authorization', () => {
     expect(grid.getAttribute('aria-hidden')).toBe('true');
     expect(grid.querySelectorAll('rect')).toHaveLength(3);
     expect(opener.querySelector('.qa-action-label').textContent).toBe('Add devices');
-    expect(opener.getAttribute('aria-label')).toBe('Manage Quick Access');
+    expect(opener.getAttribute('aria-label')).toBe('Add devices');
+    expect(opener.title).toBe('Manage Quick Access');
     // The glyph alone must work in a narrow window, without hovering over the button.
     opener.removeAttribute('title');
     opener.focus();
