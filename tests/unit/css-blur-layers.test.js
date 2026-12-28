@@ -127,40 +127,33 @@ describe('how many blur passes a dialog costs', () => {
         delete document.body.dataset.platform;
       });
 
-      it('blurs once, behind the panel, at the radius every other dialog has', () => {
+      it.each(['linux', 'win32'])('skips all three blur passes on %s', (platform) => {
         render('linux-performance-mode', SETTINGS_WITH_FOOTER);
-        document.body.dataset.platform = 'linux';
+        document.body.dataset.platform = platform;
 
-        expect(blurOf(document.getElementById('settings-modal'))).toBe('blur(8px)');
-        expect(isNone(blurOf(document.getElementById('settings-panel')))).toBe(true);
-        expect(isNone(blurOf(document.getElementById('settings-footer')))).toBe(true);
-      });
-
-      it('keeps the soft backdrop on Windows without acrylic, where the panel shows it', () => {
-        render('linux-performance-mode', SETTINGS_WITH_FOOTER);
-        document.body.dataset.platform = 'win32';
-
-        expect(blurOf(document.getElementById('settings-modal'))).toMatch(/^blur\(56px\)/);
+        expect(isNone(blurOf(document.getElementById('settings-modal')))).toBe(true);
         expect(isNone(blurOf(document.getElementById('settings-panel')))).toBe(true);
         expect(isNone(blurOf(document.getElementById('settings-footer')))).toBe(true);
       });
     });
 
-    it('keeps its own blurs where the GPU draws them', () => {
-      render('', SETTINGS_WITH_FOOTER);
+    it.each(['theme-dark', 'theme-dark frosted-glass native-glass', 'theme-light frosted-glass'])(
+      'skips the blur behind Settings, its panel and its separate footer (%s)',
+      (theme) => {
+        render(theme, SETTINGS_WITH_FOOTER);
 
-      expect(blurOf(document.getElementById('settings-modal'))).toMatch(/^blur\(56px\)/);
-      expect(blurOf(document.getElementById('settings-panel'))).toMatch(/^blur\(48px\)/);
-      expect(blurOf(document.getElementById('settings-footer'))).toMatch(/^blur\(20px\)/);
-    });
+        expect(isNone(blurOf(document.getElementById('settings-modal')))).toBe(true);
+        expect(isNone(blurOf(document.getElementById('settings-panel')))).toBe(true);
+        expect(isNone(blurOf(document.getElementById('settings-footer')))).toBe(true);
+      }
+    );
 
     it.each(['', 'theme-light', 'frosted-glass', 'linux-performance-mode'])(
       'draws its header and its rail without a blur of their own (%s)',
       (theme) => {
         render(theme, SETTINGS);
 
-        // They sit inside the dialog's blurred pane: a blur of their own smeared the holiday art
-        // behind them and cut it at the divider.
+        // A blur of their own smeared the holiday art behind them and cut it at the divider.
         expect(isNone(blurOf(document.getElementById('header')))).toBe(true);
         expect(isNone(blurOf(document.getElementById('rail')))).toBe(true);
       }
@@ -172,9 +165,7 @@ describe('how many blur passes a dialog costs', () => {
     const css = fs.readFileSync(path.resolve(__dirname, '../../styles.css'), 'utf8');
 
     it('draws the header and the rail as plain panels, so the art behind them stays crisp', () => {
-      // The header and rail sit inside the dialog's own blurred pane; a blur of their own only
-      // smeared the holiday art and cut it in half at their edge. (Where the art sits is pinned in
-      // css-seasonal-art.test.js.)
+      // Where the art sits is pinned in css-seasonal-art.test.js.
       const rule = (selector) =>
         css.match(new RegExp(`(?:^|\\n)${selector.replace(/[.#]/g, '\\$&')} \\{([^}]*)\\}`))?.[1] ||
         '';

@@ -402,7 +402,7 @@ describe('text contrast of the rules', () => {
     );
   });
 
-  describe('the Settings panel where blur does not render', () => {
+  describe('the Settings backdrop and panel', () => {
     // The body each platform and Frosted glass choice gets, from the real applyWindowEffects.
     const withoutAcrylic = { nativeGlassSupported: false };
     const BODIES = {
@@ -414,10 +414,13 @@ describe('text contrast of the rules', () => {
       'macOS vibrancy': ['darwin', true],
       'macOS without Frosted glass': ['darwin', false],
     };
-    const settingsAlphas = (label) => {
+    const applyEffects = (label, opacity) => {
       const [platform, frostedGlass, desktopCapabilities] = BODIES[label];
       window.electronAPI = { platform };
-      applyWindowEffects({ opacity: 0.8, frostedGlass, desktopCapabilities });
+      applyWindowEffects({ opacity, frostedGlass, desktopCapabilities });
+    };
+    const settingsAlphas = (label) => {
+      applyEffects(label, 0.8);
       return [
         Number(resolvedValue(document.body, '--settings-modal-bg-alpha')),
         Number(resolvedValue(document.body, '--settings-modal-panel-alpha')),
@@ -427,6 +430,35 @@ describe('text contrast of the rules', () => {
     afterEach(() => {
       delete window.electronAPI;
       delete document.body.dataset.platform;
+    });
+
+    // The clock lies directly under Search. Even a faint contribution from the dashboard
+    // changes the pixels under the input each minute, whether or not blur is available.
+    it.each(THEME_SCOPES)('covers the dashboard with the solid window colour (%s)', (_, scope) => {
+      applyScope(scope, 'original');
+      if (scope.highContrast) document.body.classList.add('opaque-panels');
+      render('<div class="modal" id="settings-modal"><div class="modal-content"></div></div>');
+      const backdrop = document.getElementById('settings-modal');
+      const windowColour = parseColor(`rgb(${resolvedValue(document.body, '--window-bg-rgb')})`);
+      for (const label of Object.keys(BODIES)) {
+        for (const opacity of [0.6, 0.95, 1]) {
+          applyEffects(label, opacity);
+          const colour = parseColor(resolvedValue(backdrop, 'background'));
+          expect({ label, opacity, colour }).toEqual({ label, opacity, colour: windowColour });
+          expect(Number(resolvedValue(backdrop, 'opacity') ?? 1)).toBe(1);
+        }
+      }
+    });
+
+    it('leaves the glass window and other dialog backdrops translucent', () => {
+      applyScope(SCOPES.dark, 'original');
+      applyEffects('macOS vibrancy', 0.6);
+      render('<div class="modal" id="settings-modal"></div><div class="modal" id="other"></div>');
+      for (const surface of [document.body, document.getElementById('other')]) {
+        const alpha = parseColor(resolvedValue(surface, 'background'))[3];
+        expect(alpha).toBeGreaterThan(0);
+        expect(alpha).toBeLessThan(1);
+      }
     });
 
     it.each(['dark', 'light'])('is nearly opaque on Linux, with or without glass (%s)', (scope) => {
