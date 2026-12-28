@@ -191,6 +191,49 @@ describe('a dialog shown again while it is open', () => {
 });
 
 describe('Tab inside a dialog', () => {
+  it('wraps from a heading past disabled, hidden, inert and negative-tabindex controls', async () => {
+    const modal = dialog(
+      'heading',
+      `<button id="last">Last</button>
+       <button disabled>Disabled</button><fieldset disabled><input></fieldset>
+       <div hidden><input></div><input type="hidden"><div class="hidden"><button></button></div>
+       <div inert><button>Collapsed</button></div><button tabindex="-1">Inactive</button>`
+    );
+    const heading = modal.querySelector('h2');
+    heading.tabIndex = -1;
+    dialogs.openDialog(modal, { initialFocus: heading });
+    await tick();
+
+    expect(key(heading, 'Tab', { shiftKey: true }).defaultPrevented).toBe(true);
+    expect(document.activeElement.id).toBe('last');
+    expect(key(document.activeElement, 'Tab').defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(modal.querySelector('.close-btn'));
+  });
+
+  it('recovers immediately after a control disappears, including when there are no stops', async () => {
+    document.body.innerHTML = '<main class="widget-content"><button>Behind</button></main>';
+    const behind = document.querySelector('main button');
+    const modal = dialog('changing');
+    dialogs.openDialog(modal);
+    await tick();
+    document.activeElement.remove();
+    expect(key(document.body, 'Tab', { shiftKey: true }).defaultPrevented).toBe(true);
+    expect(document.activeElement.id).toBe('action');
+    // jsdom permits focus on inert content. An unexpected focus move must be repaired
+    // synchronously, before another key can activate the covered control.
+    behind.focus();
+    expect(document.activeElement.id).toBe('action');
+
+    modal.replaceChildren();
+    expect(key(document.body, 'Tab').defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(modal);
+    expect(key(modal, 'Tab', { shiftKey: true }).defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(modal);
+    modal.innerHTML = '<button>Back online</button>';
+    expect(key(modal, 'Tab', { shiftKey: true }).defaultPrevented).toBe(true);
+    expect(document.activeElement.textContent).toBe('Back online');
+  });
+
   it('wraps from the last control to the first, and back, over controls that are not tab stops', async () => {
     const modal = dialog(
       'tabs',
@@ -419,6 +462,97 @@ describe('Escape, Enter and the backdrop', () => {
 });
 
 describe('stacking', () => {
+  it('covers a replaced page and releases it if a redraw detaches the dialog', async () => {
+    document.body.innerHTML = '<main class="widget-content"></main>';
+    const modal = dialog('temporary');
+    dialogs.openDialog(modal);
+    const page = document.createElement('main');
+    page.className = 'widget-content';
+    document.querySelector('main').replaceWith(page);
+    await tick();
+    expect(page.hasAttribute('inert')).toBe(true);
+    modal.remove();
+    await tick();
+    expect(dialogs.hasOpenDialog()).toBe(false);
+    expect(page.hasAttribute('inert')).toBe(false);
+  });
+
+  it('keeps the first opener when a dialog reopens during its exit animation', async () => {
+    document.body.innerHTML = '<main class="widget-content"><button>Open</button></main>';
+    const opener = document.querySelector('main button');
+    opener.focus();
+    const modal = dialog('interrupted');
+    dialogs.openDialog(modal);
+    await tick();
+    dialogs.__forceAnimatedModalTransitions(true);
+    try {
+      const closing = dialogs.closeDialog(modal);
+      // A body change while the overlay is still animating out must not release the page.
+      document.body.appendChild(document.createElement('div'));
+      await tick();
+      expect(opener.closest('[inert]')).not.toBeNull();
+      expect(key(document.activeElement, 'Tab').defaultPrevented).toBe(true);
+      opener.focus();
+      expect(modal.contains(document.activeElement)).toBe(true);
+      dialogs.openDialog(modal);
+      await closing;
+      await tick();
+      expect(modal.contains(document.activeElement)).toBe(true);
+      await dialogs.closeDialog(modal, { animate: false });
+      expect(document.activeElement).toBe(opener);
+    } finally {
+      dialogs.__forceAnimatedModalTransitions(false);
+    }
+  });
+
+  it('keeps a rebuilt lower dialog covered until the upper dialog gives it focus back', async () => {
+    document.body.innerHTML = '<main class="widget-content"><button>Open</button></main>';
+    const opener = document.querySelector('main button');
+    opener.focus();
+    const lower = dialog('device');
+    dialogs.openDialog(lower);
+    await tick();
+    const upper = dialog('history', '<input id="history-field">');
+    dialogs.openDialog(upper);
+    await tick();
+    expect(lower.hasAttribute('inert')).toBe(true);
+
+    const rebuilt = dialog('reconnected');
+    dialogs.openDialog(rebuilt, { replaces: lower });
+    lower.remove();
+    await tick();
+    expect(rebuilt.hasAttribute('inert')).toBe(true);
+    expect(document.activeElement.id).toBe('history-field');
+    key(document.activeElement, 'Escape');
+    expect(rebuilt.hasAttribute('inert')).toBe(false);
+    expect(document.activeElement).toBe(rebuilt.querySelector('#field'));
+    expect(opener.closest('[inert]')).not.toBeNull();
+    key(document.activeElement, 'Escape');
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it('keeps toast actions usable and leaves existing inert content alone', async () => {
+    document.body.innerHTML =
+      '<main class="widget-content" inert></main><div id="toast-container"></div>';
+    const modal = dialog('notice');
+    dialogs.openDialog(modal);
+    await tick();
+    const field = document.activeElement;
+    const retry = jest.fn();
+    const toast = dialogs.showToast('Failed', 'error', 0, {
+      actions: [{ label: 'Retry', onClick: retry }],
+    });
+    const button = toast.querySelector('.toast-action');
+    expect(button.closest('[inert]')).toBeNull();
+    button.focus();
+    expect(document.activeElement).toBe(button);
+    button.click();
+    expect(retry).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(field);
+    await dialogs.closeDialog(modal);
+    expect(document.querySelector('main').hasAttribute('inert')).toBe(true);
+  });
+
   it('lifts each dialog opened over another by one step, and starts again from the bottom', async () => {
     const first = dialog('first');
     const second = dialog('second');

@@ -27,7 +27,10 @@ const focusTrapHandlers = new WeakMap();
 // Where focus returns when a trapped modal is released: the control that opened it, as found
 // again if it is rebuilt (tile, focus key), and a last resort.
 const focusTrapOpeners = new WeakMap();
-const activeFocusTrapModals = new Set();
+const dialogStack = [];
+// Only undo inertness we added. Settings and desktop pins can have inert controls of their own.
+const dialogBackground = new Set();
+let dialogBackgroundWatcher = null;
 // What each open dialog does on Escape, Enter and a backdrop click; see openDialog().
 const dialogLayers = new WeakMap();
 // One entry per modal that is currently animating out, so a later close (or a re-open) can take
@@ -737,32 +740,83 @@ function showToast(
   }
 }
 
-const FOCUSABLE_SELECTOR =
-  'a[href], button, textarea, input, select, [tabindex]:not([tabindex="-1"])';
+const FOCUSABLE_SELECTOR = 'a[href], button, textarea, input, select, summary, [tabindex]';
+
+function isAvailableFocusTarget(element) {
+  return (
+    !!element?.isConnected &&
+    !element.matches(':disabled, input[type="hidden"]') &&
+    !element.closest('[hidden], .hidden, [inert], .modal-closing') &&
+    element.checkVisibility?.({ visibilityProperty: true }) !== false
+  );
+}
 
 // Read at key time rather than when the trap starts: dialogs add, remove and disable controls
 // while open, and a stale list lets Tab walk out of the dialog.
 function getFocusableElements(modal) {
   return Array.from(modal?.querySelectorAll?.(FOCUSABLE_SELECTOR) || []).filter(
-    (element) =>
-      !element.disabled &&
-      !element.closest('[hidden], .hidden') &&
-      element.checkVisibility?.() !== false
+    (element) => element.tabIndex >= 0 && isAvailableFocusTarget(element)
   );
 }
 
-function isFocusTrapModalShown(modal) {
-  if (!modal?.isConnected || modal.hidden) return false;
-  if (modal.classList.contains('hidden') || modal.classList.contains('modal-closing')) return false;
+function isDialogVisible(modal) {
+  if (!modal?.isConnected || modal.hidden || modal.classList.contains('hidden')) return false;
   return modal.style?.display !== 'none';
 }
 
+function isFocusTrapModalShown(modal) {
+  return isDialogVisible(modal) && !modal.classList.contains('modal-closing');
+}
+
 function getTopFocusTrapModal() {
-  const modals = Array.from(activeFocusTrapModals);
-  for (let index = modals.length - 1; index >= 0; index -= 1) {
-    if (isFocusTrapModalShown(modals[index])) return modals[index];
+  return dialogStack.findLast(isFocusTrapModalShown) || null;
+}
+
+// An exiting dialog no longer answers Escape but still covers the page and holds Tab until release.
+function getTopVisibleDialog() {
+  return dialogStack.findLast(isDialogVisible);
+}
+
+/**
+ * Keep the dashboard and every covered dialog out of both the Tab order and the accessibility
+ * tree. The wizard stops below the title bar, whose window controls still take pointer clicks.
+ * Toast actions and live regions are separate from the covered surfaces.
+ */
+function syncDialogBackground() {
+  const top = getTopVisibleDialog();
+  const covered = new Set();
+  if (top) {
+    const page = document.querySelectorAll('.widget-content, #desktop-pin-app, .widget-header');
+    for (const element of [...page, ...dialogStack]) {
+      if (!element.isConnected || element.contains(top)) continue;
+      if (element.matches('.widget-header') && top.matches('.first-run-onboarding')) continue;
+      covered.add(element);
+    }
   }
-  return null;
+  for (const element of dialogBackground) {
+    if (covered.has(element)) continue;
+    element.removeAttribute('inert');
+    dialogBackground.delete(element);
+  }
+  for (const element of covered) {
+    if (element.hasAttribute('inert') || element.inert) continue;
+    element.setAttribute('inert', '');
+    dialogBackground.add(element);
+  }
+  // Watch only the roots while we own an inert surface. A redraw can replace the page or
+  // detach the dialog without closing it, which would otherwise strand the page behind it.
+  if (!dialogBackground.size) {
+    dialogBackgroundWatcher?.disconnect();
+    dialogBackgroundWatcher = null;
+  } else if (!dialogBackgroundWatcher && typeof MutationObserver === 'function') {
+    dialogBackgroundWatcher = new MutationObserver(() => {
+      for (const modal of [...dialogStack]) {
+        if (!modal.isConnected) releaseFocusTrap(modal, { restoreFocus: false });
+      }
+      syncDialogBackground();
+    });
+    dialogBackgroundWatcher.observe(document.body, { childList: true });
+  }
 }
 
 /**
@@ -774,36 +828,63 @@ function hasOpenDialog() {
   return getTopFocusTrapModal() !== null;
 }
 
-/**
- * Keep Tab working in an open dialog after focus has fallen back to `<body>`.
- *
- * A dialog's keydown listeners only hear keys while focus is inside it, and the browser drops
- * focus to `<body>` whenever the focused control is disabled or re-rendered. Tab then walks the
- * page behind an `aria-modal` dialog. This brings Tab back into the top dialog. Escape needs no
- * help: the document-level router (see routeDialogKeydown) hears it wherever focus is.
- * @param {KeyboardEvent} event - A keydown event seen on the window before any other listener.
- */
-function handleKeydownWithoutFocus(event) {
-  if (event.key !== 'Tab') return;
-  const active = document.activeElement;
-  if (active && active !== document.body && active !== document.documentElement) return;
-  const modal = getTopFocusTrapModal();
-  if (!modal) return;
-  // Let the browser move focus first: after a click on the dialog's text it continues from that
-  // spot. Only bring focus back if it went to the page behind the dialog.
-  const backwards = event.shiftKey;
-  setTimeout(() => {
-    if (!isFocusTrapModalShown(modal) || modal.contains(document.activeElement)) return;
-    const focusable = getFocusableElements(modal);
-    (backwards ? focusable[focusable.length - 1] : focusable[0])?.focus();
-  }, 0);
+// A rebuild can temporarily leave no controls. Keep a focusable dialog even then, without
+// putting its container into the regular Tab order.
+function focusInsideDialog(
+  modal,
+  target = resolveInitialFocus(modal, dialogLayers.get(modal)?.initialFocus)
+) {
+  target?.focus();
+  if (modal.contains(document.activeElement)) return;
+  if (!modal.hasAttribute('tabindex')) modal.tabIndex = -1;
+  modal.focus();
 }
 
-let keydownWithoutFocusInstalled = false;
-function installKeydownWithoutFocusHandler() {
-  if (keydownWithoutFocusInstalled || typeof window === 'undefined') return;
-  keydownWithoutFocusInstalled = true;
-  window.addEventListener('keydown', handleKeydownWithoutFocus, true);
+/**
+ * Wrap only at the boundary in the direction of travel. A heading with tabindex="-1" takes
+ * initial focus without being a Tab stop, so compare its position with the first or last stop.
+ * @param {HTMLElement} modal - The top visible dialog.
+ * @param {KeyboardEvent} event - A Tab or Shift+Tab press.
+ */
+function trapTab(modal, event) {
+  const stops = getFocusableElements(modal);
+  const active = document.activeElement;
+  const edge = event.shiftKey ? stops[0] : stops.at(-1);
+  const direction = event.shiftKey
+    ? Node.DOCUMENT_POSITION_PRECEDING
+    : Node.DOCUMENT_POSITION_FOLLOWING;
+  if (edge && modal.contains(active) && (active.compareDocumentPosition(edge) & direction) !== 0)
+    return;
+  event.preventDefault();
+  focusInsideDialog(modal, event.shiftKey ? stops.at(-1) : stops[0]);
+}
+
+/**
+ * A removed or disabled control leaves focus on <body>, where the modal's own listener cannot
+ * hear Tab. Redirect it before the browser can focus anything behind the overlay.
+ * @param {KeyboardEvent} event - A keydown seen by the window during capture.
+ */
+function handleKeydownOutsideDialog(event) {
+  if (event.defaultPrevented || !['Tab', 'Enter', ' '].includes(event.key)) return;
+  const modal = getTopVisibleDialog();
+  if (!modal || event.target?.closest?.('#toast-container')) return;
+  if (event.target instanceof Node && modal.contains(event.target)) return;
+  if (event.key === 'Tab') {
+    trapTab(modal, event);
+  } else if (event.target?.closest?.('[inert]')) {
+    // A key already targeted at a covered tile must not reach its activation handler.
+    event.preventDefault();
+    event.stopPropagation();
+  }
+}
+
+function guardDialogFocus(event) {
+  const modal = getTopVisibleDialog();
+  if (!modal || modal.contains(event.target) || event.target.closest?.('#toast-container')) return;
+  const previous = event.relatedTarget;
+  const returnToPrevious =
+    previous instanceof Node && modal.contains(previous) && isAvailableFocusTarget(previous);
+  focusInsideDialog(modal, returnToPrevious ? previous : undefined);
 }
 
 // Entity tiles are rebuilt when their entity changes, so a dialog opened from a tile may close
@@ -941,19 +1022,19 @@ function resolveInitialFocus(modal, initialFocus) {
       : typeof initialFocus === 'string'
         ? modal.querySelector(initialFocus)
         : initialFocus;
-  if (requested && requested.isConnected !== false && !requested.disabled) return requested;
+  if (requested && modal.contains(requested) && isAvailableFocusTarget(requested)) return requested;
   const marked = modal.querySelector('[data-initial-focus]:not(:disabled)');
-  if (marked) return marked;
+  if (isAvailableFocusTarget(marked)) return marked;
   const focusable = getFocusableElements(modal);
   return focusable.find((element) => !element.closest('.modal-header')) || focusable[0] || null;
 }
 
 // A text field that opens with a value in it (a name being edited) starts selected, so typing
 // replaces the name instead of landing in front of it.
-function focusInitialControl(control) {
-  if (!control) return;
-  control.focus();
-  if (control.matches?.('input:not([type]), input[type="text"], input[type="search"]')) {
+function focusInitialControl(modal, initialFocus) {
+  const control = resolveInitialFocus(modal, initialFocus);
+  focusInsideDialog(modal, control);
+  if (control?.matches('input:not([type]), input[type="text"], input[type="search"]')) {
     if (control.value) control.select?.();
   }
 }
@@ -968,8 +1049,12 @@ function focusInitialControl(control) {
  * @param {HTMLElement|string|Function|false} [options.initialFocus] - Element (or selector, or callback returning one) to focus instead of the first control outside the header, or false to leave focus where the caller puts it.
  * @param {HTMLElement|string|Function} [options.focusFallback] - Where focus goes on release when the opener has been replaced and cannot be found again.
  * @param {Object} [options.opener] - The opener record of a dialog this one replaces (internal).
+ * @param {number} [options.position] - Stack position of the dialog this one replaces.
  */
-function trapFocus(modal, { initialFocus, focusFallback = null, opener = null } = {}) {
+function trapFocus(
+  modal,
+  { initialFocus, focusFallback = null, opener = null, position = -1 } = {}
+) {
   try {
     const existingHandler = focusTrapHandlers.get(modal);
     if (existingHandler) {
@@ -988,33 +1073,22 @@ function trapFocus(modal, { initialFocus, focusFallback = null, opener = null } 
     );
     const handler = (e) => {
       // Overlays with their own Tab order (camera preview, command palette) already moved focus.
-      if (e.key !== 'Tab' || e.defaultPrevented) return;
-      const focusable = getFocusableElements(modal);
-      if (focusable.length === 0) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (e.shiftKey) {
-        if (document.activeElement === first) {
-          e.preventDefault();
-          last.focus();
-        }
-      } else {
-        if (document.activeElement === last) {
-          e.preventDefault();
-          first.focus();
-        }
-      }
+      if (e.key !== 'Tab' || e.defaultPrevented || getTopVisibleDialog() !== modal) return;
+      trapTab(modal, e);
     };
     modal.addEventListener('keydown', handler);
     focusTrapHandlers.set(modal, handler);
-    activeFocusTrapModals.delete(modal);
-    activeFocusTrapModals.add(modal);
-    installKeydownWithoutFocusHandler();
+    const existing = dialogStack.indexOf(modal);
+    if (existing !== -1) dialogStack.splice(existing, 1);
+    dialogStack.splice(position < 0 ? dialogStack.length : position, 0, modal);
+    syncDialogBackground();
     if (initialFocus !== false) {
       // Resolved when the timer fires, not now: callers add content in the tick after opening.
+      const atOpen = document.activeElement;
       setTimeout(() => {
-        if (!modal.isConnected) return;
-        focusInitialControl(resolveInitialFocus(modal, initialFocus));
+        if (getTopFocusTrapModal() !== modal || focusTrapHandlers.get(modal) !== handler) return;
+        if (document.activeElement !== atOpen && modal.contains(document.activeElement)) return;
+        focusInitialControl(modal, initialFocus);
       }, 0);
     }
   } catch (error) {
@@ -1059,28 +1133,20 @@ function canRestorePreviousFocus(modal) {
  */
 function releaseFocusTrap(modal, { restoreFocus = true, restoreNow = false } = {}) {
   try {
-    let targetModal = modal;
-    if (!targetModal) {
-      const activeModals = Array.from(activeFocusTrapModals);
-      for (let index = activeModals.length - 1; index >= 0; index -= 1) {
-        const candidate = activeModals[index];
-        if (!candidate?.isConnected) {
-          activeFocusTrapModals.delete(candidate);
-          continue;
-        }
-        targetModal = candidate;
-        break;
-      }
-    }
+    const targetModal = modal || dialogStack.findLast((candidate) => candidate.isConnected);
     if (!targetModal) return;
 
     const handler = focusTrapHandlers.get(targetModal);
     if (handler) targetModal.removeEventListener('keydown', handler);
     focusTrapHandlers.delete(targetModal);
-    activeFocusTrapModals.delete(targetModal);
+    const index = dialogStack.indexOf(targetModal);
+    if (index !== -1) dialogStack.splice(index, 1);
     dialogLayers.delete(targetModal);
     unwatchDialogLayout(targetModal);
     targetModal.style?.removeProperty('--dialog-depth');
+    // Unlock the layer underneath before trying to give its opener the keyboard.
+    syncDialogBackground();
+    const uncovered = getTopFocusTrapModal();
 
     const {
       element: previousFocus,
@@ -1091,8 +1157,10 @@ function releaseFocusTrap(modal, { restoreFocus = true, restoreNow = false } = {
     focusTrapOpeners.delete(targetModal);
     if (restoreFocus && (previousFocus?.focus || fallback)) {
       const restore = () => {
+        if (getTopFocusTrapModal() !== uncovered || !canRestorePreviousFocus(targetModal)) return;
         // The opener can have been replaced, or can sit in a dialog that has closed since.
-        const usable = (element) => !!element?.isConnected && element.checkVisibility?.() !== false;
+        const usable = (element) =>
+          isAvailableFocusTarget(element) && (!uncovered || uncovered.contains(element));
         const resolveFallback = () => {
           const resolved = typeof fallback === 'function' ? fallback() : fallback;
           return typeof resolved === 'string' ? document.querySelector(resolved) : resolved;
@@ -1103,9 +1171,8 @@ function releaseFocusTrap(modal, { restoreFocus = true, restoreNow = false } = {
           findTileFocusTarget(previousTile),
           fallback ? resolveFallback() : null,
         ].find(usable);
-        if (!target) return;
-        if (!canRestorePreviousFocus(targetModal)) return;
-        target.focus();
+        if (uncovered) focusInsideDialog(uncovered, target);
+        else target?.focus();
       };
       // On the next tick, once whatever closed this dialog has finished with focus; or now as well
       // for a dialog that closed at once (the palette running a command that opens a pop-up), so
@@ -1231,6 +1298,8 @@ function installDialogKeyRouter() {
   if (dialogKeyRouterInstalled || typeof document === 'undefined') return;
   dialogKeyRouterInstalled = true;
   document.addEventListener('keydown', routeDialogKeydown);
+  window.addEventListener('keydown', handleKeydownOutsideDialog, true);
+  document.addEventListener('focusin', guardDialogFocus, true);
 }
 
 /**
@@ -1278,8 +1347,9 @@ function openDialog(modal, options = {}) {
   const alreadyOpen = dialogLayers.has(modal) && isFocusTrapModalShown(modal);
   // The pop-up the user is looking at is rebuilt rather than opened: no second entrance, and the
   // old one's place in the stack and its opener carry over before it is released.
-  const inheritedOpener = replaces ? focusTrapOpeners.get(replaces) : null;
+  const inheritedOpener = focusTrapOpeners.get(replaces || modal);
   const inheritedDepth = replaces ? replaces.style.getPropertyValue('--dialog-depth') : '';
+  const position = replaces ? dialogStack.indexOf(replaces) : -1;
   if (replaces) {
     modal.classList.add('modal-rebuilt');
     releaseFocusTrap(replaces, { restoreFocus: false });
@@ -1292,6 +1362,7 @@ function openDialog(modal, options = {}) {
     dismiss,
     dismissOnBackdrop,
     onEnter,
+    initialFocus,
     openingEvent: openingEvent?.type === 'keydown' ? openingEvent : null,
   });
   wireDialogBackdrop(modal);
@@ -1300,16 +1371,18 @@ function openDialog(modal, options = {}) {
   if (alreadyOpen) {
     // Re-opened while showing (a second long-press): keep the opener it will return focus to. A
     // caller that took focus for itself (initialFocus: false) keeps it.
-    if (initialFocus !== false) focusInitialControl(resolveInitialFocus(modal, initialFocus));
+    if (initialFocus !== false && getTopFocusTrapModal() === modal) {
+      focusInitialControl(modal, initialFocus);
+    }
   } else {
     // Each dialog opened over another sits one step higher, so the newest is always on top
     // whatever order the elements happen to be in the document.
-    const depth = Array.from(activeFocusTrapModals).reduce((highest, other) => {
+    const depth = dialogStack.reduce((highest, other) => {
       if (other === modal || !isFocusTrapModalShown(other)) return highest;
       return Math.max(highest, Number(other.style.getPropertyValue('--dialog-depth') || 0) + 1);
     }, 0);
     modal.style.setProperty('--dialog-depth', inheritedDepth || String(depth));
-    trapFocus(modal, { initialFocus, focusFallback, opener: inheritedOpener });
+    trapFocus(modal, { initialFocus, focusFallback, opener: inheritedOpener, position });
   }
   watchDialogLayout(modal);
   layoutToasts();

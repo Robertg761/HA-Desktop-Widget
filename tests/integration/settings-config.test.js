@@ -9156,6 +9156,8 @@ describe('Settings + Config Integration', () => {
       });
 
       test('opens its dialogs from the list and closes them with Escape or the backdrop', async () => {
+        await settings.openSettings();
+        const parent = document.getElementById('settings-modal');
         const edit = document.querySelector('.edit-alert[data-entity="light.living_room"]');
         edit.focus();
         edit.click();
@@ -9163,9 +9165,11 @@ describe('Settings + Config Integration', () => {
         const config = document.getElementById('alert-config-modal');
         expect(config.getAttribute('role')).toBe('dialog');
         expect(config.classList.contains('hidden')).toBe(false);
+        expect(parent.hasAttribute('inert')).toBe(true);
 
         press(document.activeElement, 'Escape');
         expect(config.classList.contains('hidden')).toBe(true);
+        expect(parent.hasAttribute('inert')).toBe(false);
         await tick();
         expect(document.activeElement).toBe(edit);
 
@@ -9216,6 +9220,7 @@ describe('Settings + Config Integration', () => {
       });
 
       test('gives focus back to the Edit button that was rebuilt while the dialog was open', async () => {
+        await settings.openSettings();
         const edit = document.querySelector('.edit-alert[data-entity="light.living_room"]');
         edit.focus();
         edit.click();
