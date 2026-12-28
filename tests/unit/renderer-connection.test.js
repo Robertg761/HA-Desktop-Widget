@@ -671,6 +671,80 @@ describe('Renderer Home Assistant connection lifecycle', () => {
         message.startsWith('Unable to reach Home Assistant')
       );
 
+    it('keeps controls read-only through login, including a retry from the device dialog', async () => {
+      await loadRenderer({ config: tokenConfig() });
+      const connection = require('../../src/device-connection.js');
+      const id = 'light.desk';
+      expect(connection.hasLiveState(id)).toBe(false);
+      expect(connection.hasLiveServices()).toBe(false);
+      connectSuccessfully();
+      expect(connection.hasLiveState()).toBe(true);
+      expect(connection.hasLiveServices()).toBe(false);
+      const reportServices = () =>
+        mockWebsocket.emit('message', {
+          type: 'result',
+          id: 11,
+          success: true,
+          result: { light: {} },
+        });
+      reportServices();
+      expect(connection.hasLiveServices()).toBe(true);
+
+      mockWebsocket.connected = false;
+      failAttempt();
+      expect(connection.hasLiveState()).toBe(false);
+      const modal = document.createElement('div');
+      modal.innerHTML = '<div class="modal-header"></div>';
+      document.body.appendChild(modal);
+      connection.showDeviceConnection(modal, id, () => null);
+      const retry = modal.querySelector('.device-offline-retry');
+      expect(retry.hidden).toBe(false);
+      expect(retry.textContent).toBe('Retry');
+      mockWebsocket.connect.mockClear();
+      retry.click();
+      retry.click();
+      expect(mockWebsocket.connect).toHaveBeenCalledTimes(1);
+      expect(retry.getAttribute('aria-disabled')).toBe('true');
+      mockWebsocket.emit('message', { type: 'auth_ok' });
+      reportServices();
+      expect(connection.hasLiveState()).toBe(false);
+      expect(connection.hasLiveServices()).toBe(false);
+      mockWebsocket.emit('message', {
+        type: 'result',
+        id: 10,
+        success: true,
+        result: [{ entity_id: id, state: 'off', attributes: {} }],
+      });
+      expect(connection.hasLiveState(id)).toBe(true);
+      expect(connection.hasLiveServices()).toBe(true);
+      expect(mockWebsocket.callService).not.toHaveBeenCalled();
+      window.dispatchEvent(new Event('offline'));
+      expect(connection.hasLiveState()).toBe(false);
+      expect(connection.hasLiveServices()).toBe(false);
+    });
+
+    it('distinguishes restored favorites from those Home Assistant actually reported', async () => {
+      const lamp = { entity_id: 'light.desk', state: 'on', attributes: { brightness: 204 } };
+      await loadRenderer({ config: { ...tokenConfig(), favoriteEntities: [lamp.entity_id] } });
+      const connection = require('../../src/device-connection.js');
+      connectSuccessfully();
+      mockState.setEntityState(lamp);
+      failAttempt();
+      connectSuccessfully();
+      expect(mockState.STATES[lamp.entity_id]).toEqual(lamp);
+      expect(connection.hasLiveState()).toBe(true);
+      expect(connection.hasLiveState(lamp.entity_id)).toBe(false);
+      mockWebsocket.emit('message', {
+        type: 'event',
+        event: {
+          event_type: 'state_changed',
+          data: { entity_id: lamp.entity_id, new_state: { ...lamp, state: 'off' } },
+        },
+      });
+      expect(connection.hasLiveState(lamp.entity_id)).toBe(true);
+      expect(mockState.STATES[lamp.entity_id].state).toBe('off');
+    });
+
     it('says the failure in the connection panel, and logs it once, however many retries it takes', async () => {
       await loadRenderer({ config: tokenConfig() });
       // A retry roughly every minute for seven minutes.

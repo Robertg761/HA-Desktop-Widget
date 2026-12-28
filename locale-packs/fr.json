@@ -2,7 +2,7 @@
   "locale": "fr",
   "displayName": "Français",
   "englishName": "French",
-  "version": "1.2.132",
+  "version": "1.2.133",
   "minAppVersion": "3.4.1",
   "notes": "French language pack for HA Desktop Widget.",
   "messages": {
@@ -2608,6 +2608,8 @@
     "Search entities for primary cards": "Rechercher des entités à afficher sur les cartes principales",
     "Search entities for custom icons": "Rechercher des entités pour personnaliser leurs icônes",
     "{{name}} is now {{state}}. Choose again.": "L'état de {{name}} est maintenant « {{state}} ». Faites un nouveau choix.",
-    "The results changed. Choose again.": "Les résultats ont changé. Faites un nouveau choix."
+    "The results changed. Choose again.": "Les résultats ont changé. Faites un nouveau choix.",
+    "Offline · last known value": "Hors ligne · dernière valeur connue",
+    "Previous attempt · {{message}}": "Tentative précédente · {{message}}"
   }
 }

@@ -500,15 +500,16 @@ const SUPERSEDED = Object.freeze({ ok: true, sent: false, superseded: true });
  *   before Home Assistant confirms it, or what it last reported once the change failed or lapsed.
  * @param {(error: Error, entity: Object) => void} [deps.onError] - Tell the user a command failed.
  * @param {(event: string, details: Object) => void} [deps.debug]
- * @returns {{run: Function, view: Function, observe: Function, reset: Function}}
- *   - run(entity, action, value?, {silent}?) acts and resolves to {ok, sent, result?, error?,
+ * @returns {{run: Function, view: Function, observe: Function, cancelPending: Function, reset: Function}}
+ *   - run(entity, action, value?, {silent, onError}?) acts and resolves to {ok, sent, result?, error?,
  *     superseded?}: `sent` is false when nothing was called (the entity is unavailable or cannot
  *     do that), `superseded` when a later value of the same slider replaced this one. Failures are
- *     reported through onError unless `silent`, and never reject.
+ *     reported through the call's onError or the runner's default unless `silent`, and never reject.
  *   - view(entity) is the entity as it should be drawn: with the on/off state just asked for.
  *   - observe(entity) takes a state update from Home Assistant, settles the on/off change it
  *     confirms, and returns the entity to draw.
- *   - reset() drops everything pending, for a new Home Assistant connection.
+ *   - cancelPending() discards unsent actions and optimistic state on connection loss.
+ *   - reset() also forgets learned brightness levels, for a change of account or server.
  */
 function createEntityActions({
   callService,
@@ -603,7 +604,7 @@ function createEntityActions({
   }
 
   function report(error, entity, options) {
-    if (!options?.silent) onError(error, entity);
+    if (!options?.silent) (options?.onError || onError)(error, entity);
   }
 
   // A successful response only says Home Assistant accepted the call. The requested state stays on
@@ -1099,7 +1100,7 @@ function createEntityActions({
     return send(current, call.domain, call.service, call.data, options);
   }
 
-  function reset() {
+  function cancelPending() {
     generation += 1;
     confirmationTimers.forEach((timer) => clearTimeout(timer));
     confirmationTimers.clear();
@@ -1108,10 +1109,14 @@ function createEntityActions({
     optimisticState.clear();
     lastRequestedState.clear();
     inFlight.clear();
+  }
+
+  function reset() {
+    cancelPending();
     lastKnownBrightness.clear();
   }
 
-  return { run, view, observe, reset };
+  return { run, view, observe, cancelPending, reset };
 }
 
 module.exports = { describeEntity, createEntityActions, getEntityDomain, hasFeature };

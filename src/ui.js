@@ -35,6 +35,14 @@ import {
 } from './dynamic-pages.js';
 import * as utils from './utils.js';
 import websocket from './websocket.js';
+import {
+  deviceSession,
+  hasLiveServices,
+  hasLiveState,
+  showDeviceConnection,
+  showDeviceConnectionError,
+  subscribeDeviceConnection,
+} from './device-connection.js';
 import * as camera from './camera.js';
 import {
   applyUpdateEvent,
@@ -388,15 +396,20 @@ function emitUiDebug(event, details = {}) {
 const entityActions = entityActionsModule.createEntityActions({
   callService: (domain, service, data) => websocket.callService(domain, service, data),
   getEntity: (entityId) => state.STATES?.[entityId],
-  getServices: () => state.SERVICES,
+  getServices: () => (hasLiveServices() ? state.SERVICES : null),
   onChange: (entity) => {
     // A press of the power button wins over a pin's brightness drag that has not been sent.
     if (getEntityDomain(entity) === 'light') clearDesktopPinLightInteraction(entity.entity_id);
     updateEntityInUI(entity, { skipQueueReconcile: true });
   },
-  onError: (error, entity) =>
-    handleDesktopPinServiceError(error, entity?.entity_id, entityName(entity)),
   debug: emitUiDebug,
+});
+
+subscribeDeviceConnection(({ connection }) => {
+  if (connection && !hasLiveState()) {
+    entityActions.cancelPending();
+    todoItemsPendingByEntity.clear();
+  }
 });
 
 function entityName(entity) {
@@ -408,8 +421,17 @@ function entityName(entity) {
  * @returns {Promise<{ok: boolean, sent: boolean, result?: *, error?: Error, superseded?: boolean}>}
  */
 function runEntityAction(entity, action, value, options) {
-  ensureEntityCacheScope();
-  return entityActions.run(entity, action, value, options);
+  if (!hasLiveState(entity?.entity_id)) return Promise.resolve({ ok: false, sent: false });
+  const generation = ensureEntityCacheScope();
+  const started = deviceSession();
+  return entityActions.run(entity, action, value, {
+    ...options,
+    onError(error, affected) {
+      if (generation !== entityCacheGeneration) return;
+      handleServiceError(error, entityName(affected), started);
+      if (started === deviceSession()) resyncDesktopPinFromState(affected?.entity_id);
+    },
+  });
 }
 
 function isEntityAvailable(entity) {
@@ -422,13 +444,14 @@ function getEntityCapabilities(entity) {
 
 // The media dialog's and tile's buttons are named after the runner's actions.
 function canPerformMediaAction(entity, action) {
+  if (!hasLiveState(entity?.entity_id)) return false;
   const { available, capabilities } = describeEntity(entity);
   const allowed = {
     play: capabilities.canPlay,
     pause: capabilities.canPause,
     previous_track: capabilities.canPreviousTrack,
     next_track: capabilities.canNextTrack,
-    seek_relative: capabilities.canSeek,
+    seek_relative: capabilities.canSeek && hasLiveServices() && canSeekMedia(entity),
     volume_set: capabilities.canSetVolume,
     volume_mute: capabilities.canMute,
   };
@@ -437,9 +460,10 @@ function canPerformMediaAction(entity, action) {
 
 function getTodoCapabilities(entity) {
   const { available, capabilities } = describeEntity(entity);
+  const live = available && hasLiveState(entity?.entity_id);
   return {
-    canAdd: available && !!capabilities.canAdd,
-    canUpdate: available && !!capabilities.canUpdate,
+    canAdd: live && !!capabilities.canAdd,
+    canUpdate: live && !!capabilities.canUpdate,
   };
 }
 
@@ -477,7 +501,7 @@ function describeServiceErrorMessage(error) {
  * @param {Error} error - The error that occurred
  * @param {string} entityName - Optional entity name for better error messages
  */
-function handleServiceError(error, entityName = null) {
+function handleServiceError(error, entityName = null, started = deviceSession()) {
   const errorMessage = describeServiceErrorMessage(error);
   const displayMessage = entityName
     ? t('Failed to control {{entityName}}: {{errorMessage}}', { entityName, errorMessage })
@@ -494,22 +518,25 @@ function handleServiceError(error, entityName = null) {
     code: error?.code || null,
     details: error?.details || null,
   });
-  dialogs.showToast(displayMessage, 'error', 4000);
+  if (isConnectionServiceError(error)) showDeviceConnectionError(displayMessage, started);
+  else dialogs.showToast(displayMessage, 'error', 4000);
 }
 
 function callServiceWithUiRollback(entity, domain, service, serviceData, rollback = null) {
+  if (!hasLiveState(entity.entity_id)) return Promise.resolve({ ok: false });
+  const started = deviceSession();
   return websocket
     .callService(domain, service, serviceData)
-    .then((result) => ({ ok: true, result }))
+    .then((result) => ({ ok: started === deviceSession(), result }))
     .catch((error) => {
-      if (typeof rollback === 'function') {
+      if (started === deviceSession() && typeof rollback === 'function') {
         try {
           rollback();
         } catch (rollbackError) {
           console.error('Failed to roll back optimistic control state:', rollbackError);
         }
       }
-      handleServiceError(error, utils.getEntityDisplayName(entity));
+      handleServiceError(error, utils.getEntityDisplayName(entity), started);
       return { ok: false, error };
     });
 }
@@ -8223,11 +8250,6 @@ function resyncDesktopPinFromState(entityId) {
   }
 }
 
-function handleDesktopPinServiceError(error, entityId, entityName) {
-  handleServiceError(error, entityName);
-  resyncDesktopPinFromState(entityId);
-}
-
 function callServiceWithResponse(domain, service, serviceData = {}) {
   if (typeof websocket.callServiceWithResponse === 'function') {
     return websocket.callServiceWithResponse(domain, service, serviceData);
@@ -11893,8 +11915,10 @@ function updateTodoTileCount(entityId) {
 function fetchTodoItems(entityId, { force = false } = {}) {
   const generation = ensureEntityCacheScope();
   if (!entityId || typeof callServiceWithResponse !== 'function') return Promise.resolve([]);
+  const started = deviceSession();
   const now = Date.now();
   const cached = todoItemsCacheByEntity.get(entityId);
+  if (!hasLiveState(entityId)) return Promise.resolve(cached?.items || []);
   if (!force && cached?.items && now - cached.fetchedAt < TODO_ITEMS_CACHE_TTL_MS) {
     return Promise.resolve(cached.items);
   }
@@ -11913,7 +11937,9 @@ function fetchTodoItems(entityId, { force = false } = {}) {
     return pendingRequest
       .catch(() => {})
       .then(() =>
-        generation === ensureEntityCacheScope() ? fetchTodoItems(entityId, { force: true }) : []
+        started === deviceSession() && generation === ensureEntityCacheScope()
+          ? fetchTodoItems(entityId, { force: true })
+          : []
       );
   }
 
@@ -11924,7 +11950,7 @@ function fetchTodoItems(entityId, { force = false } = {}) {
 
   const request = callServiceWithResponse('todo', 'get_items', { entity_id: entityId })
     .then((response) => {
-      if (generation !== ensureEntityCacheScope()) return [];
+      if (started !== deviceSession() || generation !== ensureEntityCacheScope()) return [];
       const items = normalizeTodoItems(response, entityId);
       todoItemsCacheByEntity.set(entityId, {
         items,
@@ -13789,7 +13815,7 @@ function showSensorDetails(entity) {
         showUnavailableDialogState(modal, current);
       };
       announceTimerToClear = () => clearTimeout(announceTimer);
-      unsubscribe = state.subscribeEntity(entity.entity_id, (next) => {
+      unsubscribe = followDeviceDialog(modal, entity, (next) => {
         removed = !next;
         refreshSummary();
       });
@@ -13862,6 +13888,52 @@ function activateAccessibleDialogModal(
   if (scrolled && body) body.scrollTop = scrolled;
 }
 
+// Connection loss and a new snapshot matter even when the device's state string is unchanged.
+// Keep those changes with the dialog's existing live updates and stop both subscriptions together.
+function followDeviceDialog(
+  modal,
+  entity,
+  refresh,
+  { cancelPending, services = false, members = [] } = {}
+) {
+  const id = entity.entity_id;
+  const heading = startOnHeading(modal);
+  const updateConnection = () => {
+    if (!hasLiveState(id)) {
+      cancelPending?.();
+      // A disabled slider drops focus to the page. Put it somewhere safe before disabling it,
+      // without taking it from a palette or another dialog that may be above this one.
+      const active = document.activeElement;
+      if (
+        modal.contains(active) &&
+        active.closest('.modal-body, .modal-footer') &&
+        !active.closest('.btn-neutral, [data-unavailable-keep], a')
+      ) {
+        heading()?.focus({ preventScroll: true });
+      }
+    }
+    showDeviceConnection(modal, id, heading);
+  };
+  updateConnection();
+  const stopConnection = subscribeDeviceConnection((change) => {
+    if (change.entityId && change.entityId !== id && !members.includes(change.entityId)) return;
+    if (change.services && !services) return;
+    if (!modal.isConnected || modal.classList.contains('modal-closing')) return;
+    updateConnection();
+    refresh?.(state.STATES?.[id], { connectionChanged: true });
+  });
+  const stopEntity =
+    refresh &&
+    state.subscribeEntity(id, (next) => {
+      if (!next || next.state === 'unavailable') cancelPending?.();
+      refresh(next);
+    });
+  return () => {
+    stopConnection();
+    stopEntity?.();
+  };
+}
+
 /**
  * An entity Home Assistant reports as unavailable keeps its pop-up (so its name and last values
  * stay readable) but says so up front and disables the controls, instead of showing "Off" and
@@ -13870,10 +13942,13 @@ function activateAccessibleDialogModal(
  */
 function showUnavailableDialogState(modal, entity) {
   if (!modal) return;
-  if (entity?.state !== 'unavailable') {
-    if (!modal.classList.contains('entity-unavailable')) return;
+  const unavailable = entity?.state === 'unavailable';
+  const offline = !hasLiveState(entity?.entity_id);
+  if (!unavailable) {
     modal.classList.remove('entity-unavailable');
     modal.querySelector('.dialog-unavailable-note')?.remove();
+  }
+  if (!unavailable && !offline) {
     // Only re-enable what this disabled; controls a device can't use stay disabled.
     modal.querySelectorAll('[data-unavailable-disabled]').forEach((control) => {
       control.disabled = false;
@@ -13883,7 +13958,7 @@ function showUnavailableDialogState(modal, entity) {
   }
   const body = modal.querySelector('.modal-body');
   if (!body) return;
-  if (!modal.classList.contains('entity-unavailable')) {
+  if (unavailable && !modal.classList.contains('entity-unavailable')) {
     modal.classList.add('entity-unavailable');
     const note = document.createElement('div');
     note.className = 'dialog-unavailable-note';
@@ -13896,17 +13971,20 @@ function showUnavailableDialogState(modal, entity) {
     </span>`;
     body.prepend(note);
   }
-  modal
-    .querySelectorAll(
-      '.modal-body input, .modal-body button, .modal-body select, .modal-footer .btn-primary'
-    )
-    .forEach((control) => {
-      // A sensor's history is what a dropped-out sensor's dialog is for, so its period and refresh
-      // controls stay usable.
-      if (control.disabled || control.closest('[data-unavailable-keep]')) return;
-      control.disabled = true;
-      control.dataset.unavailableDisabled = 'true';
-    });
+  // A sensor's history and the dialog's way out stay usable. Keep the last reported readout
+  // visible during an outage, including when it was an on/off device without a slider.
+  const controls = [
+    ...modal.querySelectorAll(
+      '.modal-body :is(input, button, select, textarea), .modal-footer button'
+    ),
+  ].filter(
+    (control) => !control.disabled && !control.closest('[data-unavailable-keep], .btn-neutral')
+  );
+  controls.forEach((control) => {
+    control.dataset.unavailableDisabled = 'true';
+  });
+  dialogs.disableControlsKeepingFocus(controls);
+  if (!unavailable) return;
   modal
     .querySelectorAll('#brightness-value-large, #fan-speed-value, #cover-position-value')
     .forEach((value) => {
@@ -13944,22 +14022,47 @@ function getDialogFocusSelector(modal) {
   return null;
 }
 
+// A pending edit holds off live updates only on its own connection. A late answer must not
+// hold back fresh readings or finish a newer edit that is using the same control.
+function trackDeviceCommands() {
+  let session = deviceSession();
+  let count = 0;
+  return {
+    get pending() {
+      return session === deviceSession() && count > 0;
+    },
+    begin() {
+      const started = deviceSession();
+      if (session !== started) {
+        session = started;
+        count = 0;
+      }
+      count += 1;
+      return () => {
+        if (started !== deviceSession()) return false;
+        count -= 1;
+        return true;
+      };
+    },
+  };
+}
+
 // Whether a slider's thumb is held. A live update must not move the thumb from under the pointer,
 // but focus is the wrong test: a range input keeps focus after a drag, so the value the device
 // settled on was never shown. `onRelease` is where the dialog catches up once the pointer lets go.
 function trackSliderGrip(slider, onRelease) {
-  let held = false;
+  let held = null;
   if (!slider) return () => false;
   slider.addEventListener('pointerdown', () => {
-    held = true;
+    held = deviceSession();
   });
   ['pointerup', 'pointercancel', 'lostpointercapture', 'blur'].forEach((type) =>
     slider.addEventListener(type, () => {
-      held = false;
+      held = null;
       onRelease?.();
     })
   );
-  return () => held;
+  return () => held === deviceSession();
 }
 
 // `beforeClose` lets a dialog with work in flight finish it before the user's close takes effect
@@ -14026,7 +14129,7 @@ function getHelperOptionLabel(option) {
 function showHelperControls(entity) {
   let unsubscribe = null;
   let closed = false;
-  let busy = false;
+  const commands = trackDeviceCommands();
   const modal = createEntityDetailModal({
     className: 'helper-controls-modal',
     title: utils.getEntityDisplayName(entity),
@@ -14103,6 +14206,7 @@ function showHelperControls(entity) {
   const refresh = () => {
     const current = live();
     const available = isEntityAvailable(current);
+    const writable = available && hasLiveState(entity.entity_id) && hasLiveServices();
     readout.textContent = available
       ? utils.getEntityDisplayState(current)
       : t('Entity is unavailable');
@@ -14110,8 +14214,8 @@ function showHelperControls(entity) {
     // formatter gives the value its step's decimals and its unit.
     const unit = current?.attributes?.unit_of_measurement;
     if (input) {
-      input.disabled = !available || busy;
-      if (timeInput) timeInput.disabled = !available || busy;
+      input.disabled = !writable || commands.pending;
+      if (timeInput) timeInput.disabled = !writable || commands.pending;
       if (input.tagName === 'SELECT') {
         const options = current?.attributes?.options || [];
         const selected = document.activeElement === input ? input.value : current?.state;
@@ -14210,11 +14314,11 @@ function showHelperControls(entity) {
       button.className = index === 0 ? 'btn btn-primary' : 'btn btn-secondary';
       button.dataset.service = action.service;
       button.textContent = t(action.label);
-      button.disabled = !available || busy;
+      button.disabled = !writable || commands.pending;
       button.onclick = () => void run(action.service);
       actions.append(button);
     });
-    if (focusedService && !busy)
+    if (focusedService && !commands.pending)
       actions.querySelector(`[data-service="${focusedService}"]`)?.focus();
     if (!supported.length && available) readout.textContent = t('No controls available');
     // The field says the value already, so the readout is spoken (it is a status region) but not
@@ -14228,7 +14332,9 @@ function showHelperControls(entity) {
     const current = live();
     if (
       closed ||
-      busy ||
+      commands.pending ||
+      !hasLiveState(entity.entity_id) ||
+      !hasLiveServices() ||
       !isEntityAvailable(current) ||
       !getHelperActions(current, state.SERVICES).some((action) => action.service === service)
     )
@@ -14243,7 +14349,8 @@ function showHelperControls(entity) {
       else dialogs.showToast(t('Invalid value'), 'error');
       return;
     }
-    busy = true;
+    const started = deviceSession();
+    const finish = commands.begin();
     const focusedInput = document.activeElement === input;
     const focusedAction = actions.contains(document.activeElement)
       ? document.activeElement.dataset.service
@@ -14251,13 +14358,12 @@ function showHelperControls(entity) {
     refresh();
     try {
       await websocket.callService(domain, service, data);
-      if (!closed) dialogs.showToast(t('Command sent'), 'success');
+      if (!closed && started === deviceSession()) dialogs.showToast(t('Command sent'), 'success');
     } catch (error) {
       // Names the cause Home Assistant gave, where there is one, and stays up long enough to read.
-      if (!closed) handleServiceError(error, utils.getEntityDisplayName(entity));
+      if (!closed) handleServiceError(error, utils.getEntityDisplayName(entity), started);
     } finally {
-      busy = false;
-      if (!closed) {
+      if (finish() && !closed) {
         refresh();
         if (focusedInput && !input.disabled) input.focus();
         else if (focusedAction)
@@ -14270,9 +14376,14 @@ function showHelperControls(entity) {
     const action = getHelperActions(live() || entity, state.SERVICES)[0];
     if (action) void run(action.service);
   };
-  unsubscribe = state.subscribeEntity(entity.entity_id, () => {
-    if (!closed) refresh();
-  });
+  unsubscribe = followDeviceDialog(
+    modal,
+    entity,
+    () => {
+      if (!closed) refresh();
+    },
+    { services: true }
+  );
   refresh();
 }
 
@@ -14280,12 +14391,14 @@ function showHelperControls(entity) {
 function showScriptFieldsForm(entity, fields) {
   const objectId = entity.entity_id.split('.')[1];
   let closed = false;
-  let busy = false;
+  const commands = trackDeviceCommands();
+  let unsubscribe;
   const modal = createEntityDetailModal({
     className: 'script-fields-modal',
     title: utils.getEntityDisplayName(entity),
     onClose: () => {
       closed = true;
+      unsubscribe?.();
     },
   });
   const form = document.createElement('form');
@@ -14361,6 +14474,18 @@ function showScriptFieldsForm(entity, fields) {
   actions.append(cancel, run);
   form.append(actions);
   modal.querySelector('.modal-body').append(form);
+  const refresh = () => {
+    const live = state.STATES?.[entity.entity_id];
+    const enabled =
+      hasLiveState(entity.entity_id) &&
+      hasLiveServices() &&
+      isEntityAvailable(live) &&
+      JSON.stringify(getScriptFields(state.SERVICES, entity.entity_id)) === JSON.stringify(fields);
+    run.disabled = commands.pending || !enabled;
+    for (const control of controls.values()) control.disabled = !enabled;
+  };
+  unsubscribe = followDeviceDialog(modal, entity, refresh, { services: true });
+  refresh();
   const errorText = (field, reason) => {
     if (reason === 'required') return t('This field is required');
     if (reason === 'min') return t('Must be at least {{min}}', { min: formatNumber(field.min) });
@@ -14369,7 +14494,7 @@ function showScriptFieldsForm(entity, fields) {
   };
   form.onsubmit = async (event) => {
     event.preventDefault();
-    if (busy || closed) return;
+    if (commands.pending || closed || run.disabled) return;
     const values = {};
     fields.forEach((field) => {
       const control = controls.get(field.key);
@@ -14389,19 +14514,20 @@ function showScriptFieldsForm(entity, fields) {
       firstInvalid.focus();
       return;
     }
-    busy = true;
+    const started = deviceSession();
+    const finish = commands.begin();
     run.disabled = true;
     try {
       // A script is also a service named for it, which takes its fields as they are.
       await websocket.callService('script', objectId, data);
+      if (started !== deviceSession()) return;
       triggerActivationFeedback(entity.entity_id);
       dialogs.showToast(t('Command sent'), 'success');
       if (!closed) modal.querySelector('.close-btn').click();
     } catch (error) {
-      if (!closed) handleServiceError(error, utils.getEntityDisplayName(entity));
+      if (!closed) handleServiceError(error, utils.getEntityDisplayName(entity), started);
     } finally {
-      busy = false;
-      run.disabled = false;
+      if (finish() && !closed) refresh();
     }
   };
   controls.values().next().value?.focus();
@@ -14416,12 +14542,15 @@ function showScriptFieldsForm(entity, fields) {
  */
 function requestAlarmCode(entity, { title, submitLabel } = {}) {
   return new Promise((resolve) => {
+    if (!hasLiveState(entity.entity_id)) return resolve(null);
     let code = null;
     let input = null;
+    let unsubscribe;
     const modal = createEntityDetailModal({
       className: 'alarm-code-modal',
       title: title || utils.getEntityDisplayName(entity),
       onClose: () => {
+        unsubscribe?.();
         if (input) input.value = '';
         resolve(code);
       },
@@ -14470,6 +14599,10 @@ function requestAlarmCode(entity, { title, submitLabel } = {}) {
     };
     // The focus trap installs after this and would otherwise start on the close button.
     input.dataset.initialFocus = '';
+    // A code is for this attempt only. A fresh connection needs a fresh command.
+    unsubscribe = subscribeDeviceConnection(() => {
+      if (!hasLiveState(entity.entity_id)) modal.querySelector('.close-btn').click();
+    });
   });
 }
 
@@ -14526,8 +14659,11 @@ function showAlarmPanelControls(entity) {
   body.append(statusEl, codeGroup, actionsEl);
 
   const renderPanel = (current) => {
-    const live = current || state.STATES?.[entity.entity_id] || entity;
+    const live = getDialogEntity(current, entity);
     const desc = describeEntity(live, { services: state.SERVICES || {} });
+    const writable = desc.available && hasLiveState(live.entity_id) && hasLiveServices();
+    codeInput.disabled = !writable;
+    if (!writable) codeInput.value = '';
     statusEl.textContent = `${t('Status')}: ${utils.getEntityDisplayState(live)}`;
     const hasCodeFormat = !!live.attributes?.code_format;
     codeGroup.hidden = !hasCodeFormat;
@@ -14551,6 +14687,7 @@ function showAlarmPanelControls(entity) {
     desc.commands.forEach((command) => {
       const btn = document.createElement('button');
       btn.type = 'button';
+      btn.disabled = !writable;
       btn.className = command === 'alarm_disarm' ? 'btn btn-primary' : 'btn btn-secondary';
       btn.textContent = t(ALARM_ACTION_LABELS[command] || command);
       btn.addEventListener('click', async () => {
@@ -14577,7 +14714,7 @@ function showAlarmPanelControls(entity) {
           codeInput.value = '';
           if (outcome?.ok) modal.querySelector('.close-btn')?.click();
         } finally {
-          if (btn.isConnected) btn.disabled = false;
+          if (btn.isConnected) btn.disabled = !hasLiveState(entity.entity_id) || !hasLiveServices();
         }
       });
       actionsEl.append(btn);
@@ -14585,9 +14722,7 @@ function showAlarmPanelControls(entity) {
   };
 
   renderPanel(state.STATES?.[entity.entity_id] || entity);
-  unsubscribe = state.subscribeEntity(entity.entity_id, (nextEntity) => {
-    if (modal.isConnected && nextEntity) renderPanel(nextEntity);
-  });
+  unsubscribe = followDeviceDialog(modal, entity, renderPanel, { services: true });
 }
 
 // Callers that can tell the entity was deleted pass `getEntity`, so a late response or a click
@@ -14647,6 +14782,7 @@ function renderTodoItemsInto(container, entity, items, getEntity = () => liveTod
         }
         checkbox.disabled = true;
         checkbox.dataset.pending = 'true';
+        const started = deviceSession();
         const endLocalChange = startTodoLocalChange(container);
         try {
           await websocket.callService('todo', 'update_item', {
@@ -14654,13 +14790,15 @@ function renderTodoItemsInto(container, entity, items, getEntity = () => liveTod
             item: item.uid,
             status: checkbox.checked ? 'completed' : 'needs_action',
           });
+          if (started !== deviceSession()) return;
           await loadTodoItemsInto(container, entity, { focusUid: item.uid, getEntity });
         } catch (error) {
+          handleServiceError(error, utils.getEntityDisplayName(entity), started);
+          if (started !== deviceSession()) return;
           checkbox.checked = !checkbox.checked;
           delete checkbox.dataset.pending;
           checkbox.disabled = !getTodoCapabilities(getEntity()).canUpdate;
           checkbox.focus();
-          handleServiceError(error, utils.getEntityDisplayName(entity));
         } finally {
           endLocalChange();
         }
@@ -14694,6 +14832,13 @@ async function loadTodoItemsInto(
   entity,
   { focusUid = null, getEntity = () => liveTodoEntity(entity) } = {}
 ) {
+  const started = deviceSession();
+  if (!hasLiveState(entity.entity_id)) {
+    const items = todoItemsCacheByEntity.get(entity.entity_id)?.items;
+    if (items) renderTodoItemsInto(container, getEntity(), items, getEntity);
+    else showDetailMessage(container, t('Not connected to Home Assistant'));
+    return;
+  }
   const scroller = container.closest('.modal-body') || container;
   const scrollTop = scroller.scrollTop;
   const hadItems = container.querySelector('.todo-items-list') !== null;
@@ -14701,11 +14846,21 @@ async function loadTodoItemsInto(
   else showDetailMessage(container, t('Loading...'));
   try {
     const items = await fetchTodoItems(entity.entity_id, { force: true });
-    if (!container.isConnected || container.closest('.modal-closing')) return;
+    if (
+      started !== deviceSession() ||
+      !container.isConnected ||
+      container.closest('.modal-closing')
+    )
+      return;
     renderTodoItemsInto(container, getEntity(), items, getEntity);
     scroller.scrollTop = scrollTop;
   } catch {
-    if (!container.isConnected || container.closest('.modal-closing')) return;
+    if (
+      started !== deviceSession() ||
+      !container.isConnected ||
+      container.closest('.modal-closing')
+    )
+      return;
     const message = document.createElement('p');
     message.className = 'entity-detail-error';
     message.setAttribute('role', 'alert');
@@ -14719,7 +14874,7 @@ async function loadTodoItemsInto(
     };
     container.replaceChildren(message, retry);
   } finally {
-    delete container.dataset.refreshing;
+    if (started === deviceSession()) delete container.dataset.refreshing;
   }
   if (!focusUid || !container.isConnected) return;
   const active = document.activeElement;
@@ -14765,7 +14920,7 @@ function showTodoDetails(entity) {
     listContainer.className = 'todo-detail-list-container';
     showDetailMessage(listContainer, t('Loading...'));
 
-    let busy = false;
+    const commands = trackDeviceCommands();
     const readOnly = document.createElement('p');
     readOnly.className = 'control-capability-note';
     readOnly.textContent = t('This list is read-only.');
@@ -14774,33 +14929,46 @@ function showTodoDetails(entity) {
     let removed = false;
     const liveTodo = () =>
       removed ? { ...entity, state: 'unavailable' } : state.STATES?.[entity.entity_id] || entity;
-    const refreshTodo = () => {
+    const refreshTodo = ({ connectionChanged = false } = {}) => {
       const current = liveTodo();
       showUnavailableDialogState(modal, current);
       const capabilities = getTodoCapabilities(current);
-      input.disabled = busy || !capabilities.canAdd;
-      addButton.disabled = busy || !capabilities.canAdd;
+      if (!hasLiveState(current.entity_id)) delete listContainer.dataset.refreshing;
+      input.disabled = commands.pending || !capabilities.canAdd;
+      addButton.disabled = commands.pending || !capabilities.canAdd;
       readOnly.hidden =
-        !isEntityAvailable(current) || capabilities.canAdd || capabilities.canUpdate;
-      listContainer.querySelectorAll('input[type="checkbox"]').forEach((checkbox) => {
-        checkbox.disabled =
-          !!checkbox.dataset.pending || !checkbox.dataset.uid || !capabilities.canUpdate;
-      });
-      if (current.state !== lastState) {
+        !hasLiveState(current.entity_id) ||
+        !isEntityAvailable(current) ||
+        capabilities.canAdd ||
+        capabilities.canUpdate;
+      // Equal counts on either side of a disconnect do not mean the same items are still there.
+      if (connectionChanged || current.state !== lastState) {
         lastState = current.state;
         // The person's own change reads the list again itself, once the service call is done.
-        if (isEntityAvailable(current) && !hasTodoLocalChange(listContainer)) {
+        if (
+          hasLiveState(current.entity_id) &&
+          isEntityAvailable(current) &&
+          (connectionChanged || !hasTodoLocalChange(listContainer))
+        ) {
           void loadTodoItemsInto(listContainer, current, { getEntity: liveTodo });
         }
       }
+      listContainer.querySelectorAll('input[type="checkbox"]').forEach((checkbox) => {
+        checkbox.disabled =
+          !!listContainer.dataset.refreshing ||
+          !!checkbox.dataset.pending ||
+          !checkbox.dataset.uid ||
+          !capabilities.canUpdate;
+      });
     };
 
     addForm.addEventListener('submit', async (event) => {
       event.preventDefault();
-      if (busy || !getTodoCapabilities(liveTodo()).canAdd) return;
+      if (commands.pending || !getTodoCapabilities(liveTodo()).canAdd) return;
       const summary = input.value.trim();
       if (!summary) return;
-      busy = true;
+      const started = deviceSession();
+      const finish = commands.begin();
       const endLocalChange = startTodoLocalChange(listContainer);
       refreshTodo();
       try {
@@ -14808,24 +14976,26 @@ function showTodoDetails(entity) {
           entity_id: entity.entity_id,
           item: summary,
         });
+        if (started !== deviceSession()) return;
         input.value = '';
         await loadTodoItemsInto(listContainer, entity, { getEntity: liveTodo });
       } catch (error) {
-        handleServiceError(error, utils.getEntityDisplayName(entity));
+        handleServiceError(error, utils.getEntityDisplayName(entity), started);
       } finally {
         endLocalChange();
-        busy = false;
-        refreshTodo();
-        if (input.isConnected && !input.disabled) input.focus();
+        if (finish()) {
+          refreshTodo();
+          if (input.isConnected && !input.disabled) input.focus();
+        }
       }
     });
 
     body.appendChild(addForm);
     body.appendChild(readOnly);
     body.appendChild(listContainer);
-    unsubscribe = state.subscribeEntity(entity.entity_id, (next) => {
+    unsubscribe = followDeviceDialog(modal, entity, (next, options) => {
       removed = !next;
-      refreshTodo();
+      refreshTodo(options);
     });
     refreshTodo();
     if (isEntityAvailable(entity)) {
@@ -14921,10 +15091,12 @@ function renderCalendarEventsInto(container, events) {
 function showCalendarDetails(entity) {
   try {
     if (!entity?.entity_id) return;
+    let unsubscribe;
     const modal = createEntityDetailModal({
       className: 'calendar-modal',
       title: utils.getEntityDisplayName(entity),
       entity,
+      onClose: () => unsubscribe?.(),
     });
     const body = modal.querySelector('.modal-body');
     if (!body) return;
@@ -14947,10 +15119,11 @@ function showCalendarDetails(entity) {
     refresh.textContent = t('Refresh');
     toolbar.append(range, refresh);
     body.append(toolbar, listContainer, loadStatus);
-    let loading = false;
+    const loading = trackDeviceCommands();
     refresh.onclick = async () => {
-      if (loading) return;
-      loading = true;
+      if (loading.pending || !hasLiveState(entity.entity_id)) return;
+      const started = deviceSession();
+      const finish = loading.begin();
       refresh.setAttribute('aria-busy', 'true');
       loadStatus.textContent = t('Loading...');
       listContainer.removeAttribute('role');
@@ -14963,7 +15136,12 @@ function showCalendarDetails(entity) {
           start_date_time: start.toISOString(),
           end_date_time: end.toISOString(),
         });
-        if (!modal.isConnected || modal.classList.contains('modal-closing')) return;
+        if (
+          started !== deviceSession() ||
+          !modal.isConnected ||
+          modal.classList.contains('modal-closing')
+        )
+          return;
         const events = normalizeCalendarEvents(response, entity.entity_id);
         renderCalendarEventsInto(listContainer, events);
         loadStatus.textContent = events.length
@@ -14971,17 +15149,38 @@ function showCalendarDetails(entity) {
           : t('No upcoming events');
         refresh.textContent = t('Refresh');
       } catch {
-        if (!modal.isConnected || modal.classList.contains('modal-closing')) return;
+        if (
+          started !== deviceSession() ||
+          !modal.isConnected ||
+          modal.classList.contains('modal-closing')
+        )
+          return;
         listContainer.removeAttribute('role');
         showDetailMessage(listContainer, t('Unable to load events'));
         loadStatus.textContent = t('Unable to load events');
         refresh.textContent = t('Retry');
       } finally {
-        loading = false;
+        if (finish()) refresh.removeAttribute('aria-busy');
+      }
+    };
+    // Keep the agenda readable during an outage. An empty calendar and one we could not
+    // request are different, and the state string alone says nothing about upcoming events.
+    const syncCalendar = () => {
+      refresh.disabled = !hasLiveState(entity.entity_id);
+      if (!refresh.disabled) {
+        void refresh.onclick();
+      } else {
+        if (!listContainer.children.length || refresh.hasAttribute('aria-busy')) {
+          loadStatus.textContent = t('Not connected to Home Assistant');
+          showDetailMessage(listContainer, loadStatus.textContent);
+        }
         refresh.removeAttribute('aria-busy');
       }
     };
-    void refresh.onclick();
+    unsubscribe = followDeviceDialog(modal, entity, (_, options) => {
+      if (options?.connectionChanged) syncCalendar();
+    });
+    syncCalendar();
   } catch (error) {
     console.error('Error showing calendar details:', error);
   }
@@ -15022,7 +15221,7 @@ function showUpdateDetails(entity) {
   if (!entity?.entity_id) return;
   let unsubscribe = null;
   let closed = false;
-  let busy = false;
+  const commands = trackDeviceCommands();
   const modal = createEntityDetailModal({
     className: 'update-detail-modal',
     title: utils.getEntityDisplayName(entity),
@@ -15111,6 +15310,7 @@ function showUpdateDetails(entity) {
     const attrs = current.attributes || {};
     const description = describeEntity(current);
     const available = current.state !== 'unavailable';
+    showUnavailableDialogState(modal, current);
     const isPending = current.state === 'on';
     const inProgress = Boolean(attrs.in_progress);
     const installedVersion =
@@ -15197,41 +15397,46 @@ function showUpdateDetails(entity) {
     const canInstall = available && isPending && description.capabilities.canInstall && !inProgress;
     const canSkip = available && isPending && !isSkipped && !inProgress;
     backupWrap.classList.toggle('hidden', !(canInstall && description.capabilities.canBackup));
-    backupCheckbox.disabled = busy || !canInstall;
+    const offline = !hasLiveState(entity.entity_id);
+    backupCheckbox.disabled = offline || commands.pending || !canInstall;
 
     skipButton.classList.toggle('hidden', !canSkip);
-    skipButton.disabled = busy || !canSkip;
+    skipButton.disabled = offline || commands.pending || !canSkip;
     installButton.classList.toggle('hidden', !canInstall);
-    installButton.disabled = busy || !canInstall;
+    installButton.disabled = offline || commands.pending || !canInstall;
     actions.classList.toggle('hidden', !canSkip && !canInstall);
-
-    showUnavailableDialogState(modal, current);
   };
 
-  skipButton.addEventListener('click', async () => {
-    const current = live();
-    if (closed || busy || current.state !== 'on') return;
+  const sendUpdateAction = async (current, action, data) => {
+    const started = deviceSession();
+    const finish = commands.begin();
     const restoreControls = dialogs.disableControlsKeepingFocus([
       skipButton,
       installButton,
       backupCheckbox,
     ]);
-    busy = true;
     try {
-      const result = await runEntityAction(current, 'skip');
-      if (result.ok && !closed) {
-        dialogs.showToast(t('Update skipped'), 'info', 3000);
-      }
+      const result = await runEntityAction(current, action, data);
+      if (!result.ok || closed || started !== deviceSession()) return;
+      if (action === 'skip') dialogs.showToast(t('Update skipped'), 'info', 3000);
+      else dialogs.showToast(t('Update started'), 'success', 3000);
     } finally {
-      busy = false;
-      restoreControls();
-      if (!closed) refresh();
+      if (finish()) {
+        restoreControls();
+        if (!closed) refresh();
+      }
     }
+  };
+
+  skipButton.addEventListener('click', () => {
+    const current = live();
+    if (closed || skipButton.disabled || current.state !== 'on') return;
+    void sendUpdateAction(current, 'skip');
   });
 
   installButton.addEventListener('click', async () => {
     const current = live();
-    if (closed || busy || current.state !== 'on') return;
+    if (closed || installButton.disabled || current.state !== 'on') return;
     const displayName = utils.getEntityDisplayName(current);
     const latestVersion =
       typeof current.attributes?.latest_version === 'string'
@@ -15240,7 +15445,7 @@ function showUpdateDetails(entity) {
     const confirmMessage = latestVersion
       ? t('Install {{name}} ({{version}})?', { name: displayName, version: latestVersion })
       : t('Install the pending update for {{name}}?', { name: displayName });
-    const confirmed = await dialogs.showConfirm(t('Install update?'), confirmMessage, {
+    const confirmed = await confirmDeviceAction(current, t('Install update?'), confirmMessage, {
       confirmText: t('Install'),
     });
     if (!confirmed || closed) return;
@@ -15252,25 +15457,10 @@ function showUpdateDetails(entity) {
     }
     const installOptions =
       !backupWrap.classList.contains('hidden') && backupCheckbox.checked ? { backup: true } : {};
-    const restoreControls = dialogs.disableControlsKeepingFocus([
-      skipButton,
-      installButton,
-      backupCheckbox,
-    ]);
-    busy = true;
-    try {
-      const result = await runEntityAction(latest, 'install', installOptions);
-      if (result.ok && !closed) {
-        dialogs.showToast(t('Update started'), 'success', 3000);
-      }
-    } finally {
-      busy = false;
-      restoreControls();
-      if (!closed) refresh();
-    }
+    await sendUpdateAction(latest, 'install', installOptions);
   });
 
-  unsubscribe = state.subscribeEntity(entity.entity_id, () => {
+  unsubscribe = followDeviceDialog(modal, entity, () => {
     if (!closed) refresh();
   });
   refresh();
@@ -15667,7 +15857,7 @@ function getMediaTimeline(entity) {
   const updatedAt = Number.isFinite(updatedAtValue) ? updatedAtValue : 0;
 
   let currentPosition = basePosition;
-  if (entity?.state === 'playing' && updatedAt > 0) {
+  if (entity?.state === 'playing' && updatedAt > 0 && hasLiveState(entity.entity_id)) {
     const elapsedSinceUpdate = Math.max(0, (Date.now() - updatedAt) / 1000);
     currentPosition = basePosition + elapsedSinceUpdate;
   }
@@ -15785,7 +15975,7 @@ function supportsLightColorTemp(attributes = {}) {
 }
 
 // Which controls the media dialog renders. Lost capabilities only disable a rendered control;
-// gained ones need the dialog rebuilt.
+// gained ones and changed choices need the dialog rebuilt.
 function getMediaDetailControls(entity) {
   const capabilities = getEntityCapabilities(entity);
   return [
@@ -15795,8 +15985,11 @@ function getMediaDetailControls(entity) {
     canSeekMedia(entity),
     capabilities.canSetVolume,
     capabilities.canMute,
-    capabilities.canSelectSoundMode,
+    capabilities.canSelectSource && JSON.stringify(capabilities.sourceList),
+    capabilities.canSelectSoundMode && JSON.stringify(capabilities.soundModeList),
     capabilities.canGroup,
+    capabilities.canShuffle,
+    capabilities.canRepeat,
   ];
 }
 
@@ -15941,6 +16134,7 @@ function showMediaDetail(entity, { replaces = null, focusSelector = null } = {})
     const groupablePlayers = mediaCapabilities.canGroup
       ? getGroupablePlayers(entity.entity_id)
       : [];
+    const groupPlayerIds = groupablePlayers.map((player) => player.entity_id);
     const groupControlMarkup = mediaCapabilities.canGroup
       ? `
           <fieldset class="media-group-control">
@@ -16102,9 +16296,9 @@ function showMediaDetail(entity, { replaces = null, focusSelector = null } = {})
     // A volume edit is under way from the first input until the player has answered the command it
     // sent: the arrow keys never hold the slider, and a drag lets go before the runner sends the
     // last value. A live update in that time would put the old volume back under the user's hand.
-    let volumeCommandsPending = 0;
+    const volumeCommands = trackDeviceCommands();
     let missedVolumeUpdate = false;
-    const isVolumeBeingSet = () => isVolumeHeld() || volumeCommandsPending > 0;
+    const isVolumeBeingSet = () => isVolumeHeld() || volumeCommands.pending;
     const updateVolumeControls = () => {
       const currentEntity = liveMedia();
       const attrs = currentEntity.attributes || {};
@@ -16145,7 +16339,7 @@ function showMediaDetail(entity, { replaces = null, focusSelector = null } = {})
     const syncProgressTimer = () => {
       clearInterval(tick);
       tick = null;
-      if (!document.hidden && liveMedia().state === 'playing') {
+      if (!document.hidden && hasLiveState(entity.entity_id) && liveMedia().state === 'playing') {
         tick = setInterval(updateProgress, 1000);
       }
     };
@@ -16199,9 +16393,9 @@ function showMediaDetail(entity, { replaces = null, focusSelector = null } = {})
         const volumeText = formatPercent(value);
         if (volumeValue) volumeValue.textContent = volumeText;
         volumeSlider.setAttribute('aria-valuetext', volumeText);
-        volumeCommandsPending += 1;
+        const finish = volumeCommands.begin();
         runEntityAction(liveMedia(), 'volume', value / 100).then((outcome) => {
-          volumeCommandsPending -= 1;
+          if (!finish()) return;
           // A later value of the same drag took this one's place and will answer for it.
           if (outcome.superseded) return;
           // What the player reported meanwhile is shown now. A command that failed or was never
@@ -16247,7 +16441,7 @@ function showMediaDetail(entity, { replaces = null, focusSelector = null } = {})
     const groupJoinBtn = modal.querySelector('#media-group-join');
     const groupUnjoinBtn = modal.querySelector('#media-group-unjoin');
     const checkedGroupIds = () =>
-      groupBoxes.filter((box) => box.checked).map((box) => box.dataset.entityId);
+      groupBoxes.filter((box) => box.checked && !box.disabled).map((box) => box.dataset.entityId);
     const syncGroupJoin = () => {
       if (groupJoinBtn) groupJoinBtn.disabled = checkedGroupIds().length === 0;
     };
@@ -16351,7 +16545,8 @@ function showMediaDetail(entity, { replaces = null, focusSelector = null } = {})
       if (volumeSlider) volumeSlider.disabled = !canPerformMediaAction(currentEntity, 'volume_set');
       if (muteToggle) muteToggle.disabled = !canPerformMediaAction(currentEntity, 'volume_mute');
       const liveCaps = describeEntity(currentEntity).capabilities;
-      const isUnavailable = currentEntity.state === 'unavailable';
+      const isUnavailable =
+        currentEntity.state === 'unavailable' || !hasLiveState(entity.entity_id);
       if (sourceSelect) {
         sourceSelect.disabled = isUnavailable || !liveCaps.canSelectSource;
         // A source the list does not name (or none at all) shows as itself, not as the first entry.
@@ -16377,7 +16572,12 @@ function showMediaDetail(entity, { replaces = null, focusSelector = null } = {})
         const members = liveCaps.groupMembers || [];
         const canGroupNow = !isUnavailable && liveCaps.canGroup;
         groupBoxes.forEach((box) => {
-          box.disabled = !canGroupNow;
+          const member = state.STATES?.[box.dataset.entityId];
+          box.disabled =
+            !canGroupNow ||
+            !hasLiveState(box.dataset.entityId) ||
+            !isEntityAvailable(member) ||
+            !getEntityCapabilities(member).canGroup;
           // What the group is now, unless the person is in the middle of choosing.
           if (!modal.querySelector('.media-group-control').contains(document.activeElement))
             box.checked = members.includes(box.dataset.entityId);
@@ -16418,15 +16618,23 @@ function showMediaDetail(entity, { replaces = null, focusSelector = null } = {})
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
     // Updates are pushed by entity state changes; progress only ticks while playing and visible.
-    const refreshMedia = () => {
+    const refreshMedia = ({ connectionChanged = false } = {}) => {
       if (!modal.isConnected) {
         stopUpdates();
         return;
       }
       const currentEntity = liveMedia();
+      // A new snapshot can add or remove other speakers without changing this one.
+      const groupChanged =
+        connectionChanged &&
+        hasLiveState(entity.entity_id) &&
+        mediaCapabilities.canGroup &&
+        JSON.stringify(getGroupablePlayers(entity.entity_id).map((player) => player.entity_id)) !==
+          JSON.stringify(groupPlayerIds);
       if (
+        groupChanged ||
         getMediaDetailControls(currentEntity).some(
-          (supported, index) => supported && !renderedControls[index]
+          (supported, index) => supported && supported !== renderedControls[index]
         )
       ) {
         // Controls are only rendered for the capabilities the player had at open, so rebuild
@@ -16444,14 +16652,19 @@ function showMediaDetail(entity, { replaces = null, focusSelector = null } = {})
         modal.remove();
         return;
       }
-      if (document.hidden) return;
+      if (document.hidden && !connectionChanged) return;
       renderMedia();
       syncProgressTimer();
     };
-    unsubscribe = state.subscribeEntity(entity.entity_id, (next) => {
-      removed = !next;
-      refreshMedia();
-    });
+    unsubscribe = followDeviceDialog(
+      modal,
+      entity,
+      (next, options) => {
+        removed = !next;
+        refreshMedia(options);
+      },
+      { services: true, members: groupPlayerIds }
+    );
     document.addEventListener('visibilitychange', onVisibilityChange);
 
     // Close handlers
@@ -16512,6 +16725,7 @@ const MEDIA_PLAYER_ACTIONS = {
 function callMediaPlayerService(entityId, action, options = {}) {
   try {
     const generation = ensureEntityCacheScope();
+    const started = deviceSession();
     const entity = state.STATES[entityId];
     if (!canPerformMediaAction(entity, action)) return;
     let command;
@@ -16519,7 +16733,12 @@ function callMediaPlayerService(entityId, action, options = {}) {
       const seekPosition = getMediaSeekTarget(entity, options.deltaSeconds);
       if (seekPosition == null) return;
       command = runEntityAction(entity, 'seek', seekPosition).then((outcome) => {
-        if (outcome.ok && outcome.sent && generation === ensureEntityCacheScope()) {
+        if (
+          outcome.ok &&
+          outcome.sent &&
+          started === deviceSession() &&
+          generation === ensureEntityCacheScope()
+        ) {
           updateMediaEntityPosition(entityId, seekPosition);
         }
         return outcome;
@@ -16547,15 +16766,36 @@ function callMediaPlayerService(entityId, action, options = {}) {
   }
 }
 
+// The question is about the device as it was when asked. Cancel it when that session ends,
+// including when a confirmation click and a disconnect occur on the same turn.
+async function confirmDeviceAction(entity, title, message, options) {
+  if (!hasLiveState(entity.entity_id)) return false;
+  const started = deviceSession();
+  const unsubscribe = subscribeDeviceConnection(() => {
+    if (!hasLiveState(entity.entity_id)) document.getElementById('confirm-cancel-btn')?.click();
+  });
+  try {
+    const confirmed = await dialogs.showConfirm(title, message, options);
+    return confirmed === true && started === deviceSession();
+  } finally {
+    unsubscribe();
+  }
+}
+
 // Unlocking a door is the one toggle that cannot be taken back by pressing it again, so a click on
 // a tile asks first, and so does an Unlock hotkey (executeHotkeyAction). Locking stays one click.
 async function confirmThenUnlock(entity) {
   const name = utils.getEntityDisplayName(entity);
-  const confirmed = await dialogs.showConfirm(t('Unlock {{name}}', { name }), t('Are you sure?'), {
-    confirmText: t('Unlock'),
-    confirmClass: 'btn-primary',
-  });
-  if (confirmed !== true) return;
+  const confirmed = await confirmDeviceAction(
+    entity,
+    t('Unlock {{name}}', { name }),
+    t('Are you sure?'),
+    {
+      confirmText: t('Unlock'),
+      confirmClass: 'btn-primary',
+    }
+  );
+  if (!confirmed) return;
   // The lock may have changed while the question was open.
   const live = state.STATES?.[entity.entity_id];
   if (live?.state === 'locked') toggleEntity(live);
@@ -16567,10 +16807,6 @@ function toggleEntity(entity, { confirmUnlock = false } = {}) {
     entity = state.STATES?.[entity?.entity_id] || entity;
     const description = describeEntity(entity);
     if (!description.available) return;
-    if (description.confirm && confirmUnlock) {
-      void confirmThenUnlock(entity);
-      return;
-    }
     // A script that asks for fields is filled in first; one that asks for none runs on this click.
     if (getEntityDomain(entity.entity_id) === 'script') {
       const fields = getScriptFields(state.SERVICES, entity.entity_id);
@@ -16578,6 +16814,15 @@ function toggleEntity(entity, { confirmUnlock = false } = {}) {
         showScriptFieldsForm(entity, fields);
         return;
       }
+    }
+    // A tap while offline can still show the last reading, but can never queue a toggle.
+    if (!hasLiveState(entity.entity_id)) {
+      if (description.controls) openEntityControls(entity);
+      return;
+    }
+    if (description.confirm && confirmUnlock) {
+      void confirmThenUnlock(entity);
+      return;
     }
     const activates = description.click === 'activate';
     // Add activation animation for scenes, scripts and buttons
@@ -16735,16 +16980,19 @@ function openEntityActivityTimeline(entityOrId) {
 
     ensureEntityCacheScope();
     let closeTimeline = () => {};
+    let unsubscribe;
     const { modal, close } = openEntityTimelineModal({
       entity: liveEntity,
       websocket,
       subscribeEntity: state.subscribeEntity,
       getEntity: (id) => state.STATES?.[id],
       onClose: () => {
+        unsubscribe?.();
         entityDetailClosers.delete(closeTimeline);
       },
     });
     closeTimeline = close;
+    unsubscribe = followDeviceDialog(modal, liveEntity);
     entityDetailClosers.add(closeTimeline);
     entityDetailModalClosers.set(modal, closeTimeline);
     return true;
@@ -16874,7 +17122,7 @@ function triggerActivationFeedback(entityId) {
 function executeHotkeyAction(entity, action) {
   try {
     entity = state.STATES?.[entity?.entity_id] || entity;
-    if (!isEntityAvailable(entity)) return;
+    if (!hasLiveState(entity?.entity_id) || !isEntityAvailable(entity)) return;
     // An action the domain does not offer (a toggle saved on a lock by an older version) runs as
     // the domain's first, which Settings shows for it.
     action = entityHotkeys.resolveEntityHotkeyAction(entity.entity_id, action);
@@ -18200,6 +18448,25 @@ function markPresetButtons(buttons, level, dataName, { pin = false } = {}) {
   });
 }
 
+// A light group lists the lights it is made of, each of which can be switched and dimmed on
+// its own. Members Home Assistant has no state for are left out.
+function getLightGroupMemberIds(light) {
+  const members = light.attributes?.entity_id;
+  return Array.isArray(members)
+    ? [
+        ...new Set(
+          members.filter(
+            (id) =>
+              typeof id === 'string' &&
+              id !== light.entity_id &&
+              getEntityDomain(id) === 'light' &&
+              state.STATES?.[id]
+          )
+        ),
+      ]
+    : [];
+}
+
 function showBrightnessSlider(light, { replaces = null, focusSelector = null } = {}) {
   try {
     const name = utils.escapeHtml(utils.getEntityDisplayName(light));
@@ -18208,12 +18475,17 @@ function showBrightnessSlider(light, { replaces = null, focusSelector = null } =
     const canSetBrightness = getEntityCapabilities(light).canSetBrightness;
     // What the controls were built from; a different set (the light came back from unavailable,
     // an integration reported its colour modes late) rebuilds the dialog.
-    const getLightSignature = (entity) =>
-      JSON.stringify([
-        getEntityCapabilities(entity).canSetBrightness,
-        supportsLightColorTemp(entity.attributes || {}),
-        supportsLightColor(entity.attributes || {}),
+    const getLightSignature = (entity) => {
+      const capabilities = getEntityCapabilities(entity);
+      const attributes = entity.attributes || {};
+      return JSON.stringify([
+        capabilities.canSetBrightness,
+        supportsLightColorTemp(attributes) && getLightColorTempRange(attributes),
+        supportsLightColor(attributes),
+        capabilities.canSetEffect && attributes.effect_list,
+        getLightGroupMemberIds(entity),
       ]);
+    };
     const openedSignature = getLightSignature(light);
     const lightAttributes = light.attributes || {};
     const showColorTempControl = supportsLightColorTemp(lightAttributes);
@@ -18309,21 +18581,7 @@ function showBrightnessSlider(light, { replaces = null, focusSelector = null } =
         `
       : '';
 
-    // A light group lists the lights it is made of, each of which can be switched and dimmed on
-    // its own. Members Home Assistant has no state for are left out.
-    const groupMemberIds = Array.isArray(lightAttributes.entity_id)
-      ? [
-          ...new Set(
-            lightAttributes.entity_id.filter(
-              (id) =>
-                typeof id === 'string' &&
-                id !== light.entity_id &&
-                getEntityDomain(id) === 'light' &&
-                state.STATES?.[id]
-            )
-          ),
-        ]
-      : [];
+    const groupMemberIds = getLightGroupMemberIds(light);
     const groupMembersMarkup = groupMemberIds.length
       ? `
             <details class="light-group-members" id="light-group-members">
@@ -18438,9 +18696,14 @@ function showBrightnessSlider(light, { replaces = null, focusSelector = null } =
         nameEl.textContent = utils.getEntityDisplayName(member);
         toggle.textContent = isOn ? t('On') : t('Off');
         toggle.setAttribute('aria-pressed', String(isOn));
-        toggle.disabled = !description.available;
+        const enabled =
+          description.available &&
+          hasLiveState(member.entity_id) &&
+          hasLiveState(light.entity_id) &&
+          !modal.classList.contains('entity-unavailable');
+        toggle.disabled = !enabled;
         memberSlider.hidden = !description.capabilities.canSetBrightness;
-        memberSlider.disabled = !description.available;
+        memberSlider.disabled = !enabled || memberSlider.hidden;
         if (document.activeElement !== memberSlider) {
           const percent = isOn ? utils.brightnessToPercent(member.attributes?.brightness) : 0;
           memberSlider.value = String(percent);
@@ -18458,7 +18721,8 @@ function showBrightnessSlider(light, { replaces = null, focusSelector = null } =
       memberSlider.addEventListener('input', () => {
         const member = state.STATES?.[id];
         memberSlider.setAttribute('aria-valuetext', formatPercent(Number(memberSlider.value)));
-        if (member) void runEntityAction(member, 'brightness', Number(memberSlider.value));
+        if (member && !memberSlider.disabled)
+          void runEntityAction(member, 'brightness', Number(memberSlider.value));
       });
     });
     renderGroupMembers();
@@ -18489,7 +18753,7 @@ function showBrightnessSlider(light, { replaces = null, focusSelector = null } =
     let colorTempDebounceTimer = null;
     let colorDebounceTimer = null;
     let lightCommandRevision = 0;
-    let lightCommandsInFlight = 0;
+    const lightCommands = trackDeviceCommands();
     let missedLiveUpdate = false;
     const cancelPendingLightCommands = () => {
       brightnessDebounceTimer?.cancel();
@@ -18500,11 +18764,11 @@ function showBrightnessSlider(light, { replaces = null, focusSelector = null } =
     };
     const callLightService = (service, data, rollback) => {
       const revision = ++lightCommandRevision;
-      lightCommandsInFlight += 1;
+      const finish = lightCommands.begin();
       return callServiceWithUiRollback(light, 'light', service, data, () => {
         if (revision === lightCommandRevision) rollback?.();
       }).then((result) => {
-        lightCommandsInFlight -= 1;
+        if (!finish()) return result;
         // Apply a state Home Assistant pushed while this command was pending, after its handler.
         if (missedLiveUpdate) setTimeout(() => syncFromEntity(state.STATES?.[light.entity_id]));
         return { ...result, ok: result.ok && revision === lightCommandRevision };
@@ -18512,7 +18776,7 @@ function showBrightnessSlider(light, { replaces = null, focusSelector = null } =
     };
     const hasPendingLightCommand = () =>
       !!(brightnessDebounceTimer || colorTempDebounceTimer || colorDebounceTimer) ||
-      lightCommandsInFlight > 0;
+      lightCommands.pending;
 
     // Update turn off/on button text
     const updateTurnButton = () => {
@@ -18748,7 +19012,7 @@ function showBrightnessSlider(light, { replaces = null, focusSelector = null } =
 
     // Follow Home Assistant while open (e.g. an external turn-off), but never under a pending
     // command or a focused control.
-    const syncFromEntity = (latest) => {
+    const syncFromEntity = (latest, { connectionChanged = false } = {}) => {
       if (!modal.isConnected || isClosing) {
         unsubscribe();
         return;
@@ -18767,13 +19031,14 @@ function showBrightnessSlider(light, { replaces = null, focusSelector = null } =
         modal.remove();
         return;
       }
-      syncLightControls(nextEntity);
+      syncLightControls(nextEntity, connectionChanged);
       // After the values and turn button, which would otherwise write over "Unavailable".
       showUnavailableDialogState(modal, nextEntity);
+      renderGroupMembers();
     };
-    const syncLightControls = (nextEntity) => {
+    const syncLightControls = (nextEntity, connectionChanged) => {
       // Only a state pushed while a command is in flight can reflect it; replay that one later.
-      missedLiveUpdate = lightCommandsInFlight > 0;
+      missedLiveUpdate = lightCommands.pending;
       if (hasPendingLightCommand()) return;
       const attributes = nextEntity.attributes || {};
       const isOn = nextEntity.state === 'on';
@@ -18790,15 +19055,20 @@ function showBrightnessSlider(light, { replaces = null, focusSelector = null } =
       // positive number) leaves the slider as it is, so it does not flip to unset each time the
       // light is switched off.
       const liveColorTemp = getInitialLightColorTempKelvin(attributes, colorTempRange);
-      if (colorTempSlider && !isColorTempHeld() && liveColorTemp !== null) {
+      if (colorTempSlider && !isColorTempHeld() && (liveColorTemp !== null || connectionChanged)) {
         confirmedColorTemp = liveColorTemp;
-        colorTempSlider.value = String(liveColorTemp);
+        colorTempSlider.value = String(liveColorTemp ?? midpointColorTemp);
         showColorTemp(liveColorTemp);
-        colorTempSlider.classList.remove('is-unset');
+        colorTempSlider.classList.toggle('is-unset', liveColorTemp === null);
       }
-      if (colorPicker && document.activeElement !== colorPicker && attributes.rgb_color) {
+      if (
+        colorPicker &&
+        document.activeElement !== colorPicker &&
+        (attributes.rgb_color || connectionChanged)
+      ) {
         confirmedColorHex = rgbToHex(attributes.rgb_color);
         colorPicker.value = confirmedColorHex;
+        markSwatches(confirmedColorHex);
       }
       if (effectSelect && document.activeElement !== effectSelect) {
         const liveEffect = typeof attributes.effect === 'string' ? attributes.effect : '';
@@ -18819,7 +19089,10 @@ function showBrightnessSlider(light, { replaces = null, focusSelector = null } =
         );
       });
     }
-    const stopFollowingLight = state.subscribeEntity(light.entity_id, syncFromEntity);
+    const stopFollowingLight = followDeviceDialog(modal, light, syncFromEntity, {
+      cancelPending: cancelPendingLightCommands,
+      members: groupMemberIds,
+    });
     const stopFollowingMembers = memberRows.map((row) =>
       state.subscribeEntity(row.dataset.entityId, () => {
         if (modal.isConnected && !isClosing) renderGroupMembers();
@@ -18876,13 +19149,15 @@ function climateRangeMarkup(capabilities, { pin = false, unit = '' } = {}) {
 // A slider emits input during the drag and change when the value is committed.
 // Send that last value immediately so closing the dialog cannot discard it.
 function queueControlChange(input, delay, send) {
+  if (input?.disabled) return null;
+  const started = deviceSession();
   const cancel = () => {
     clearTimeout(timeout);
     input?.removeEventListener('change', commit);
   };
   const commit = () => {
     cancel();
-    void send();
+    if (started === deviceSession() && !input?.disabled) void send();
   };
   const timeout = setTimeout(commit, delay);
   input?.addEventListener('change', commit);
@@ -18972,6 +19247,7 @@ function bindClimateRangeControls(root, entity, capabilities, onChange, unit = '
       timer?.cancel();
       revision += 1;
       pending = false;
+      draggedInput = null;
       edited.clear();
       awaitingEcho.clear();
     },
@@ -19362,8 +19638,8 @@ function showClimateControls(climateEntity, { replaces = null, focusSelector = n
     let confirmedHumidity = targetHumidity;
     let humidityDebounceTimer = null;
     let temperatureDebounceTimer = null;
-    let temperatureCommandsInFlight = 0;
-    let optionCommandsInFlight = 0;
+    const temperatureCommands = trackDeviceCommands();
+    const optionCommands = trackDeviceCommands();
     let missedLiveUpdate = false;
     const setActiveClimateOption = (buttons, value) => {
       buttons.forEach((button) => {
@@ -19390,6 +19666,9 @@ function showClimateControls(climateEntity, { replaces = null, focusSelector = n
     entityDetailClosers.add(closeModal);
     const controlSignature = (value, humidity) =>
       JSON.stringify([
+        value.hvacModes,
+        value.fanModes,
+        value.presetModes,
         value.canSetHumidity,
         value.minHumidity,
         value.maxHumidity,
@@ -19403,7 +19682,7 @@ function showClimateControls(climateEntity, { replaces = null, focusSelector = n
       ]);
     // Follows Home Assistant through the entity's subscription, which also hears that it was
     // deleted and what a reconnect found, not only the changes a state event brings.
-    const syncFromEntity = (latest) => {
+    const syncFromEntity = (latest, { connectionChanged = false } = {}) => {
       if (!modal.isConnected || isClosing) {
         unsubscribe();
         return;
@@ -19433,9 +19712,15 @@ function showClimateControls(climateEntity, { replaces = null, focusSelector = n
         showClimateControls(nextEntity, { replaces: modal, focusSelector: nextFocusSelector });
         modal.remove();
       } else {
+        if (connectionChanged) {
+          confirmedMode = nextEntity.state;
+          confirmedFanMode = String(nextEntity.attributes?.fan_mode || '');
+          confirmedPresetMode = String(nextEntity.attributes?.preset_mode || '');
+          confirmedSwingMode = String(nextEntity.attributes?.swing_mode || '');
+        }
         rangeController?.sync({ low: next.targetLow, high: next.targetHigh });
         setActiveClimateOption(modeButtons, nextEntity.state);
-        if (optionCommandsInFlight === 0) {
+        if (!optionCommands.pending) {
           setActiveClimateOption(fanModeButtons, String(nextEntity.attributes?.fan_mode || ''));
           setActiveClimateOption(swingModeButtons, String(nextEntity.attributes?.swing_mode || ''));
           if (humiditySlider && next.targetHumidity !== null && !humidityDebounceTimer) {
@@ -19457,7 +19742,7 @@ function showClimateControls(climateEntity, { replaces = null, focusSelector = n
         if (humidityValue && nextHumidity != null) {
           humidityValue.textContent = formatPercent(nextHumidity);
         }
-        missedLiveUpdate = temperatureCommandsInFlight > 0;
+        missedLiveUpdate = temperatureCommands.pending;
         if (slider && next.targetTemp !== null && !missedLiveUpdate && !temperatureDebounceTimer) {
           confirmedTargetTemp = next.targetTemp;
           if (!isSliderHeld()) {
@@ -19468,7 +19753,14 @@ function showClimateControls(climateEntity, { replaces = null, focusSelector = n
         showUnavailableDialogState(modal, nextEntity);
       }
     };
-    unsubscribe = state.subscribeEntity(climateEntity.entity_id, syncFromEntity);
+    unsubscribe = followDeviceDialog(modal, climateEntity, syncFromEntity, {
+      cancelPending: () => {
+        temperatureDebounceTimer?.cancel();
+        humidityDebounceTimer?.cancel();
+        temperatureDebounceTimer = humidityDebounceTimer = null;
+        rangeController?.cancel();
+      },
+    });
     if (closeBtn) closeBtn.onclick = closeModal;
     if (cancelBtn) cancelBtn.onclick = closeModal;
 
@@ -19484,7 +19776,7 @@ function showClimateControls(climateEntity, { replaces = null, focusSelector = n
         temperatureDebounceTimer?.cancel();
         temperatureDebounceTimer = queueControlChange(slider, 300, () => {
           temperatureDebounceTimer = null;
-          temperatureCommandsInFlight += 1;
+          const finish = temperatureCommands.begin();
           callServiceWithUiRollback(
             climateEntity,
             'climate',
@@ -19498,7 +19790,7 @@ function showClimateControls(climateEntity, { replaces = null, focusSelector = n
               setTargetReadout(confirmedTargetTemp);
             }
           ).then(({ ok }) => {
-            temperatureCommandsInFlight -= 1;
+            if (!finish()) return;
             if (ok) confirmedTargetTemp = value;
             // Apply a state Home Assistant pushed while this change was pending.
             if (missedLiveUpdate) syncFromEntity(state.STATES?.[climateEntity.entity_id]);
@@ -19514,7 +19806,7 @@ function showClimateControls(climateEntity, { replaces = null, focusSelector = n
         humidityDebounceTimer?.cancel();
         humidityDebounceTimer = queueControlChange(humiditySlider, 300, () => {
           humidityDebounceTimer = null;
-          optionCommandsInFlight += 1;
+          const finish = optionCommands.begin();
           callServiceWithUiRollback(
             climateEntity,
             'climate',
@@ -19525,7 +19817,7 @@ function showClimateControls(climateEntity, { replaces = null, focusSelector = n
               setHumidityReadout(confirmedHumidity);
             }
           ).then(({ ok }) => {
-            optionCommandsInFlight -= 1;
+            if (!finish()) return;
             if (ok) confirmedHumidity = value;
           });
         });
@@ -19536,7 +19828,7 @@ function showClimateControls(climateEntity, { replaces = null, focusSelector = n
       btn.addEventListener('click', () => {
         const mode = btn.getAttribute('data-mode');
         setActiveClimateOption(swingModeButtons, mode);
-        optionCommandsInFlight += 1;
+        const finish = optionCommands.begin();
         callServiceWithUiRollback(
           climateEntity,
           'climate',
@@ -19544,7 +19836,7 @@ function showClimateControls(climateEntity, { replaces = null, focusSelector = n
           { entity_id: climateEntity.entity_id, swing_mode: mode },
           () => setActiveClimateOption(swingModeButtons, confirmedSwingMode)
         ).then(({ ok }) => {
-          optionCommandsInFlight -= 1;
+          if (!finish()) return;
           if (ok) confirmedSwingMode = mode;
         });
       });
@@ -19581,7 +19873,7 @@ function showClimateControls(climateEntity, { replaces = null, focusSelector = n
       btn.addEventListener('click', () => {
         const mode = btn.getAttribute('data-mode');
         setActiveClimateOption(fanModeButtons, mode);
-        optionCommandsInFlight += 1;
+        const finish = optionCommands.begin();
         callServiceWithUiRollback(
           climateEntity,
           'climate',
@@ -19592,7 +19884,7 @@ function showClimateControls(climateEntity, { replaces = null, focusSelector = n
           },
           () => setActiveClimateOption(fanModeButtons, confirmedFanMode)
         ).then(({ ok }) => {
-          optionCommandsInFlight -= 1;
+          if (!finish()) return;
           if (ok) confirmedFanMode = mode;
         });
       });
@@ -19602,7 +19894,7 @@ function showClimateControls(climateEntity, { replaces = null, focusSelector = n
       btn.addEventListener('click', () => {
         const mode = btn.getAttribute('data-mode');
         setActiveClimateOption(presetModeButtons, mode);
-        optionCommandsInFlight += 1;
+        const finish = optionCommands.begin();
         callServiceWithUiRollback(
           climateEntity,
           'climate',
@@ -19613,7 +19905,7 @@ function showClimateControls(climateEntity, { replaces = null, focusSelector = n
           },
           () => setActiveClimateOption(presetModeButtons, confirmedPresetMode)
         ).then(({ ok }) => {
-          optionCommandsInFlight -= 1;
+          if (!finish()) return;
           if (ok) confirmedPresetMode = mode;
         });
       });
@@ -19764,15 +20056,15 @@ function showFanControls(fanEntity, { replaces = null, focusSelector = null } = 
     let confirmedSpeed = currentSpeed;
     let speedDebounceTimer = null;
     let fanCommandRevision = 0;
-    let fanCommandsInFlight = 0;
+    const fanCommands = trackDeviceCommands();
     let missedLiveUpdate = false;
     const callFanService = (service, data, rollback) => {
       const revision = ++fanCommandRevision;
-      fanCommandsInFlight += 1;
+      const finish = fanCommands.begin();
       return callServiceWithUiRollback(fanEntity, 'fan', service, data, () => {
         if (revision === fanCommandRevision) rollback?.();
       }).then((result) => {
-        fanCommandsInFlight -= 1;
+        if (!finish()) return result;
         // Apply a state Home Assistant pushed while this command was pending, after its handler.
         if (missedLiveUpdate) setTimeout(() => syncFromEntity(state.STATES?.[fanEntity.entity_id]));
         return { ...result, ok: result.ok && revision === fanCommandRevision };
@@ -19872,7 +20164,7 @@ function showFanControls(fanEntity, { replaces = null, focusSelector = null } = 
       if (powerBtn) {
         powerBtn.textContent = nextEntity.state === 'on' ? t('Turn off') : t('Turn on');
       }
-      missedLiveUpdate = fanCommandsInFlight > 0;
+      missedLiveUpdate = fanCommands.pending;
       if (missedLiveUpdate || speedDebounceTimer) return;
       const percentage = Number(nextEntity.attributes?.percentage);
       const speed =
@@ -19890,7 +20182,13 @@ function showFanControls(fanEntity, { replaces = null, focusSelector = null } = 
       setSpeedReadout(speed);
       updateIcon(speed);
     };
-    unsubscribe = state.subscribeEntity(fanEntity.entity_id, syncFromEntity);
+    unsubscribe = followDeviceDialog(modal, fanEntity, syncFromEntity, {
+      cancelPending: () => {
+        speedDebounceTimer?.cancel();
+        speedDebounceTimer = null;
+        fanCommandRevision += 1;
+      },
+    });
     // Preset buttons
     presetButtons.forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -20136,18 +20434,18 @@ function showCoverControls(coverEntity, { replaces = null, focusSelector = null 
     let confirmedPosition = currentPosition;
     let positionDebounceTimer = null;
     let coverCommandRevision = 0;
-    let coverCommandsInFlight = 0;
+    const coverCommands = trackDeviceCommands();
     let missedLiveUpdate = false;
     const isSliderHeld = trackSliderGrip(slider, () =>
       syncFromEntity(state.STATES?.[coverEntity.entity_id])
     );
     const callCoverService = (service, data, rollback) => {
       const revision = ++coverCommandRevision;
-      coverCommandsInFlight += 1;
+      const finish = coverCommands.begin();
       return callServiceWithUiRollback(coverEntity, 'cover', service, data, () => {
         if (revision === coverCommandRevision) rollback?.();
       }).then((result) => {
-        coverCommandsInFlight -= 1;
+        if (!finish()) return result;
         // Apply a state Home Assistant pushed while this command was pending, after its handler.
         if (missedLiveUpdate) {
           setTimeout(() => syncFromEntity(state.STATES?.[coverEntity.entity_id]));
@@ -20326,7 +20624,7 @@ function showCoverControls(coverEntity, { replaces = null, focusSelector = null 
       setTiltReadout(confirmedTilt);
     };
     const syncCoverControls = (nextEntity) => {
-      missedLiveUpdate = coverCommandsInFlight > 0;
+      missedLiveUpdate = coverCommands.pending;
       if (missedLiveUpdate || positionDebounceTimer) return;
       syncTiltControls(nextEntity);
       if (!slider) {
@@ -20344,7 +20642,14 @@ function showCoverControls(coverEntity, { replaces = null, focusSelector = null 
       setPositionReadout(confirmedPosition);
       updateVisual(confirmedPosition);
     };
-    unsubscribe = state.subscribeEntity(coverEntity.entity_id, syncFromEntity);
+    unsubscribe = followDeviceDialog(modal, coverEntity, syncFromEntity, {
+      cancelPending: () => {
+        positionDebounceTimer?.cancel();
+        tiltDebounceTimer?.cancel();
+        positionDebounceTimer = tiltDebounceTimer = null;
+        coverCommandRevision += 1;
+      },
+    });
     // Close on backdrop click
   } catch (error) {
     console.error('Error showing cover controls:', error);

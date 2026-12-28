@@ -2,7 +2,7 @@
   "locale": "hi",
   "displayName": "हिन्दी",
   "englishName": "Hindi",
-  "version": "1.2.133",
+  "version": "1.2.134",
   "minAppVersion": "3.4.1",
   "notes": "Hindi language pack for HA Desktop Widget.",
   "messages": {
@@ -2608,6 +2608,8 @@
     "Search entities for primary cards": "मुख्य कार्ड पर दिखाने के लिए एंटिटी खोजें",
     "Search entities for custom icons": "कस्टम आइकन लगाने के लिए एंटिटी खोजें",
     "{{name}} is now {{state}}. Choose again.": "{{name}} की स्थिति अब “{{state}}” है। फिर से चुनें।",
-    "The results changed. Choose again.": "खोज के नतीजे बदल गए हैं। फिर से चुनें।"
+    "The results changed. Choose again.": "खोज के नतीजे बदल गए हैं। फिर से चुनें।",
+    "Offline · last known value": "ऑफ़लाइन · अंतिम ज्ञात मान",
+    "Previous attempt · {{message}}": "पिछला प्रयास · {{message}}"
   }
 }

@@ -2,7 +2,7 @@
   "locale": "ar",
   "displayName": "العربية",
   "englishName": "Arabic",
-  "version": "1.2.133",
+  "version": "1.2.134",
   "minAppVersion": "3.4.1",
   "notes": "Arabic language pack for HA Desktop Widget.",
   "messages": {
@@ -2608,6 +2608,8 @@
     "Search entities for primary cards": "البحث عن كيانات لعرضها على البطاقات الأساسية",
     "Search entities for custom icons": "البحث عن كيانات لتخصيص أيقوناتها",
     "{{name}} is now {{state}}. Choose again.": "تغيّرت حالة {{name}} إلى «{{state}}». اختر مرة أخرى.",
-    "The results changed. Choose again.": "تغيّرت نتائج البحث. اختر مرة أخرى."
+    "The results changed. Choose again.": "تغيّرت نتائج البحث. اختر مرة أخرى.",
+    "Offline · last known value": "غير متصل · آخر قيمة معروفة",
+    "Previous attempt · {{message}}": "المحاولة السابقة · {{message}}"
   }
 }

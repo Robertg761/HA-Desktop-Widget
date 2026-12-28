@@ -11,6 +11,14 @@ import {
   isConnectionServiceError,
 } from './ui.js';
 import websocket from './websocket.js';
+import {
+  deviceSession,
+  hasLiveServices,
+  hasLiveState,
+  showDeviceConnection,
+  showDeviceConnectionError,
+  subscribeDeviceConnection,
+} from './device-connection.js';
 import entityActions from './entity-actions.cjs';
 import { RIGHT_NOW_PAGE_ID, isRightNowPageEnabled } from './right-now.js';
 import { closeDialog, openDialog, renderKeepingFocus, showToast } from './dialogs.js';
@@ -39,6 +47,7 @@ let emptyState = null;
 let footer = null;
 let statusRegion = null;
 let unsubscribeStates = null;
+let unsubscribeConnection = null;
 let results = [];
 let highlightedIndex = -1;
 let invalidatedSelection = null;
@@ -351,6 +360,7 @@ function withTargetDetail(label, detail) {
 }
 
 function buildEntityCommands(entity, services, cache) {
+  if (!hasLiveServices() || !hasLiveState(entity.entity_id)) return [];
   if (cache?.has(entity)) return cache.get(entity);
   // Only the commands that change something: a device that is on gets "Turn off".
   const description = describeEntity(entity, { services: services || {} });
@@ -408,6 +418,7 @@ function buildPaletteCommands(entities, config = state.CONFIG, services = state.
     const appCommands = appCommandsProvider(config) || [];
     appCommands.forEach((cmd) => {
       if (!cmd?.id || !cmd?.label || typeof cmd.run !== 'function') return;
+      if (cmd.requiresConnection && !hasLiveState()) return;
       commands.push({
         appCommandId: cmd.id,
         displayName: cmd.label,
@@ -452,7 +463,9 @@ function hasEntityAction(entity) {
   // A dialog opens whatever the state; a toggle, a scene or a button does nothing while unavailable.
   if (description.click === 'dialog' || description.controls) return true;
   return (
-    (description.click === 'toggle' || description.click === 'activate') && description.available
+    hasLiveState(liveEntity.entity_id) &&
+    (description.click === 'toggle' || description.click === 'activate') &&
+    description.available
   );
 }
 
@@ -494,7 +507,8 @@ function selectionChangeMessage(selected) {
 // Check again at the point of use, including after a code prompt. Neither the list nor its
 // cached commands can authorize a service call.
 function currentCommandEntity(selected) {
-  if (!websocket.isConnected()) throw new Error('WebSocket not connected');
+  if (!hasLiveState(selected.entity.entity_id) || !hasLiveServices() || !websocket.isConnected())
+    throw new Error('WebSocket not connected');
   const current = state.STATES?.[selected.entity.entity_id];
   if (!current || current.state === 'unavailable') throw new Error(t('Entity is unavailable'));
   const { domain, commands } = describeEntity(current, { services: state.SERVICES || {} });
@@ -506,7 +520,14 @@ function currentCommandEntity(selected) {
 async function executeHighlightedResult() {
   const selected = results[highlightedIndex];
   if (!selected || executing) return;
+  const started = deviceSession();
+  if ((selected.service || selected.assistQuery) && !hasLiveState(selected.entity?.entity_id))
+    return;
   if (!selected.service && !selected.tabId && !selected.appCommandId && !selected.assistQuery) {
+    if (!hasLiveState(selected.entity.entity_id) && !hasEntityAction(selected.entity)) {
+      showHint(t("Not connected to Home Assistant. Changes can't be sent right now."));
+      return;
+    }
     if (COMMAND_ONLY_DOMAINS.has(getEntityDomain(selected.entity.entity_id))) {
       redirectToExplicitCommand(selected);
       return;
@@ -597,7 +618,7 @@ async function executeHighlightedResult() {
           title: withTargetDetail(selected.displayName, detail),
           submitLabel: selected.service === 'alarm_disarm' ? t('Disarm') : t('Arm'),
         });
-        if (code === null) return;
+        if (code === null || started !== deviceSession()) return;
         if (connection !== JSON.stringify(state.CONFIG.homeAssistant))
           throw new Error('WebSocket connection replaced');
         current = currentCommandEntity(selected);
@@ -619,13 +640,16 @@ async function executeHighlightedResult() {
     // only a lost connection gets the generic advice.
     if (selected.assistQuery && error?.code === 'unknown_command') {
       showToast(t('Home Assistant Assist is not available on this server.'), 'warning', 4000);
+    } else if (isConnectionServiceError(error)) {
+      showDeviceConnectionError(
+        t('Could not run command. Check your connection and retry.'),
+        started
+      );
     } else {
       showToast(
-        isConnectionServiceError(error)
-          ? t('Could not run command. Check your connection and retry.')
-          : t('Could not run command: {{errorMessage}}', {
-              errorMessage: describeServiceErrorMessage(error),
-            }),
+        t('Could not run command: {{errorMessage}}', {
+          errorMessage: describeServiceErrorMessage(error),
+        }),
         'error'
       );
     }
@@ -658,7 +682,9 @@ function createResultRow(item, index) {
   row.setAttribute('role', 'option');
   row.setAttribute('aria-selected', 'false');
   // A dead entity is dimmed as its tile is, so it does not look as ready as a working one.
-  if (entity?.state === 'unavailable') row.classList.add('is-unavailable');
+  if (entity && (entity.state === 'unavailable' || !hasLiveState(entity.entity_id))) {
+    row.classList.add('is-unavailable');
+  }
 
   const icon = createElement('span', 'command-palette-result-icon');
   if (entity) renderEntityIcon(icon, entity);
@@ -681,6 +707,11 @@ function createResultRow(item, index) {
   main.append(name);
   const detail = entity && targetDetails.get(entity.entity_id);
   if (detail) main.append(createElement('span', 'command-palette-result-detail', detail));
+  const lastKnown =
+    entity && hasLiveState() && !hasLiveState(entity.entity_id)
+      ? t('Offline · last known value')
+      : '';
+  if (lastKnown) main.append(createElement('span', 'command-palette-last-known', lastKnown));
 
   const meta = createElement('span', 'command-palette-result-meta');
   // A command row says what kind of row it is, not the entity's state before the command runs (a
@@ -720,6 +751,7 @@ function createResultRow(item, index) {
         detail,
         kind || domain.textContent,
         value.textContent,
+        lastKnown,
       ]
         .filter(Boolean)
         .join(', ')
@@ -808,6 +840,11 @@ function orderForEmptyQuery(entityRows, commands) {
 function renderEmptyState(query, hasEntities, { assistMode = false } = {}) {
   const title = createElement('div', 'command-palette-empty-title');
   const detail = createElement('div', 'command-palette-empty-hint');
+  if (assistMode && !hasLiveState()) {
+    title.textContent = t('Not connected to Home Assistant');
+    emptyState.replaceChildren(title);
+    return title.textContent;
+  }
   if (assistMode) {
     title.textContent = t('Ask Home Assistant Assist');
     detail.textContent = t('Type a sentence like “turn off kitchen lights” and press Enter');
@@ -822,7 +859,8 @@ function renderEmptyState(query, hasEntities, { assistMode = false } = {}) {
     return title.textContent;
   }
   title.textContent = t('No matching results');
-  detail.textContent = t('Try a device name, a command like “turn on”, or a page name');
+  if (hasLiveState())
+    detail.textContent = t('Try a device name, a command like “turn on”, or a page name');
   emptyState.replaceChildren(title, detail);
   return title.textContent;
 }
@@ -853,19 +891,21 @@ function renderResults({ keepHighlight = false } = {}) {
     recentServer = server;
   }
   const entities = Object.values(state.STATES || {});
+  showDeviceConnection(overlay, null, () => input, entities.length > 0);
   let ranked;
   if (isAssistMode) {
     const assistPrompt = trimmedStart.slice(1).trim();
-    ranked = assistPrompt
-      ? [
-          {
-            assistQuery: assistPrompt,
-            displayName: t('Ask Assist: {{query}}', { query: assistPrompt }),
-            key: 'assist',
-            score: 1000,
-          },
-        ]
-      : [];
+    ranked =
+      assistPrompt && hasLiveState()
+        ? [
+            {
+              assistQuery: assistPrompt,
+              displayName: t('Ask Assist: {{query}}', { query: assistPrompt }),
+              key: 'assist',
+              score: 1000,
+            },
+          ]
+        : [];
   } else {
     // Cache translated actions across keystrokes. Build the name map from every device so
     // filtering out one of two same-name entities never makes the other ambiguous.
@@ -1061,7 +1101,14 @@ function openCommandPalette() {
   lastPointerPosition = null;
   renderResults();
   unsubscribeStates?.();
+  unsubscribeConnection?.();
   unsubscribeStates = state.subscribeStates?.(refreshPalette, { live: true }) || null;
+  unsubscribeConnection = subscribeDeviceConnection(() => {
+    if (!isPaletteOpen()) return;
+    paletteCommands = null;
+    entityCommands = new WeakMap();
+    renderResults({ keepHighlight: true });
+  });
   requestAnimationFrame(() => {
     input.focus();
     input.select();
@@ -1078,6 +1125,8 @@ function closeCommandPalette({ restoreFocus = true } = {}) {
   targetDetails.clear();
   unsubscribeStates?.();
   unsubscribeStates = null;
+  unsubscribeConnection?.();
+  unsubscribeConnection = null;
   input?.setAttribute('aria-expanded', 'false');
   input?.removeAttribute('aria-activedescendant');
   announce('');
@@ -1149,7 +1198,10 @@ function handlePaletteKeydown(event) {
       overlay.querySelectorAll(
         'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
       )
-    ).filter((element) => element.getAttribute('aria-hidden') !== 'true' && element.tabIndex >= 0);
+    ).filter(
+      (element) =>
+        !element.hidden && element.getAttribute('aria-hidden') !== 'true' && element.tabIndex >= 0
+    );
     const first = focusable[0];
     const last = focusable[focusable.length - 1];
     if (!first || !last) {
@@ -1191,7 +1243,7 @@ function handlePaletteKeydown(event) {
 
   if (event.key === 'Enter') {
     // On the Close button Enter is that button's own click, not a command.
-    if (event.target?.closest?.('.command-palette-close')) return;
+    if (event.target?.closest?.('.command-palette-close, .device-offline-retry')) return;
     event.preventDefault();
     event.stopPropagation();
     // Enter on a lock can move the highlight to Unlock. Running it takes a fresh press.

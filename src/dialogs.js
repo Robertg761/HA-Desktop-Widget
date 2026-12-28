@@ -320,6 +320,20 @@ function dismissToasts(source) {
     .forEach(dismissToast);
 }
 
+// An action that failed during a lost connection is still worth knowing about after recovery.
+// Keep its cause and dismissal button, but don't present it as a new outage on every reconnect.
+function markPastAttempts(source) {
+  const container = document.getElementById('toast-container');
+  const attempts = getLiveToasts(container).filter((toast) => toast.dataset.source === source);
+  if (!attempts.length) return;
+  for (const toast of attempts) {
+    const message = toast.querySelector('.toast-message');
+    message.textContent = t('Previous attempt · {{message}}', { message: message.textContent });
+    delete toast.dataset.source;
+  }
+  layoutToasts();
+}
+
 function getLiveToasts(container) {
   return Array.from(container?.querySelectorAll?.('.toast') || []).filter(
     (toast) => toast.dataset?.dismissing !== 'true'
@@ -1526,6 +1540,7 @@ export {
   showToast,
   dismissToast,
   dismissToasts,
+  markPastAttempts,
   renderKeepingFocus,
   disableControlsKeepingFocus,
   findFocusKey,

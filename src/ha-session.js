@@ -525,6 +525,7 @@ export function createHaSession({ transport, debug = () => {} }) {
       if (Array.isArray(msg.result)) receiveSnapshot(msg.result);
     } else if (msg.id === getServicesId) {
       state.setServices(msg.result);
+      emit('services');
     } else if (msg.id === getConfigId) {
       receiveHomeAssistantConfig(msg.result);
     } else {
@@ -615,6 +616,7 @@ export function createHaSession({ transport, debug = () => {} }) {
      * - `auth-rejected`: Home Assistant rejected the access token.
      * - `snapshot` ({ entityIds }): a connection's states arrived and replaced the store's;
      *   `entityIds` are the entities Home Assistant sent, without the favorites kept for it.
+     * - `services`: the services offered on this connection have arrived.
      * - `ha-config` ({ timeZoneChanged, unitSystem }): Home Assistant's config arrived.
      * - `entity-registry-updated` (data): an entity registry event, as Home Assistant sent it.
      *

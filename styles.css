@@ -12433,6 +12433,36 @@ body.ha-offline :is(#quick-controls .control-item, .weather-card, .media-tile) {
   filter: saturate(0.6);
 }
 
+/* The notice and Retry stay beside the heading, even when the controls or results scroll. */
+.device-offline-note {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--tile-border);
+  background: color-mix(in srgb, var(--warning-text) 9%, transparent);
+  color: var(--text-primary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.device-offline-note > [aria-hidden] {
+  color: var(--warning-text);
+  font-size: var(--font-size-lg);
+}
+
+.device-offline-retry {
+  flex: none;
+  margin-inline-start: auto;
+}
+
+.modal-content:has(> .device-offline-note) .fan-icon {
+  animation-play-state: paused;
+}
+
 .language-packs-list {
   display: grid;
   gap: 10px;
@@ -15359,6 +15389,18 @@ label.disabled {
    the height on highlight would move the next command under the pointer. */
 .command-palette-result-main {
   min-width: 0;
+}
+
+/* Once the session is back, only favorites absent from the new snapshot still need a label. */
+.command-palette-result-main:has(.command-palette-last-known) {
+  display: grid;
+  gap: 2px;
+}
+
+.command-palette-last-known {
+  color: var(--warning-text);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
 }
 
 .command-palette-result-name,

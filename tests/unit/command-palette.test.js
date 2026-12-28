@@ -1221,7 +1221,11 @@ describe('command palette recents', () => {
       search('disarm');
       await run('Disarm Home alarm');
       expect(websocket.callService).not.toHaveBeenCalled();
-      expect(toast).toHaveBeenCalledWith(message, 'error');
+      if (change === 'reconnected') {
+        expect(toast).toHaveBeenCalledWith(message, 'error', 4000, { source: 'device-connection' });
+      } else {
+        expect(toast).toHaveBeenCalledWith(message, 'error');
+      }
       expect(Object.values(localStorage)).toEqual([]);
       toast.mockRestore();
     });

@@ -1112,6 +1112,30 @@ describe('running an action', () => {
       expect(actions.view(light('on')).state).toBe('on');
     });
 
+    it('drops a queued slider and a follow-up tap on disconnect but keeps learned brightness', async () => {
+      let answer;
+      callService.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            answer = resolve;
+          })
+      );
+      const desk = put(light('on', { brightness: 128 }));
+      const sent = actions.run(desk, 'toggle');
+      actions.run(desk, 'toggle');
+      const queued = actions.run(put(entity('light.hall', 'on')), 'brightness', 40);
+      actions.cancelPending();
+      await expect(queued).resolves.toMatchObject({ sent: false, superseded: true });
+      answer({});
+      await sent;
+      jest.advanceTimersByTime(10000);
+      expect(callService).toHaveBeenCalledTimes(1);
+      const off = put(entity('light.desk', 'off'));
+      expect(actions.view(off).state).toBe('off');
+      await actions.run(off, 'toggle');
+      expect(actions.view(off).attributes.brightness).toBe(128);
+    });
+
     it('forgets everything pending on reset, and what a call from before says', async () => {
       let answer;
       callService.mockImplementationOnce(

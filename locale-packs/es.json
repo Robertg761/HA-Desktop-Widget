@@ -2,7 +2,7 @@
   "locale": "es",
   "displayName": "Español",
   "englishName": "Spanish",
-  "version": "1.2.132",
+  "version": "1.2.133",
   "minAppVersion": "3.4.1",
   "notes": "Spanish language pack for HA Desktop Widget.",
   "messages": {
@@ -2608,6 +2608,8 @@
     "Search entities for primary cards": "Buscar entidades para las tarjetas principales",
     "Search entities for custom icons": "Buscar entidades para asignarles iconos personalizados",
     "{{name}} is now {{state}}. Choose again.": "El estado de {{name}} cambió a «{{state}}». Vuelve a elegir.",
-    "The results changed. Choose again.": "Los resultados de búsqueda han cambiado. Vuelve a elegir."
+    "The results changed. Choose again.": "Los resultados de búsqueda han cambiado. Vuelve a elegir.",
+    "Offline · last known value": "Sin conexión · último valor conocido",
+    "Previous attempt · {{message}}": "Intento anterior · {{message}}"
   }
 }
