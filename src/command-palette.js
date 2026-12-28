@@ -1110,6 +1110,7 @@ function openCommandPalette() {
     renderResults({ keepHighlight: true });
   });
   requestAnimationFrame(() => {
+    if (!isPaletteOpen()) return;
     input.focus();
     input.select();
   });
@@ -1118,6 +1119,9 @@ function openCommandPalette() {
 function closeCommandPalette({ restoreFocus = true } = {}) {
   if (!overlay) return;
   void closeDialog(overlay, { animate: false, restoreFocus });
+  // A keyboard shortcut can open the palette from the document with no control to return to.
+  // Release any remaining focus before hiding the search field from assistive technology.
+  if (overlay.contains(document.activeElement)) document.activeElement.blur();
   overlay.setAttribute('aria-hidden', 'true');
   paletteCommands = null;
   entityCommands = new WeakMap();

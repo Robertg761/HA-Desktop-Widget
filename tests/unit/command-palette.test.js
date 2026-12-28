@@ -917,6 +917,39 @@ describe('command palette recents', () => {
       expect(overlay().classList).toContain('hidden');
     });
 
+    it('releases focus before hiding the palette when the shortcut has no focused opener', () => {
+      const { palette, paletteState } = load();
+      lampStates(paletteState);
+      document.activeElement?.blur();
+      palette.openCommandPalette();
+      const input = document.querySelector('.command-palette-input');
+      expect(document.activeElement).toBe(input);
+      const onBlur = jest.fn(() => overlay().getAttribute('aria-hidden'));
+      input.addEventListener('blur', onBlur, { once: true });
+      palette.closeCommandPalette();
+      expect(onBlur).toHaveReturnedWith('false');
+      expect(overlay().contains(document.activeElement)).toBe(false);
+      expect(overlay().getAttribute('aria-hidden')).toBe('true');
+    });
+
+    it('ignores a deferred focus request after the palette has been closed', () => {
+      const { palette, paletteState } = load();
+      lampStates(paletteState);
+      const frames = [];
+      const frame = jest.spyOn(global, 'requestAnimationFrame').mockImplementation((callback) => {
+        frames.push(callback);
+        return frames.length;
+      });
+      try {
+        palette.openCommandPalette();
+        palette.closeCommandPalette();
+        frames.forEach((callback) => callback(0));
+        expect(overlay().contains(document.activeElement)).toBe(false);
+      } finally {
+        frame.mockRestore();
+      }
+    });
+
     it('returns focus to the tile it was opened from, even if that tile was rebuilt meanwhile', () => {
       const { palette, paletteState } = load();
       lampStates(paletteState);
