@@ -357,12 +357,38 @@ describe('stylesheet cascade regressions', () => {
       expect(resolvedValue(summary, 'outline-offset')).toBe('-2px');
     });
 
-    it('lets Tab scroll a Settings control clear of the floating Save and Cancel pill', () => {
-      render('', '<div id="settings-modal"><div class="modal-body"></div></div>');
-
-      expect(resolvedValue(document.querySelector('.modal-body'), 'scroll-padding-block-end')).toBe(
-        '80px'
+    // A mask hid the controls under the footer, but Chromium could still click them beside Cancel.
+    it.each([
+      ['default', '', 500, 660],
+      ['minimum', '', 320, 360],
+      ['150% zoom', 'large-interface', 333, 400],
+      ['wide', '', 900, 700],
+    ])('ends the Settings scroller above Save and Cancel (%s)', (_, bodyClass, width, height) => {
+      render(
+        bodyClass,
+        `<div id="settings-modal" class="modal"><div class="modal-content">
+          <div class="modal-tabs"></div>
+          <div class="modal-body"></div>
+          <div class="modal-footer"><button class="btn">Speichern und schließen</button></div>
+        </div></div>`
       );
+      const css = (selector, property) =>
+        resolvedValue(document.querySelector(selector), property, { viewport: { width, height } });
+
+      expect(css('.modal-content', 'display')).toBe('grid');
+      expect(css('.modal-content', 'grid-template')).toMatch(
+        /'nav body' minmax\(0, 1fr\).*'nav footer' auto/s
+      );
+      expect(css('.modal-footer', 'grid-area')).toBe('footer');
+      expect(css('.modal-footer', 'position') ?? 'static').toBe('static');
+      expect(css('.modal-footer', 'justify-self')).toBe('end');
+      expect(css('.modal-footer', 'flex-wrap')).toBe('nowrap');
+      expect(css('.modal-footer .btn', 'white-space')).toBe('normal');
+      expect(css('.modal-body', 'grid-area')).toBe('body');
+      expect(css('.modal-body', 'overflow-y')).toBe('auto');
+      expect(css('.modal-body', 'mask-image') ?? 'none').toBe('none');
+      // Tab leaves room for the focus ring at the new edge of the scroller.
+      expect(css('.modal-body', 'scroll-padding-block-end')).toBe(css('.modal-body', '--space-3'));
     });
 
     it('does not draw the global field ring around the command palette search, whose row has it', () => {

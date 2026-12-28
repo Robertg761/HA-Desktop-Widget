@@ -16944,13 +16944,14 @@ select option {
    Access views are a segmented control.
    ============================================ */
 
-/* --- Settings shell: header / icon rail + page, with Save/Cancel floating over the page --- */
+/* --- Settings shell: header, rail and scrolling page, then Save and Cancel --- */
 
 #settings-modal .modal-content {
   position: relative;
   grid-template:
     'header header' auto
     'nav body' minmax(0, 1fr)
+    'nav footer' auto
     / 52px minmax(0, 1fr);
 }
 
@@ -17052,23 +17053,15 @@ body.opaque-panels #settings-modal .modal-header {
   filter: drop-shadow(0 0 8px rgba(var(--accent-rgb), 0.6));
 }
 
-/* The bottom padding keeps the last setting clear of the floating Save/Cancel pill. The gutter is
-   always reserved, so a page that scrolls (General) and one that does not (Alerts) are the same
-   width and nothing shifts sideways when switching pages or when a search result list grows past
-   the window; the end padding gives it back, so both margins stay 18px. It gives back the width
-   the scrollbar has, which forced colours make wider. */
+/* Reserve the gutter even on short pages so the content stays put when a scrollbar appears.
+   Give its width back in the end padding to keep both margins at 18px, even in forced colours. */
 #settings-modal .modal-body {
-  padding: 18px 18px 76px;
+  padding: 18px;
   padding-inline-end: calc(18px - var(--modal-scrollbar-size));
   scrollbar-gutter: stable;
-  /* The Save/Cancel pill floats over the bottom of the page, where the switches and selects sit.
-     Without this, Tab scrolled a control that was already inside the box under the pill, and its
-     ring and state were hidden. */
-  scroll-padding-block-end: 80px;
-  /* The Save/Cancel pill floats over the bottom corner, where the switches and selects of the last
-     visible row sit. Rows fade out before they reach it, so none is left half under the pill, and
-     the end padding above keeps the last row fully clear at the end of the page. */
-  mask-image: linear-gradient(to bottom, #000 calc(100% - 80px), transparent calc(100% - 52px));
+  border-bottom: 1px solid var(--tile-border);
+  /* Leave room for the focus ring when Tab brings a control into view. */
+  scroll-padding-block-end: var(--space-3);
 }
 
 /* A column of at most 680px, centred: across a 900px window the labels sat 750px from their
@@ -17078,13 +17071,13 @@ body.opaque-panels #settings-modal .modal-header {
   margin-inline: auto;
 }
 
-/* Save/Cancel float as a small raised pill in the bottom corner instead of a full-width bar.
-   The solid panel fill and drop shadow separate it from whatever card scrolls underneath. */
+/* Keep the pill in its own row so the scroller clips both paint and clicks above it. A fade
+   over the page hid controls beside Cancel but left them clickable. */
 #settings-modal .modal-footer {
-  position: absolute;
-  inset-inline-end: 14px;
-  bottom: 14px;
-  z-index: 5;
+  justify-self: end;
+  margin: 12px 14px 14px;
+  /* At larger text sizes let long labels wrap inside the buttons, keeping the pill on one row. */
+  flex-wrap: nowrap;
   gap: 4px;
   padding: 4px;
   border: 1px solid var(--tile-border);

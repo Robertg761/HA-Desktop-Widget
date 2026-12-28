@@ -1773,7 +1773,53 @@ async function openNotifications(ctx) {
 
 async function openDiagnostics(ctx) {
   await openSettingsTab(ctx, 'general');
-  await ctx.click('#connection-diagnostics-btn');
+  await ctx.waitForExpression(
+    `!document.querySelector('#settings-modal .modal-content').getAnimations().length`,
+    'Settings to finish opening'
+  );
+
+  // In the 500x660 fixture a click at (171, 617) beside Cancel opened the invisible diagnostics
+  // button. Mirror the point in Arabic and try it with different rows behind the footer.
+  const [x, y] = await ctx.ev(
+    `[document.dir === 'rtl' ? innerWidth - 171 : 171, innerHeight - 43]`
+  );
+  for (const fraction of [0, 0.5, 1]) {
+    await ctx.ev(`(() => {
+      const page = document.querySelector('#settings-modal .modal-body');
+      page.scrollTop = (page.scrollHeight - page.clientHeight) * ${fraction};
+    })()`);
+    await ctx.clickAt(x, y);
+    await ctx.expect(
+      `document.elementFromPoint(${x}, ${y})?.matches('#settings-modal .modal-content') &&
+        !document.querySelector('.diagnostics-report')`,
+      'the blank space beside Cancel has no page control'
+    );
+  }
+
+  // Tabbing from the preceding disclosure must reveal the whole button, which is clickable there.
+  await ctx.ev(`(() => {
+    const token = document.getElementById('legacy-ha-token-settings');
+    token.open = false;
+    token.closest('.modal-body').scrollTop = 0;
+    token.querySelector('summary').focus({ preventScroll: true });
+  })()`);
+  await ctx.pressKey('Tab', { keyCode: 9 });
+  await ctx.waitForExpression(
+    `(() => {
+      const button = document.getElementById('connection-diagnostics-btn');
+      const box = button.getBoundingClientRect();
+      const page = button.closest('.modal-body').getBoundingClientRect();
+      const footer = document.querySelector('#settings-modal .modal-footer').getBoundingClientRect();
+      return document.activeElement === button && box.top >= page.top && box.bottom <= page.bottom &&
+        page.bottom <= footer.top;
+    })()`,
+    'Tab to reveal Connection diagnostics above the footer'
+  );
+  const center = await ctx.ev(`(() => {
+    const box = document.getElementById('connection-diagnostics-btn').getBoundingClientRect();
+    return [box.left + box.width / 2, box.top + box.height / 2];
+  })()`);
+  await ctx.clickAt(...center);
   await ctx.waitForSelector('.diagnostics-report');
 }
 
@@ -2351,14 +2397,7 @@ const scenes = [
       );
     },
   },
-  {
-    name: 'dialog-diagnostics',
-    setup: async (ctx) => {
-      await openSettingsTab(ctx, 'advanced');
-      await ctx.click('#connection-diagnostics-btn');
-      await ctx.waitForSelector('.diagnostics-report');
-    },
-  },
+  { name: 'dialog-diagnostics', setup: openDiagnostics },
 
   // Settings pages the first scenes do not reach, and the custom colour editor.
   { name: 'settings-dashboard', setup: (ctx) => openSettingsTab(ctx, 'dashboard') },

@@ -275,6 +275,12 @@ function pageContext(cdp) {
       );
       if (!found) throw new Error(`Nothing matches ${selector}`);
     },
+    /** Let Chromium hit-test the point, including anything clipped by a scroller. */
+    async clickAt(x, y) {
+      const click = { x, y, button: 'left', clickCount: 1 };
+      await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...click });
+      await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...click });
+    },
     waitForSelector: (selector) =>
       waitFor(() => cdp.evaluate(`!!document.querySelector(${JSON.stringify(selector)})`), {
         label: selector,
