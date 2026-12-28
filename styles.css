@@ -12105,8 +12105,33 @@ body.first-run-active .modal {
   font-size: 1.15em;
 }
 
-/* An alarm going off lights a red dot with the count on the tab, whichever page is shown. White on
-   this red is past 4.5:1 in both themes. */
+/* The alarm count on the page strip and its shortcut in the fixed header use the same red.
+   White on it is past 4.5:1 in both themes. */
+.right-now-alarm-dot,
+#right-now-alarm-btn {
+  border-radius: var(--radius-full);
+  background: #c62828;
+  color: #fff;
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+#right-now-alarm-btn {
+  width: auto;
+  padding-inline: var(--space-2);
+  gap: var(--space-1);
+  opacity: 1;
+}
+
+#right-now-alarm-btn .entity-line-icon {
+  font-size: var(--font-size-md);
+}
+
+#right-now-alarm-btn:hover {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+
 .right-now-alarm-dot {
   display: inline-flex;
   flex: none;
@@ -12115,13 +12140,7 @@ body.first-run-active .modal {
   min-width: 1.5em;
   height: 1.5em;
   padding: 0 0.4em;
-  border-radius: var(--radius-full);
-  background: #c62828;
-  color: #fff;
   font-size: 0.75em;
-  font-weight: var(--font-weight-semibold);
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
 }
 
 /* The page is in an order of its own making, so a wide player's tile need not leave a hole. */
