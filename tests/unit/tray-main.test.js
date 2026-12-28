@@ -215,6 +215,10 @@ it('publishes demo readiness using the supported connection state without enabli
   const publishHaConnectionState = jest.fn().mockResolvedValue({ success: true });
   const runtime = {
     IS_DESKTOP_PIN_MODE: false,
+    IS_SPECIAL_PIN_MODE: false,
+    haSession: { keptFavoriteIds: () => [] },
+    setDeviceConnection: jest.fn(),
+    deviceServicesReceived: jest.fn(),
     window: { electronAPI: { publishHaConnectionState } },
     setTrayEntityConnectionState: jest.fn(),
     log: { warn: jest.fn() },
@@ -223,6 +227,8 @@ it('publishes demo readiness using the supported connection state without enabli
   runtime.updateMainConnectionState('demo');
   expect(publishHaConnectionState).toHaveBeenCalledWith('connected');
   expect(runtime.mainConnectionState).toBe('demo');
+  expect(runtime.setDeviceConnection).toHaveBeenCalledWith(true, []);
+  expect(runtime.deviceServicesReceived).toHaveBeenCalledTimes(1);
   expect(runtime.setTrayEntityConnectionState).toHaveBeenCalledWith(false);
 });
 
