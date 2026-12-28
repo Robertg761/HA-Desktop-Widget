@@ -4081,6 +4081,9 @@ body.first-run-active .widget-content > * {
 
 /* Status grid - top cards */
 .status-grid {
+  /* The same divider is an inset shadow normally and a border in forced colours. */
+  --card-divider-inline: 1px;
+  --card-divider-block: 0;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
@@ -13291,13 +13294,6 @@ body {
     margin-bottom: 6px;
   }
 
-  /* Enlarged text shrinks the 500px window to 333-385 CSS px, where stacked cards took 40% of the
-     window and left room for one row of tiles, so they stay side by side (the 300px rule below
-     still stacks them). */
-  body:not(.large-interface) .status-grid {
-    grid-template-columns: 1fr;
-  }
-
   .media-tile {
     grid-template-columns: 48px minmax(0, 1fr);
     margin-bottom: 6px;
@@ -13491,23 +13487,135 @@ body {
   }
 }
 
-@media (max-width: 300px) {
-  .status-grid {
+/* Stack the cards only where there is height to spare. Enlarged text already keeps them
+   side by side in a narrow window. Below 301px neither size has room for two columns. */
+@media (max-width: 420px) and (height > 460px) {
+  body:not(.large-interface) .status-grid {
     grid-template-columns: 1fr;
+    --card-divider-inline: 0px;
+    --card-divider-block: 1px;
   }
 }
 
-/* A narrow window that is also short (the 300x360 minimum, or 150% text in the default window)
-   leaves the two hero cards the most room to take, and pushed the Quick Access header below the
-   fold. The short-window rule above only covers windows wider than 420px. */
+@media (max-width: 300px) {
+  .status-grid {
+    grid-template-columns: 1fr;
+    --card-divider-inline: 0px;
+    --card-divider-block: 1px;
+  }
+}
+
+/* At 320 x 360 the two primary cards and the player left the first tile below the window.
+   Give that row room without reducing the text, tile height or size of the player buttons. */
 @media (max-width: 420px) and (max-height: 460px) {
-  .status-card {
-    padding: 10px;
+  .status-grid.single-card {
+    margin-bottom: 6px;
+  }
+
+  .status-card:not(.primary-entity-card),
+  .status-grid.single-card .status-card:not(.primary-entity-card) {
+    padding: 6px var(--space-3);
   }
 
   .weather-card,
-  .status-card.time-card {
+  .status-card.time-card,
+  .status-card.energy-card,
+  .status-grid.single-card .status-card {
     min-height: 0;
+  }
+
+  .status-card.primary-entity-card .control-item,
+  .status-grid.single-card .status-card.primary-entity-card .control-item {
+    min-height: 72px;
+    padding: var(--space-3);
+  }
+
+  /* Let humidity and wind use the width under the icon as well as the temperature.
+     They can still wrap as whole readings, and a long condition or date can grow the row. */
+  .status-card.weather-card {
+    display: grid;
+    grid-template-columns: auto minmax(0, auto);
+    align-content: center;
+    gap: var(--space-2) var(--space-3);
+  }
+
+  .weather-card .weather-content {
+    display: contents;
+  }
+
+  .weather-card .weather-icon:empty + .weather-content .weather-main,
+  .weather-card .weather-details {
+    grid-column: 1 / -1;
+    margin-top: 0;
+  }
+
+  .status-card.time-card .time-content {
+    height: auto;
+    gap: var(--space-2);
+    max-width: 100%;
+    margin-inline: 0;
+  }
+
+  /* Artwork and track still open the full player, including seeking. Put the transport
+     beside the track so the elapsed time and full timeline fit just beneath them. */
+  .media-tile {
+    align-items: center;
+    gap: var(--space-3);
+    padding: 6px var(--space-3);
+    min-height: 0;
+  }
+
+  .media-tile-content {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-2) var(--space-3);
+  }
+
+  .media-tile-info {
+    grid-column: 1;
+    min-height: 24px;
+    justify-content: center;
+  }
+
+  .media-tile-controls {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .media-tile-seek {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .media-tile-seek[data-empty='true'] {
+    display: none;
+  }
+
+  /* An empty page takes the place of the first row. The page name in the explanation
+     can run to several lines, so put the actions immediately under the heading. */
+  .controls-section:has(+ .widget-state-empty) {
+    margin-bottom: 0;
+  }
+
+  .widget-state-empty {
+    display: grid;
+    padding: var(--space-3);
+  }
+
+  .widget-state-empty .widget-state-actions {
+    grid-row: 2;
+    flex-wrap: nowrap;
+    margin-top: var(--space-2);
+  }
+
+  .widget-state-empty .widget-state-actions .btn {
+    padding-inline: var(--space-3);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .widget-state-empty .widget-state-copy {
+    margin-top: var(--space-3);
+    overflow-wrap: anywhere;
   }
 }
 
@@ -18414,31 +18522,8 @@ body.theme-light:not(.high-contrast) :is(#quick-controls .control-item, .status-
   background: transparent;
 }
 
-/* The hairline sits on the side the first card is on, which a right-to-left page swaps. */
-.status-grid:not(.single-card):not(.primary-cards-hidden) > .status-card + .status-card {
-  box-shadow: inset calc(1px * var(--inline-sign)) 0 0 var(--tile-border);
-}
-
 .status-grid:not(.single-card):not(.primary-cards-hidden) > .status-card:hover {
   background: var(--tile-bg);
-}
-
-/* Stacked in narrow windows, the hairline moves to the top edge. The cards stack where the
-   .status-grid rules above make them one column: under 420px except at enlarged text, where they
-   stay side by side and keep the vertical hairline, and under 300px at any text size. */
-@media (max-width: 420px) {
-  body:not(.large-interface)
-    .status-grid:not(.single-card):not(.primary-cards-hidden)
-    > .status-card
-    + .status-card {
-    box-shadow: inset 0 1px 0 var(--tile-border);
-  }
-}
-
-@media (max-width: 300px) {
-  .status-grid:not(.single-card):not(.primary-cards-hidden) > .status-card + .status-card {
-    box-shadow: inset 0 1px 0 var(--tile-border);
-  }
 }
 
 /* The hero pane clips its overflow and its cards fill it, so the global ring (drawn 2px outside) was
@@ -18450,18 +18535,10 @@ body.theme-light:not(.high-contrast) :is(#quick-controls .control-item, .status-
   box-shadow: none;
 }
 
-.status-grid:not(.single-card):not(.primary-cards-hidden)
-  > .status-card
-  + .status-card:focus-visible {
-  box-shadow: inset calc(1px * var(--inline-sign)) 0 0 var(--tile-border);
-}
-
-@media (max-width: 420px) {
-  .status-grid:not(.single-card):not(.primary-cards-hidden)
-    > .status-card
-    + .status-card:focus-visible {
-    box-shadow: inset 0 1px 0 var(--tile-border);
-  }
+/* Keep the hairline on the edge that meets the first card, also while focused. */
+.status-grid:not(.single-card):not(.primary-cards-hidden) > .status-card + .status-card {
+  --card-divider-x: calc(var(--card-divider-inline) * var(--inline-sign));
+  box-shadow: inset var(--card-divider-x) var(--card-divider-block) 0 var(--tile-border);
 }
 
 /* --- Quick Access views as a segmented control --- */
@@ -20415,14 +20492,8 @@ body:is(.high-contrast, .opaque-panels) #settings-modal .seasonal-option.is-disa
   /* The hero pane's divider is an inset shadow, which is dropped; a border stays. */
   .status-grid:not(.single-card):not(.primary-cards-hidden) > .status-card + .status-card {
     box-shadow: none;
-    border-inline-start: 1px solid CanvasText;
-  }
-
-  @media (max-width: 420px) {
-    .status-grid:not(.single-card):not(.primary-cards-hidden) > .status-card + .status-card {
-      border-inline-start: none;
-      border-block-start: 1px solid CanvasText;
-    }
+    border-inline-start: var(--card-divider-inline) solid CanvasText;
+    border-block-start: var(--card-divider-block) solid CanvasText;
   }
 
   /* An inline icon keeps a colour written on the icon itself in forced colours, so the active

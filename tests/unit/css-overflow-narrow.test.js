@@ -9,6 +9,7 @@ const {
 const DEFAULT = { viewport: { width: 500, height: 600 } };
 const NARROW = { viewport: { width: 340, height: 600 } };
 const SHORT = { viewport: { width: 340, height: 400 } };
+const MINIMUM = { viewport: { width: 320, height: 360 } };
 
 function render(bodyClass, html) {
   document.body.className = bodyClass;
@@ -274,10 +275,12 @@ describe('shared layout rules for narrow windows and long labels', () => {
       );
     });
 
-    it('keeps the weather and clock side by side at enlarged text only', () => {
+    it('stacks the cards in a tall, narrow window only at normal text size', () => {
       render('', '<div class="status-grid"></div>');
       const grid = document.querySelector('.status-grid');
       expect(resolvedValue(grid, 'grid-template-columns', NARROW)).toBe('1fr');
+      expect(resolvedValue(grid, 'grid-template-columns', MINIMUM)).toBe('1fr 1fr');
+      expect(resolvedValue(grid, 'grid-template-columns', SHORT)).toBe('1fr 1fr');
       render('large-interface', '<div class="status-grid"></div>');
       expect(
         resolvedValue(document.querySelector('.status-grid'), 'grid-template-columns', NARROW)
@@ -293,11 +296,12 @@ describe('shared layout rules for narrow windows and long labels', () => {
         resolvedValue(document.querySelector('.time-card'), 'box-shadow', { viewport });
       // The side of the hairline is a multiplier, 1 in a left-to-right page and -1 in the other.
       const vertical = /^inset calc\(1px \* 1\) 0 0 /;
-      const horizontal = /^inset 0 1px 0 /;
+      const horizontal = /^inset calc\(0px \* 1\) 1px 0 /;
       const stacked = { width: 280, height: 600 };
 
       render('', cards);
       expect(divider(DEFAULT.viewport)).toMatch(vertical);
+      expect(divider(MINIMUM.viewport)).toMatch(vertical);
       expect(divider(NARROW.viewport)).toMatch(horizontal);
       expect(divider(stacked)).toMatch(horizontal);
       // Enlarged text turns the 500px window into 333-385 CSS px and keeps the cards side by side.
@@ -305,14 +309,6 @@ describe('shared layout rules for narrow windows and long labels', () => {
       expect(divider(NARROW.viewport)).toMatch(vertical);
       expect(divider({ width: 333, height: 400 })).toMatch(vertical);
       expect(divider(stacked)).toMatch(horizontal);
-    });
-
-    it('trims the hero cards in a window that is narrow and short', () => {
-      render('', '<div class="status-card weather-card"></div>');
-      const card = document.querySelector('.status-card');
-      expect(resolvedValue(card, 'min-height', SHORT)).toBe('0');
-      expect(resolvedValue(card, 'padding', SHORT)).toBe('10px');
-      expect(resolvedValue(card, 'min-height', DEFAULT)).toBe('104px');
     });
 
     it('gives the media tile the padding and gap it has at the default size when narrow', () => {
@@ -413,6 +409,144 @@ describe('shared layout rules for narrow windows and long labels', () => {
       expect(resolvedValue(time, 'flex')).toBe('none');
       expect(resolvedValue(time, 'white-space')).toBe('nowrap');
       expect(resolvedValue(document.querySelector('.media-tile-seek'), 'max-width')).toBeNull();
+    });
+  });
+
+  describe('the dashboard at 320 by 360', () => {
+    const dashboard = new DOMParser()
+      .parseFromString(
+        fs.readFileSync(path.resolve(__dirname, '../../index.html'), 'utf8'),
+        'text/html'
+      )
+      .querySelector('.widget-content').outerHTML;
+    const style = (selector, property, options = MINIMUM) =>
+      resolvedValue(document.querySelector(selector), property, options);
+
+    beforeEach(() => {
+      render('', dashboard);
+      document.getElementById('media-tile').style.display = 'grid';
+    });
+
+    it('limits the compact layout to windows that are both short and narrow', () => {
+      const atLimit = { viewport: { width: 420, height: 460 } };
+      const taller = { viewport: { width: 420, height: 461 } };
+      const wider = { viewport: { width: 421, height: 360 } };
+      expect(style('.status-grid', 'grid-template-columns', atLimit)).toBe('1fr 1fr');
+      expect(style('.media-tile-controls', 'grid-row', atLimit)).toBe('1');
+      expect(style('.status-grid', 'grid-template-columns', taller)).toBe('1fr');
+      expect(style('.media-tile-controls', 'grid-row', taller)).toBe('2');
+      expect(style('.media-tile-controls', 'grid-column', wider)).toBe('3');
+    });
+
+    it('uses the width under the weather icon for both readings and lets a long date wrap', () => {
+      expect(style('.weather-card', 'display')).toBe('grid');
+      expect(style('.weather-card', 'padding')).toBe('6px 0.5rem');
+      expect(style('.weather-content', 'display')).toBe('contents');
+      // Without a weather source the icon is empty and hidden. Centre the placeholders too.
+      expect(style('.weather-main', 'grid-column')).toBe('1 / -1');
+      document.querySelector('.weather-icon').innerHTML = '<svg></svg>';
+      expect(style('.weather-main', 'grid-column')).toBeNull();
+      expect(style('.weather-details', 'grid-column')).toBe('1 / -1');
+      expect(style('.weather-details', 'flex-wrap')).toBe('wrap');
+      expect(style('.weather-detail', 'white-space')).toBe('nowrap');
+      expect(style('.time-content', 'max-width')).toBe('100%');
+      expect(style('.time-content', 'margin-inline')).toBe('0');
+      expect(style('.time-content', 'height')).toBe('auto');
+      expect(style('.date-display', 'overflow-wrap')).toBe('break-word');
+      for (const card of ['.weather-card', '.time-card']) {
+        expect(style(card, 'min-height')).toBe('0');
+        expect(style(card, 'min-height', DEFAULT)).toBe('104px');
+      }
+    });
+
+    it('keeps the divider beside a focused second card in RTL and in forced colours', () => {
+      document.querySelector('.widget-content').dir = 'rtl';
+      document.querySelector('.time-card').setAttribute('data-focus-visible', '');
+      expect(style('.time-card', 'box-shadow')).toMatch(/^inset calc\(1px \* -1\) 0 0 /);
+      expect(style('.time-card', 'outline-offset')).toBe('-4px');
+      const forced = { ...MINIMUM, forcedColors: true };
+      expect(style('.time-card', 'border-inline-start', forced)).toBe('1px solid CanvasText');
+      expect(style('.time-card', 'border-block-start', forced)).toBe('0 solid CanvasText');
+      expect(style('.time-card', 'border-block-start', { ...NARROW, forcedColors: true })).toBe(
+        '1px solid CanvasText'
+      );
+    });
+
+    it('gives one chosen card the full width without reserving the tall 160px minimum', () => {
+      const grid = document.querySelector('.status-grid');
+      grid.classList.add('single-card');
+      document.getElementById('weather-card').className = 'status-card primary-card-hidden';
+      expect(style('.status-grid', 'grid-template-columns')).toBe('1fr');
+      expect(style('.status-grid', 'margin-bottom')).toBe('6px');
+      expect(style('.primary-card-hidden', 'display')).toBe('none');
+      expect(style('.time-card', 'min-height')).toBe('0');
+      expect(style('.time-card', 'padding')).toBe('6px 0.5rem');
+
+      const card = document.getElementById('time-card');
+      card.className = 'status-card primary-entity-card';
+      card.innerHTML = '<button class="control-item">Desk lamp</button>';
+      expect(style('.primary-entity-card', 'padding')).toBe('0');
+      expect(style('.control-item', 'min-height')).toBe('72px');
+      expect(style('.control-item', 'min-height', NARROW)).toBe('160px');
+      grid.className = 'status-grid primary-cards-hidden';
+      expect(style('.status-grid', 'display')).toBe('none');
+    });
+
+    it.each([
+      ['playing', 'ltr', 'false'],
+      ['paused', 'rtl', 'true'],
+    ])(
+      'keeps the %s player controls beside the track and the timeline below in %s',
+      (state, dir, longTimes) => {
+        document.querySelector('.widget-content').dir = dir;
+        document.getElementById('media-tile-play').classList.toggle('playing', state === 'playing');
+        const seek = document.querySelector('.media-tile-seek');
+        seek.dataset.empty = 'false';
+        seek.dataset.longTimes = longTimes;
+        expect(style('.media-tile-content', 'grid-template-columns')).toBe('minmax(0, 1fr) auto');
+        expect(style('.media-tile-info', 'grid-column')).toBe('1');
+        expect(style('.media-tile-info', 'min-width')).toBe('0');
+        expect(style('.media-tile-controls', 'grid-column')).toBe('2');
+        expect(style('.media-tile-controls', 'grid-row')).toBe('1');
+        expect(style('.media-tile-seek', 'display')).toBe('flex');
+        expect(style('.media-tile-seek', 'grid-column')).toBe('1 / -1');
+        expect(style('.media-tile-seek', 'grid-row')).toBe('2');
+        if (dir === 'rtl') {
+          expect(style('.media-tile-controls', 'direction')).toBe('ltr');
+          expect(style('.media-tile-seek', 'direction')).toBe('ltr');
+        }
+        for (const button of ['#media-tile-prev', '#media-tile-play', '#media-tile-next']) {
+          expect(style(button, 'width')).toBe(style(button, 'width', NARROW));
+          expect(style(button, 'height')).toBe(style(button, 'height', NARROW));
+          expect(style(button, 'min-height', { ...MINIMUM, pointer: 'coarse' })).toBe('44px');
+        }
+        seek.dataset.empty = 'true';
+        expect(style('.media-tile-seek', 'display')).toBe('none');
+      }
+    );
+
+    it('puts the empty page actions before the variable-length copy, leaving connection panels alone', () => {
+      document.querySelector('.widget-content').insertAdjacentHTML(
+        'beforeend',
+        `
+        <div class="widget-state-panel widget-state-empty">
+          <h3 class="widget-state-title">This page is empty</h3>
+          <p class="widget-state-copy"></p><div class="widget-state-details"></div>
+          <div class="widget-state-actions"><button class="btn">Fill this page</button>
+            <button class="btn">Add entities</button></div>
+        </div>`
+      );
+      expect(style('.controls-section', 'margin-bottom')).toBe('0');
+      expect(style('.widget-state-empty', 'display')).toBe('grid');
+      expect(style('.widget-state-actions', 'grid-row')).toBe('2');
+      expect(style('.widget-state-actions', 'flex-wrap')).toBe('nowrap');
+      expect(style('.widget-state-actions .btn', 'white-space')).toBe('normal');
+      expect(style('.widget-state-copy', 'overflow-wrap')).toBe('anywhere');
+      expect(style('.widget-state-actions', 'grid-row', NARROW)).toBeNull();
+      document.querySelector('.widget-state-panel').className =
+        'widget-state-panel widget-state-error';
+      expect(style('.widget-state-actions', 'grid-row')).toBeNull();
+      expect(style('.controls-section', 'margin-bottom')).toBe('16px');
     });
   });
 
