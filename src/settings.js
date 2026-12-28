@@ -171,7 +171,7 @@ let themeTooltipScrollBound = false;
 let pendingPrimaryCards = null;
 let pendingEnergyCard = null;
 let pendingCustomEntityIcons = {};
-let activeCustomEntityIconPickerEntityId = null;
+let activeCustomEntityIconPicker = null;
 let customEntityIconPickerQueryByEntityId = {};
 let lastCustomEntityIconAction = null;
 let customEntityIconPage = 0;
@@ -1301,7 +1301,7 @@ function refocusCustomEntityIconInput(section, entityId) {
   const refreshedInput = section.querySelector(`[data-custom-icon-input="${entityId}"]`);
   if (!refreshedInput) return;
   const cursorPosition = refreshedInput.value.length;
-  refreshedInput.focus();
+  refreshedInput.focus({ preventScroll: true });
   if (typeof refreshedInput.setSelectionRange === 'function') {
     refreshedInput.setSelectionRange(cursorPosition, cursorPosition);
   }
@@ -1338,7 +1338,6 @@ function refreshRestoredDashboardSettings() {
   const modal = document.getElementById('settings-modal');
   if (!modal || modal.classList.contains('hidden') || modal.style.display === 'none') return;
   setPendingCustomEntityIcons(getSavedCustomEntityIcons());
-  activeCustomEntityIconPickerEntityId = null;
   customEntityIconPickerQueryByEntityId = {};
   lastCustomEntityIconAction = null;
   if (hydratedPersonalizationSections.has('custom-entity-icons-section')) {
@@ -3117,30 +3116,65 @@ function handleCustomEntityIconGridKeydown(event) {
   choices[next].focus();
 }
 
-// The row the person is working in: the one whose picker is open, or the one holding the focus.
-function getCustomEntityIconAnchorEntityId(list) {
-  if (activeCustomEntityIconPickerEntityId) return activeCustomEntityIconPickerEntityId;
-  const focused = list.contains(document.activeElement) ? document.activeElement : null;
-  const control = focused?.closest('[data-custom-icon-input], [data-custom-icon-picker-toggle]');
-  return control?.dataset.customIconInput || control?.dataset.customIconPickerToggle || '';
+function closeCustomEntityIconPicker({ restoreFocus = false } = {}) {
+  if (!activeCustomEntityIconPicker) return;
+  const { picker, input, toggle, opener } = activeCustomEntityIconPicker;
+  activeCustomEntityIconPicker = null;
+  input.removeAttribute('aria-controls');
+  toggle.setAttribute('aria-expanded', 'false');
+  toggle.removeAttribute('aria-controls');
+  picker.remove();
+  if (restoreFocus) opener.focus({ preventScroll: true });
 }
 
-// Every caller (the pager, the search, a row's buttons, closing a picker) rebuilds the whole page,
-// so each one hands the keyboard back to the control it was on instead of dropping it to <body>.
-function renderCustomEntityIconsList() {
+// Keep the picker in the row's Tab order, but draw it in the top layer so it neither stretches the
+// list nor gets clipped by it. Keeping the actual input also keeps the caret and any composition.
+function openCustomEntityIconPicker(input, opener = input) {
+  closeCustomEntityIconPicker();
+  const entityId = input.dataset.customIconInput;
+  const controls = input.closest('.custom-entity-icon-controls');
+  const toggle = controls.querySelector('[data-custom-icon-picker-toggle]');
+  const picker = document.createElement('div');
+  picker.id = 'custom-entity-icon-picker';
+  picker.className = 'custom-entity-icon-picker';
+  picker.dataset.customIconPicker = entityId;
+  picker.setAttribute('popover', 'manual');
+  const results = document.createElement('div');
+  results.className = 'custom-entity-icon-picker-results';
+  picker.appendChild(results);
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.className = 'close-btn';
+  close.setAttribute('aria-label', t('Close'));
+  setLineIconContent(close, 'x');
+  close.addEventListener('click', () => closeCustomEntityIconPicker({ restoreFocus: true }));
+  picker.appendChild(close);
+  controls.appendChild(picker);
+  input.setAttribute('aria-controls', picker.id);
+  toggle.setAttribute('aria-expanded', 'true');
+  toggle.setAttribute('aria-controls', picker.id);
+  activeCustomEntityIconPicker = { picker, input, toggle, opener, results };
+  renderCustomEntityIconPickerChoices(results, entityId, getCustomEntityIconPickerQuery(entityId));
+  picker.showPopover?.();
+  return picker;
+}
+
+// Page changes, searches for entities and edits rebuild the list. Opening and dismissing a picker
+// leave every row, and the list's own scroll position, alone.
+function renderCustomEntityIconsList({ keepPicker = false } = {}) {
   const list = document.getElementById('custom-entity-icons-list');
-  if (list) preserveListFocus(list, renderCustomEntityIconRows);
+  if (!list) return;
+  preserveListFocus(list, () => {
+    const previous = keepPicker ? activeCustomEntityIconPicker : null;
+    closeCustomEntityIconPicker();
+    renderCustomEntityIconRows(previous);
+  });
 }
 
-function renderCustomEntityIconRows() {
+function renderCustomEntityIconRows(previous) {
   const list = document.getElementById('custom-entity-icons-list');
   const searchInput = document.getElementById('custom-entity-icons-search');
   if (!list || !searchInput) return;
-  const anchorEntityId = getCustomEntityIconAnchorEntityId(list);
-  list.classList.toggle(
-    'custom-entity-icons-list-expanded',
-    !!activeCustomEntityIconPickerEntityId
-  );
 
   const filter = searchInput.value || '';
   const scoredEntities = getPrimaryCardEntityOptions(filter);
@@ -3160,7 +3194,6 @@ function renderCustomEntityIconRows() {
     const pendingIcon = getPendingCustomIcon(entityId);
     const pickerQuery = getCustomEntityIconPickerQuery(entityId);
     const hasCustomIcon = !!pendingIcon;
-    const isPickerOpen = activeCustomEntityIconPickerEntityId === entityId;
     const showAppliedIndicator =
       !!lastCustomEntityIconAction && lastCustomEntityIconAction.entityId === entityId;
 
@@ -3236,7 +3269,7 @@ function renderCustomEntityIconRows() {
     chooseBtn.className = 'btn btn-secondary btn-sm';
     chooseBtn.textContent = t('Search');
     chooseBtn.dataset.customIconPickerToggle = entityId;
-    chooseBtn.setAttribute('aria-expanded', isPickerOpen ? 'true' : 'false');
+    chooseBtn.setAttribute('aria-expanded', 'false');
     actions.appendChild(chooseBtn);
 
     const applyBtn = document.createElement('button');
@@ -3259,17 +3292,16 @@ function renderCustomEntityIconRows() {
     actions.setAttribute('aria-label', name.textContent);
     controls.appendChild(actions);
 
-    if (isPickerOpen) {
-      const picker = document.createElement('div');
-      picker.className = 'custom-entity-icon-picker';
-      picker.dataset.customIconPicker = entityId;
-      renderCustomEntityIconPickerChoices(picker, entityId, pickerQuery);
-
-      controls.appendChild(picker);
-    }
-
     item.appendChild(controls);
     list.appendChild(item);
+
+    // A language change redraws the labels and reloads the emoji names while the picker is open.
+    if (previous?.input.dataset.customIconInput === entityId) {
+      const { value, selectionStart, selectionEnd, selectionDirection } = previous.input;
+      input.value = value;
+      input.setSelectionRange(selectionStart, selectionEnd, selectionDirection);
+      openCustomEntityIconPicker(input, previous.opener === previous.toggle ? chooseBtn : input);
+    }
   });
 
   renderListPager(list, {
@@ -3277,21 +3309,12 @@ function renderCustomEntityIconRows() {
     pageCount: shown.pageCount,
     onChange: (page) => {
       customEntityIconPage = page;
-      activeCustomEntityIconPickerEntityId = null;
       renderCustomEntityIconsList();
     },
   });
 
   updateCustomEntityIconSummary();
   syncPersonalizationSectionHeight(document.getElementById('custom-entity-icons-section'));
-  // The list is rebuilt, and opening a picker also lets the list grow to its full height, which
-  // used to leave the row the person was in thousands of pixels away. Bring it back into view.
-  if (anchorEntityId) {
-    const anchorRow = [...list.querySelectorAll('[data-custom-icon-input]')]
-      .find((input) => input.dataset.customIconInput === anchorEntityId)
-      ?.closest('.custom-entity-icon-item');
-    requestAnimationFrame(() => anchorRow?.scrollIntoView?.({ block: 'nearest' }));
-  }
 }
 
 function applyCustomEntityIconFromInput(entityId, rawIcon) {
@@ -3320,7 +3343,6 @@ function applyCustomEntityIconFromInput(entityId, rawIcon) {
   pendingCustomEntityIcons = next;
   markSettingsTouched('customEntityIcons');
   setCustomEntityIconPickerQuery(entityId, '');
-  activeCustomEntityIconPickerEntityId = null;
   renderCustomEntityIconsList();
 }
 
@@ -3334,7 +3356,6 @@ function resetCustomEntityIcon(entityId) {
   pendingCustomEntityIcons = next;
   markSettingsTouched('customEntityIcons');
   setCustomEntityIconPickerQuery(entityId, '');
-  activeCustomEntityIconPickerEntityId = null;
   renderCustomEntityIconsList();
 }
 
@@ -3351,7 +3372,6 @@ async function resetAllCustomEntityIcons() {
   pendingCustomEntityIcons = {};
   markSettingsTouched('customEntityIcons');
   customEntityIconPickerQueryByEntityId = {};
-  activeCustomEntityIconPickerEntityId = null;
   lastCustomEntityIconAction = null;
   showToast(t('All custom icons cleared. Click Save and close to persist changes.'), 'info', 2400);
   renderCustomEntityIconsList();
@@ -3370,15 +3390,13 @@ function initCustomEntityIconsUI() {
 
     const pickerToggleBtn = event.target.closest('[data-custom-icon-picker-toggle]');
     if (pickerToggleBtn) {
-      const entityId = pickerToggleBtn.dataset.customIconPickerToggle;
-      const iconInput = section.querySelector(`[data-custom-icon-input="${entityId}"]`);
-      syncCustomEntityIconPickerQueryFromInput(entityId, iconInput?.value || '');
-      // Search always shows the matches. It used to toggle, so a query that had already opened the
-      // picker was hidden by pressing the button that says Search; Escape and leaving the row close.
-      activeCustomEntityIconPickerEntityId = entityId;
-      renderCustomEntityIconsList();
-      // The list was rebuilt under the Search button; the keyboard stays on it.
-      section.querySelector(`[data-custom-icon-picker-toggle="${entityId}"]`)?.focus();
+      const iconInput = pickerToggleBtn
+        .closest('.custom-entity-icon-controls')
+        .querySelector('[data-custom-icon-input]');
+      syncCustomEntityIconPickerQueryFromInput(iconInput.dataset.customIconInput, iconInput.value);
+      // Search still shows the matches if typing has already opened the picker.
+      pickerToggleBtn.focus({ preventScroll: true });
+      openCustomEntityIconPicker(iconInput, pickerToggleBtn);
       return;
     }
 
@@ -3399,7 +3417,9 @@ function initCustomEntityIconsUI() {
       const entityId = applyBtn.dataset.customIconApply;
       const input = section.querySelector(`[data-custom-icon-input="${entityId}"]`);
       applyCustomEntityIconFromInput(entityId, input?.value || '');
-      section.querySelector(`[data-custom-icon-apply="${entityId}"]`)?.focus();
+      section
+        .querySelector(`[data-custom-icon-apply="${entityId}"]`)
+        ?.focus({ preventScroll: true });
       return;
     }
 
@@ -3417,58 +3437,42 @@ function initCustomEntityIconsUI() {
     if (!input) return;
     const entityId = input.dataset.customIconInput;
     syncCustomEntityIconPickerQueryFromInput(entityId, input.value);
-    if (activeCustomEntityIconPickerEntityId !== entityId) {
-      if (!getCustomEntityIconPickerQuery(entityId)) return;
-      activeCustomEntityIconPickerEntityId = entityId;
-      renderCustomEntityIconsList();
-      refocusCustomEntityIconInput(section, entityId);
+    const query = getCustomEntityIconPickerQuery(entityId);
+    if (activeCustomEntityIconPicker?.input !== input) {
+      if (query) openCustomEntityIconPicker(input);
       return;
     }
 
-    const pickerEl = section.querySelector(`[data-custom-icon-picker="${entityId}"]`);
-    if (!pickerEl) return;
-    const query = getCustomEntityIconPickerQuery(entityId);
-    renderCustomEntityIconPickerChoices(pickerEl, entityId, query);
-    syncPersonalizationSectionHeight(document.getElementById('custom-entity-icons-section'));
+    activeCustomEntityIconPicker.opener = input;
+    renderCustomEntityIconPickerChoices(activeCustomEntityIconPicker.results, entityId, query);
   });
 
   section.addEventListener('focusout', (event) => {
-    const input = event.target.closest('[data-custom-icon-input]');
-    if (!input) return;
-    const entityId = input.dataset.customIconInput;
-    if (!entityId || activeCustomEntityIconPickerEntityId !== entityId) return;
-    const capturedEntityId = entityId;
-
-    // Allow focus to settle before deciding whether the picker should close.
+    const active = activeCustomEntityIconPicker;
+    if (!active) return;
+    const controls = active.picker.parentElement;
+    if (!controls.contains(event.target) || controls.contains(event.relatedTarget)) return;
+    // Let focus settle when the destination is unknown. A later picker owns its own focus.
     setTimeout(() => {
-      if (activeCustomEntityIconPickerEntityId !== capturedEntityId) return;
-
-      const controls = section
-        .querySelector(`[data-custom-icon-input="${capturedEntityId}"]`)
-        ?.closest('.custom-entity-icon-controls');
-      const activeElement = document.activeElement;
-      const shouldKeepOpen = !!(controls && activeElement && controls.contains(activeElement));
-      if (shouldKeepOpen) return;
-      activeCustomEntityIconPickerEntityId = null;
-      renderCustomEntityIconsList();
+      if (active !== activeCustomEntityIconPicker || controls.contains(document.activeElement))
+        return;
+      closeCustomEntityIconPicker();
     }, 0);
   });
 
   section.addEventListener('keydown', (event) => {
+    // An input method uses Enter and Escape for its own candidate. Its last key can arrive with
+    // isComposing already false and keyCode 229.
+    if (event.isComposing || event.keyCode === 229) return;
     // Escape closes the open picker and nothing else. Left alone it would reach Settings and discard
     // every unsaved edit on every page, when all that was meant was to dismiss a grid.
-    if (event.key === 'Escape' && activeCustomEntityIconPickerEntityId) {
+    if (event.key === 'Escape' && activeCustomEntityIconPicker) {
       event.preventDefault();
       event.stopPropagation();
-      const entityId = activeCustomEntityIconPickerEntityId;
-      activeCustomEntityIconPickerEntityId = null;
-      renderCustomEntityIconsList();
-      refocusCustomEntityIconInput(section, entityId);
+      closeCustomEntityIconPicker({ restoreFocus: true });
       return;
     }
-    // An IME's Enter confirms its composition (and can arrive with isComposing already false, as
-    // keyCode 229); it is not a request to apply, so it is left alone before anything is cancelled.
-    if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229) return;
+    if (event.key !== 'Enter') return;
     const input = event.target.closest('[data-custom-icon-input]');
     if (!input) return;
     event.preventDefault();
@@ -3478,12 +3482,7 @@ function initCustomEntityIconsUI() {
       // A keyword is a search, not an icon: show what it found and step into the matches, rather
       // than reporting that "lamp" is not a single emoji.
       syncCustomEntityIconPickerQueryFromInput(entityId, input.value);
-      activeCustomEntityIconPickerEntityId = entityId;
-      renderCustomEntityIconsList();
-      refocusCustomEntityIconInput(section, entityId);
-      section
-        .querySelector(`[data-custom-icon-picker="${entityId}"] .custom-entity-icon-choice`)
-        ?.focus();
+      openCustomEntityIconPicker(input).querySelector('.custom-entity-icon-choice')?.focus();
       return;
     }
     applyCustomEntityIconFromInput(entityId, input.value || '');
@@ -3495,7 +3494,6 @@ function initCustomEntityIconsUI() {
     searchInput.addEventListener('input', () => {
       clearTimeout(customEntityIconSearchTimer);
       customEntityIconSearchTimer = setTimeout(() => {
-        activeCustomEntityIconPickerEntityId = null;
         customEntityIconPage = 0;
         renderCustomEntityIconsList();
         const list = document.getElementById('custom-entity-icons-list');
@@ -6352,7 +6350,7 @@ function relocalizeOpenSettings({ force = false } = {}) {
       renderPrimaryCardsEntityList();
     }
     if (hydratedPersonalizationSections.has('custom-entity-icons-section')) {
-      renderCustomEntityIconsList();
+      renderCustomEntityIconsList({ keepPicker: true });
     } else {
       updateCustomEntityIconSummary();
     }
@@ -6742,13 +6740,10 @@ async function openSettings(uiHooks) {
 
     const customIconsSection = document.getElementById('custom-entity-icons-section');
     const customIconsList = document.getElementById('custom-entity-icons-list');
-    if (customIconsList) {
-      customIconsList.innerHTML = '';
-      customIconsList.classList.remove('custom-entity-icons-list-expanded');
-    }
+    closeCustomEntityIconPicker();
+    if (customIconsList) customIconsList.innerHTML = '';
     const shouldRenderCustomIconsList = !customIconsSection?.classList.contains('collapsed');
     setPendingCustomEntityIcons(getSavedCustomEntityIcons());
-    activeCustomEntityIconPickerEntityId = null;
     customEntityIconPickerQueryByEntityId = {};
     lastCustomEntityIconAction = null;
     customEntityIconPage = 0;
@@ -6862,7 +6857,7 @@ function closeSettings() {
     pendingPrimaryCards = null;
     pendingEnergyCard = null;
     pendingCustomEntityIcons = {};
-    activeCustomEntityIconPickerEntityId = null;
+    closeCustomEntityIconPicker();
     customEntityIconPickerQueryByEntityId = {};
     lastCustomEntityIconAction = null;
     pendingCustomColors = [];

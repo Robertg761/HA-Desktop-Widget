@@ -80,13 +80,41 @@ describe('Settings layout', () => {
       );
     });
 
-    it('still lets the icon list grow while an icon grid is open in it', () => {
-      render(
-        '<div id="settings-modal"><div id="custom-entity-icons-list" class="entity-selector-list custom-entity-icons-list-expanded"></div></div>'
-      );
-      expect(resolvedValue(document.getElementById('custom-entity-icons-list'), 'max-height')).toBe(
-        'none'
-      );
+    it.each([
+      { width: 500, height: 600 },
+      { width: 320, height: 360 },
+    ])('keeps a picker out of the list layout at $width × $height', (viewport) => {
+      render(`
+        <div id="settings-modal"><div id="custom-entity-icons-list" class="entity-selector-list">
+          <div class="custom-entity-icon-controls"><div class="custom-entity-icon-actions"></div></div>
+          <div class="custom-entity-icon-controls">
+            <div class="custom-entity-icon-actions"></div>
+            <div class="custom-entity-icon-picker" popover="manual">
+              <div class="custom-entity-icon-picker-results">
+                <div class="custom-entity-icon-picker-grid"></div>
+              </div>
+            </div>
+          </div>
+          <div class="primary-cards-pagination"></div>
+        </div></div>`);
+      const value = (element, property) => resolvedValue(element, property, { viewport });
+      const list = document.getElementById('custom-entity-icons-list');
+      expect(value(list, 'max-height')).toBe('min(400px, 55vh)');
+      expect(value(list, 'overflow-y')).toBe('auto');
+
+      const picker = list.querySelector('.custom-entity-icon-picker');
+      const anchor = value(picker.previousElementSibling, 'anchor-name');
+      expect(anchor).toBeTruthy();
+      expect(value(list.querySelector('.custom-entity-icon-actions'), 'anchor-name')).toBeNull();
+      expect(value(picker, 'position')).toBe('fixed');
+      expect(value(picker, 'position-anchor')).toBe(anchor);
+      expect(value(picker, 'position-try-fallbacks')).toBe('flip-block');
+      expect(value(picker, 'position-try-order')).toBe('most-block-size');
+      expect(value(picker, 'max-width')).toBe('calc(100vw - 12px)');
+      expect(value(picker, 'max-height')).toBe('min(380px, 100% - 12px)');
+      const grid = picker.querySelector('.custom-entity-icon-picker-grid');
+      expect(value(grid, 'overflow-y')).toBe('auto');
+      expect(value(grid, 'overscroll-behavior')).toBe('contain');
     });
   });
   describe('a Settings row select', () => {
