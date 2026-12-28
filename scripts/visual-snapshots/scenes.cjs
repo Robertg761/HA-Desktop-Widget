@@ -4554,6 +4554,51 @@ const scenes = [
       );
     },
   },
+  // Two rows of buttons and a wrapped error leave less space for the field than it had when
+  // first focused. Enter keeps the caret there, while Next has to give it back.
+  ...[
+    ['de', 'Enter'],
+    ['fr', 'Next'],
+  ].map(([language, submit]) => ({
+    name: `wizard-url-invalid-minimum-${language}`,
+    size: MINIMUM_SIZE,
+    ui: { language },
+    config: { homeAssistant: { url: '', token: '', authMethod: 'token' } },
+    setup: async (ctx) => {
+      await showFirstRunWelcome(ctx);
+      await ctx.click('.first-run-actions .btn-primary');
+      await ctx.waitForSelector('#first-run-ha-url');
+      await typeInto(ctx, '#first-run-ha-url', 'invalid url');
+      if (submit === 'Enter') {
+        await ctx.pressKey('Enter', { code: 'Enter', keyCode: 13, text: '\r' });
+      } else {
+        await ctx.ev(`document.querySelector('.first-run-actions .btn-primary').focus()`);
+        await ctx.click('.first-run-actions .btn-primary');
+      }
+      await ctx.waitForSelector('.first-run-status[data-status="error"]');
+      await ctx.waitForExpression(
+        `(() => {
+          const input = document.getElementById('first-run-ha-url');
+          const field = input.getBoundingClientRect();
+          const visible = input.closest('.first-run-content').getBoundingClientRect();
+          const style = getComputedStyle(input);
+          const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+          const message = document.querySelector('.first-run-status');
+          const error = message.getBoundingClientRect();
+          const actions = document.querySelector('.first-run-actions').getBoundingClientRect();
+          return document.activeElement === input && input.value === 'invalid url' &&
+            input.getAttribute('aria-invalid') === 'true' &&
+            document.getElementById(input.getAttribute('aria-describedby')) === message &&
+            ring > 0 && field.left - ring >= visible.left && field.right + ring <= visible.right &&
+            field.top - ring >= visible.top && field.bottom + ring <= visible.bottom &&
+            error.height > 0 && error.top >= visible.bottom && error.bottom <= actions.top;
+        })()`,
+        `the whole focused field and its error in view after ${submit}`
+      );
+      await ctx.expect(WIZARD_ACTIONS_IN_VIEW, 'the buttons in view under the address error');
+    },
+    teardown: showFirstRunWelcome,
+  })),
   {
     name: 'wizard-authorize-minimum',
     size: MINIMUM_SIZE,

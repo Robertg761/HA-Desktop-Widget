@@ -197,6 +197,94 @@ describe('First-run wizard', () => {
     expect(heading()).toBe('Enter your Home Assistant URL');
   });
 
+  it.each(['Enter', 'Next'])(
+    'reveals the rejected address after the error takes its space on %s',
+    async (submit) => {
+      const { wizard } = setup({ platform: 'darwin' });
+      window.electronAPI.discoverHomeAssistant = jest.fn().mockResolvedValue({ servers: [] });
+      wizard.sync();
+      await click('Next');
+
+      const input = document.getElementById('first-run-ha-url');
+      const status = document.querySelector('.first-run-status');
+      expect(input.nextElementSibling.id).toBe('first-run-discovery');
+      expect(document.activeElement).toBe(input);
+      input.scrollIntoView = jest.fn();
+      typeUrl('invalid url');
+      const submitAddress = () => {
+        if (submit === 'Enter') {
+          input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        } else {
+          // A click in jsdom does not move focus to the button on its own.
+          button('Next').focus();
+          button('Next').click();
+        }
+      };
+      submitAddress();
+
+      expect(wizard.step).toBe(1);
+      expect(document.activeElement).toBe(input);
+      expect(input.value).toBe('invalid url');
+      expect(input.getAttribute('aria-invalid')).toBe('true');
+      expect(document.getElementById(input.getAttribute('aria-describedby'))).toBe(status);
+      expect(status.getAttribute('role')).toBe('alert');
+      expect(status.textContent).toBe('Enter a valid Home Assistant URL before connecting.');
+      expect(input.scrollIntoView).not.toHaveBeenCalled();
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      expect(input.scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
+
+      typeUrl('ha.local:8123');
+      expect(input.hasAttribute('aria-invalid')).toBe(false);
+      expect(input.hasAttribute('aria-describedby')).toBe(false);
+      expect(status.textContent).toBe('');
+      submitAddress();
+      expect(wizard.step).toBe(2);
+      expect(document.querySelector('.first-run-url').textContent).toBe('http://ha.local:8123');
+      expect(window.electronAPI.startHomeAssistantOAuth).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each(['focus moves', 'the address is corrected'])(
+    'skips the queued scroll if %s before the next frame',
+    async (change) => {
+      const { wizard } = setup();
+      wizard.sync();
+      await click('Next');
+      const input = document.getElementById('first-run-ha-url');
+      input.scrollIntoView = jest.fn();
+      button('Next').click();
+      if (change === 'focus moves') button('Back').focus();
+      else typeUrl('ha.local');
+
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+
+      expect(document.activeElement).toBe(change === 'focus moves' ? button('Back') : input);
+      expect(input.scrollIntoView).not.toHaveBeenCalled();
+    }
+  );
+
+  it('keeps an invalid edit and its current explanation through a config update', async () => {
+    const { wizard } = setup({ config: { homeAssistant: { url: 'http://old.local' } } });
+    wizard.sync();
+    await click('Next');
+    typeUrl('invalid url');
+    await click('Next');
+    // Erasing the address is an edit too. It must not bring the saved address back.
+    typeUrl('');
+    expect(statusText()).toBe('Home Assistant URL cannot be empty');
+
+    wizard.sync();
+    const input = document.getElementById('first-run-ha-url');
+    expect(input.value).toBe('');
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(document.getElementById(input.getAttribute('aria-describedby')).textContent).toBe(
+      'Home Assistant URL cannot be empty'
+    );
+    await click('Next');
+    expect(wizard.step).toBe(1);
+    expect(document.activeElement).toBe(input);
+  });
+
   it('scans automatically on the address step and uses a picked server only after Next', async () => {
     const { wizard } = setup();
     const discover = jest.fn().mockResolvedValue({
@@ -214,6 +302,8 @@ describe('First-run wizard', () => {
     const input = document.getElementById('first-run-ha-url');
     expect(input.value).toBe('http://kitchen.local:8123');
     expect(document.activeElement).toBe(input);
+    expect(input.hasAttribute('aria-invalid')).toBe(false);
+    expect(input.hasAttribute('aria-describedby')).toBe(false);
     expect(statusText()).toBe('');
     expect(window.electronAPI.startHomeAssistantOAuth).not.toHaveBeenCalled();
     await click('Next');
@@ -759,14 +849,20 @@ describe('First-run wizard', () => {
       expect(wizard.status).toEqual({ message: '', type: '' });
     });
 
-    it('says so when the restart fails', async () => {
+    it('keeps a restart failure separate from the address error it replaces', async () => {
       const { wizard } = setup({ integration: noKeyring });
       window.electronAPI.restartApp.mockRejectedValue(new Error('no'));
       wizard.sync();
       await click('Next');
+      await click('Next');
+      const input = document.getElementById('first-run-ha-url');
+      expect(input.getAttribute('aria-invalid')).toBe('true');
 
       await click('Restart widget');
 
+      expect(input.hasAttribute('aria-invalid')).toBe(false);
+      expect(input.hasAttribute('aria-describedby')).toBe(false);
+      typeUrl('ha.local');
       expect(wizard.status).toEqual({
         message: 'Could not restart the widget. Quit it and open it again.',
         type: 'error',

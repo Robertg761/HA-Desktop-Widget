@@ -11703,19 +11703,27 @@ body.first-run-active .modal {
     padding: var(--space-4);
   }
 
-  /* The scroller keeps 4px around what it holds, so the field's and the buttons' focus rings are
-     not cut off at its edges; the negative margin leaves the card's layout as it was. */
+  /* Leave room for the focus ring (5px in high contrast) and rounding at fractional zoom.
+     Scrolling the field into view must keep that room too, even with discovery results below it.
+     The negative margin leaves the card's layout as it was. */
   .first-run-content {
     flex: 0 1 auto;
     min-height: 0;
     overflow-y: auto;
-    margin: -4px;
-    padding: 4px;
+    margin: -6px;
+    padding: 6px;
+    scroll-padding-block: 6px;
   }
 
   .first-run-status,
   .first-run-actions {
     flex: none;
+  }
+
+  /* Reduced motion otherwise transitions the empty line's flex sizing for 0.01ms. The first
+     frame that scrolls the rejected address into view would still see the old, taller step. */
+  .first-run-status {
+    transition: none;
   }
 
   .first-run-step-label,

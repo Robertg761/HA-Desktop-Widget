@@ -133,6 +133,12 @@ export function createFirstRunWizard({
 
   function setStatus(message = '', type = '') {
     if (!wizard?.status) return;
+    // The same line also reports keyring and authorization failures. Only an address error
+    // describes the URL field, and only while that message is still there.
+    if (wizard.urlInput?.hasAttribute('aria-invalid')) {
+      wizard.urlInput.removeAttribute('aria-invalid');
+      wizard.urlInput.removeAttribute('aria-describedby');
+    }
     // Remembered so re-rendering a step can put it back. Authorization runs for minutes, and
     // the message is the only sign it is running at all.
     wizard.statusMessage = message;
@@ -168,7 +174,25 @@ export function createFirstRunWizard({
   }
 
   function getTypedUrl() {
-    return wizard?.urlInput?.value || getConfig()?.homeAssistant?.url || '';
+    return wizard?.urlInput?.value ?? getConfig()?.homeAssistant?.url ?? '';
+  }
+
+  function showUrlProblem(input, message = describeUrlProblem(input.value)) {
+    setStatus(message, 'error');
+    input.setAttribute('aria-invalid', 'true');
+    input.setAttribute('aria-describedby', wizard.status.id);
+    input.focus({ preventScroll: true });
+    // The message takes space from the step in a short window. Enter leaves focus on the
+    // field, so focusing it again alone would not scroll it into the smaller space.
+    requestAnimationFrame(() => {
+      if (
+        wizard.visible &&
+        document.activeElement === input &&
+        input.hasAttribute('aria-invalid')
+      ) {
+        input.scrollIntoView?.({ block: 'nearest' });
+      }
+    });
   }
 
   // Whether this is Linux with no unlocked keyring, where neither a browser sign-in nor an access
@@ -424,6 +448,7 @@ export function createFirstRunWizard({
   function renderStep() {
     if (!wizard?.content) return;
     const stepIndex = wizard.step;
+    const rejectedAddress = stepIndex === 1 && wizard.urlInput?.hasAttribute('aria-invalid');
     const content = wizard.content;
     content.textContent = '';
     // Changing step must not wipe a pairing that is still running: pressing Back mid-authorization
@@ -498,9 +523,15 @@ export function createFirstRunWizard({
       input.setAttribute('autocomplete', 'off');
       input.setAttribute('inputmode', 'url');
       input.value =
-        wizard.urlInput?.value || normalizeBaseUrl(getConfig()?.homeAssistant?.url) || '';
+        wizard.urlInput?.value ?? normalizeBaseUrl(getConfig()?.homeAssistant?.url) ?? '';
       input.addEventListener('input', () => {
-        wizard.urlInput = input;
+        if (!input.hasAttribute('aria-invalid')) return;
+        if (normalizeBaseUrl(input.value)) {
+          setStatus();
+          return;
+        }
+        const message = describeUrlProblem(input.value);
+        if (message !== wizard.statusMessage) showUrlProblem(input, message);
       });
       input.addEventListener('keydown', (event) => {
         if (event.key !== 'Enter' || event.isComposing) return;
@@ -515,6 +546,7 @@ export function createFirstRunWizard({
         autoScan: true,
         onSelect: () => setStatus(),
       });
+      if (rejectedAddress) showUrlProblem(input);
       void renderKeyringNotice(content, 1);
     } else {
       content.appendChild(
@@ -800,6 +832,7 @@ export function createFirstRunWizard({
     content.className = 'first-run-content';
 
     const status = document.createElement('div');
+    status.id = 'first-run-status';
     status.className = 'first-run-status connection-status-empty';
     status.setAttribute('role', 'status');
 
@@ -823,8 +856,7 @@ export function createFirstRunWizard({
       if (wizard.step === 1) {
         const resolvedUrl = normalizeBaseUrl(getTypedUrl());
         if (!resolvedUrl) {
-          setStatus(describeUrlProblem(getTypedUrl()), 'error');
-          wizard.urlInput?.focus();
+          showUrlProblem(wizard.urlInput);
           return;
         }
         // What the next step says it will open: a bare "ha.local" has gained its scheme by now.
