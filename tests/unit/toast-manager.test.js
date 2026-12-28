@@ -318,6 +318,167 @@ describe('dismissing', () => {
   });
 });
 
+describe('errors while editing Settings', () => {
+  const html = require('fs').readFileSync(
+    require('path').resolve(__dirname, '../../index.html'),
+    'utf8'
+  );
+  let settings, field;
+  const escape = (target = document.activeElement, init = {}) => {
+    const event = new KeyboardEvent('keydown', {
+      key: 'Escape',
+      bubbles: true,
+      cancelable: true,
+      ...init,
+    });
+    target.dispatchEvent(event);
+    return event;
+  };
+  const openSettings = () => {
+    dialogs.openDialog(settings, { initialFocus: field });
+    jest.advanceTimersByTime(0);
+    field.value = 'http://draft.local';
+    field.setSelectionRange(7, 12);
+  };
+
+  beforeEach(() => {
+    document.body.innerHTML = html;
+    settings = document.getElementById('settings-modal');
+    field = document.getElementById('ha-fallback-url');
+  });
+
+  afterEach(() => {
+    dialogs.releaseFocusTrap(settings, { restoreFocus: false });
+  });
+
+  it('keeps the live error and its Dismiss button inside Settings without taking focus', () => {
+    openSettings();
+    field.scrollIntoView = jest.fn();
+    const toast = dialogs.showToast('Could not run command', 'error', 100);
+    jest.advanceTimersByTime(60_000);
+
+    expect(document.activeElement).toBe(field);
+    expect(field.scrollIntoView).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' });
+    expect(settings.contains(container())).toBe(true);
+    expect(container().getAttribute('role')).toBe('status');
+    expect(container().getAttribute('aria-atomic')).toBe('false');
+    expect(toast.getAttribute('role')).toBe('alert');
+    const close = toast.querySelector('.toast-close');
+    expect(close.tabIndex).toBe(0);
+    expect(close.getAttribute('aria-label')).toBe('Dismiss');
+    expect(document.getElementById(close.getAttribute('aria-describedby'))).toBe(
+      toast.querySelector('.toast-message')
+    );
+    close.focus();
+    close.click();
+    expect(toast.isConnected).toBe(false);
+    expect(document.activeElement).toBe(field);
+    expect(field.value).toBe('http://draft.local');
+    expect([field.selectionStart, field.selectionEnd]).toEqual([7, 12]);
+  });
+
+  it('lets the top layer answer Escape even if focus is still on an older Dismiss button', () => {
+    openSettings();
+    const first = dialogs.showToast('First error', 'error');
+    const close = first.querySelector('.toast-close');
+    close.focus();
+    dialogs.showToast('Second error', 'error');
+    const confirm = document.getElementById('confirm-modal');
+    dialogs.openDialog(confirm, { initialFocus: false });
+    escape();
+    expect(confirm.classList.contains('hidden')).toBe(true);
+    expect(document.activeElement).toBe(close);
+    escape(close, { isComposing: true });
+    expect(messages()).toEqual(['First error', 'Second error']);
+    escape();
+    expect(messages()).toEqual(['Second error']);
+    expect(document.activeElement).toBe(field);
+    expect(settings.classList.contains('hidden')).toBe(false);
+  });
+
+  it('keeps focus in Settings when the control before Dismiss has gone', () => {
+    openSettings();
+    const toast = dialogs.showToast('Failed', 'error');
+    toast.querySelector('.toast-close').focus();
+    field.remove();
+    escape();
+    expect(document.activeElement).toBe(document.getElementById('settings-tab-general'));
+  });
+
+  it('keeps a dismissed error out of the Tab order during its exit animation', () => {
+    openSettings();
+    dialogs.__forceAnimatedModalTransitions(true);
+    const toast = dialogs.showToast('Failed', 'error');
+    escape();
+    expect(toast.isConnected).toBe(true);
+    expect(toast.inert).toBe(true);
+    jest.advanceTimersByTime(300);
+    expect(toast.isConnected).toBe(false);
+    expect(document.activeElement).toBe(field);
+  });
+
+  it('dismisses the newest error first without closing Settings or touching the draft', () => {
+    openSettings();
+    dialogs.showToast('Older', 'error');
+    dialogs.showToast('Newer', 'error');
+    dialogs.showToast('Saved', 'success');
+
+    expect(escape().defaultPrevented).toBe(true);
+    expect(messages()).toEqual(['Older', 'Saved']);
+    expect(document.activeElement).toBe(field);
+    expect(field.value).toBe('http://draft.local');
+    expect([field.selectionStart, field.selectionEnd]).toEqual([7, 12]);
+    field.blur();
+    escape();
+    expect(messages()).toEqual(['Saved']);
+    expect(dialogs.hasOpenDialog()).toBe(true);
+    escape(document.body, { repeat: true });
+    expect(dialogs.hasOpenDialog()).toBe(true);
+    escape();
+    expect(dialogs.hasOpenDialog()).toBe(false);
+    expect(container().parentElement).toBe(document.body);
+  });
+
+  it('respects a higher dialog, a field that handles Escape, and an input method', () => {
+    openSettings();
+    const toast = dialogs.showToast('Could not run command', 'error');
+    const confirm = document.getElementById('confirm-modal');
+    dialogs.openDialog(confirm);
+    jest.advanceTimersByTime(0);
+    escape();
+    expect(confirm.classList.contains('hidden')).toBe(true);
+    expect(settings.contains(toast)).toBe(true);
+    expect(document.activeElement).toBe(field);
+
+    field.addEventListener('keydown', (event) => event.preventDefault(), { once: true });
+    escape();
+    escape(field, { isComposing: true });
+    escape(field, { keyCode: 229 });
+    expect(toast.isConnected).toBe(true);
+    expect(settings.classList.contains('hidden')).toBe(false);
+    escape();
+    expect(toast.isConnected).toBe(false);
+    expect(settings.classList.contains('hidden')).toBe(false);
+  });
+
+  it('brings an existing error along and returns the same stack when Settings closes', async () => {
+    const stack = container();
+    const toast = dialogs.showToast('Failed', 'error', 100, { source: 'command' });
+    openSettings();
+    expect(settings.contains(toast)).toBe(true);
+    expect(toast.querySelector('.toast-close').getAttribute('aria-label')).toBe('Dismiss');
+    expect(dialogs.showToast('Failed', 'error')).toBe(toast);
+    expect(messages()).toEqual(['Failed']);
+    await dialogs.closeDialog(settings);
+    expect(container()).toBe(stack);
+    expect(stack.parentElement).toBe(document.body);
+    expect(toast.querySelector('.toast-close').getAttribute('aria-label')).toBe('Close');
+    expect(toast.isConnected).toBe(true);
+    dialogs.dismissToasts('command');
+    expect(messages()).toEqual([]);
+  });
+});
+
 describe('looking at a toast', () => {
   it('stops the clock while the pointer is on it, then gives it a moment more', () => {
     const toast = dialogs.showToast('Reading this', 'info', 2000);

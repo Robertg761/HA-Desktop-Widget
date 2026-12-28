@@ -16950,9 +16950,41 @@ select option {
   position: relative;
   grid-template:
     'header header' auto
+    'notices notices' auto
     'nav body' minmax(0, 1fr)
     'nav footer' auto
     / 52px minmax(0, 1fr);
+}
+
+/* A persistent error gets its own row, outside both scrolling panes. Even a stack of long
+   messages leaves room to use the form. The empty live region takes no space. */
+#settings-modal .dialog-toasts {
+  grid-area: notices;
+  min-width: 0;
+  max-height: 30vh;
+  overflow-y: auto;
+}
+
+.dialog-toasts .toast-container {
+  position: static;
+}
+
+.dialog-toasts .toast-container:not(:empty) {
+  padding-block-start: var(--space-3);
+}
+
+.dialog-toasts .toast {
+  width: 100%;
+  max-width: 680px;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  box-shadow: none;
+}
+
+.dialog-toasts .toast-close {
+  margin-inline-start: auto;
+  width: 24px;
+  height: 24px;
 }
 
 #settings-modal .modal-header {

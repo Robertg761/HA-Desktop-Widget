@@ -1054,6 +1054,39 @@ describe('command palette recents', () => {
       ]);
     });
 
+    it('returns a failed command to the Settings draft and dismisses only the error on Escape', async () => {
+      const { palette, paletteState } = load();
+      const dialogs = require('../../src/dialogs.js');
+      const websocket = require('../../src/websocket.js').default;
+      paletteState.setStates({ 'light.desk': lamp() });
+      document.body.innerHTML = require('fs').readFileSync(
+        require('path').resolve(__dirname, '../../index.html'),
+        'utf8'
+      );
+      const settings = document.getElementById('settings-modal');
+      const field = document.getElementById('ha-fallback-url');
+      dialogs.openDialog(settings, { initialFocus: false });
+      field.value = 'http://draft.invalid';
+      field.focus();
+      field.setSelectionRange(7, 12);
+      palette.openCommandPalette();
+      websocket.callService.mockRejectedValueOnce(new Error('The device did not respond.'));
+      await run('Turn on Desk lamp');
+
+      const error = settings.querySelector('.toast.error');
+      expect(error.textContent).toContain('The device did not respond.');
+      expect(document.activeElement).toBe(field);
+      field.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+      );
+      expect(error.isConnected).toBe(false);
+      expect(settings.classList.contains('hidden')).toBe(false);
+      expect(document.activeElement).toBe(field);
+      expect(field.value).toBe('http://draft.invalid');
+      expect([field.selectionStart, field.selectionEnd]).toEqual([7, 12]);
+      await dialogs.closeDialog(settings);
+    });
+
     it('says the connection is the problem when the socket is down before the call', async () => {
       const websocket = require('../../src/websocket.js').default;
       websocket.isConnected.mockReturnValueOnce(false);

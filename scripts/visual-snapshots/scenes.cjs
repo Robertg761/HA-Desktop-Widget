@@ -1700,6 +1700,80 @@ async function raiseRefusedCommand(ctx) {
   );
 }
 
+// Exercise the real Tab order, including native disclosures and the notice's button. Counting
+// visible controls here lets the set vary by platform (Display, Start at login, and so on).
+const FOCUSED_SETTING = `(() => {
+  const modal = document.getElementById('settings-modal');
+  const stops = [...modal.querySelectorAll('button, input, select, textarea, summary, a[href], [tabindex]')]
+    .filter((control) => control.tabIndex >= 0 && !control.matches(':disabled, [inert] *') &&
+      control.checkVisibility({ visibilityProperty: true }));
+  const active = document.activeElement;
+  const box = active.getBoundingClientRect();
+  const pane = active.closest('.modal-body, .modal-tabs, .dialog-toasts') || modal;
+  const bounds = pane.getBoundingClientRect();
+  const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+  return {
+    name: active.id || active.dataset.i18n || active.className || active.tagName,
+    index: stops.indexOf(active),
+    total: stops.length,
+    dismiss: active.matches('.toast.error .toast-close'),
+    visible: active.matches(':focus-visible') && box.width > 0 && box.height > 0 &&
+      box.top >= Math.max(0, bounds.top) - 1 && box.bottom <= Math.min(innerHeight, bounds.bottom) + 1 &&
+      box.left >= Math.max(0, bounds.left) - 1 && box.right <= Math.min(innerWidth, bounds.right) + 1 &&
+      active.contains(hit)
+  };
+})()`;
+
+async function checkSettingsError(ctx, captureFocus) {
+  await openSettingsTab(ctx, 'general');
+  await typeInto(ctx, '#ha-fallback-url', 'http://draft.invalid');
+  await raiseRefusedCommand(ctx);
+  await ctx.waitForExpression(
+    `(() => {
+      const modal = document.getElementById('settings-modal');
+      const error = modal.querySelector('.toast.error')?.getBoundingClientRect();
+      return error?.height > 0 &&
+        error.bottom <= modal.querySelector('.modal-body').getBoundingClientRect().top + 1 &&
+        error.bottom <= modal.querySelector('.modal-footer').getBoundingClientRect().top;
+    })()`,
+    'the error inside Settings and clear of the form and footer'
+  );
+  await focusWithKeyboard(ctx, '#settings-tab-general');
+  const visited = new Set();
+  let reachedDismiss = false;
+  for (;;) {
+    await ctx.pressKey('Tab', { keyCode: 9 });
+    const stop = await ctx.ev(FOCUSED_SETTING);
+    if (stop.index < 0 || !stop.visible || visited.has(stop.index)) {
+      throw new Error(`Settings focus lost, covered or repeated at ${stop.name}`);
+    }
+    visited.add(stop.index);
+    if (stop.dismiss) reachedDismiss = true;
+    if (stop.name !== 'settings-tab-general') continue;
+    if (visited.size !== stop.total || !reachedDismiss) {
+      throw new Error('Tab did not reach every Settings control and Dismiss');
+    }
+    break;
+  }
+  const target = captureFocus || '#ha-fallback-url';
+  await focusWithKeyboard(ctx, target);
+  await ctx.expect(
+    `document.activeElement.matches(${JSON.stringify(target)}) && ${FOCUSED_SETTING}.visible`,
+    `the focused ${target} clear of the error`
+  );
+  if (captureFocus) return;
+  await ctx.pressKey('Escape', { keyCode: 27 });
+  await ctx.waitForExpression(
+    `!document.querySelector('#toast-container .toast.error')`,
+    'Escape to dismiss the error'
+  );
+  await ctx.expect(
+    `document.activeElement?.matches('#settings-modal:not(.hidden):not(.modal-closing) #ha-fallback-url') &&
+      document.activeElement.value === 'http://draft.invalid'`,
+    'the unsaved address still focused in Settings'
+  );
+}
+
 // A problem toast leads with its status icon and ends with its close button, which sits inside the
 // toast and clear of the text, on either side in either direction.
 const PROBLEM_TOASTS_LAID_OUT = `(() => {
@@ -2979,20 +3053,27 @@ const scenes = [
   },
   {
     name: 'toast-error-over-settings',
+    size: DEFAULT_SIZE,
     keepToasts: true,
-    setup: async (ctx) => {
-      await openSettingsTab(ctx, 'general');
-      await raiseRefusedCommand(ctx);
-      // The toast stack sits above the Save and Cancel pill, clear of both buttons.
-      await ctx.waitForExpression(
-        `(() => {
-        const toast = document.querySelector('#toast-container .toast.error').getBoundingClientRect();
-        const footer = document.querySelector('#settings-modal .modal-footer').getBoundingClientRect();
-        return toast.bottom <= footer.top;
-      })()`,
-        'the toast above the footer'
-      );
-    },
+    setup: (ctx) => checkSettingsError(ctx, '#connect-ha-oauth-btn'),
+  },
+  {
+    name: 'toast-error-over-settings-narrow',
+    size: NARROW_SIZE,
+    keepToasts: true,
+    setup: (ctx) => checkSettingsError(ctx, '.toast.error .toast-close'),
+  },
+  {
+    name: 'toast-error-over-settings-s150',
+    size: DEFAULT_SIZE,
+    ui: { scale: 1.5 },
+    keepToasts: true,
+    setup: (ctx) => checkSettingsError(ctx, '#always-on-top'),
+  },
+  {
+    name: 'toast-error-over-settings-dismissed',
+    size: DEFAULT_SIZE,
+    setup: (ctx) => checkSettingsError(ctx),
   },
   // The notice sits over the bottom tile row, so it has to be short: two lines at the default
   // width, and not much more where the window is narrow or the language is wordy.

@@ -513,6 +513,28 @@ describe('stylesheet cascade regressions', () => {
       expect(resolvedValue(document.querySelector('.toast'), 'align-items')).toBe('flex-start');
     });
 
+    it('gives Settings a scrolling notice row above the form that collapses when empty', () => {
+      render(
+        '',
+        `<div id="settings-modal"><div class="modal-content">
+          <div class="dialog-toasts"><div class="toast-container"></div></div>
+          <div class="modal-body"></div>
+        </div></div>`
+      );
+      const grid = document.querySelector('.modal-content');
+      const row = document.querySelector('.dialog-toasts');
+      const stack = document.querySelector('.toast-container');
+      expect(resolvedValue(grid, 'grid-template')).toMatch(/'notices notices' auto\s+'nav body'/);
+      expect(resolvedValue(row, 'grid-area')).toBe('notices');
+      expect(resolvedValue(row, 'max-height')).toBe('30vh');
+      expect(resolvedValue(row, 'overflow-y')).toBe('auto');
+      expect(resolvedValue(stack, 'position')).toBe('static');
+      expect(resolvedValue(stack, 'padding-block-start')).toBeNull();
+      stack.innerHTML = '<div class="toast error"><button class="toast-close"></button></div>';
+      expect(resolvedValue(stack, 'padding-block-start')).toBe('0.5rem');
+      expect(resolvedValue(stack.querySelector('.toast'), 'pointer-events')).toBe('auto');
+    });
+
     it.each(['rose', 'amber', 'emerald'])(
       'draws an information toast in its own blue, whatever the %s accent',
       (accent) => {
