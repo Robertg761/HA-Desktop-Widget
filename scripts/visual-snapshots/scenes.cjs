@@ -1853,10 +1853,15 @@ async function openDiagnostics(ctx) {
   );
 
   // In the 500x660 fixture a click at (171, 617) beside Cancel opened the invisible diagnostics
-  // button. Mirror the point in Arabic and try it with different rows behind the footer.
-  const [x, y] = await ctx.ev(
-    `[document.dir === 'rtl' ? innerWidth - 171 : 171, innerHeight - 43]`
-  );
+  // button. Mirror the point in Arabic. On narrow screens a translated Save or Cancel can
+  // occupy that point, so keep the sample in the gap before the footer buttons.
+  const [x, y] = await ctx.ev(`(() => {
+    const footer = document.querySelector('#settings-modal .modal-footer').getBoundingClientRect();
+    const rtl = document.dir === 'rtl';
+    const start = rtl ? innerWidth - footer.right : footer.left;
+    const offset = Math.min(171, start - 8);
+    return [rtl ? innerWidth - offset : offset, innerHeight - 43];
+  })()`);
   for (const fraction of [0, 0.5, 1]) {
     await ctx.ev(`(() => {
       const page = document.querySelector('#settings-modal .modal-body');
