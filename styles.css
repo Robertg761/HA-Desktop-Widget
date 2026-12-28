@@ -12864,6 +12864,7 @@ body {
   -webkit-user-select: none;
 }
 
+.reorganize-mode .control-item .tile-reorder-button,
 .reorganize-mode .control-item .remove-btn,
 .reorganize-mode .control-item .rename-btn,
 .reorganize-mode .control-item .desktop-pin-quick-toggle {
@@ -15886,6 +15887,7 @@ body.opaque-panels .status-card.primary-entity-card .control-item {
         :disabled,
         [aria-disabled='true'],
         .tile-primary-button,
+        .tile-reorder-button,
         .section-toggle,
         .tab-link,
         .light-color-swatch,
@@ -16078,9 +16080,10 @@ body.large-interface .modal-footer {
   flex-wrap: wrap;
 }
 
-/* Native primary and detail actions share a labelled tile group. */
-body.high-contrast .tile-primary-button,
-.tile-primary-button {
+/* The device action and its Reorganize replacement both cover the face of the tile. */
+body.high-contrast :is(.tile-primary-button, .tile-reorder-button),
+.tile-primary-button,
+.tile-reorder-button {
   position: absolute;
   inset: 0;
   z-index: 1;
@@ -16098,19 +16101,18 @@ body.high-contrast .tile-primary-button,
   outline-offset: -3px;
 }
 
-/* Editing keeps the tile itself as the drag target and its editing actions on top. */
-.control-item.reorganize-mode .tile-primary-button,
-.control-item.reorganize-mode .tile-details-button {
-  pointer-events: none;
+/* A dashed focus ring marks the move target, distinct from the picked tile's solid edge. */
+.control-item .tile-reorder-button:focus-visible {
+  outline: 2px dashed var(--focus-ring);
+  outline-offset: -3px;
 }
 
-/* The editing buttons take the corners the Controls button normally sits in. */
-.control-item.reorganize-mode .tile-details-button,
-.reorganize-mode .control-item .tile-details-button {
-  visibility: hidden;
+/* The Controls button's display: grid otherwise wins over the browser's hidden rule. */
+.control-item :is(.tile-primary-button, .tile-details-button)[hidden] {
+  display: none;
 }
 
-body.high-contrast .tile-primary-button:focus-visible {
+body.high-contrast :is(.tile-primary-button, .tile-reorder-button):focus-visible {
   outline-offset: -3px !important;
 }
 
@@ -18524,7 +18526,12 @@ body.theme-light:not(.high-contrast)
    little. Lit and unavailable tiles keep their own hover. */
 body.theme-light:not(.high-contrast)
   #quick-controls
-  .control-item:not([data-active='true'], [data-unavailable='true'], [data-readonly='true']):hover {
+  .control-item:not(
+    [data-active='true'],
+    [data-unavailable='true'],
+    [data-readonly='true'],
+    .reorder-picked
+  ):hover {
   background-color: color-mix(in srgb, rgb(var(--accent-rgb)) 6%, var(--tile-bg-hover));
   box-shadow: var(--shadow-sm);
 }
@@ -19286,25 +19293,23 @@ body.density-compact
   padding-top: 32px;
 }
 
-/* In a narrow window tiles are as little as 82px wide, and three 24px buttons do not fit with
-   room between them: they shrink to 20px, still 24px apart centre to centre. */
+/* Keep the 24px targets even on an 82px tile. Divide the space left by three buttons into
+   four equal gaps (2px at the minimum), capped at 6px on wider tiles. */
 @media (max-width: 360px) {
   .reorganize-mode .control-item :is(.rename-btn, .remove-btn, .desktop-pin-quick-toggle) {
-    width: 20px;
-    height: 20px;
-    top: 6px;
+    top: 5px;
   }
 
   .reorganize-mode .control-item .desktop-pin-quick-toggle {
-    inset-inline-start: 6px;
+    inset-inline-start: min(6px, 25% - 18px);
   }
 
   .reorganize-mode .control-item .rename-btn {
-    inset-inline-end: 30px;
+    inset-inline-end: min(36px, 50% - 12px);
   }
 
   .reorganize-mode .control-item .remove-btn {
-    inset-inline-end: 6px;
+    inset-inline-end: min(6px, 25% - 18px);
   }
 }
 
@@ -20324,6 +20329,13 @@ body:is(.high-contrast, .opaque-panels) #settings-modal .seasonal-option.is-disa
   #quick-controls .control-item[data-attention] > .control-icon::after {
     forced-color-adjust: none;
     background: CanvasText;
+  }
+
+  /* Forced colours discard the picked tile's shadow. Keep its mark outside the tile so the
+     keyboard can still point to a destination with the focus ring inside it. */
+  #quick-controls.reorganize-mode .control-item.reorder-picked {
+    outline: 2px solid Highlight;
+    outline-offset: 0;
   }
 
   /* In edit mode the active page's wrapper owns the highlight. The link inside it would ring as

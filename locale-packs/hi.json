@@ -2,7 +2,7 @@
   "locale": "hi",
   "displayName": "हिन्दी",
   "englishName": "Hindi",
-  "version": "1.2.130",
+  "version": "1.2.131",
   "minAppVersion": "3.4.1",
   "notes": "Hindi language pack for HA Desktop Widget.",
   "messages": {
@@ -2600,6 +2600,10 @@
     "Turn off lights and fans ({{count}})": "लाइटें और पंखे बंद करें ({{count}})",
     "Turn off lights ({{count}})": "लाइटें बंद करें ({{count}})",
     "Turn off fans ({{count}})": "पंखे बंद करें ({{count}})",
-    "Add devices": "डिवाइस जोड़ें"
+    "Add devices": "डिवाइस जोड़ें",
+    "Move {{name}}": "{{name}} की जगह बदलें",
+    "Move {{name}} to the position of {{target}}": "{{name}} को {{target}} की जगह ले जाएँ",
+    "Press Enter or Space to pick up or drop a tile. Use the arrow keys to choose a position. Escape cancels. {{modifier}}+arrow keys move the tile directly.": "टाइल चुनने या रखने के लिए Enter या Space दबाएँ। तीर कुंजियों से जगह चुनें। रद्द करने के लिए Escape दबाएँ। टाइल को सीधे खिसकाने के लिए {{modifier}} के साथ कोई तीर कुंजी दबाएँ।",
+    "Move canceled": "टाइल खिसकाना रद्द कर दिया गया"
   }
 }

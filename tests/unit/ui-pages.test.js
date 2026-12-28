@@ -2822,9 +2822,9 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
     });
 
     describe('reorganize mode tiles', () => {
-      const lamp = (id, name) => ({
+      const device = (id, name, value = 'off') => ({
         entity_id: id,
-        state: 'off',
+        state: value,
         attributes: { friendly_name: name },
       });
       const tileIds = () =>
@@ -2832,6 +2832,10 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
           (tile) => tile.dataset.entityId
         );
       const tile = (id) => document.querySelector(`#quick-controls [data-entity-id="${id}"]`);
+      const move = (id) => tile(id).querySelector('.tile-reorder-button');
+      const moveStops = () => [
+        ...document.querySelectorAll('#quick-controls .tile-reorder-button[tabindex="0"]'),
+      ];
       const announcement = () => document.getElementById('quick-access-announcer')?.textContent;
       const press = (target, key, init = {}) => {
         const event = new KeyboardEvent('keydown', {
@@ -2846,14 +2850,125 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
 
       beforeEach(() => {
         state.setStates({
-          'light.a': lamp('light.a', 'Lamp A'),
-          'light.b': lamp('light.b', 'Lamp B'),
-          'light.c': lamp('light.c', 'Lamp C'),
+          'light.a': device('light.a', 'Lamp A'),
+          'light.b': device('light.b', 'Lamp B'),
+          'light.c': device('light.c', 'Lamp C'),
         });
         setPages([{ id: 'home', name: 'Home', entityIds: ['light.a', 'light.b', 'light.c'] }]);
         ui.renderActiveTab();
         ui.toggleReorganizeMode();
       });
+
+      it('replaces device commands with named groups and sibling buttons until Done', () => {
+        ui.exitReorganizeMode();
+        state.setStates({
+          ...state.STATES,
+          'sensor.office': device('sensor.office', 'Office temp', '21.4'),
+        });
+        setPages([
+          { id: 'home', name: 'Home', entityIds: ['light.a', 'sensor.office', 'light.gone'] },
+        ]);
+        ui.renderActiveTab();
+        const light = tile('light.a');
+        const primary = light.querySelector('.tile-primary-button');
+        const details = light.querySelector('.tile-details-button');
+        const temp = tile('sensor.office');
+        const missing = tile('light.gone');
+        const checkDeviceActions = () => {
+          expect(light.title).toContain('Click to toggle, hold for brightness control');
+          expect(primary.hidden).toBe(false);
+          expect(details.hidden).toBe(false);
+          expect(details.tabIndex).toBe(0);
+          expect(primary.getAttribute('aria-keyshortcuts')).toBe('Enter Space Shift+Enter');
+          expect(primary.getAttribute('aria-describedby')).toBe(
+            light.querySelector('.control-state').id
+          );
+          expect(temp.getAttribute('role')).toBe('button');
+          expect(temp.getAttribute('aria-keyshortcuts')).toBe('Enter Space');
+          expect(temp.getAttribute('aria-describedby')).toBe(
+            temp.querySelector('.control-state').id
+          );
+          expect(missing.title).toContain('Click to repair');
+          expect(missing.getAttribute('aria-label')).toContain('Click to choose its replacement');
+          expect(missing.hasAttribute('aria-describedby')).toBe(false);
+          expect(missing.querySelector('.unavailable-state').textContent).toBe('Click to repair');
+          expect(moveStops()).toHaveLength(0);
+        };
+        checkDeviceActions();
+        primary.focus();
+        press(primary, 'ArrowRight');
+        expect(document.activeElement).toBe(temp);
+        const done = document.getElementById('reorganize-quick-controls-btn');
+        done.focus();
+        ui.enterReorganizeMode();
+        expect(document.activeElement).toBe(done);
+        expect(moveStops()).toEqual([move('sensor.office')]);
+        for (const [item, name] of [
+          [light, 'Lamp A'],
+          [temp, 'Office temp'],
+          [missing, 'gone'],
+        ]) {
+          expect(item.getAttribute('role')).toBe('group');
+          expect(item.getAttribute('aria-label')).toBe(name);
+          for (const attribute of ['tabindex', 'aria-describedby', 'aria-keyshortcuts', 'title']) {
+            expect(item.hasAttribute(attribute)).toBe(false);
+          }
+          const buttons = [...item.querySelectorAll('button:not([hidden])')];
+          expect(buttons.map((btn) => btn.className)).toEqual(
+            item === missing
+              ? ['tile-reorder-button', 'remove-btn']
+              : ['tile-reorder-button', 'desktop-pin-quick-toggle', 'rename-btn', 'remove-btn']
+          );
+          expect(buttons.every((btn) => btn.parentElement === item)).toBe(true);
+          expect(buttons[0].getAttribute('aria-label')).toBe(`Move ${name}`);
+          expect(buttons[0].getAttribute('aria-pressed')).toBe('false');
+          expect(buttons[0].getAttribute('aria-keyshortcuts').split(' ')).toEqual([
+            'Enter',
+            'Space',
+            'Alt+ArrowLeft',
+            'Alt+ArrowRight',
+            'Alt+ArrowUp',
+            'Alt+ArrowDown',
+          ]);
+        }
+        for (const action of [primary, details]) {
+          expect(action.hidden).toBe(true);
+          expect(action.tabIndex).toBe(-1);
+          expect(action.hasAttribute('aria-keyshortcuts')).toBe(false);
+        }
+        expect(missing.textContent).not.toContain('Click to repair');
+        ui.exitReorganizeMode();
+        checkDeviceActions();
+        expect(document.activeElement).toBe(done);
+        expect(temp.tabIndex).toBe(0);
+        expect(primary.tabIndex).toBe(-1);
+        expect(document.querySelector('#quick-controls .tile-reorder-button')).toBeNull();
+      });
+
+      it.each([
+        ['darwin', 'Option'],
+        ['win32', 'Alt'],
+      ])(
+        'describes both ways to reorder on %s without advertising the device shortcuts',
+        (platform, modifier) => {
+          const original = mockElectronAPI.platform;
+          try {
+            ui.exitReorganizeMode();
+            mockElectronAPI.platform = platform;
+            ui.enterReorganizeMode();
+            const hint = move('light.a').getAttribute('aria-description');
+            expect(hint).toContain('Enter or Space to pick up or drop');
+            expect(hint).toContain('arrow keys to choose a position');
+            expect(hint).toContain('Escape cancels');
+            expect(hint).toContain(`${modifier}+arrow keys`);
+            expect(
+              document.querySelector('#quick-controls [aria-keyshortcuts*="Shift+Enter"]')
+            ).toBeNull();
+          } finally {
+            mockElectronAPI.platform = original;
+          }
+        }
+      );
 
       it('names the buttons of a tile for the tile, and keeps the names after a rename', () => {
         const edit = tile('light.b').querySelector('.rename-btn');
@@ -2876,6 +2991,87 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
         expect(tile('light.b').querySelector('.rename-btn').getAttribute('aria-label')).toBe(
           'Edit settings for Reading lamp'
         );
+        expect(move('light.b').getAttribute('aria-label')).toBe('Move Reading lamp');
+      });
+
+      it('keeps the picked tile and target labels through a live refresh and a replacement', () => {
+        const original = move('light.a');
+        original.focus();
+        press(original, 'Enter');
+        const renamed = device('light.a', 'Desk lamp');
+        state.setEntityState(renamed);
+        ui.updateEntityInUI(renamed);
+        expect(move('light.a')).toBe(original);
+        expect(original.getAttribute('aria-pressed')).toBe('true');
+        expect(tile('light.a').title).toBe('');
+        expect(move('light.b').getAttribute('aria-label')).toBe(
+          'Move Desk lamp to the position of Lamp B'
+        );
+
+        const on = { ...renamed, state: 'on' };
+        state.setEntityState(on);
+        ui.updateEntityInUI(on);
+        const replacement = move('light.a');
+        expect(replacement).not.toBe(original);
+        expect(document.activeElement).toBe(replacement);
+        expect(moveStops()).toEqual([replacement]);
+        expect(replacement.getAttribute('aria-pressed')).toBe('true');
+        expect(tile('light.a').classList).toContain('reorder-picked');
+        expect(tile('light.a').title).toBe('');
+        expect(tile('light.a').querySelector('.tile-primary-button').hidden).toBe(true);
+
+        press(replacement, 'ArrowRight');
+        press(document.activeElement, ' ');
+        expect(tileIds()).toEqual(['light.b', 'light.a', 'light.c']);
+        ui.exitReorganizeMode();
+        expect(tile('light.a').title).toContain('Desk lamp: Click to toggle');
+        const primary = tile('light.a').querySelector('.tile-primary-button');
+        expect(document.activeElement).toBe(primary);
+        expect(document.getElementById(primary.getAttribute('aria-describedby')).textContent).toBe(
+          'On'
+        );
+        expect(mockCallService).not.toHaveBeenCalled();
+      });
+
+      it('leaves read-only and graph tiles as groups and keeps media and to-do updates out of Move', async () => {
+        const player = device('media_player.desk', 'Speaker');
+        const list = device('todo.list', 'Shopping', '2');
+        const status = device('binary_sensor.window', 'Window');
+        const graph = { id: 'graph:temps', name: 'Temps', span: 3, entityIds: ['sensor.indoor'] };
+        state.setStates(
+          Object.fromEntries([player, list, status].map((entity) => [entity.entity_id, entity]))
+        );
+        const entityIds = [...Object.keys(state.STATES), graph.id];
+        setPages([{ id: 'home', name: 'Home', entityIds }]);
+        state.setConfig({ ...state.CONFIG, comparisonGraphs: [graph] });
+        ui.renderActiveTab();
+        ui.updateEntityInUI({ ...player, state: 'playing' });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        for (const id of entityIds) {
+          expect(tile(id).getAttribute('role')).toBe('group');
+          expect(tile(id).title).toBe('');
+          expect(tile(id).querySelectorAll('.tile-reorder-button')).toHaveLength(1);
+        }
+        expect(move(graph.id).getAttribute('aria-label')).toBe('Move Temps');
+        expect(tile(graph.id).querySelector('.desktop-pin-quick-toggle')).toBeNull();
+        ui.exitReorganizeMode();
+        expect(tile(player.entity_id).title).toContain('Click to play/pause');
+        expect(tile(list.entity_id).title).toBe('Click to view Shopping');
+        for (const id of [graph.id, status.entity_id]) {
+          expect(tile(id).getAttribute('role')).toBe('group');
+          expect(tile(id).hasAttribute('aria-keyshortcuts')).toBe(false);
+        }
+      });
+
+      it('ends a pickup when changing pages even if both pages share the tile', () => {
+        move('light.a').click();
+        setPages([{ id: 'other', name: 'Other', entityIds: ['light.a', 'light.c'] }]);
+        ui.renderActiveTab();
+        expect(document.querySelector('.reorder-picked')).toBeNull();
+        expect(move('light.c').getAttribute('aria-label')).toBe('Move Lamp C');
+        move('light.c').click();
+        expect(move('light.c').getAttribute('aria-pressed')).toBe('true');
+        expect(tileIds()).toEqual(['light.a', 'light.c']);
       });
 
       it('tabs through a tile in the order of the screen: pin, edit, remove', () => {
@@ -2904,7 +3100,7 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
         );
       });
 
-      it('offers only Remove on a placeholder for an entity Home Assistant has not reported', () => {
+      it('offers Move and Remove on a placeholder for an entity Home Assistant has not reported', () => {
         setPages([{ id: 'home', name: 'Home', entityIds: ['light.a', 'light.gone'] }]);
         ui.renderActiveTab();
         ui.toggleReorganizeMode();
@@ -2912,6 +3108,7 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
 
         const placeholder = tile('light.gone');
         expect(placeholder.classList.contains('unavailable-entity')).toBe(true);
+        expect(move('light.gone')).not.toBeNull();
         expect(placeholder.querySelector('.remove-btn')).not.toBeNull();
         expect(placeholder.querySelector('.rename-btn')).toBeNull();
         expect(placeholder.querySelector('.desktop-pin-quick-toggle')).toBeNull();
@@ -2919,6 +3116,132 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
       });
 
       describe('with the keyboard', () => {
+        it('hands focus from device controls to Move and back to the real action on Done', () => {
+          ui.exitReorganizeMode();
+          const lamp = tile('light.b');
+          lamp.querySelector('.tile-details-button').focus();
+          ui.enterReorganizeMode();
+          expect(document.activeElement).toBe(move('light.b'));
+          expect(moveStops()).toEqual([move('light.b')]);
+          ui.exitReorganizeMode();
+          expect(document.activeElement).toBe(lamp.querySelector('.tile-primary-button'));
+          press(document.activeElement, 'Enter', { shiftKey: true });
+          expect(document.querySelector('.brightness-modal')).not.toBeNull();
+          expect(mockCallService).not.toHaveBeenCalled();
+        });
+
+        it.each([
+          ['Enter', ' '],
+          [' ', 'Enter'],
+        ])(
+          'picks up with %p, navigates without moving, then drops with %p and keeps focus',
+          (pickUp, drop) => {
+            const source = move('light.a');
+            source.focus();
+            expect(press(source, pickUp).defaultPrevented).toBe(true);
+            expect(press(source, pickUp, { repeat: true }).defaultPrevented).toBe(true);
+            expect(source.getAttribute('aria-pressed')).toBe('true');
+            expect(announcement()).toContain('Picked up Lamp A');
+            expect(press(source, 'ArrowRight').defaultPrevented).toBe(true);
+            expect(document.activeElement).toBe(move('light.b'));
+            expect(move('light.b').getAttribute('aria-label')).toBe(
+              'Move Lamp A to the position of Lamp B'
+            );
+            press(document.activeElement, 'End');
+            expect(moveStops()).toEqual([move('light.c')]);
+            expect(tileIds()).toEqual(['light.a', 'light.b', 'light.c']);
+            expect(press(document.activeElement, drop).defaultPrevented).toBe(true);
+            expect(tileIds()).toEqual(['light.b', 'light.c', 'light.a']);
+            expect(state.CONFIG.customTabs[0].entityIds).toEqual(tileIds());
+            expect(announcement()).toBe('Moved to position 3 of 3');
+            expect(source.getAttribute('aria-pressed')).toBe('false');
+            expect(move('light.b').getAttribute('aria-label')).toBe('Move Lamp B');
+            expect(document.activeElement).toBe(source);
+            expect(moveStops()).toEqual([source]);
+            expect(mockCallService).not.toHaveBeenCalled();
+          }
+        );
+
+        it('cancels back to the source, then restores the corresponding device action on Escape', () => {
+          const source = move('light.b');
+          source.focus();
+          press(source, 'Enter', { shiftKey: true });
+          expect(document.querySelector('.brightness-modal')).toBeNull();
+          expect(source.getAttribute('aria-pressed')).toBe('false');
+          press(source, ' ');
+          press(source, 'Home');
+          expect(document.activeElement).toBe(move('light.a'));
+          expect(press(document.activeElement, 'Escape').defaultPrevented).toBe(true);
+          expect(announcement()).toBe('Move canceled');
+          expect(source.getAttribute('aria-pressed')).toBe('false');
+          expect(document.activeElement).toBe(source);
+          expect(moveStops()).toEqual([source]);
+          expect(tileIds()).toEqual(['light.a', 'light.b', 'light.c']);
+          press(source, 'Escape', { repeat: true });
+          expect(document.activeElement).toBe(source);
+          press(source, 'Escape');
+          const primary = tile('light.b').querySelector('.tile-primary-button');
+          expect(document.activeElement).toBe(primary);
+          expect(primary.tabIndex).toBe(0);
+          expect(mockCallService).not.toHaveBeenCalled();
+          press(primary, 'Enter');
+          expect(mockCallService).toHaveBeenCalledWith('light', 'turn_on', {
+            entity_id: 'light.b',
+          });
+        });
+
+        it('shares pickup with the pointer and finishes a selection on a direct Alt+arrow move', () => {
+          const source = move('light.c');
+          source.click();
+          expect(document.activeElement).toBe(source);
+          expect(source.getAttribute('aria-pressed')).toBe('true');
+          press(source, ' ');
+          expect(source.getAttribute('aria-pressed')).toBe('false');
+          press(source, 'Enter');
+          tile('light.a').click();
+          expect(tileIds()).toEqual(['light.c', 'light.a', 'light.b']);
+          expect(document.activeElement).toBe(source);
+          press(source, 'Enter');
+          press(source, 'ArrowRight', { altKey: true });
+          expect(tileIds()).toEqual(['light.a', 'light.c', 'light.b']);
+          expect(moveStops()).toEqual([source]);
+          expect(document.activeElement).toBe(source);
+          expect(source.getAttribute('aria-pressed')).toBe('false');
+          expect(document.querySelector('.reorder-picked')).toBeNull();
+          expect(mockCallService).not.toHaveBeenCalled();
+        });
+
+        it('keeps Pin, Edit and Remove on their native keyboard path', async () => {
+          // jsdom does not synthesize the click a native button gets for an unhandled key.
+          const activate = (selector, key) => {
+            const button = tile('light.a').querySelector(selector);
+            button.focus();
+            expect(press(button, key).defaultPrevented).toBe(false);
+            button.click();
+          };
+          activate('.desktop-pin-quick-toggle', ' ');
+          await Promise.resolve();
+          await Promise.resolve();
+          expect(mockElectronAPI.pinEntityToDesktop).toHaveBeenCalledWith(
+            'light.a',
+            expect.any(Object)
+          );
+          expect(document.activeElement).toBe(
+            tile('light.a').querySelector('.desktop-pin-quick-toggle')
+          );
+          expect(document.activeElement.getAttribute('aria-pressed')).toBe('true');
+          activate('.remove-btn', 'Enter');
+          expect(dialogs.showConfirm).toHaveBeenCalledWith(
+            'Remove tile',
+            'Remove “Lamp A” from “Home”?',
+            expect.any(Object)
+          );
+          activate('.rename-btn', 'Enter');
+          expect(document.querySelector('.rename-modal #rename-input').value).toBe('Lamp A');
+          expect(document.querySelector('.reorder-picked')).toBeNull();
+          expect(mockCallService).not.toHaveBeenCalled();
+        });
+
         it('moves the focused tile along the order with Alt and the arrow keys, and saves it', () => {
           const edit = tile('light.a').querySelector('.rename-btn');
           edit.focus();
@@ -2967,6 +3290,22 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
           target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
         const picked = () =>
           [...document.querySelectorAll('.reorder-picked')].map((item) => item.dataset.entityId);
+
+        it('ignores the click after dragging but still accepts a keyboard pickup immediately', () => {
+          const [, sortable] = require('sortablejs').create.mock.calls.find(
+            ([container]) => container.id === 'quick-controls'
+          );
+          const dragged = tile('light.b');
+          // Sortable has moved the tile itself by the time it calls onEnd.
+          tile('light.a').before(dragged);
+          sortable.onEnd({ item: dragged });
+          expect(moveStops()).toEqual([move('light.b')]);
+          click(move('light.b'));
+          expect(picked()).toEqual([]);
+          press(move('light.b'), 'Enter');
+          expect(picked()).toEqual(['light.b']);
+          expect(mockCallService).not.toHaveBeenCalled();
+        });
 
         it('selects a tile, then moves it to where the next selected tile is', () => {
           click(tile('light.a'));

@@ -2,7 +2,7 @@
   "locale": "de",
   "displayName": "Deutsch",
   "englishName": "German",
-  "version": "1.2.129",
+  "version": "1.2.130",
   "minAppVersion": "3.4.1",
   "notes": "German language pack for HA Desktop Widget.",
   "messages": {
@@ -2600,6 +2600,10 @@
     "Turn off lights and fans ({{count}})": "Lichter und Ventilatoren ausschalten ({{count}})",
     "Turn off lights ({{count}})": "Lichter ausschalten ({{count}})",
     "Turn off fans ({{count}})": "Ventilatoren ausschalten ({{count}})",
-    "Add devices": "Geräte hinzufügen"
+    "Add devices": "Geräte hinzufügen",
+    "Move {{name}}": "{{name}} verschieben",
+    "Move {{name}} to the position of {{target}}": "{{name}} an die Stelle von {{target}} verschieben",
+    "Press Enter or Space to pick up or drop a tile. Use the arrow keys to choose a position. Escape cancels. {{modifier}}+arrow keys move the tile directly.": "Drücke Enter oder die Leertaste, um eine Kachel aufzunehmen oder abzulegen. Wähle die Position mit den Pfeiltasten. Mit Esc brichst du ab. Mit {{modifier}}+Pfeiltasten verschiebst du die Kachel direkt.",
+    "Move canceled": "Verschieben abgebrochen"
   }
 }

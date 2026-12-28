@@ -2,7 +2,7 @@
   "locale": "fr",
   "displayName": "Français",
   "englishName": "French",
-  "version": "1.2.129",
+  "version": "1.2.130",
   "minAppVersion": "3.4.1",
   "notes": "French language pack for HA Desktop Widget.",
   "messages": {
@@ -2600,6 +2600,10 @@
     "Turn off lights and fans ({{count}})": "Éteindre les lumières et les ventilateurs ({{count}})",
     "Turn off lights ({{count}})": "Éteindre les lumières ({{count}})",
     "Turn off fans ({{count}})": "Éteindre les ventilateurs ({{count}})",
-    "Add devices": "Ajouter des appareils"
+    "Add devices": "Ajouter des appareils",
+    "Move {{name}}": "Déplacer {{name}}",
+    "Move {{name}} to the position of {{target}}": "Déplacer {{name}} à la place de {{target}}",
+    "Press Enter or Space to pick up or drop a tile. Use the arrow keys to choose a position. Escape cancels. {{modifier}}+arrow keys move the tile directly.": "Appuyez sur Entrée ou Espace pour sélectionner ou déposer une vignette. Choisissez sa position avec les flèches. Appuyez sur Échap pour annuler. Pour déplacer directement la vignette, utilisez {{modifier}}+flèches.",
+    "Move canceled": "Déplacement annulé"
   }
 }
