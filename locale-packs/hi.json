@@ -2,7 +2,7 @@
   "locale": "hi",
   "displayName": "हिन्दी",
   "englishName": "Hindi",
-  "version": "1.2.134",
+  "version": "1.2.135",
   "minAppVersion": "3.4.1",
   "notes": "Hindi language pack for HA Desktop Widget.",
   "messages": {
@@ -2610,6 +2610,12 @@
     "{{name}} is now {{state}}. Choose again.": "{{name}} की स्थिति अब “{{state}}” है। फिर से चुनें।",
     "The results changed. Choose again.": "खोज के नतीजे बदल गए हैं। फिर से चुनें।",
     "Offline · last known value": "ऑफ़लाइन · अंतिम ज्ञात मान",
-    "Previous attempt · {{message}}": "पिछला प्रयास · {{message}}"
+    "Previous attempt · {{message}}": "पिछला प्रयास · {{message}}",
+    "Share CPU, memory and disk usage": "CPU, मेमोरी और डिस्क का उपयोग साझा करें",
+    "Share the active app name": "सक्रिय ऐप का नाम साझा करें",
+    "Allow Home Assistant to lock the screen": "Home Assistant को स्क्रीन लॉक करने दें",
+    "Allow Home Assistant to put this computer to sleep": "Home Assistant को इस कंप्यूटर को स्लीप मोड में डालने दें",
+    "Allow Home Assistant to play or pause media": "Home Assistant को मीडिया चलाने या रोकने दें",
+    "Allow Home Assistant to mute or unmute system audio": "Home Assistant को सिस्टम की आवाज़ म्यूट या अनम्यूट करने दें"
   }
 }

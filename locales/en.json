@@ -2089,5 +2089,11 @@
   "{{name}} is now {{state}}. Choose again.": "{{name}} is now {{state}}. Choose again.",
   "The results changed. Choose again.": "The results changed. Choose again.",
   "Offline · last known value": "Offline · last known value",
-  "Previous attempt · {{message}}": "Previous attempt · {{message}}"
+  "Previous attempt · {{message}}": "Previous attempt · {{message}}",
+  "Share CPU, memory and disk usage": "Share CPU, memory and disk usage",
+  "Share the active app name": "Share the active app name",
+  "Allow Home Assistant to lock the screen": "Allow Home Assistant to lock the screen",
+  "Allow Home Assistant to put this computer to sleep": "Allow Home Assistant to put this computer to sleep",
+  "Allow Home Assistant to play or pause media": "Allow Home Assistant to play or pause media",
+  "Allow Home Assistant to mute or unmute system audio": "Allow Home Assistant to mute or unmute system audio"
 }

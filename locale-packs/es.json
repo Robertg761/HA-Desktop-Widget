@@ -2,7 +2,7 @@
   "locale": "es",
   "displayName": "Español",
   "englishName": "Spanish",
-  "version": "1.2.133",
+  "version": "1.2.134",
   "minAppVersion": "3.4.1",
   "notes": "Spanish language pack for HA Desktop Widget.",
   "messages": {
@@ -2610,6 +2610,12 @@
     "{{name}} is now {{state}}. Choose again.": "El estado de {{name}} cambió a «{{state}}». Vuelve a elegir.",
     "The results changed. Choose again.": "Los resultados de búsqueda han cambiado. Vuelve a elegir.",
     "Offline · last known value": "Sin conexión · último valor conocido",
-    "Previous attempt · {{message}}": "Intento anterior · {{message}}"
+    "Previous attempt · {{message}}": "Intento anterior · {{message}}",
+    "Share CPU, memory and disk usage": "Compartir el uso de CPU, memoria y disco",
+    "Share the active app name": "Compartir el nombre de la aplicación activa",
+    "Allow Home Assistant to lock the screen": "Permitir que Home Assistant bloquee la pantalla",
+    "Allow Home Assistant to put this computer to sleep": "Permitir que Home Assistant suspenda este equipo",
+    "Allow Home Assistant to play or pause media": "Permitir que Home Assistant reproduzca o pause contenido multimedia",
+    "Allow Home Assistant to mute or unmute system audio": "Permitir que Home Assistant silencie o active el sonido del sistema"
   }
 }

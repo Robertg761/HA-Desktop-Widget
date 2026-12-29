@@ -466,6 +466,20 @@ connection for registration, state reporting, command delivery, and acknowledgem
 accepts arbitrary shell commands, JavaScript, file access, URLs, or generic Electron IPC from
 Home Assistant.
 
+Under **Settings → Advanced → Companion integration**, each permission starts off and stays
+local to this computer. These features require matching support in the Companion integration.
+
+- **System metrics** reports integer percentages for `cpu_usage`, `memory_usage` and
+  `disk_usage`. CPU and memory update once a minute. CPU needs two samples. The app checks
+  filesystem counters on the system volume every 15 minutes.
+- **Active app** shares `active_app` once a minute, independently of metrics and presence.
+  It sends the application name only. Linux needs X11 and `xprop`. Wayland sessions omit it.
+- **Desktop commands** have separate permissions for `lock_screen`, `sleep_computer`,
+  `media_play_pause` and `media_mute` (toggle system mute). Enable only actions you trust
+  Home Assistant to trigger. Sleep can interrupt the connection before acknowledgement.
+  Linux uses `loginctl`, `systemctl`, `playerctl` and `pactl`, respectively. macOS may require
+  Accessibility or Automation access. The desktop logs command dispatches and refusals.
+
 The integration lives in its own repository,
 [HA-Desktop-Widget-Companion](https://github.com/Robertg761/HA-Desktop-Widget-Companion), and
 installs through HACS as a custom repository. The

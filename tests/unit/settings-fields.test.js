@@ -101,6 +101,12 @@ const SAMPLES = {
   'ui.enableInteractionDebugLogs': true,
   'ui.reportPcPresence': true,
   'ui.reportPcMediaDevices': true,
+  'ui.reportPcSystemMetrics': true,
+  'ui.reportPcActiveApp': true,
+  'ui.allowLockScreen': true,
+  'ui.allowSleepComputer': true,
+  'ui.allowMediaPlayPause': true,
+  'ui.allowMediaMute': true,
   'ui.scale': 1.3,
   'ui.followOmarchy': false,
 };
