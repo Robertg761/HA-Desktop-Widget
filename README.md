@@ -28,6 +28,8 @@ The app runs on Windows 10 and 11 (x64 and, from version 4.2.2, Windows on Arm),
 2. Windows: run the `.exe` installer or portable build. macOS: open the universal `.dmg` or `.zip` (older releases may be Apple Silicon-only). Linux: use the `.AppImage`, or install the `.deb` package (Debian, Ubuntu) or the `.rpm` package (Fedora, openSUSE; from version 4.2.2).
 3. Open the app and follow its setup to connect Home Assistant (see [First-Time Setup](#first-time-setup)).
 
+For Homebrew, Scoop, Flatpak or Nix, see [installing from a stable release](docs/package-managers.md). The guide covers local installation and how to generate recipes from signed checksums.
+
 > **Windows blocks the download or the first run:** The app is not code-signed yet, so Windows is
 > wary of it. In Edge, if a download is marked "isn't commonly downloaded", open the **…** (More
 > actions) menu beside it and choose **Keep**, then **Show more** and **Keep anyway**. On the first

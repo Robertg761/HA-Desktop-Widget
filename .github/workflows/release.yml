@@ -449,6 +449,21 @@ jobs:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
         run: node scripts/sign-release-checksums.cjs release-files
 
+      # Downstream recipes refer to signed files and stay outside the release inventory.
+      - name: Generate stable package manifests
+        if: needs.validate.outputs.release_prerelease == 'false'
+        env:
+          RELEASE_VERSION: ${{ needs.validate.outputs.release_version }}
+        run: node scripts/package-manifests.cjs "$RELEASE_VERSION" release-files package-manifests
+
+      - name: Upload stable package manifests
+        if: needs.validate.outputs.release_prerelease == 'false'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-manifests-${{ needs.validate.outputs.release_tag }}-${{ github.run_attempt }}
+          path: package-manifests/
+          if-no-files-found: error
+
       - name: Attest build provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
