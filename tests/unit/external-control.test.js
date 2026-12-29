@@ -200,6 +200,7 @@ describe('Electron integration', () => {
       getLaunchAction: require('../../src/linux-desktop.cjs').getLaunchAction,
       getOmarchyBarActionRequest: require('../../src/omarchy-bar.cjs').getOmarchyBarActionRequest,
       mainWindow: { webContents: { send }, isVisible: () => true },
+      initialLaunchRaise: false,
       isLayerShellChildProcess: false,
       config: { ui: {} },
       latestHaConnectionState: 'connected',
@@ -210,6 +211,30 @@ describe('Electron integration', () => {
     vm.runInNewContext(handler + '\nthis.delivery = externalDelivery;', context);
     return { events, context, send };
   }
+
+  test('a desktop menu raises the widget unless a protocol action takes precedence', async () => {
+    const menu = ['widget', '--show'];
+    expect(launch(menu).context.initialLaunchRaise).toBe(true);
+    expect(launch(['widget', '--toggle']).context.initialLaunchRaise).toBe(true);
+    expect(launch(menu, { HA_WIDGET_LAUNCH_VISIBILITY: 'hide' }).context.initialLaunchRaise).toBe(
+      false
+    );
+    const hidden = launch([...menu, 'hadw://hide']);
+    expect(hidden.context.initialLaunchAction).toBe('hide');
+    expect(hidden.context.initialLaunchRaise).toBe(false);
+
+    const url = 'hadw://entity/toggle/light.desk';
+    const { context, send, events } = launch([...menu, url]);
+    expect(context.initialLaunchRaise).toBe(false);
+    context.config.ui.allowExternalActions = true;
+    await context.delivery.loaded();
+    expect(send).toHaveBeenCalledWith('external-control', parseUrl(url));
+    events['second-instance']({}, [...menu, url]);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(context.showMainWindowFromTray).not.toHaveBeenCalled();
+    expect(parseArgv([...menu, 'hadw://hide', url])).toBeNull();
+    expect(parseArgv([...menu, '--hide'])).toBeNull();
+  });
 
   test('startup, macOS open-url and second launches share one window', async () => {
     const { events, context, send } = launch(['widget', 'hadw://page/Den']);

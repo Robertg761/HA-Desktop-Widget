@@ -105,7 +105,7 @@ function ensureAppImageDesktopEntry({
       `${token}${needsSandboxFlag ? sandboxFlag : ''}`
     );
     if (needsProtocol) {
-      updated = updated.replace(/^(Exec=.*) --show$/m, '$1 %U\nMimeType=x-scheme-handler/hadw;');
+      updated = updated.replace(/^(Exec=.* --show)$/m, '$1 %U\nMimeType=x-scheme-handler/hadw;');
     }
     if (stale) updated = updated.replace(/^TryExec=.*$/m, () => `TryExec=${env.APPIMAGE}`);
     fsModule.writeFileSync(destination, updated, { mode: 0o644 });
@@ -116,7 +116,7 @@ function ensureAppImageDesktopEntry({
   fsModule.mkdirSync(path.dirname(destination), { recursive: true });
   fsModule.writeFileSync(
     destination,
-    `[Desktop Entry]\nType=Application\nName=HA Desktop Widget\nExec=${buildDesktopExecPrefix(env.APPIMAGE)}${sandboxFlag} %U\nMimeType=x-scheme-handler/hadw;\nIcon=${icon}\nTerminal=false\nCategories=Utility;\nStartupWMClass=${APP_ID}\nX-HA-Widget-Launcher=true\n`,
+    `[Desktop Entry]\nType=Application\nName=HA Desktop Widget\nExec=${buildDesktopExecPrefix(env.APPIMAGE)}${sandboxFlag} --show %U\nMimeType=x-scheme-handler/hadw;\nIcon=${icon}\nTerminal=false\nCategories=Utility;\nStartupWMClass=${APP_ID}\nX-HA-Widget-Launcher=true\n`,
     { flag: 'wx', mode: 0o644 }
   );
   return true;

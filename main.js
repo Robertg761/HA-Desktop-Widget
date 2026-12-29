@@ -55,12 +55,9 @@ const {
 const inheritedAppImage = forgetInheritedAppImage();
 const IS_ISOLATED_PROFILE = hasIsolatedProfile();
 let initialLaunchAction = process.env.HA_WIDGET_LAUNCH_VISIBILITY || getLaunchAction();
-// Started by an explicit --show or --toggle (the Omarchy bar, a launcher or a key binding) rather
-// than by autostart or a restart: a desktop-layer widget then comes up raised above the windows
-// covering it, as it would for the same command sent to a running widget.
-let initialLaunchRaise =
-  !process.env.HA_WIDGET_LAUNCH_VISIBILITY &&
-  (process.argv.includes('--show') || process.argv.includes('--toggle'));
+// Only the parsed launch command can request a raise. A desktop entry may
+// supply --show alongside a URL that needs no window.
+let initialLaunchRaise = false;
 const { createOmarchyThemeWatcher } = require('./src/omarchy-theme.cjs');
 const { createPcPresenceMonitor } = require('./src/pc-presence.cjs');
 const { createHyprlandBlurController } = require('./src/hyprland-blur.cjs');

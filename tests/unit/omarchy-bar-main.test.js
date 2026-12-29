@@ -274,14 +274,8 @@ describe('Omarchy bar requests in the main process', () => {
     ]);
   });
 
-  it('raises a desktop-layer widget started by an explicit --show or --toggle', () => {
-    const declaration = mainSource.slice(
-      mainSource.indexOf('let initialLaunchRaise'),
-      mainSource.indexOf(';', mainSource.indexOf('let initialLaunchRaise'))
-    );
-    // Autostart passes no flag, and a restart carries HA_WIDGET_LAUNCH_VISIBILITY.
-    expect(declaration).toContain('!process.env.HA_WIDGET_LAUNCH_VISIBILITY');
-    expect(declaration).toContain("process.argv.includes('--toggle')");
+  it('raises a desktop-layer widget once mapped only when requested', () => {
+    expect(mainSource).toContain('let initialLaunchRaise = false;');
     const loaded = mainSource.slice(
       mainSource.indexOf("mainWindow.webContents.on('did-finish-load'"),
       mainSource.indexOf('delete process.env.HA_WIDGET_LAUNCH_VISIBILITY')

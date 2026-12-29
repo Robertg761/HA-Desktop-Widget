@@ -372,8 +372,8 @@ test('AppImage launcher supplies canonical portal identity and repairs only its 
   expect(ensureAppImageDesktopEntry({ env, iconPath: icon })).toBe(true);
   const file = path.join(env.XDG_DATA_HOME, 'applications', `${APP_ID}.desktop`);
   const launcher = fs.readFileSync(file, 'utf8');
-  expect(launcher).toContain(' %U\nMimeType=x-scheme-handler/hadw;');
-  fs.writeFileSync(file, launcher.replace(' %U\nMimeType=x-scheme-handler/hadw;', ' --show'));
+  expect(launcher).toContain(' --show %U\nMimeType=x-scheme-handler/hadw;');
+  fs.writeFileSync(file, launcher.replace(' %U\nMimeType=x-scheme-handler/hadw;', ''));
   expect(ensureAppImageDesktopEntry({ env, iconPath: icon })).toBe(true);
   expect(fs.readFileSync(file, 'utf8')).toBe(launcher);
   const next = { ...env, APPIMAGE: path.join(root, 'next.AppImage') };
@@ -459,7 +459,7 @@ describe('an AppImage on a system that blocks the Chromium sandbox', () => {
 
   test('keeps --no-sandbox in the launcher it writes, since the user needed it to start', () => {
     expect(writeLauncher({ sandboxDisabled: true, restriction: '1\n' })).toContain(
-      ' --no-sandbox %U'
+      ' --no-sandbox --show %U'
     );
   });
 

@@ -53,6 +53,11 @@ function parseArgv(argv) {
       )
   );
   if (!args.length) return undefined;
+  // Linux desktop entries use --show %U. A URL replaces the menu's default action.
+  if (args.length === 2 && args.includes('--show')) {
+    const url = args.find((arg) => /^hadw:/i.test(arg));
+    if (url) return parseUrl(url);
+  }
   if (args.length > 1) return null;
   const [arg] = args;
   if (/^hadw:/i.test(arg)) return parseUrl(arg);
