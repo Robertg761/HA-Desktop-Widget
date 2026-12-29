@@ -103,7 +103,7 @@ function entityFields(row, rule, states, id, loadEntities) {
 }
 
 // Work on a draft until Settings saves. Untouched rules come from the latest synced config.
-export function createPageRuleEditor(root, config, states) {
+export function createPageRuleEditor(root, config, states, onEdit) {
   if (!root) return null;
   const pages = normalizeQuickAccessConfig(config).customTabs;
   const rightNowToggle = document.getElementById('right-now-page');
@@ -117,7 +117,11 @@ export function createPageRuleEditor(root, config, states) {
   const entities = element('datalist');
   entities.id = 'page-rule-entities';
   let dirty = false;
-  list.oninput = () => (dirty = true);
+  function markDirty() {
+    dirty = true;
+    onEdit?.();
+  }
+  list.oninput = markDirty;
   const ids = new WeakMap();
   let serial = 0;
 
@@ -148,7 +152,7 @@ export function createPageRuleEditor(root, config, states) {
           function move(delta) {
             rules.splice(index, 1);
             if (delta) rules.splice(index + delta, 0, rule);
-            dirty = true;
+            markDirty();
             render();
           }
           const up = button(t('Move up'), () => move(-1), '↑');
@@ -169,7 +173,7 @@ export function createPageRuleEditor(root, config, states) {
           page.value = rule.pageId;
           page.onchange = () => {
             rule.pageId = page.value;
-            dirty = true;
+            markDirty();
           };
           if (rule.kind === 'schedule') scheduleFields(row, rule);
           else entityFields(row, rule, states, id, loadEntities);
@@ -185,7 +189,7 @@ export function createPageRuleEditor(root, config, states) {
 
   function add(condition) {
     rules.push({ enabled: true, pageId: pages[0].id, ...condition });
-    dirty = true;
+    markDirty();
     render();
     list.lastElementChild.querySelector('select').focus();
   }

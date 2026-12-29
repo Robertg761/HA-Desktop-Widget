@@ -5844,7 +5844,8 @@ function resetPageRuleEditor() {
   pageRuleEditor = createPageRuleEditor(
     document.getElementById('page-rule-editor'),
     state.CONFIG,
-    state.STATES
+    state.STATES,
+    () => markSettingsTouched('pageRules')
   );
 }
 

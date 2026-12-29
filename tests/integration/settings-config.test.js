@@ -892,6 +892,38 @@ describe('Settings + Config Integration', () => {
       );
     });
 
+    test('keeps a page rule deliberately toggled back after a profile sync pull', async () => {
+      const editor = document.createElement('div');
+      editor.id = 'page-rule-editor';
+      document.getElementById('settings-modal').append(editor);
+      const rule = {
+        kind: 'schedule',
+        enabled: true,
+        pageId: 'home',
+        start: '08:00',
+        end: '18:00',
+      };
+      state.setConfig({
+        ...state.CONFIG,
+        customTabs: [{ id: 'home', name: 'Home', entityIds: [] }],
+        pageRules: [rule],
+      });
+      await settings.openSettings();
+      state.setConfig({ ...state.CONFIG, pageRules: [{ ...rule, enabled: false }] });
+      const enabled = editor.querySelector('input[type="checkbox"]');
+      enabled.click();
+      enabled.click();
+
+      await settings.saveSettings();
+
+      expect(window.electronAPI.updateConfig).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          pageRules: [rule],
+          profileSyncTouchedKeys: expect.arrayContaining(['pageRules']),
+        })
+      );
+    });
+
     test('picking the accent or theme already chosen does not count as an edit', async () => {
       state.setConfig({
         ...state.CONFIG,
