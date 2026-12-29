@@ -46,6 +46,8 @@ const lamp = (brightness = 204, extra = {}) =>
     brightness,
     ...extra,
   });
+const speaker = (name) =>
+  entity('media_player.' + name, 'idle', { friendly_name: name, supported_features: 524288 });
 const lightServices = { light: { turn_on: {}, turn_off: {} } };
 const snapshot = (entities, kept = []) => {
   state.setStates(Object.fromEntries(entities.map((item) => [item.entity_id, item])));
@@ -322,6 +324,21 @@ describe('device dialogs with only last-known state', () => {
     expect(websocket.callService).not.toHaveBeenCalled();
   });
 
+  it('keeps a pending group brightness change when a missing member reports', () => {
+    const group = lamp(204, { entity_id: ['light.left'] });
+    snapshot([group]);
+    openDevice(group);
+    element('[data-preset="25"]').click();
+    state.setEntityState({ ...lamp(), entity_id: 'light.left' });
+    jest.advanceTimersByTime(150);
+    expect(element('#brightness-slider').value).toBe('25');
+    expect(websocket.callService).toHaveBeenCalledTimes(1);
+    expect(websocket.callService).toHaveBeenCalledWith('light', 'turn_on', {
+      entity_id: group.entity_id,
+      brightness: 64,
+    });
+  });
+
   it('restores only supported media controls with the new sound modes and volume', () => {
     const player = (features, modes) =>
       entity('media_player.speaker', 'playing', {
@@ -346,11 +363,6 @@ describe('device dialogs with only last-known state', () => {
   });
 
   it('rebuilds the speaker list and waits for individually retained speakers', () => {
-    const speaker = (name) =>
-      entity('media_player.' + name, 'idle', {
-        friendly_name: name,
-        supported_features: 524288,
-      });
     const room = speaker('room');
     const kitchen = speaker('kitchen');
     snapshot([room, kitchen]);
@@ -370,8 +382,8 @@ describe('device dialogs with only last-known state', () => {
   });
 
   it('restores a speaker that becomes groupable after the reconnect snapshot', () => {
-    const room = entity('media_player.room', 'idle', { supported_features: 524288 });
-    const study = entity('media_player.study', 'idle', { supported_features: 524288 });
+    const room = speaker('room');
+    const study = speaker('study');
     snapshot([room, study]);
     openDevice(room);
     disconnect();
@@ -388,8 +400,6 @@ describe('device dialogs with only last-known state', () => {
   });
 
   it('keeps the selected speaker and focus when a new speaker sorts ahead of it', () => {
-    const speaker = (name) =>
-      entity('media_player.' + name, 'idle', { friendly_name: name, supported_features: 524288 });
     const room = speaker('room');
     snapshot([room, speaker('study')]);
     openDevice(room);
@@ -401,6 +411,31 @@ describe('device dialogs with only last-known state', () => {
     expect(document.activeElement.dataset.entityId).toBe('media_player.study');
     expect(document.activeElement.checked).toBe(true);
     element('#media-group-join').click();
+    expect(websocket.callService).toHaveBeenCalledWith('media_player', 'join', {
+      entity_id: room.entity_id,
+      group_members: ['media_player.study'],
+    });
+  });
+
+  it('keeps the pending speaker choice through consecutive reports and a retained recovery', () => {
+    const room = speaker('room');
+    const kitchen = speaker('kitchen');
+    room.attributes.group_members = ['media_player.room', 'media_player.office'];
+    snapshot(
+      [room, speaker('office'), speaker('study'), { ...kitchen, state: 'unavailable' }],
+      [kitchen.entity_id]
+    );
+    openDevice(room);
+    const [office, study] = all('.media-group-option input');
+    office.click();
+    study.click();
+    element('#media-group-join').focus();
+    state.setEntityState(kitchen);
+    deviceReported(kitchen.entity_id);
+    state.setEntityState(speaker('hall'));
+    jest.advanceTimersByTime(20);
+    expect(document.activeElement).toBe(element('#media-group-join'));
+    document.activeElement.click();
     expect(websocket.callService).toHaveBeenCalledWith('media_player', 'join', {
       entity_id: room.entity_id,
       group_members: ['media_player.study'],

@@ -13901,7 +13901,7 @@ function followDeviceDialog(
   modal,
   entity,
   refresh,
-  { cancelPending, services = false, members = [] } = {}
+  { cancelPending, services = false, isMember } = {}
 ) {
   const id = entity.entity_id;
   const heading = startOnHeading(modal);
@@ -13923,7 +13923,7 @@ function followDeviceDialog(
   };
   updateConnection();
   const stopConnection = subscribeDeviceConnection((change) => {
-    if (change.entityId && change.entityId !== id && !members.includes(change.entityId)) return;
+    if (change.entityId && change.entityId !== id && !isMember?.(change.entityId)) return;
     if (change.services && !services) return;
     if (!modal.isConnected || modal.classList.contains('modal-closing')) return;
     updateConnection();
@@ -16136,38 +16136,14 @@ function showMediaDetail(entity, { replaces = null, focusSelector = null } = {})
         `
       : '';
     const groupMembers = mediaCapabilities.groupMembers || [];
-    const groupablePlayers = mediaCapabilities.canGroup
-      ? getGroupablePlayers(entity.entity_id)
-      : [];
-    const groupPlayerIds = groupablePlayers.map((player) => player.entity_id);
-    // The checkbox ids are positions in a sorted list. Keep the speaker being edited
-    // and any unsubmitted checks by entity id when another speaker comes or goes.
-    const previousGroup = replaces?.querySelector('.media-group-control');
-    const editingGroup = previousGroup?.contains(document.activeElement);
-    const focusedMember = editingGroup && document.activeElement.dataset.entityId;
-    if (focusedMember) {
-      const index = groupPlayerIds.indexOf(focusedMember);
-      focusSelector = index < 0 ? null : `#media-group-member-${index}`;
-    }
     const groupControlMarkup = mediaCapabilities.canGroup
       ? `
           <fieldset class="media-group-control">
             <legend class="media-volume-label">${utils.escapeHtml(t('Speaker group'))}</legend>
-            ${
-              groupablePlayers.length
-                ? `<div class="media-group-list">${groupablePlayers
-                    .map(
-                      (player, index) => `
-              <label class="media-group-option">
-                <input type="checkbox" id="media-group-member-${index}" data-entity-id="${escapeHtmlAttribute(player.entity_id)}" ${groupMembers.includes(player.entity_id) ? 'checked' : ''} />
-                <span>${utils.escapeHtml(utils.getEntityDisplayName(player))}</span>
-              </label>`
-                    )
-                    .join('')}</div>`
-                : `<p class="control-capability-note">${utils.escapeHtml(t('No other speakers can be grouped with this one.'))}</p>`
-            }
+            <div class="media-group-list"></div>
+            <p class="control-capability-note">${utils.escapeHtml(t('No other speakers can be grouped with this one.'))}</p>
             <div class="media-group-actions">
-              ${groupablePlayers.length ? `<button type="button" class="btn btn-secondary btn-sm" id="media-group-join">${utils.escapeHtml(t('Group speakers'))}</button>` : ''}
+              <button type="button" class="btn btn-secondary btn-sm" id="media-group-join">${utils.escapeHtml(t('Group speakers'))}</button>
               <button type="button" class="btn btn-secondary btn-sm" id="media-group-unjoin" ${groupMembers.length > 1 ? '' : 'disabled'}>${utils.escapeHtml(t('Leave group'))}</button>
             </div>
           </fieldset>
@@ -16451,15 +16427,52 @@ function showMediaDetail(entity, { replaces = null, focusSelector = null } = {})
       });
     }
 
-    const groupBoxes = [...modal.querySelectorAll('.media-group-option input')];
+    const groupList = modal.querySelector('.media-group-list');
+    const groupBoxes = new Map();
     const groupJoinBtn = modal.querySelector('#media-group-join');
     const groupUnjoinBtn = modal.querySelector('#media-group-unjoin');
     const checkedGroupIds = () =>
-      groupBoxes.filter((box) => box.checked && !box.disabled).map((box) => box.dataset.entityId);
-    const syncGroupJoin = () => {
-      if (groupJoinBtn) groupJoinBtn.disabled = checkedGroupIds().length === 0;
+      [...groupList.querySelectorAll('input:checked:not(:disabled)')].map(
+        (box) => box.dataset.entityId
+      );
+    groupList?.addEventListener('change', () => {
+      groupJoinBtn.disabled = checkedGroupIds().length === 0;
+    });
+    // Keep the group and its pending choices in place as speakers come and go. A full
+    // dialog replacement would briefly drop focus, allowing a second report to reset them.
+    const syncSpeakers = () => {
+      if (!groupList) return;
+      const players = getGroupablePlayers(entity.entity_id);
+      const ids = new Set(players.map((player) => player.entity_id));
+      for (const [id, box] of groupBoxes) {
+        if (ids.has(id)) continue;
+        box.parentElement.remove();
+        groupBoxes.delete(id);
+      }
+      const members = getEntityCapabilities(liveMedia()).groupMembers || [];
+      players.forEach((player, index) => {
+        const id = player.entity_id;
+        let box = groupBoxes.get(id);
+        if (!box) {
+          const label = document.createElement('label');
+          label.className = 'media-group-option';
+          box = document.createElement('input');
+          box.type = 'checkbox';
+          box.dataset.entityId = id;
+          box.checked = members.includes(id);
+          label.append(box, document.createElement('span'));
+          groupBoxes.set(id, box);
+        }
+        box.id = `media-group-member-${index}`;
+        box.nextElementSibling.textContent = utils.getEntityDisplayName(player);
+        const row = box.parentElement;
+        if (groupList.children[index] !== row)
+          groupList.insertBefore(row, groupList.children[index] || null);
+      });
+      groupList.classList.toggle('hidden', !players.length);
+      groupList.nextElementSibling.hidden = players.length > 0;
+      groupJoinBtn.hidden = !players.length;
     };
-    groupBoxes.forEach((box) => box.addEventListener('change', syncGroupJoin));
     if (groupJoinBtn) {
       groupJoinBtn.addEventListener('click', () => {
         void runEntityAction(liveMedia(), 'join', checkedGroupIds()).then((outcome) => {
@@ -16638,15 +16651,7 @@ function showMediaDetail(entity, { replaces = null, focusSelector = null } = {})
         return;
       }
       const currentEntity = liveMedia();
-      // A new snapshot can add or remove other speakers without changing this one.
-      const groupChanged =
-        connectionChanged &&
-        hasLiveState(entity.entity_id) &&
-        mediaCapabilities.canGroup &&
-        JSON.stringify(getGroupablePlayers(entity.entity_id).map((player) => player.entity_id)) !==
-          JSON.stringify(groupPlayerIds);
       if (
-        groupChanged ||
         getMediaDetailControls(currentEntity).some(
           (supported, index) => supported && supported !== renderedControls[index]
         )
@@ -16667,6 +16672,7 @@ function showMediaDetail(entity, { replaces = null, focusSelector = null } = {})
         return;
       }
       if (document.hidden && !connectionChanged) return;
+      if (connectionChanged && hasLiveState(entity.entity_id)) syncSpeakers();
       renderMedia();
       syncProgressTimer();
     };
@@ -16677,7 +16683,7 @@ function showMediaDetail(entity, { replaces = null, focusSelector = null } = {})
         removed = !next;
         refreshMedia(options);
       },
-      { services: true, members: groupPlayerIds }
+      { services: true, isMember: (id) => groupBoxes.has(id) }
     );
     // A speaker missing or unavailable in the snapshot has no checkbox to follow yet.
     // Recheck the list only when a player's eligibility changes.
@@ -16685,7 +16691,7 @@ function showMediaDetail(entity, { replaces = null, focusSelector = null } = {})
       ? state.subscribeStates(
           (states, id) => {
             if (!id || id === entity.entity_id || !id.startsWith('media_player.')) return;
-            if (groupPlayerIds.includes(id) !== canJoinSpeakerGroup(states[id])) {
+            if (groupBoxes.has(id) !== canJoinSpeakerGroup(states[id])) {
               refreshMedia({ connectionChanged: true });
             }
           },
@@ -16711,20 +16717,8 @@ function showMediaDetail(entity, { replaces = null, focusSelector = null } = {})
     closeBtns.forEach((b) => b && (b.onclick = closeModal));
 
     // Init
+    syncSpeakers();
     renderMedia();
-    if (editingGroup) {
-      const choices = new Map(
-        [...previousGroup.querySelectorAll('input')].map((box) => [
-          box.dataset.entityId,
-          box.checked,
-        ])
-      );
-      for (const box of groupBoxes) {
-        if (!box.disabled && choices.has(box.dataset.entityId))
-          box.checked = choices.get(box.dataset.entityId);
-      }
-      syncGroupJoin();
-    }
     syncProgressTimer();
 
     // Animate in
@@ -18525,7 +18519,7 @@ function showBrightnessSlider(light, { replaces = null, focusSelector = null } =
         supportsLightColorTemp(attributes) && getLightColorTempRange(attributes),
         supportsLightColor(attributes),
         capabilities.canSetEffect && attributes.effect_list,
-        getLightGroupMemberIds(entity).map((id) => [id, !!state.STATES?.[id]]),
+        getLightGroupMemberIds(entity),
       ]);
     };
     const openedSignature = getLightSignature(light);
@@ -18623,12 +18617,11 @@ function showBrightnessSlider(light, { replaces = null, focusSelector = null } =
         `
       : '';
 
-    const declaredMembers = getLightGroupMemberIds(light);
-    const groupMemberIds = declaredMembers.filter((id) => state.STATES?.[id]);
+    const groupMemberIds = getLightGroupMemberIds(light);
     const groupMembersMarkup = groupMemberIds.length
       ? `
             <details class="light-group-members" id="light-group-members">
-              <summary>${utils.escapeHtml(t('Group members ({{count}})', { count: groupMemberIds.length }))}</summary>
+              <summary></summary>
               <ul class="light-group-list">
                 ${groupMemberIds
                   .map(
@@ -18721,19 +18714,23 @@ function showBrightnessSlider(light, { replaces = null, focusSelector = null } =
     const colorPicker = modal.querySelector('#light-color-picker');
     const colorSwatches = modal.querySelectorAll('.light-color-swatch');
     const effectSelect = modal.querySelector('#light-effect-select');
+    const memberList = modal.querySelector('.light-group-list');
     const memberRows = [...modal.querySelectorAll('.light-group-member')];
     // Draws each member as Home Assistant last reported it, leaving a slider alone while it is held.
     const renderGroupMembers = () => {
+      if (!memberList) return;
+      let count = 0;
       memberRows.forEach((row) => {
         const member = state.STATES?.[row.dataset.entityId];
         const nameEl = row.querySelector('.light-group-name');
         const memberSlider = row.querySelector('.light-group-slider');
         const toggle = row.querySelector('.light-group-toggle');
         if (!member) {
-          row.hidden = true;
+          row.remove();
           return;
         }
-        row.hidden = false;
+        if (!row.parentElement) memberList.insertBefore(row, memberList.children[count] || null);
+        count += 1;
         const description = describeEntity(member);
         const isOn = member.state === 'on';
         nameEl.textContent = utils.getEntityDisplayName(member);
@@ -18753,6 +18750,8 @@ function showBrightnessSlider(light, { replaces = null, focusSelector = null } =
           memberSlider.setAttribute('aria-valuetext', formatPercent(percent));
         }
       });
+      memberList.parentElement.hidden = count === 0;
+      memberList.previousElementSibling.textContent = t('Group members ({{count}})', { count });
     };
     memberRows.forEach((row) => {
       const id = row.dataset.entityId;
@@ -19134,14 +19133,11 @@ function showBrightnessSlider(light, { replaces = null, focusSelector = null } =
     }
     const stopFollowingLight = followDeviceDialog(modal, light, syncFromEntity, {
       cancelPending: cancelPendingLightCommands,
-      members: declaredMembers,
+      isMember: (id) => groupMemberIds.includes(id),
     });
-    const stopFollowingMembers = declaredMembers.map((id) =>
-      state.subscribeEntity(id, (member) => {
-        if (!modal.isConnected || isClosing) return;
-        if (!!member !== groupMemberIds.includes(id))
-          syncFromEntity(state.STATES?.[light.entity_id]);
-        else renderGroupMembers();
+    const stopFollowingMembers = groupMemberIds.map((id) =>
+      state.subscribeEntity(id, () => {
+        if (modal.isConnected && !isClosing) renderGroupMembers();
       })
     );
     unsubscribe = () => {
