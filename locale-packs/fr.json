@@ -2611,13 +2611,13 @@
     "The results changed. Choose again.": "Les résultats ont changé. Faites un nouveau choix.",
     "Offline · last known value": "Hors ligne · dernière valeur connue",
     "Previous attempt · {{message}}": "Tentative précédente · {{message}}",
-    "Palettes": "Palettes",
+    "Palettes": "Palettes de couleurs",
     "Copy theme code": "Copier le code du thème",
     "Paste theme code": "Coller le code du thème",
     "Theme code copied": "Code du thème copié",
     "Could not copy the theme code.": "Impossible de copier le code du thème.",
     "Could not read the clipboard.": "Impossible de lire le presse-papiers.",
-    "Copy a valid theme code first.": "Copiez d’abord un code de thème valide.",
+    "Copy a valid theme code first.": "Copiez d'abord un code de thème valide.",
     "Theme preview applied. Save to keep it.": "Aperçu du thème activé. Enregistrez pour le conserver."
   }
 }

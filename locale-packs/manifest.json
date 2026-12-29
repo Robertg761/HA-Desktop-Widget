@@ -64,7 +64,7 @@
       "version": "1.2.134",
       "minAppVersion": "3.4.1",
       "downloadUrl": "https://raw.githubusercontent.com/Robertg761/HA-Desktop-Widget/main/locale-packs/fr.json",
-      "sha256": "8b5fafb6525076a10f62d8837599ff41350544d9bc8b842a69a3c194dec65260",
+      "sha256": "807158c5c1c0cd58a30a7f88846f4f282260dacb4605811d02932820737bd3a4",
       "notes": "French language pack for HA Desktop Widget.",
       "offer": {
         "text": "HA Desktop Widget est disponible en français.",
