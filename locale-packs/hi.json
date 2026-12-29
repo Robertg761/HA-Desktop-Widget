@@ -2,7 +2,7 @@
   "locale": "hi",
   "displayName": "हिन्दी",
   "englishName": "Hindi",
-  "version": "1.2.134",
+  "version": "1.2.135",
   "minAppVersion": "3.4.1",
   "notes": "Hindi language pack for HA Desktop Widget.",
   "messages": {
@@ -2610,6 +2610,10 @@
     "{{name}} is now {{state}}. Choose again.": "{{name}} की स्थिति अब “{{state}}” है। फिर से चुनें।",
     "The results changed. Choose again.": "खोज के नतीजे बदल गए हैं। फिर से चुनें।",
     "Offline · last known value": "ऑफ़लाइन · अंतिम ज्ञात मान",
-    "Previous attempt · {{message}}": "पिछला प्रयास · {{message}}"
+    "Previous attempt · {{message}}": "पिछला प्रयास · {{message}}",
+    "External automation": "बाहरी ऑटोमेशन",
+    "Allow external entity actions": "बाहरी इकाई कार्रवाइयों की अनुमति दें",
+    "Apps and websites can control lights and fans without asking. Switches, buttons and covers require confirmation.": "ऐप और वेबसाइट बिना पूछे लाइट और पंखे नियंत्रित कर सकते हैं। स्विच, बटन और परदों के लिए पुष्टि ज़रूरी है।",
+    "Allow external action {{action}} on {{entity}}?": "क्या {{entity}} पर बाहरी कार्रवाई {{action}} की अनुमति दें?"
   }
 }

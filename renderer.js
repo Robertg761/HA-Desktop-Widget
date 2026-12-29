@@ -43,6 +43,8 @@ import { BASE_RECONNECT_DELAY_MS, MAX_RECONNECT_DELAY_MS } from './src/constants
 import { startUpdateStatus } from './src/update-status.js';
 import { noteStartedVersion, showUpdateThanks } from './src/update-thanks.js';
 import { bindWeatherCardPicker } from './src/weather-card.js';
+import externalControl from './src/external-control.cjs';
+import { RIGHT_NOW_PAGE_ID } from './src/right-now.js';
 import { normalizeQuickAccessConfig } from './src/quick-access-tabs.js';
 import { normalizeComparisonGraphsConfig } from './src/comparison-graphs.js';
 import {
@@ -2609,6 +2611,27 @@ window.electronAPI.onHotkeyTriggered(({ entityId, action }) => {
     // Use the action sent from main.js, fallback to toggle if not provided
     const finalAction = action || 'toggle';
     ui.executeHotkeyAction(entity, finalAction);
+  }
+});
+
+window.electronAPI.onExternalControl?.(async (command) => {
+  if (IS_SPECIAL_PIN_MODE) return;
+  if (command.kind === 'search') {
+    const palette = await import('./src/command-palette.js');
+    palette.openCommandPaletteFromButton();
+  } else if (command.kind === 'right-now') {
+    await ui.switchQuickAccessPage(RIGHT_NOW_PAGE_ID);
+  } else if (command.kind === 'page') {
+    const { customTabs } = normalizeQuickAccessConfig(state.CONFIG || {});
+    const id = externalControl.resolvePage(customTabs, command.page);
+    if (id) await ui.switchQuickAccessPage(id);
+  } else if (
+    command.kind === 'entity' &&
+    state.CONFIG?.ui?.allowExternalActions === true &&
+    mainConnectionState === 'connected'
+  ) {
+    const entity = state.STATES[command.entityId];
+    if (entity?.entity_id === command.entityId) await ui.runEntityAction(entity, command.action);
   }
 });
 

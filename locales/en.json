@@ -2089,5 +2089,9 @@
   "{{name}} is now {{state}}. Choose again.": "{{name}} is now {{state}}. Choose again.",
   "The results changed. Choose again.": "The results changed. Choose again.",
   "Offline · last known value": "Offline · last known value",
-  "Previous attempt · {{message}}": "Previous attempt · {{message}}"
+  "Previous attempt · {{message}}": "Previous attempt · {{message}}",
+  "External automation": "External automation",
+  "Allow external entity actions": "Allow external entity actions",
+  "Apps and websites can control lights and fans without asking. Switches, buttons and covers require confirmation.": "Apps and websites can control lights and fans without asking. Switches, buttons and covers require confirmation.",
+  "Allow external action {{action}} on {{entity}}?": "Allow external action {{action}} on {{entity}}?"
 }

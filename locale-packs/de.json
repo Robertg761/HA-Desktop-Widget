@@ -2,7 +2,7 @@
   "locale": "de",
   "displayName": "Deutsch",
   "englishName": "German",
-  "version": "1.2.133",
+  "version": "1.2.134",
   "minAppVersion": "3.4.1",
   "notes": "German language pack for HA Desktop Widget.",
   "messages": {
@@ -2610,6 +2610,10 @@
     "{{name}} is now {{state}}. Choose again.": "{{name}} hat jetzt den Status „{{state}}“. Wähle erneut.",
     "The results changed. Choose again.": "Die Suchergebnisse haben sich geändert. Wähle erneut.",
     "Offline · last known value": "Offline · letzter bekannter Wert",
-    "Previous attempt · {{message}}": "Vorheriger Versuch · {{message}}"
+    "Previous attempt · {{message}}": "Vorheriger Versuch · {{message}}",
+    "External automation": "Externe Automatisierung",
+    "Allow external entity actions": "Externe Entitätsaktionen zulassen",
+    "Apps and websites can control lights and fans without asking. Switches, buttons and covers require confirmation.": "Apps und Websites können Licht und Ventilatoren ohne Nachfrage steuern. Schalter, Tasten und Abdeckungen erfordern eine Bestätigung.",
+    "Allow external action {{action}} on {{entity}}?": "Externe Aktion {{action}} für {{entity}} erlauben?"
   }
 }

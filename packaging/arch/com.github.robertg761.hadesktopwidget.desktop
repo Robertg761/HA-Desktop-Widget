@@ -2,7 +2,8 @@
 Type=Application
 Name=HA Desktop Widget
 Comment=Home Assistant controls on your desktop
-Exec=ha-desktop-widget --show
+Exec=ha-desktop-widget %U
+MimeType=x-scheme-handler/hadw;
 Icon=com.github.robertg761.hadesktopwidget
 Terminal=false
 Categories=Utility;

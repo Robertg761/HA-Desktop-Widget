@@ -90,7 +90,13 @@ function ensureAppImageDesktopEntry({
       stale || path.resolve(command.executable) === path.resolve(env.APPIMAGE);
     const needsSandboxFlag =
       sandboxFlag !== '' && startsThisAppImage && !launcherHasSandboxFlag(command);
-    if (!stale && !needsSandboxFlag) return false;
+    // Upgrade only the old generated launcher, preserving custom arguments.
+    const needsProtocol =
+      startsThisAppImage &&
+      previous.includes(`StartupWMClass=${APP_ID}\n`) &&
+      !/^MimeType=/m.test(previous) &&
+      /^(?: --no-sandbox)? --show$/.test(command.suffix);
+    if (!stale && !needsSandboxFlag && !needsProtocol) return false;
     const token = stale ? buildDesktopExecPrefix(env.APPIMAGE) : command.rawToken;
     // The flag goes right after the command, ahead of the arguments the launcher already has.
     let updated = replaceExecCommand(
@@ -98,6 +104,9 @@ function ensureAppImageDesktopEntry({
       command,
       `${token}${needsSandboxFlag ? sandboxFlag : ''}`
     );
+    if (needsProtocol) {
+      updated = updated.replace(/^(Exec=.*) --show$/m, '$1 %U\nMimeType=x-scheme-handler/hadw;');
+    }
     if (stale) updated = updated.replace(/^TryExec=.*$/m, () => `TryExec=${env.APPIMAGE}`);
     fsModule.writeFileSync(destination, updated, { mode: 0o644 });
     return true;
@@ -107,7 +116,7 @@ function ensureAppImageDesktopEntry({
   fsModule.mkdirSync(path.dirname(destination), { recursive: true });
   fsModule.writeFileSync(
     destination,
-    `[Desktop Entry]\nType=Application\nName=HA Desktop Widget\nExec=${buildDesktopExecPrefix(env.APPIMAGE)}${sandboxFlag} --show\nIcon=${icon}\nTerminal=false\nCategories=Utility;\nStartupWMClass=${APP_ID}\nX-HA-Widget-Launcher=true\n`,
+    `[Desktop Entry]\nType=Application\nName=HA Desktop Widget\nExec=${buildDesktopExecPrefix(env.APPIMAGE)}${sandboxFlag} %U\nMimeType=x-scheme-handler/hadw;\nIcon=${icon}\nTerminal=false\nCategories=Utility;\nStartupWMClass=${APP_ID}\nX-HA-Widget-Launcher=true\n`,
     { flag: 'wx', mode: 0o644 }
   );
   return true;

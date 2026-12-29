@@ -2,7 +2,7 @@
   "locale": "ar",
   "displayName": "العربية",
   "englishName": "Arabic",
-  "version": "1.2.134",
+  "version": "1.2.135",
   "minAppVersion": "3.4.1",
   "notes": "Arabic language pack for HA Desktop Widget.",
   "messages": {
@@ -2610,6 +2610,10 @@
     "{{name}} is now {{state}}. Choose again.": "تغيّرت حالة {{name}} إلى «{{state}}». اختر مرة أخرى.",
     "The results changed. Choose again.": "تغيّرت نتائج البحث. اختر مرة أخرى.",
     "Offline · last known value": "غير متصل · آخر قيمة معروفة",
-    "Previous attempt · {{message}}": "المحاولة السابقة · {{message}}"
+    "Previous attempt · {{message}}": "المحاولة السابقة · {{message}}",
+    "External automation": "الأتمتة الخارجية",
+    "Allow external entity actions": "السماح بالإجراءات الخارجية على الكيانات",
+    "Apps and websites can control lights and fans without asking. Switches, buttons and covers require confirmation.": "يمكن للتطبيقات والمواقع التحكم في الأضواء والمراوح دون سؤال. تتطلب المفاتيح والأزرار والستائر تأكيدًا.",
+    "Allow external action {{action}} on {{entity}}?": "هل تسمح بالإجراء الخارجي {{action}} على {{entity}}؟"
   }
 }

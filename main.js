@@ -758,6 +758,52 @@ if (usesLinuxPopupHotkeyBackend) {
   }
 }
 
+const externalControl = require('./src/external-control.cjs');
+const externalDelivery = externalControl.createDelivery({
+  enabled: () => config?.ui?.allowExternalActions === true,
+  connected: () => latestHaConnectionState === 'connected',
+  send: (command) => mainWindow.webContents.send('external-control', command),
+  async confirm({ action, entityId }) {
+    const server = config.homeAssistant?.url;
+    showMainWindowFromTray();
+    const { response } = await dialog.showMessageBox(mainWindow, {
+      type: 'question',
+      buttons: [mainT('Cancel'), mainT('Confirm')],
+      defaultId: 0,
+      cancelId: 0,
+      message: mainT('Allow external action {{action}} on {{entity}}?', {
+        action,
+        entity: entityId,
+      }),
+    });
+    return response === 1 && config.homeAssistant?.url === server;
+  },
+});
+
+function handleExternalCommand(command, startup = false) {
+  if (!command) return;
+  const { kind } = command;
+  if (kind !== 'entity') {
+    if (startup || !mainWindow) {
+      initialLaunchAction = kind === 'hide' ? 'hide' : 'show';
+      initialLaunchRaise = kind !== 'hide';
+    } else if (kind === 'toggle' && isLayerShellChildProcess) {
+      toggleRaisedLayerWidget();
+    } else if (kind === 'hide' || (kind === 'toggle' && mainWindow.isVisible())) {
+      hideMainWindowToTray();
+    } else {
+      showMainWindowFromTray();
+    }
+  }
+  if (['page', 'right-now', 'search', 'entity'].includes(kind)) {
+    externalDelivery.accept(command)?.catch(reportExternalFailure);
+  }
+}
+
+function reportExternalFailure(error) {
+  log.warn('External control failed:', error.message);
+}
+
 // One widget per user data directory. Without this a second launch raised a second tray icon and
 // a second window writing the same config file, so the two instances fought over it and the loser's
 // state won whichever happened to save last. The lock lives in the user data directory, and the
@@ -765,8 +811,13 @@ if (usesLinuxPopupHotkeyBackend) {
 // still runs alongside the real widget.
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
 if (gotSingleInstanceLock) {
-  const barAction = getOmarchyBarActionRequest(process.argv);
-  if (barAction) pendingOmarchyBarAction = { ...barAction, requestedAt: Date.now() };
+  const command = externalControl.parseArgv(process.argv);
+  const barAction = command === undefined && getOmarchyBarActionRequest(process.argv);
+  // A restart inherits argv. Never repeat the action that originally started us.
+  if (!process.env.HA_WIDGET_LAUNCH_VISIBILITY) {
+    handleExternalCommand(command, true);
+    if (barAction) pendingOmarchyBarAction = { ...barAction, requestedAt: Date.now() };
+  }
 }
 if (!gotSingleInstanceLock) {
   log.info('Another instance already owns this profile; handing the request to it and exiting');
@@ -775,7 +826,13 @@ if (!gotSingleInstanceLock) {
   // Launching the widget again is the user asking to see it, the same thing the tray click and the
   // popup hotkey do. This is also the only way back for a window hidden to the tray on a desktop
   // whose tray is missing or broken.
+  app.on('open-url', (event, url) => {
+    event.preventDefault();
+    handleExternalCommand(externalControl.parseUrl(url));
+  });
   app.on('second-instance', (_event, argv) => {
+    const command = externalControl.parseArgv(argv);
+    if (command !== undefined) return handleExternalCommand(command);
     const barAction = getOmarchyBarActionRequest(argv);
     if (barAction) {
       // Delivered at once when ready, or once startup has the connection and the entity's tile.
@@ -783,18 +840,7 @@ if (!gotSingleInstanceLock) {
       deliverPendingOmarchyBarAction();
       return;
     }
-    const action = getLaunchAction(argv);
-    if (!mainWindow) {
-      initialLaunchAction = action;
-      return;
-    }
-    if (action === 'toggle' && isLayerShellChildProcess) {
-      toggleRaisedLayerWidget();
-    } else if (action === 'hide' || (action === 'toggle' && mainWindow?.isVisible())) {
-      hideMainWindowToTray();
-    } else {
-      showMainWindowFromTray();
-    }
+    handleExternalCommand({ kind: getLaunchAction(argv) });
   });
 }
 
@@ -5468,10 +5514,12 @@ function createWindow() {
 
   // A reload or renderer failure must not leave old readings looking live.
   mainWindow.webContents.on('did-start-loading', () => {
+    externalDelivery.reset();
     invalidateHaConnectionState('connecting');
     setAlwaysOnTopPreview(null);
   });
   mainWindow.webContents.on('render-process-gone', () => {
+    externalDelivery.reset();
     setHotkeyRecording(false);
     setAlwaysOnTopPreview(null);
     invalidateHaConnectionState('disconnected');
@@ -6567,6 +6615,7 @@ ipcRoutes.handle('renderer-ready', () => {
   }
   // The saved theme, accent and glass are applied by now, so the first frame the user sees is final.
   mainWindowReveal.release();
+  externalDelivery.loaded().catch(reportExternalFailure);
   return { success: true };
 });
 
@@ -7689,6 +7738,7 @@ ipcRoutes.handle('publish-ha-connection-state', (_sender, status) => {
     return { success: false, error: 'Invalid connection state' };
   }
   latestHaConnectionState = status;
+  externalDelivery.flush().catch(reportExternalFailure);
   Object.keys(config?.desktopPins || {}).forEach((entityId) => {
     sendDesktopPinUpdate(entityId, { type: 'connection' });
   });
@@ -11085,6 +11135,23 @@ app
     settleApplicationsFolderMove();
     watchDisplayChanges();
     watchAlertPopupDisplays();
+    // The installer / desktop entry normally handles this. Never take over an
+    // existing association or register a temporary portable executable.
+    if (
+      app.isPackaged &&
+      !IS_DEV_MODE &&
+      !IS_SMOKE_TEST_MODE &&
+      !IS_ISOLATED_PROFILE &&
+      !process.env.PORTABLE_EXECUTABLE_DIR &&
+      !process.env.APPIMAGE
+    ) {
+      try {
+        if (!app.getApplicationNameForProtocol('hadw://show'))
+          app.setAsDefaultProtocolClient('hadw');
+      } catch (error) {
+        reportExternalFailure(error);
+      }
+    }
     void refreshDisplayIdentities();
 
     // Inside a layer-shell child the inherited environment says "already handed off"

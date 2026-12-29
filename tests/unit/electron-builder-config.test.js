@@ -450,6 +450,18 @@ describe('package metadata', () => {
     expect(config.nsis.buildUniversalInstaller).toBe(false);
   });
 
+  it('registers hadw and only removes its own quoted Windows handler', () => {
+    expect(config.protocols).toContainEqual({ name: config.productName, schemes: ['hadw'] });
+    const script = fs.readFileSync(path.join(root, config.nsis.include), 'utf8');
+    const command = '"$INSTDIR\\${APP_EXECUTABLE_FILENAME}" -- "%1"';
+    const key = 'HKCU "Software\\Classes\\hadw\\shell\\open\\command"';
+    expect(script).toContain(`WriteRegStr ${key} "" '${command}'`);
+    expect(script).toContain(`ReadRegStr $0 ${key} ""`);
+    expect(script).toContain(
+      `\${If} $0 == '${command}'\n    DeleteRegKey HKCU "Software\\Classes\\hadw"`
+    );
+  });
+
   // The installer for Windows on Arm holds no x64 build. On an Intel or AMD PC electron-builder's
   // own script would remove the installed copy and then find nothing to install.
   it('stops the installer for Windows on Arm on a PC with another processor', () => {
@@ -462,7 +474,7 @@ describe('package metadata', () => {
     // electron-builder runs `preInit` first thing when the installer starts, before the old
     // version is looked for. Only the arm64-only installer has the check, and not the pass
     // that makes the uninstaller, which runs on the build machine whatever its processor.
-    expect(code).toEqual([
+    expect(code.slice(0, code.indexOf('!macroend') + 1)).toEqual([
       '!macro preInit',
       '!ifndef BUILD_UNINSTALLER',
       '!ifdef APP_ARM64',
