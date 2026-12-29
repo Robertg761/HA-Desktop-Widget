@@ -488,6 +488,11 @@ export function createHaSession({ transport, debug = () => {} }) {
       mergedTotal: Object.keys(mergedStates).length,
       favoriteCount,
     });
+    // A covered window can still have a frame queued from the previous connection.
+    // Replaying it after this snapshot could repaint a stale value or confirm a new
+    // command with an old report. Snapshot listeners may queue fresh changes below.
+    cancelScheduledFlush();
+    pendingChanges.clear();
     state.setStates(mergedStates);
     snapshotTimeoutsInARow = 0;
     emit('snapshot', { entityIds: Object.keys(newStates) });
