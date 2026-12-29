@@ -2615,7 +2615,7 @@
     "Server name": "Nom du serveur",
     "Add server": "Ajouter un serveur",
     "Could not change servers.": "Impossible de modifier les serveurs.",
-    "Delete the sign-in and local settings for “{{name}}”?": "Supprimer les identifiants et les paramètres locaux de « {{name}} » ?",
+    "Delete the sign-in and local settings for “{{name}}”?": "Supprimer les identifiants et les paramètres locaux de « {{name}} » ?",
     "Enter a new name to add a server. Adding or switching restarts the widget.": "Saisissez un nouveau nom pour ajouter un serveur. Le widget redémarre à chaque ajout ou changement de serveur."
   }
 }
