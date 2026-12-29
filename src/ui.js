@@ -3293,6 +3293,17 @@ function focusQuickAccessTile(tile, control = getQuickAccessFocusTarget(tile)) {
   control.focus();
 }
 
+function tileControlSelector(control) {
+  return [
+    '.rename-btn',
+    '.remove-btn',
+    '.desktop-pin-quick-toggle',
+    '.tile-reorder-button',
+    '.tile-details-button',
+    '.tile-primary-button',
+  ].find((selector) => control.matches(selector));
+}
+
 // Says something to screen readers without showing anything.
 function announceQuickAccessChange(message) {
   let region = document.getElementById('quick-access-announcer');
@@ -5202,16 +5213,7 @@ function updateEntityInUI(entity, options = {}) {
       }
       const focused = document.activeElement;
       const hadFocus = item.contains(focused);
-      const focusedControl = hadFocus
-        ? [
-            '.rename-btn',
-            '.remove-btn',
-            '.desktop-pin-quick-toggle',
-            '.tile-reorder-button',
-            '.tile-details-button',
-            '.tile-primary-button',
-          ].find((selector) => focused.matches(selector))
-        : null;
+      const focusedControl = hadFocus ? tileControlSelector(focused) : null;
       const wasActive = item.dataset.active === 'true';
       releaseTile(item);
       item.replaceWith(newControl);
@@ -12056,6 +12058,13 @@ function renderQuickControls() {
     // One recorder request for every chart on the page. The per-tile fetches issued while the
     // tiles mount then join this in-flight request instead of each sending their own.
     prefetchQuickAccessSensorHistory(favorites);
+    // A reconnect can replace either end of a keyboard move. Focus can be on the
+    // destination, even while a different tile is picked up.
+    const focusedTile =
+      isReorganizeMode && lastRenderedQuickAccessPage?.id === config.activeTabId
+        ? document.activeElement?.closest('#quick-controls .control-item')
+        : null;
+    const focusedControl = focusedTile && tileControlSelector(document.activeElement);
     const desiredNodes = [];
     const existingNodesById = new Map();
     container.querySelectorAll('.control-item[data-entity-id]').forEach((node) => {
@@ -12160,6 +12169,15 @@ function renderQuickControls() {
       }
       container.classList.add('reorganize-mode');
       addRemoveButtons();
+      if (focusedTile && document.activeElement === document.body) {
+        const tile = desiredNodes.find(
+          (node) => node.dataset.entityId === focusedTile.dataset.entityId
+        );
+        if (tile) {
+          const control = focusedControl && tile.querySelector(focusedControl);
+          focusQuickAccessTile(tile, control && !control.disabled ? control : undefined);
+        }
+      }
     }
     // After insertion, so the grid's real column count is known.
     applyComparisonGraphSpans(container);

@@ -3033,6 +3033,37 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
         expect(mockCallService).not.toHaveBeenCalled();
       });
 
+      it('keeps the source and destination focused across full redraws during a move', () => {
+        move('light.a').focus();
+        press(document.activeElement, 'Enter');
+        state.deleteEntityState('light.a');
+        ui.renderQuickControls();
+        expect(document.activeElement).toBe(move('light.a'));
+        expect(move('light.a').getAttribute('aria-pressed')).toBe('true');
+
+        press(document.activeElement, 'ArrowRight');
+        state.setEntityState(device('light.b', 'Lamp B', 'on'));
+        ui.renderQuickControls();
+        expect(document.activeElement).toBe(move('light.b'));
+        expect(moveStops()).toEqual([move('light.b')]);
+        press(document.activeElement, 'Enter');
+        expect(tileIds()).toEqual(['light.b', 'light.a', 'light.c']);
+        expect(mockCallService).not.toHaveBeenCalled();
+      });
+
+      it('keeps the same edit action on redraw and leaves toolbar focus alone', () => {
+        const edit = () => tile('light.b').querySelector('.rename-btn');
+        edit().focus();
+        state.setEntityState(device('light.b', 'Lamp B', 'on'));
+        ui.renderQuickControls();
+        expect(document.activeElement).toBe(edit());
+        const done = document.getElementById('reorganize-quick-controls-btn');
+        done.focus();
+        state.deleteEntityState('light.b');
+        ui.renderQuickControls();
+        expect(document.activeElement).toBe(done);
+      });
+
       it('leaves read-only and graph tiles as groups and keeps media and to-do updates out of Move', async () => {
         const player = device('media_player.desk', 'Speaker');
         const list = device('todo.list', 'Shopping', '2');
