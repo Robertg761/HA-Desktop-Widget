@@ -884,9 +884,11 @@ function refreshRightNowPage(changedEntityIds = []) {
     if (!isRightNowPageShowing()) return;
     const next = computeRightNowPage();
     const drawn = rightNowShownIds.filter((id) => !rightNowLingerUntil.has(id));
-    // The last light or fan can move between On and Offline without changing tile order.
+    // A tile can move between groups, including Offline and Alarms, without changing position.
     const same =
-      next.groups.on.length === rightNowPage?.groups.on.length &&
+      RIGHT_NOW_SUMMARY_GROUPS.every(
+        ({ group }) => next.groups[group].length === rightNowPage?.groups[group].length
+      ) &&
       next.entityIds.length === drawn.length &&
       next.entityIds.every((id, index) => id === drawn[index]);
     if (!same) renderQuickControls();
@@ -1092,8 +1094,8 @@ function rightNowTurnOffLabel(ids) {
 
 // Keep the same button and its focus as targets change. Its text is also its accessible name.
 // Return the ids behind that label for the click to act on.
-function syncRightNowTurnOffButton(summary) {
-  const ids = getRightNowTurnOffIds(state.STATES, rightNowPage?.groups.on);
+function syncRightNowTurnOffButton(summary, candidates = rightNowPage?.groups.on) {
+  const ids = getRightNowTurnOffIds(state.STATES, candidates);
   let button = summary.querySelector('.right-now-all-off');
   // A single light or fan already has its own tile.
   if (ids.length < 2) {
@@ -1104,18 +1106,20 @@ function syncRightNowTurnOffButton(summary) {
     button = document.createElement('button');
     button.type = 'button';
     button.className = 'btn btn-secondary btn-sm right-now-all-off';
-    button.addEventListener('click', () => void turnOffRightNowDevices(button));
     summary.appendChild(button);
   }
+  button.onclick = () => void turnOffRightNowDevices(button, ids);
   const label = rightNowTurnOffLabel(ids);
   if (button.textContent !== label) button.textContent = label;
   return ids;
 }
 
-async function turnOffRightNowDevices(button) {
+async function turnOffRightNowDevices(button, shownIds) {
   if (!button.isConnected) return;
-  // A state can arrive between frames, before the renderer gets the change feed.
-  const entities = syncRightNowTurnOffButton(button.parentElement).map((id) => state.STATES[id]);
+  // A change between frames can remove a target, but cannot add one the label left out.
+  const entities = syncRightNowTurnOffButton(button.parentElement, shownIds).map(
+    (id) => state.STATES[id]
+  );
   if (!entities.length) return;
   const reenable = dialogs.disableControlsKeepingFocus([button]);
   try {

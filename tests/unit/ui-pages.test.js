@@ -302,6 +302,27 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
       }
     });
 
+    it('does not switch off a returning fan before the label includes it again', async () => {
+      const fan = turnedOn('fan.office');
+      state.setStates({ ...homeStates(), 'fan.office': fan });
+      await showRightNow();
+      jest.useFakeTimers();
+      try {
+        state.setEntityState({ ...fan, state: 'unavailable' });
+        ui.refreshRightNowPage(['fan.office']);
+        expect(turnOffButton().textContent).toBe('Turn off lights (2)');
+
+        // The state is back, but its change event has not reached the button yet.
+        state.setEntityState(fan);
+        turnOffButton().click();
+        await flush();
+        expectTurnOffCalls('light.desk', 'light.hall');
+      } finally {
+        jest.advanceTimersByTime(200);
+        jest.useRealTimers();
+      }
+    });
+
     it('drops a newly offline target at activation without adding an unseen light', async () => {
       state.setStates({ ...homeStates(), 'fan.office': turnedOn('fan.office') });
       await showRightNow();
@@ -404,6 +425,28 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
       attributes: { friendly_name: 'Hall smoke', device_class: 'smoke' },
     });
     const alarmDot = () => rightNowTab().querySelector('.right-now-alarm-dot');
+
+    it('updates the summary when the only tile moves between Offline and Alarms', async () => {
+      const panel = { entity_id: 'alarm_control_panel.home', state: 'unavailable', attributes: {} };
+      state.setStates({ [panel.entity_id]: panel });
+      await showRightNow();
+      const group = () =>
+        document.querySelector('#right-now-summary .right-now-chip').dataset.group;
+      expect(group()).toBe('offline');
+      jest.useFakeTimers();
+      try {
+        state.setEntityState({ ...panel, state: 'triggered' });
+        ui.refreshRightNowPage([panel.entity_id]);
+        jest.advanceTimersByTime(200);
+        expect(group()).toBe('alarms');
+        state.setEntityState(panel);
+        ui.refreshRightNowPage([panel.entity_id]);
+        jest.advanceTimersByTime(200);
+        expect(group()).toBe('offline');
+      } finally {
+        jest.useRealTimers();
+      }
+    });
 
     it('puts alarms first in red and problems beside the batteries', async () => {
       state.setStates({
