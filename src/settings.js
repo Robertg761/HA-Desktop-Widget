@@ -1301,7 +1301,7 @@ function refocusCustomEntityIconInput(section, entityId) {
   const refreshedInput = section.querySelector(`[data-custom-icon-input="${entityId}"]`);
   if (!refreshedInput) return;
   const cursorPosition = refreshedInput.value.length;
-  refreshedInput.focus({ preventScroll: true });
+  focusListControl(refreshedInput);
   if (typeof refreshedInput.setSelectionRange === 'function') {
     refreshedInput.setSelectionRange(cursorPosition, cursorPosition);
   }
@@ -2714,6 +2714,13 @@ function updatePrimaryCardActionButtons() {
 let primaryCardPage = 0;
 let primaryCardSearchTimer;
 
+// Applied and Reset badges can push a control outside the list. Move only as far as necessary.
+function focusListControl(control) {
+  if (!control || control.disabled) return;
+  control.focus({ preventScroll: true });
+  control.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+}
+
 // Rebuilds a paged list the keyboard is working in. The pager buttons and the row controls are
 // replaced by the render, which would send focus to <body>; the control with the same data-*
 // attributes takes it back, and the list keeps its scroll position.
@@ -2724,13 +2731,13 @@ function preserveListFocus(list, render) {
     : [];
   const scrollTop = list.scrollTop;
   render();
+  list.scrollTop = scrollTop;
   if (attributes.length) {
     const replacement = Array.from(list.querySelectorAll('button, input')).find((control) =>
       attributes.every(({ name, value }) => control.getAttribute(name) === value)
     );
-    replacement?.focus({ preventScroll: true });
+    focusListControl(replacement);
   }
-  list.scrollTop = scrollTop;
 }
 
 function renderPrimaryCardsEntityList() {
@@ -3094,6 +3101,26 @@ function handleCustomEntityIconGridKeydown(event) {
   const choices = [...event.currentTarget.querySelectorAll('.custom-entity-icon-choice')];
   const current = choices.indexOf(event.target.closest('.custom-entity-icon-choice'));
   if (current < 0) return;
+  // Scrolling the list can hide the anchored popover without blurring its choice.
+  // A first press on a hidden choice should reveal it, never apply it unseen.
+  const input = activeCustomEntityIconPicker?.input;
+  if (event.key === 'Enter' || event.key === ' ') {
+    if (event.repeat) {
+      event.preventDefault();
+      return;
+    }
+    const choice = choices[current];
+    const { left, top, width, height } = choice.getBoundingClientRect();
+    if (
+      height &&
+      !choice.contains(document.elementFromPoint?.(left + width / 2, top + height / 2))
+    ) {
+      event.preventDefault();
+      input?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+      choice.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    }
+    return;
+  }
   const rtl = getComputedStyle(event.currentTarget).direction === 'rtl';
   const firstRowTop = choices[0].offsetTop;
   const secondRowStart = choices.findIndex((button) => button.offsetTop !== firstRowTop);
@@ -3111,6 +3138,7 @@ function handleCustomEntityIconGridKeydown(event) {
     next = Math.min(Math.max(current + steps[event.key], 0), choices.length - 1);
   else return;
   event.preventDefault();
+  input?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   choices[current].tabIndex = -1;
   choices[next].tabIndex = 0;
   choices[next].focus();
@@ -3124,7 +3152,7 @@ function closeCustomEntityIconPicker({ restoreFocus = false } = {}) {
   toggle.setAttribute('aria-expanded', 'false');
   toggle.removeAttribute('aria-controls');
   picker.remove();
-  if (restoreFocus) opener.focus({ preventScroll: true });
+  if (restoreFocus) focusListControl(opener);
 }
 
 // Keep the picker in the row's Tab order, but draw it in the top layer so it neither stretches the
@@ -3417,9 +3445,7 @@ function initCustomEntityIconsUI() {
       const entityId = applyBtn.dataset.customIconApply;
       const input = section.querySelector(`[data-custom-icon-input="${entityId}"]`);
       applyCustomEntityIconFromInput(entityId, input?.value || '');
-      section
-        .querySelector(`[data-custom-icon-apply="${entityId}"]`)
-        ?.focus({ preventScroll: true });
+      focusListControl(section.querySelector(`[data-custom-icon-apply="${entityId}"]`));
       return;
     }
 

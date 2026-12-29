@@ -4588,6 +4588,48 @@ describe('Settings + Config Integration', () => {
         expect(list.scrollTop).toBe(2400);
       });
 
+      test('reveals the replacement input after the applied badges change row height', async () => {
+        await openIconPage();
+        const input = rowInput('light.lamp_020');
+        const reveal = jest.fn();
+        const previous = HTMLInputElement.prototype.scrollIntoView;
+        HTMLInputElement.prototype.scrollIntoView = reveal;
+        try {
+          input.focus();
+          typeInto(input, '💡');
+          press(input, 'Enter');
+          const replacement = rowInput('light.lamp_020');
+          expect(document.activeElement).toBe(replacement);
+          expect(reveal.mock.contexts).toContain(replacement);
+          expect(reveal).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' });
+        } finally {
+          if (previous) HTMLInputElement.prototype.scrollIntoView = previous;
+          else delete HTMLInputElement.prototype.scrollIntoView;
+        }
+      });
+
+      test('reveals an offscreen picker before moving or applying its keyboard selection', async () => {
+        await openIconPage();
+        const input = rowInput('light.lamp_020');
+        input.focus();
+        typeInto(input, 'lamp');
+        press(input, 'Enter');
+        const choice = document.activeElement;
+        expect(choice.dataset.customIconChoice).toBeTruthy();
+        input.scrollIntoView = jest.fn();
+        choice.getBoundingClientRect = () => ({ top: -100, bottom: -64, height: 36 });
+        expect(press(choice, 'Enter').defaultPrevented).toBe(true);
+        expect(input.scrollIntoView).toHaveBeenCalled();
+        delete choice.getBoundingClientRect;
+        expect(press(choice, 'Enter', { repeat: true }).defaultPrevented).toBe(true);
+        expect(press(choice, 'Enter').defaultPrevented).toBe(false);
+        input.scrollIntoView.mockClear();
+        press(choice, 'ArrowRight');
+        expect(input.scrollIntoView).toHaveBeenCalled();
+        expect(document.activeElement).toBe(choice.nextElementSibling);
+        expect(input.value).toBe('lamp');
+      });
+
       test('keeps a single picker across rows and clears it when turning the page', async () => {
         const list = await openIconPage();
         const first = rows()[0].querySelector('[data-custom-icon-picker-toggle]');
