@@ -622,6 +622,15 @@ async function executeHighlightedResult() {
         if (connection !== JSON.stringify(state.CONFIG.homeAssistant))
           throw new Error('WebSocket connection replaced');
         current = currentCommandEntity(selected);
+        // The palette stopped following registry updates when the code prompt opened.
+        // A panel must still match the name and room the person just confirmed.
+        const currentDetail = getTargetDetails(Object.values(state.STATES)).get(current.entity_id);
+        if (
+          detail !== currentDetail ||
+          utils.getEntityDisplayName(current) !== utils.getEntityDisplayName(selected.entity)
+        ) {
+          throw new Error(t('The results changed. Choose again.'));
+        }
       }
       // The palette says how it went itself, in its own words.
       const outcome = await runEntityAction(current, selected.service, code ?? undefined, {

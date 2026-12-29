@@ -307,6 +307,21 @@ describe('device dialogs with only last-known state', () => {
     expect(websocket.callService).not.toHaveBeenCalled();
   });
 
+  it('restores a declared light omitted from the reconnect snapshot on its first report', () => {
+    const group = lamp(204, { entity_id: ['light.left'] });
+    const member = { ...lamp(), entity_id: 'light.left' };
+    snapshot([group, member]);
+    openDevice(group);
+    disconnect();
+    snapshot([group]);
+    expect(element('.light-group-toggle')).toBeNull();
+    state.setEntityState(member);
+    deviceReported(member.entity_id);
+    expect(element('.light-group-toggle')?.disabled).toBe(false);
+    expect(element('.light-group-slider').value).toBe('80');
+    expect(websocket.callService).not.toHaveBeenCalled();
+  });
+
   it('restores only supported media controls with the new sound modes and volume', () => {
     const player = (features, modes) =>
       entity('media_player.speaker', 'playing', {
@@ -352,6 +367,44 @@ describe('device dialogs with only last-known state', () => {
     deviceReported(kitchen.entity_id);
     expect(element('.media-group-option input').disabled).toBe(false);
     expect(websocket.callService).not.toHaveBeenCalled();
+  });
+
+  it('restores a speaker that becomes groupable after the reconnect snapshot', () => {
+    const room = entity('media_player.room', 'idle', { supported_features: 524288 });
+    const study = entity('media_player.study', 'idle', { supported_features: 524288 });
+    snapshot([room, study]);
+    openDevice(room);
+    disconnect();
+    snapshot([room, { ...study, state: 'unavailable' }]);
+    expect(element('.media-group-option input')).toBeNull();
+    state.setEntityState(study);
+    deviceReported(study.entity_id);
+    const box = element('.media-group-option input');
+    expect(box?.dataset.entityId).toBe(study.entity_id);
+    expect(box.disabled).toBe(false);
+    state.deleteEntityState(study.entity_id);
+    expect(element('.media-group-option input')).toBeNull();
+    expect(websocket.callService).not.toHaveBeenCalled();
+  });
+
+  it('keeps the selected speaker and focus when a new speaker sorts ahead of it', () => {
+    const speaker = (name) =>
+      entity('media_player.' + name, 'idle', { friendly_name: name, supported_features: 524288 });
+    const room = speaker('room');
+    snapshot([room, speaker('study')]);
+    openDevice(room);
+    const study = element('.media-group-option input');
+    study.focus();
+    study.click();
+    state.setEntityState(speaker('kitchen'));
+    jest.advanceTimersByTime(20);
+    expect(document.activeElement.dataset.entityId).toBe('media_player.study');
+    expect(document.activeElement.checked).toBe(true);
+    element('#media-group-join').click();
+    expect(websocket.callService).toHaveBeenCalledWith('media_player', 'join', {
+      entity_id: room.entity_id,
+      group_members: ['media_player.study'],
+    });
   });
 
   it('leaves release notes accessible while blocking skipped or unsupported update actions', () => {
@@ -484,6 +537,21 @@ describe('device dialogs with only last-known state', () => {
     await jest.advanceTimersByTimeAsync(20);
     expect(websocket.callService).not.toHaveBeenCalled();
     modal.remove();
+  });
+
+  it('waits for current script fields before deciding whether a click can run directly', () => {
+    const script = entity('script.announce', 'off', { friendly_name: 'Announce' });
+    snapshot([script]);
+    services({ script: { announce: { fields: {} } } });
+    disconnect();
+    snapshot([script]);
+    ui.executeEntityPrimaryAction(script);
+    expect(websocket.callService).not.toHaveBeenCalled();
+    const fields = { message: { name: 'Message', required: true, selector: { text: {} } } };
+    services({ script: { announce: { fields } } });
+    ui.executeEntityPrimaryAction(script);
+    expect(element('#script-field-0').disabled).toBe(false);
+    expect(websocket.callService).not.toHaveBeenCalled();
   });
 
   it('keeps script input visible and does not run it against changed fields', () => {

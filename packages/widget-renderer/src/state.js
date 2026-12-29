@@ -29,10 +29,10 @@ const liveStatesListeners = new Set();
 
 /**
  * Follow replacements of the whole state list. A live search also needs to hear about entities
- * outside its results that start matching, and about changes to the available services.
+ * outside its results that start matching, available services and the rooms that name targets.
  * @param {Function} listener - Receives (states, entityId, previous) for a single change or
- *   removal and (states) for a full snapshot or service list.
- * @param {{live?: boolean}} [options] - Include individual changes and service lists.
+ *   removal and (states) for a full snapshot, service list or room assignment change.
+ * @param {{live?: boolean}} [options] - Include individual changes, services and room updates.
  * @returns {Function} Stops the subscription.
  */
 export function subscribeStates(listener, { live = false } = {}) {
@@ -152,6 +152,7 @@ export function setServices(newServices) {
 export function setAreas(newAreas) {
   try {
     AREAS = newAreas;
+    notifyStates(liveStatesListeners);
   } catch (error) {
     console.error('Error setting areas:', error);
   }
@@ -175,6 +176,7 @@ export function setLabels(newLabels) {
 export function setEntityRegistry(newEntityRegistry) {
   try {
     ENTITY_REGISTRY = Array.isArray(newEntityRegistry) ? newEntityRegistry : [];
+    notifyStates(liveStatesListeners);
   } catch (error) {
     console.error('Error setting entity registry:', error);
   }
@@ -182,6 +184,7 @@ export function setEntityRegistry(newEntityRegistry) {
 export function setDeviceRegistry(newDeviceRegistry) {
   try {
     DEVICE_REGISTRY = Array.isArray(newDeviceRegistry) ? newDeviceRegistry : [];
+    notifyStates(liveStatesListeners);
   } catch (error) {
     console.error('Error setting device registry:', error);
   }

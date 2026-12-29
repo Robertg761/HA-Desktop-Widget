@@ -406,10 +406,13 @@ const entityActions = entityActionsModule.createEntityActions({
 });
 
 subscribeDeviceConnection(({ connection }) => {
-  if (connection && !hasLiveState()) {
+  if (!connection) return;
+  if (!hasLiveState()) {
     entityActions.cancelPending();
     todoItemsPendingByEntity.clear();
   }
+  // Losing the connection changes which devices can be switched off without changing any state.
+  if (isRightNowPageShowing()) syncRightNowTurnOffButton();
 });
 
 function entityName(entity) {
@@ -902,8 +905,7 @@ function refreshRightNowPage(changedEntityIds = []) {
   // While tile changes are batched, the button must drop anything that went off or offline.
   // New targets join it once the page shows them.
   if (changedEntityIds.some((id) => rightNowPage?.groups.on.includes(id))) {
-    const summary = document.getElementById('right-now-summary');
-    if (summary) syncRightNowTurnOffButton(summary);
+    syncRightNowTurnOffButton();
   }
   if (rightNowRefreshTimer) return;
   rightNowRefreshTimer = setTimeout(() => {
@@ -1121,8 +1123,13 @@ function rightNowTurnOffLabel(ids) {
 
 // Keep the same button and its focus as targets change. Its text is also its accessible name.
 // Return the ids behind that label for the click to act on.
-function syncRightNowTurnOffButton(summary, candidates = rightNowPage?.groups.on) {
-  const ids = getRightNowTurnOffIds(state.STATES, candidates);
+function syncRightNowTurnOffButton(
+  summary = document.getElementById('right-now-summary'),
+  candidates = rightNowPage?.groups.on
+) {
+  if (!summary) return [];
+  // Kept favorites can still read "on" before this connection has reported them.
+  const ids = getRightNowTurnOffIds(state.STATES, candidates).filter(hasLiveState);
   let button = summary.querySelector('.right-now-all-off');
   // A single light or fan already has its own tile.
   if (ids.length < 2) {
@@ -15993,17 +16000,15 @@ function getMediaDetailControls(entity) {
   ];
 }
 
-// The other media players that can join a speaker group with this one: ones that take grouping
-// themselves and are not unavailable.
+function canJoinSpeakerGroup(player) {
+  if (getEntityDomain(player?.entity_id) !== 'media_player') return false;
+  const { available, capabilities } = describeEntity(player);
+  return available && capabilities.canGroup;
+}
+
 function getGroupablePlayers(entityId) {
   return Object.values(state.STATES || {})
-    .filter(
-      (candidate) =>
-        candidate?.entity_id !== entityId &&
-        getEntityDomain(candidate?.entity_id) === 'media_player' &&
-        describeEntity(candidate).available &&
-        describeEntity(candidate).capabilities.canGroup
-    )
+    .filter((candidate) => candidate?.entity_id !== entityId && canJoinSpeakerGroup(candidate))
     .sort((a, b) =>
       utils.getEntityDisplayName(a).localeCompare(utils.getEntityDisplayName(b), undefined, {
         sensitivity: 'base',
@@ -16135,6 +16140,15 @@ function showMediaDetail(entity, { replaces = null, focusSelector = null } = {})
       ? getGroupablePlayers(entity.entity_id)
       : [];
     const groupPlayerIds = groupablePlayers.map((player) => player.entity_id);
+    // The checkbox ids are positions in a sorted list. Keep the speaker being edited
+    // and any unsubmitted checks by entity id when another speaker comes or goes.
+    const previousGroup = replaces?.querySelector('.media-group-control');
+    const editingGroup = previousGroup?.contains(document.activeElement);
+    const focusedMember = editingGroup && document.activeElement.dataset.entityId;
+    if (focusedMember) {
+      const index = groupPlayerIds.indexOf(focusedMember);
+      focusSelector = index < 0 ? null : `#media-group-member-${index}`;
+    }
     const groupControlMarkup = mediaCapabilities.canGroup
       ? `
           <fieldset class="media-group-control">
@@ -16656,7 +16670,7 @@ function showMediaDetail(entity, { replaces = null, focusSelector = null } = {})
       renderMedia();
       syncProgressTimer();
     };
-    unsubscribe = followDeviceDialog(
+    const stopFollowingPlayer = followDeviceDialog(
       modal,
       entity,
       (next, options) => {
@@ -16665,6 +16679,23 @@ function showMediaDetail(entity, { replaces = null, focusSelector = null } = {})
       },
       { services: true, members: groupPlayerIds }
     );
+    // A speaker missing or unavailable in the snapshot has no checkbox to follow yet.
+    // Recheck the list only when a player's eligibility changes.
+    const stopFollowingSpeakers = mediaCapabilities.canGroup
+      ? state.subscribeStates(
+          (states, id) => {
+            if (!id || id === entity.entity_id || !id.startsWith('media_player.')) return;
+            if (groupPlayerIds.includes(id) !== canJoinSpeakerGroup(states[id])) {
+              refreshMedia({ connectionChanged: true });
+            }
+          },
+          { live: true }
+        )
+      : null;
+    unsubscribe = () => {
+      stopFollowingPlayer();
+      stopFollowingSpeakers?.();
+    };
     document.addEventListener('visibilitychange', onVisibilityChange);
 
     // Close handlers
@@ -16681,6 +16712,19 @@ function showMediaDetail(entity, { replaces = null, focusSelector = null } = {})
 
     // Init
     renderMedia();
+    if (editingGroup) {
+      const choices = new Map(
+        [...previousGroup.querySelectorAll('input')].map((box) => [
+          box.dataset.entityId,
+          box.checked,
+        ])
+      );
+      for (const box of groupBoxes) {
+        if (!box.disabled && choices.has(box.dataset.entityId))
+          box.checked = choices.get(box.dataset.entityId);
+      }
+      syncGroupJoin();
+    }
     syncProgressTimer();
 
     // Animate in
@@ -16809,6 +16853,8 @@ function toggleEntity(entity, { confirmUnlock = false } = {}) {
     if (!description.available) return;
     // A script that asks for fields is filled in first; one that asks for none runs on this click.
     if (getEntityDomain(entity.entity_id) === 'script') {
+      // The new state can arrive before the service that declares the script's inputs.
+      if (hasLiveState(entity.entity_id) && !hasLiveServices()) return;
       const fields = getScriptFields(state.SERVICES, entity.entity_id);
       if (fields) {
         showScriptFieldsForm(entity, fields);
@@ -18448,8 +18494,7 @@ function markPresetButtons(buttons, level, dataName, { pin = false } = {}) {
   });
 }
 
-// A light group lists the lights it is made of, each of which can be switched and dimmed on
-// its own. Members Home Assistant has no state for are left out.
+// Follow every light the group declares, including ones missing from a partial snapshot.
 function getLightGroupMemberIds(light) {
   const members = light.attributes?.entity_id;
   return Array.isArray(members)
@@ -18457,10 +18502,7 @@ function getLightGroupMemberIds(light) {
         ...new Set(
           members.filter(
             (id) =>
-              typeof id === 'string' &&
-              id !== light.entity_id &&
-              getEntityDomain(id) === 'light' &&
-              state.STATES?.[id]
+              typeof id === 'string' && id !== light.entity_id && getEntityDomain(id) === 'light'
           )
         ),
       ]
@@ -18483,7 +18525,7 @@ function showBrightnessSlider(light, { replaces = null, focusSelector = null } =
         supportsLightColorTemp(attributes) && getLightColorTempRange(attributes),
         supportsLightColor(attributes),
         capabilities.canSetEffect && attributes.effect_list,
-        getLightGroupMemberIds(entity),
+        getLightGroupMemberIds(entity).map((id) => [id, !!state.STATES?.[id]]),
       ]);
     };
     const openedSignature = getLightSignature(light);
@@ -18581,7 +18623,8 @@ function showBrightnessSlider(light, { replaces = null, focusSelector = null } =
         `
       : '';
 
-    const groupMemberIds = getLightGroupMemberIds(light);
+    const declaredMembers = getLightGroupMemberIds(light);
+    const groupMemberIds = declaredMembers.filter((id) => state.STATES?.[id]);
     const groupMembersMarkup = groupMemberIds.length
       ? `
             <details class="light-group-members" id="light-group-members">
@@ -19091,11 +19134,14 @@ function showBrightnessSlider(light, { replaces = null, focusSelector = null } =
     }
     const stopFollowingLight = followDeviceDialog(modal, light, syncFromEntity, {
       cancelPending: cancelPendingLightCommands,
-      members: groupMemberIds,
+      members: declaredMembers,
     });
-    const stopFollowingMembers = memberRows.map((row) =>
-      state.subscribeEntity(row.dataset.entityId, () => {
-        if (modal.isConnected && !isClosing) renderGroupMembers();
+    const stopFollowingMembers = declaredMembers.map((id) =>
+      state.subscribeEntity(id, (member) => {
+        if (!modal.isConnected || isClosing) return;
+        if (!!member !== groupMemberIds.includes(id))
+          syncFromEntity(state.STATES?.[light.entity_id]);
+        else renderGroupMembers();
       })
     );
     unsubscribe = () => {

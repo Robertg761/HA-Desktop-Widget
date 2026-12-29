@@ -1215,6 +1215,31 @@ describe('command palette recents', () => {
       });
       expect(JSON.stringify(Object.values(localStorage))).not.toContain('0123');
     });
+    it('does not disarm a different room if a panel moves during its code prompt', async () => {
+      const { palette, paletteState, alarm, requestCode, websocket } = loadAlarm();
+      const other = { ...alarm, entity_id: 'alarm_control_panel.other' };
+      paletteState.setEntityState(other);
+      paletteState.setAreas({ east: { name: 'East' }, west: { name: 'West' } });
+      const assign = (a, b) =>
+        paletteState.setEntityRegistry([
+          { entity_id: alarm.entity_id, area_id: a },
+          { entity_id: other.entity_id, area_id: b },
+        ]);
+      assign('west', 'east');
+      requestCode.mockImplementationOnce(async () => {
+        assign('east', 'west');
+        return '0123';
+      });
+      palette.openCommandPalette();
+      search('disarm');
+      await run('Disarm Home alarm');
+      expect(requestCode).toHaveBeenCalledWith(alarm, {
+        title: 'Disarm Home alarm · West',
+        submitLabel: 'Disarm',
+      });
+      expect(websocket.callService).not.toHaveBeenCalled();
+      expect(Object.values(localStorage)).toEqual([]);
+    });
     it('rejects a command if capabilities or the connection changed during code capture', async () => {
       const { palette, paletteState, alarm, requestCode, websocket } = loadAlarm();
       requestCode.mockImplementationOnce(async () => {

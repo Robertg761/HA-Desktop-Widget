@@ -128,6 +128,34 @@ describe('identifying the command and its target before activation', () => {
     ]);
   });
 
+  it('follows room changes in an open search without switching the selected device', async () => {
+    state.setAreas({ hall: { name: 'Hallway' }, kitchen: { name: 'Kitchen' } });
+    state.setEntityRegistry([
+      { entity_id: hallway, area_id: 'hall' },
+      { entity_id: kitchen, device_id: 'bulb' },
+    ]);
+    state.setDeviceRegistry([{ id: 'bulb', area_id: 'kitchen' }]);
+    openCommandPalette();
+    const input = search('Turn on Ceiling light');
+    expect(rows().map(detail)).toEqual(['Hallway', 'Kitchen']);
+    press(input, 'ArrowDown');
+
+    state.setAreas({ hall: { name: 'Hallway' }, kitchen: { name: 'Dining room' } });
+    expect(rows().map(detail)).toEqual(['Hallway', 'Dining room']);
+    state.setDeviceRegistry([{ id: 'bulb', area_id: 'hall' }]);
+    expect(rows().map(detail)).toEqual([hallway, kitchen]);
+    state.setEntityRegistry([
+      { entity_id: hallway, area_id: 'kitchen' },
+      { entity_id: kitchen, device_id: 'bulb' },
+    ]);
+    expect(rows().map(detail)).toEqual(['Dining room', 'Hallway']);
+    const selected = document.getElementById(input.getAttribute('aria-activedescendant'));
+    expect(selected.getAttribute('aria-label')).toBe('Turn on Ceiling light Hallway Command');
+    press(input, 'Enter');
+    await Promise.resolve();
+    expect(runEntityAction.mock.calls.map(([entity]) => entity.entity_id)).toEqual([kitchen]);
+  });
+
   it('shows the entity IDs without a registry, even when only one duplicate offers Turn on', () => {
     openCommandPalette();
     search('Turn on Ceiling light');
