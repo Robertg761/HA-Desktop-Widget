@@ -103,6 +103,7 @@ const DIALOG_DOMAINS = new Set([
 // Kinds of entity with an adjust dialog of controls (brightness, speed, position, temperature,
 // playback) beside their click.
 const CONTROLS_DOMAINS = new Set(['climate', 'cover', 'fan', 'light', 'media_player']);
+/** @type {Set<string>} */
 const HINT_DOMAINS = new Set([]);
 const PRESS_DOMAINS = new Set(['button', 'input_button']);
 const RUN_DOMAINS = new Set(['scene', 'script']);
@@ -128,9 +129,11 @@ const HOTKEY_ACTIONS = Object.freeze({
   humidifier: Object.freeze(['toggle', 'turn_on', 'turn_off']),
   siren: Object.freeze(['toggle', 'turn_on', 'turn_off']),
 });
+/** @type {readonly string[]} */
 const NO_ACTIONS = Object.freeze([]);
 
 // The alarm modes, each with its feature flag and the state it arms to.
+/** @type {[string, number, string][]} */
 const ALARM_ARM_COMMANDS = [
   ['alarm_arm_home', FEATURES.alarm_control_panel.armHome, 'armed_home'],
   ['alarm_arm_away', FEATURES.alarm_control_panel.armAway, 'armed_away'],
@@ -191,9 +194,9 @@ function declaresFeatures(attributes) {
   return hasFiniteAttribute(attributes, 'supported_features');
 }
 
-function finiteNumber(value, fallback = null) {
+function finiteNumber(value) {
   const number = Number(value);
-  return !isBlank(value) && Number.isFinite(number) ? number : fallback;
+  return !isBlank(value) && Number.isFinite(number) ? number : null;
 }
 
 function clamp(value, min, max) {
@@ -417,14 +420,14 @@ function getCommands(domain, entity) {
     return [
       (!known || state !== 'on') && 'turn_on',
       (!known || state !== 'off') && 'turn_off',
-    ].filter(Boolean);
+    ].filter((command) => typeof command === 'string');
   }
   if (RUN_DOMAINS.has(domain)) return ['turn_on'];
   if (domain === 'lock') {
     return [
       (!known || state === 'unlocked') && 'lock',
       (!known || state === 'locked') && 'unlock',
-    ].filter(Boolean);
+    ].filter((command) => typeof command === 'string');
   }
   if (domain === 'alarm_control_panel') {
     const features = entity?.attributes?.supported_features;
@@ -439,20 +442,10 @@ function getCommands(domain, entity) {
 
 /**
  * What an entity can do. Given only an entity id, describes its kind of entity.
- * @param {Object|string} entityOrId - A Home Assistant state object, or an entity id.
+ * @param {import('../types/ha').HaEntity|string} entityOrId - A Home Assistant state object, or an entity id.
  * @param {{services?: Object}} [options] - Home Assistant's service list; when given, commands
  *   the server does not offer are left out.
- * @returns {{
- *   domain: string,
- *   available: boolean,
- *   click: 'toggle'|'activate'|'dialog'|'hint'|'none',
- *   service: string|null,
- *   confirm: boolean,
- *   controls: boolean,
- *   commands: string[],
- *   hotkeyActions: string[],
- *   capabilities: Object,
- * }}
+ * @returns {import('../types/ha').EntityActionDescription}
  *   - available: whether it takes commands now. Only `unavailable` stops it: a button or scene
  *     never pressed reports `unknown` and still works.
  *   - click: what a click on its tile does. `toggle` and `activate` run run(entity, 'toggle'),
@@ -635,6 +628,7 @@ function createEntityActions({
   // folded into one follow-up, and none is sent when they end where the first call left it.
   async function sendOnOff(entityId, domain, holder, options) {
     const account = accountGeneration;
+    /** @type {{ok: boolean, sent: boolean, result?: unknown, error?: unknown}} */
     let outcome = NOT_SENT;
     try {
       for (;;) {
@@ -815,7 +809,7 @@ function createEntityActions({
       case 'brightness_up':
       case 'brightness_down': {
         if (domain !== 'light') return null;
-        const brightness = finiteNumber(attributes.brightness, 0);
+        const brightness = finiteNumber(attributes.brightness) ?? 0;
         const current = brightness >= 0 ? brightness : 0;
         const step = action === 'brightness_up' ? BRIGHTNESS_STEP : -BRIGHTNESS_STEP;
         return call('turn_on', { brightness: clamp(current + step, 0, 255) });
@@ -823,7 +817,7 @@ function createEntityActions({
       case 'increase_speed':
       case 'decrease_speed': {
         if (domain !== 'fan') return null;
-        const percentage = finiteNumber(attributes.percentage, 0);
+        const percentage = finiteNumber(attributes.percentage) ?? 0;
         const current = percentage >= 0 ? percentage : 0;
         const step = action === 'increase_speed' ? SPEED_STEP : -SPEED_STEP;
         return call('set_percentage', { percentage: clamp(current + step, 0, 100) });

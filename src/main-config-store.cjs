@@ -83,7 +83,7 @@ function restoreKeys(target, before, keys) {
 /**
  * @param {object} options
  * @param {string} options.filePath where the config is written (atomically, through a temp file)
- * @param {(config: object) => {text: string, persistenceWarnings?: object[]}} [options.encode]
+ * @param {(config: import('../types/ha').WidgetConfig) => {text: string, persistenceWarnings?: object[]}} [options.encode]
  *   turns the config into the file's text; may throw to refuse the write
  * @param {object} [options.fs] node's fs, or a stand-in with the same calls
  * @param {Function} [options.setTimeout]
@@ -99,7 +99,7 @@ function createConfigStore({
   clearTimeout: clearTimer = clearTimeout,
   debounceMs = DEFAULT_DEBOUNCE_MS,
   log = silentLog,
-} = {}) {
+} = { filePath: '' }) {
   if (typeof filePath !== 'string' || !filePath) {
     throw new TypeError('The config store needs a file path');
   }
@@ -272,7 +272,7 @@ function createConfigStore({
       previous,
       config: current,
       revision,
-      persistenceWarnings: [],
+      persistenceWarnings: /** @type {object[]} */ ([]),
       runtimeWarnings: [],
     };
     if (persist) {
@@ -326,7 +326,7 @@ function createConfigStore({
   function serialize(task) {
     if (closed) {
       const error = new Error('The application is shutting down; the change was not applied');
-      error.code = CONFIG_STORE_CLOSED;
+      Object.assign(error, { code: CONFIG_STORE_CLOSED });
       return Promise.reject(error);
     }
     return runTask(task);

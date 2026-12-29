@@ -139,6 +139,17 @@ git add locales locale-packs
 - Treat Wayland/X11, native-window, tray, global-shortcut, and updater behavior as platform-specific
 - Check performance with various numbers of entities
 
+### Checking JavaScript types
+
+Run `npm run typecheck` to check core JavaScript with TypeScript and JSDoc. CI runs the same
+command. It checks null and undefined values and emits no files. The app still runs JavaScript.
+
+To opt in a module, add its path to `include` in `tsconfig.typecheck.json` and run the command
+again. TypeScript also follows imports, so check the diagnostics for dependencies. Start with
+parameters and return values at module boundaries. Reuse the shared types in `types/ha.d.ts`
+with a relative JSDoc import, for example `@param {import('../types/ha').HaEntity} entity`
+from a file in `src/`. Add a regression test for any behavior you change.
+
 ### Automated Testing
 
 - Run the existing test suite:

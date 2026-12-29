@@ -417,9 +417,16 @@ function getSearchScore(text, query, { fuzzy = true } = {}) {
  * plain matches, or the loose ones when nothing matches plainly. "device_000" then lists the ids
  * that hold it, not every name with "device" and "000" somewhere, and "客厅灯" still finds
  * "客厅吸顶灯" when no name holds it as typed.
- * @template T
+ * @template {{score: number}} T
+ * @overload
  * @param {T[]} items
- * @param {(item: T) => number} [getScore]
+ * @returns {T[]}
+ */
+/**
+ * @template T
+ * @overload
+ * @param {T[]} items
+ * @param {(item: T) => number} getScore
  * @returns {T[]}
  */
 function filterSearchMatches(items, getScore = (item) => item.score) {

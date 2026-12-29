@@ -33,6 +33,10 @@
 const LOOSE_IN_SYNC = Symbol('looseInSync');
 const LEGACY_KEYS = Symbol('legacyKeys');
 const oneOf = (...choices) => ({ oneOf: choices });
+/**
+ * @param {string | object} shape
+ * @param {{max?: number, unique?: boolean, keep?: string[]}} [options]
+ */
 const listOf = (shape, { max = Infinity, unique = false, keep = [] } = {}) => ({
   list: shape,
   max,

@@ -99,6 +99,14 @@ describe('Home Assistant session', () => {
       expect(transport.sent).toEqual([{ type: 'auth', access_token: 'token-1' }]);
     });
 
+    it.each([null, {}, { homeAssistant: {} }])('skips login without credentials (%j)', (config) => {
+      start();
+      state.setConfig(config);
+      transport.emit('open');
+      expect(transport.sent).toEqual([]);
+      expect(log.error).not.toHaveBeenCalled();
+    });
+
     it('sends nothing on a socket that is not open', () => {
       start();
       transport.ws.readyState = 0;
