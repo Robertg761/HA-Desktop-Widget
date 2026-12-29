@@ -677,6 +677,33 @@ describe('command palette during an outage', () => {
 });
 
 describe('connection errors from device actions', () => {
+  it('restores a tile on disconnect and keeps the sent toggle failure distinct after retry', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const grid = element('#quick-controls');
+    grid.innerHTML = '<div class="control-item" data-entity-id="light.lamp"></div>';
+    const reading = () => element('#quick-controls .control-state').textContent;
+    try {
+      ui.updateEntityInUI(lamp());
+      expect(reading()).toBe('80%');
+      websocket.callService.mockRejectedValueOnce(new Error('WebSocket connection closed'));
+      const sent = ui.runEntityAction(lamp(), 'toggle');
+      expect(reading()).toBe('Off');
+      disconnect();
+      expect(reading()).toBe('80%');
+      await expect(sent).resolves.toMatchObject({ ok: false, sent: true });
+      expect(element('.toast-message').textContent).toMatch(/^Failed to control Desk lamp/);
+      snapshot([lamp(107)]);
+      ui.updateEntityInUI(lamp(107));
+      await jest.advanceTimersByTimeAsync(500);
+      expect(reading()).toBe('42%');
+      expect(all('.toast-message')).toHaveLength(1);
+      expect(element('.toast-message').textContent).toMatch(/^Previous attempt · .*Desk lamp/);
+      expect(websocket.callService).toHaveBeenCalledTimes(1);
+    } finally {
+      grid.replaceChildren();
+    }
+  });
+
   it('keeps a failed palette command as a past attempt without running it again', async () => {
     websocket.callService.mockRejectedValueOnce(new Error('WebSocket connection closed'));
     palette.openCommandPalette();
