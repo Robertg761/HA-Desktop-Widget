@@ -4395,7 +4395,7 @@ function showRenameModal(entityId) {
     let currentPinNameSize = getDesktopPinNameSizeOverride(entityId);
     let currentPinIcon = getDesktopPinIconOverride(entityId);
     let currentValueSize = getQuickAccessTileValueSize(entityId);
-    let currentCameraPreviewRefresh = getQuickAccessCameraPreviewRefresh(entityId);
+    let currentCameraPreviewRefresh = getCameraPreviewPreference(entityId);
     let currentChartType = getQuickAccessTileChartType(entityId);
     let currentGaugeRange = getQuickAccessTileGaugeRange(entityId);
     let currentTrayEnabled = isEntityInTray(entityId);
@@ -4591,6 +4591,7 @@ function showRenameModal(entityId) {
           <div class="form-group camera-preview-setting">
             <label for="camera-preview-refresh-select">${utils.escapeHtml(t('Camera preview'))}</label>
             <select id="camera-preview-refresh-select" class="form-control">
+              <option value="">${utils.escapeHtml(t('Automatic'))}</option>
               ${cameraPreviewOptionsMarkup}
             </select>
             <div class="form-help">${utils.escapeHtml(t("Live mode uses the authenticated camera stream only while the tile and app are visible. Snapshot modes show the camera integration's latest image, which may be cached."))}</div>
@@ -4745,7 +4746,7 @@ function showRenameModal(entityId) {
       refreshQuickAccessAfterTileSettingsChange();
       const authoritativeName = utils.getEntityDisplayName(state.STATES[entityId] || entity);
       const authoritativeValueSize = getQuickAccessTileValueSize(entityId);
-      const authoritativeCameraRefresh = getQuickAccessCameraPreviewRefresh(entityId);
+      const authoritativeCameraRefresh = getCameraPreviewPreference(entityId);
       const authoritativeChartType = getQuickAccessTileChartType(entityId);
       const authoritativeGaugeRange = getQuickAccessTileGaugeRange(entityId);
       const authoritativeTrayEnabled = isEntityInTray(entityId);
@@ -4776,7 +4777,7 @@ function showRenameModal(entityId) {
         if (input) input.value = authoritativeName;
         if (valueSizeSelect) valueSizeSelect.value = authoritativeValueSize;
         if (cameraPreviewRefreshSelect) {
-          cameraPreviewRefreshSelect.value = authoritativeCameraRefresh;
+          cameraPreviewRefreshSelect.value = authoritativeCameraRefresh ?? '';
         }
         if (chartTypeSelect) chartTypeSelect.value = authoritativeChartType;
         if (gaugeMinInput) {
@@ -4869,9 +4870,7 @@ function showRenameModal(entityId) {
           changed = true;
         }
 
-        const nextCameraPreviewRefresh = hasCameraPreviewControl
-          ? camera.normalizeCameraPreviewRefresh(cameraPreviewRefreshSelect?.value || 'off')
-          : currentCameraPreviewRefresh;
+        const nextCameraPreviewRefresh = cameraPreviewRefreshSelect?.value || undefined;
         if (hasCameraPreviewControl && nextCameraPreviewRefresh !== currentCameraPreviewRefresh) {
           setQuickAccessCameraPreviewRefresh(entityId, nextCameraPreviewRefresh, nextConfig);
           changed = true;
@@ -7876,10 +7875,14 @@ export async function loadCameraPlayback(socket) {
   cameraPinSocket = socket;
 }
 
+// Automatic keeps Quick Access static and desktop pins live. An explicit 'off' stops both.
+function getCameraPreviewPreference(entityId) {
+  const saved = getQuickAccessTileOptions(entityId).cameraPreviewRefresh;
+  return saved === undefined ? undefined : camera.normalizeCameraPreviewRefresh(saved);
+}
+
 function getQuickAccessCameraPreviewRefresh(entityId) {
-  return camera.normalizeCameraPreviewRefresh(
-    getQuickAccessTileOptions(entityId).cameraPreviewRefresh
-  );
+  return getCameraPreviewPreference(entityId) ?? 'off';
 }
 
 function ensureQuickAccessTileOptionsConfig(targetConfig = state.CONFIG) {
@@ -10638,8 +10641,7 @@ function updateExistingDesktopPinToggleEntityControl(root, entity) {
 }
 
 function cameraPinMode(entityId) {
-  const saved = getQuickAccessTileOptions(entityId).cameraPreviewRefresh;
-  return saved === undefined ? 'live' : camera.normalizeCameraPreviewRefresh(saved);
+  return getCameraPreviewPreference(entityId) ?? 'live';
 }
 
 function createDesktopPinCameraControlElement(entity) {
