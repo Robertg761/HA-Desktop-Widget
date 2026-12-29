@@ -385,18 +385,17 @@ function getToastLifetime(type, message, timeout, inPin = false) {
   return timeout;
 }
 
-// Settings has a row for notices. Move the live region itself there so existing errors, their
-// buttons and their clocks come along. A confirmation over Settings leaves them underneath it.
-function setDialogToastHost(modal, opening) {
+// Only the top dialog can host notices. When a child covers Settings, return the live region
+// to the window so its messages, buttons and clocks stay together above the child.
+function setDialogToastHost(modal) {
   const slot = modal?.querySelector?.('.dialog-toasts');
-  if (!slot) return;
   const container = document.getElementById('toast-container');
-  const host = opening ? slot : document.body;
+  const host = slot || document.body;
   if (!container || container.parentElement === host) return;
   host.appendChild(container);
   // Distinguish dismissing a notice from the dialog's own Close button.
   container.querySelectorAll('.toast-close').forEach((close) => {
-    close.setAttribute('aria-label', opening ? t('Dismiss') : t('Close'));
+    close.setAttribute('aria-label', slot ? t('Dismiss') : t('Close'));
   });
 }
 
@@ -759,7 +758,7 @@ function showToast(
     if (slot && !container.contains(document.activeElement)) {
       toast.scrollIntoView?.({ block: 'nearest' });
       const active = document.activeElement;
-      if (slot.closest('.modal')?.contains(active) && active.closest('.modal-body')) {
+      if (slot.closest('.modal')?.contains(active) && active.closest('.modal-body, .modal-tabs')) {
         active.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
       }
     }
@@ -1117,6 +1116,7 @@ function releaseFocusTrap(modal, { restoreFocus = true, restoreNow = false } = {
     activeFocusTrapModals.delete(targetModal);
     dialogLayers.delete(targetModal);
     unwatchDialogLayout(targetModal);
+    setDialogToastHost(getTopFocusTrapModal());
     targetModal.style?.removeProperty('--dialog-depth');
 
     const {
@@ -1359,7 +1359,7 @@ function openDialog(modal, options = {}) {
     modal.style.setProperty('--dialog-depth', inheritedDepth || String(depth));
     trapFocus(modal, { initialFocus, focusFallback, opener: inheritedOpener });
   }
-  setDialogToastHost(modal, true);
+  setDialogToastHost(getTopFocusTrapModal());
   watchDialogLayout(modal);
   layoutToasts();
 }
@@ -1379,7 +1379,8 @@ function closeDialog(
   modal,
   { remove = false, restoreFocus = true, animate = true, onClosed = null } = {}
 ) {
-  setDialogToastHost(modal, false);
+  // Move the shared stack before the host can be removed with its dialog.
+  if (modal?.querySelector?.('.dialog-toasts #toast-container')) setDialogToastHost(null);
   const closed = closeModal(modal, {
     remove,
     releaseFocus: true,

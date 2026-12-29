@@ -90,6 +90,10 @@ function bindTabListKeyboard(tablist, tabSelector, { orientation = 'horizontal' 
     if (next === tabs[current]) return;
     next.focus({ preventScroll: true });
     next.click();
+    // A notice can shorten the Settings rail below the height of its tabs.
+    if (tablist.scrollHeight > tablist.clientHeight) {
+      next.scrollIntoView?.({ block: 'nearest', inline: 'nearest', container: 'nearest' });
+    }
   });
 }
 

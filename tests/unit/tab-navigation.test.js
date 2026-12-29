@@ -109,6 +109,20 @@ describe('tab navigation', () => {
       expect(clicked).toEqual(['b', 'c', 'a']);
     });
 
+    it('reveals the focused tab when the rail is shorter than its contents', () => {
+      bindTabListKeyboard(tablist, '.tab', { orientation: 'both' });
+      const [first, , last] = tablist.querySelectorAll('.tab');
+      Object.defineProperty(tablist, 'scrollHeight', { value: 270 });
+      Object.defineProperty(tablist, 'clientHeight', { value: 180 });
+      last.scrollIntoView = jest.fn();
+      first.focus();
+      press(first, 'End');
+      expect(document.activeElement).toBe(last);
+      expect(last.scrollIntoView).toHaveBeenCalledWith(
+        expect.objectContaining({ block: 'nearest' })
+      );
+    });
+
     it('follows the text direction of the list', () => {
       bindTabListKeyboard(tablist, '.tab');
       tablist.style.direction = 'rtl';

@@ -396,6 +396,40 @@ describe('errors while editing Settings', () => {
     expect(settings.classList.contains('hidden')).toBe(false);
   });
 
+  it('shows child dialog feedback above Settings and brings it back with the same stack', async () => {
+    openSettings();
+    const stack = container();
+    const older = dialogs.showToast('Existing error', 'error');
+    const child = document.getElementById('alert-config-modal');
+    dialogs.openDialog(child);
+    jest.advanceTimersByTime(0);
+    const preview = dialogs.showToast('Test alert', 'info');
+    const error = dialogs.showToast('Could not save alert', 'error');
+    expect(stack.parentElement).toBe(document.body);
+    expect(stack.closest('[inert]')).toBeNull();
+    expect(stack.contains(preview)).toBe(true);
+    expect(stack.contains(error)).toBe(true);
+
+    await dialogs.closeDialog(child);
+    expect(settings.contains(stack)).toBe(true);
+    expect(stack.contains(older)).toBe(true);
+    expect(error.querySelector('.toast-close').getAttribute('aria-label')).toBe('Dismiss');
+    expect(document.activeElement).toBe(field);
+    escape();
+    expect(error.isConnected).toBe(false);
+    expect(older.isConnected).toBe(true);
+  });
+
+  it('keeps a focused navigation tab in view as errors shorten the rail', () => {
+    openSettings();
+    const tab = document.getElementById('settings-tab-advanced');
+    tab.focus();
+    tab.scrollIntoView = jest.fn();
+    dialogs.showToast('Could not run command', 'error');
+    expect(document.activeElement).toBe(tab);
+    expect(tab.scrollIntoView).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' });
+  });
+
   it('keeps focus in Settings when the control before Dismiss has gone', () => {
     openSettings();
     const toast = dialogs.showToast('Failed', 'error');
