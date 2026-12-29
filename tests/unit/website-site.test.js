@@ -503,7 +503,8 @@ describe('the steps after a download', () => {
     link.click();
     return steps();
   };
-  const CONNECT = 'Pick a Home Assistant server found on your network or enter its address. Sign in through your browser or use a long-lived access token.';
+  const CONNECT =
+    'Pick a Home Assistant server found on your network or enter its address. Sign in through your browser or use a long-lived access token.';
   const BRING_BACK =
     ' Closing its window only hides it: click the icon, or open the app again, to bring it back.';
 
