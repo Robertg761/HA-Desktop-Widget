@@ -199,8 +199,8 @@ if (IS_CLIMATE_DEMO_MODE) {
 } else if (IS_DEV_MODE && !app.isPackaged) {
   // The single-instance lock lives in the profile, so a dev run sharing the installed
   // widget's profile would just hand off to it and exit. A persistent sibling profile
-  // lets `npm run dev` start alongside the real widget. Refresh the clone on every
-  // launch so development sees the current dashboard, HA-owned profile assignment,
+  // lets `npm run dev` start alongside the real widget. Until it has a server registry of its own, refresh
+  // the clone on launch so development sees the current dashboard, HA-owned profile assignment,
   // desktop identity, and encrypted OAuth credential. Writes after startup remain in
   // the sibling profile and cannot modify production settings.
   const productionUserDataPath = app.getPath('userData');
@@ -220,7 +220,12 @@ if (IS_CLIMATE_DEMO_MODE) {
 // Set cache paths before app is ready to avoid access issues
 const userDataPath = app.getPath('userData');
 app.setPath('userData', userDataPath);
-app.setPath('sessionData', path.join(userDataPath, 'session'));
+// Keep Electron's single-instance lock at the app root. Chromium storage (including
+// renderer history), the config and all sign-in material follow the selected server.
+const { openServerRegistry } = require('./src/server-registry.cjs');
+const serverRegistry = openServerRegistry(userDataPath);
+const serverDirectory = serverRegistry.activeDirectory;
+app.setPath('sessionData', path.join(serverDirectory, 'session'));
 
 // On a tiling Wayland compositor (Hyprland, Sway, niri) every floating toplevel renders
 // above every tiled window, so the widget acts as a permanent overlay no window can cover
@@ -251,7 +256,8 @@ function spawnLayerShellHelper() {
     onError: (error) =>
       log.warn('Could not copy the layer-shell helper out of the AppImage:', error.message),
   });
-  const preferredOutput = readInitialLayerShellOutputName(userDataPath);
+  const nextDirectory = serverRegistry.selectedDirectory();
+  const preferredOutput = readInitialLayerShellOutputName(nextDirectory);
   const startupMonitor = isHyprland()
     ? chooseLayerMonitor(
         readHyprlandMonitors(),
@@ -260,7 +266,7 @@ function spawnLayerShellHelper() {
     : null;
   const plan = buildLayerShellSpawnPlan({
     helperPath,
-    windowSize: readInitialLayerShellWindowSize(userDataPath),
+    windowSize: readInitialLayerShellWindowSize(nextDirectory),
     outputName: preferredOutput,
     resolvedOutputName: startupMonitor?.name,
     positionFilePath: layerShellPositionFilePath,
@@ -889,13 +895,13 @@ let configRecoveryNotice = null;
 let configBackupSettledThisRun = false;
 let preservedEncryptedTokenForRecovery = null;
 const configStore = createConfigStore({
-  filePath: path.join(app.getPath('userData'), CONFIG_FILE_NAME),
+  filePath: path.join(serverDirectory, CONFIG_FILE_NAME),
   encode: (currentConfig) => encodeConfigForSave(currentConfig),
   log,
 });
 // Where the Home Assistant sign-in is kept on a Linux desktop with no keyring, once its user has
 // chosen to stay signed in anyway (homeAssistant.keepSignInWithoutKeyring).
-const unprotectedSignIn = createUnprotectedSignIn({ userDataPath: app.getPath('userData') });
+const unprotectedSignIn = createUnprotectedSignIn({ userDataPath: serverDirectory });
 // A save that never reaches config.json leaves that file as it was before it too.
 configStore.beforeWrite(restoreUnprotectedSignInIfUnwritten);
 const runSerializedConfigMutation = (task) => configStore.serialize(task);
@@ -924,7 +930,7 @@ const serializeConfigMutationHandler =
 const profileSyncEngine = createProfileSyncEngine({
   configStore,
   fs,
-  app,
+  app: { getPath: (name) => (name === 'userData' ? serverDirectory : app.getPath(name)) },
   process,
   safeStorage,
   getCloudSyncClient,
@@ -1845,6 +1851,7 @@ function sanitizeConfigForRenderer(inputConfig) {
     systemColorScheme: getSystemColorScheme(),
     softwareRendering: rendersInSoftware(),
   };
+  cloned.serverRegistry = serverRegistry.snapshot();
   cloned.configRevision = configStore.revision();
   cloned.secureStoragePending = hasDeferredSecureConfigWork();
   if (configRecoveryNotice) {
@@ -3770,6 +3777,7 @@ function pruneConfig(target) {
   if (Object.prototype.hasOwnProperty.call(target, 'filters')) {
     delete target.filters;
   }
+  delete target.serverRegistry;
   delete target.secureStoragePending;
   delete target.desktopCapabilities;
   delete target.desktopAppearance;
@@ -3894,7 +3902,7 @@ function loadConfig(options = {}) {
     config = configStore.load(next, { writeBlockedReason });
   };
   const deferSecureStorage = !!options.deferSecureStorage;
-  const userDataDir = app.getPath('userData');
+  const userDataDir = serverDirectory;
   const configPath = path.join(userDataDir, CONFIG_FILE_NAME);
   preservedEncryptedTokenForRecovery = null;
   deferredHomeAssistantTokenDecryptPending = false;
@@ -4198,7 +4206,7 @@ function loadConfig(options = {}) {
       // Migrate legacy config if present in app directory
       const legacyPath = path.join(__dirname, CONFIG_FILE_NAME);
       let migrated = false;
-      if (fs.existsSync(legacyPath)) {
+      if (serverRegistry.isOriginal && fs.existsSync(legacyPath)) {
         try {
           const legacyConfig = JSON.parse(fs.readFileSync(legacyPath, 'utf8'));
           adoptConfig({ ...defaultConfig, ...legacyConfig });
@@ -4425,7 +4433,7 @@ function getSafeConfigBackupLabel(reason) {
 
 // Backup configuration before migration or first write in a process.
 function backupConfig(reason = 'migration') {
-  const userDataDir = app.getPath('userData');
+  const userDataDir = serverDirectory;
   const configPath = path.join(userDataDir, CONFIG_FILE_NAME);
   const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
   const backupLabel = getSafeConfigBackupLabel(reason);
@@ -5983,6 +5991,22 @@ function protectAutoHideDuringMenu(menu) {
 let trayQuickAccessItems = [];
 let trayQuickAccessSignature = '';
 
+function serverMenuItems() {
+  const { activeId, servers } = serverRegistry.snapshot();
+  if (servers.length < 2) return [];
+  return [
+    {
+      label: mainT('Servers'),
+      submenu: servers.map(({ id, name }) => ({
+        label: name.replaceAll('&', '&&'),
+        type: 'radio',
+        checked: activeId === id,
+        click: () => void manageServer({ action: 'switch', id }),
+      })),
+    },
+  ];
+}
+
 function buildTrayContextMenu() {
   const quickAccessItems =
     typeof buildTrayQuickAccessMenuItems === 'function'
@@ -6003,6 +6027,7 @@ function buildTrayContextMenu() {
       label: mainT('Show/Hide'),
       click: () => toggleMainWindowFromTrayEntity(),
     },
+    ...serverMenuItems(),
     ...(quickAccessItems.length ? [...quickAccessItems, { type: 'separator' }] : []),
     {
       label: mainT('Always on Top'),
@@ -6991,7 +7016,7 @@ function getHomeAssistantOAuthClient() {
     homeAssistantOAuthClient = new HomeAssistantOAuthClient({
       safeStorage,
       platform: process.platform,
-      userDataPath: app.getPath('userData'),
+      userDataPath: serverDirectory,
       openExternal: (url) => shell.openExternal(url),
       postForm: (url, fields) => requestFormWithElectronNet(net, url, fields),
       // The browser pages shown after Home Assistant redirects back to the app.
@@ -7020,7 +7045,7 @@ function getCloudSyncClient() {
       serviceUrl: resolveCloudSyncServiceUrl(),
       safeStorage,
       platform: process.platform,
-      userDataPath: app.getPath('userData'),
+      userDataPath: serverDirectory,
       openExternal: (url) => shell.openExternal(url),
       fetchImpl: (url, init) => net.fetch(url, init),
       isSecureStorageAvailable: isSecureProfileSyncStorageAvailable,
@@ -8582,6 +8607,27 @@ const rendererRecovery = createRendererRecovery({
   log,
 });
 
+async function manageServer(request) {
+  try {
+    if (quitFinalizationStarted) throw new Error('Shutdown in progress');
+    const registry = await serverRegistry.change(request, async (commit) => {
+      process.env.HA_WIDGET_LAUNCH_VISIBILITY = 'show';
+      await flushConfigForBoundedExit('switching servers', commit);
+      // Exit the entire renderer (including pins, companion, streams and alert timers)
+      // before the successor opens its own session and starts restoring credentials.
+      finishRestart();
+    });
+    refreshTrayMenu();
+    return { success: true, registry };
+  } catch (error) {
+    log.warn('Server change failed:', error.message);
+    refreshTrayMenu();
+    return { success: false };
+  }
+}
+
+ipcRoutes.handle('manage-server', (_event, request) => manageServer(request));
+
 async function restartApplication() {
   log.info('Restarting application');
   // A window still waiting for its first frame is one the user has not been shown yet, not one
@@ -8589,6 +8635,10 @@ async function restartApplication() {
   process.env.HA_WIDGET_LAUNCH_VISIBILITY =
     mainWindow?.isVisible() || mainWindowReveal.isPending() ? 'show' : 'hide';
   await flushConfigForBoundedExit('restarting');
+  finishRestart();
+}
+
+function finishRestart() {
   shutDownRuntimeAfterConfigFlush();
   quitFinalized = true;
   // Inside a layer-shell child, restart through a fresh helper so the new instance
@@ -8635,7 +8685,7 @@ function getApplicationsFolderOfferLanguage() {
   if (applicationsFolderOfferLanguage) return applicationsFolderOfferLanguage;
   let language = '';
   try {
-    const saved = JSON.parse(fs.readFileSync(path.join(userDataPath, CONFIG_FILE_NAME), 'utf8'));
+    const saved = JSON.parse(fs.readFileSync(path.join(serverDirectory, CONFIG_FILE_NAME), 'utf8'));
     language = saved?.ui?.language;
   } catch {
     // No config yet, or one that loadConfig will repair after the answer.
@@ -10871,7 +10921,7 @@ function capturePendingWindowBoundsForShutdown() {
   return changed;
 }
 
-async function flushConfigForBoundedExit(actionLabel) {
+async function flushConfigForBoundedExit(actionLabel, afterFlush) {
   if (quitFinalizationStarted) {
     throw new Error('An application shutdown is already in progress');
   }
@@ -10891,6 +10941,7 @@ async function flushConfigForBoundedExit(actionLabel) {
     if (!persistence.success) {
       throw new Error(persistence.error || `Failed to save configuration before ${actionLabel}`);
     }
+    afterFlush?.();
   });
 
   let exitTimeout;

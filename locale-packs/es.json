@@ -2,7 +2,7 @@
   "locale": "es",
   "displayName": "Español",
   "englishName": "Spanish",
-  "version": "1.2.133",
+  "version": "1.2.134",
   "minAppVersion": "3.4.1",
   "notes": "Spanish language pack for HA Desktop Widget.",
   "messages": {
@@ -2610,6 +2610,12 @@
     "{{name}} is now {{state}}. Choose again.": "El estado de {{name}} cambió a «{{state}}». Vuelve a elegir.",
     "The results changed. Choose again.": "Los resultados de búsqueda han cambiado. Vuelve a elegir.",
     "Offline · last known value": "Sin conexión · último valor conocido",
-    "Previous attempt · {{message}}": "Intento anterior · {{message}}"
+    "Previous attempt · {{message}}": "Intento anterior · {{message}}",
+    "Servers": "Servidores",
+    "Server name": "Nombre del servidor",
+    "Add server": "Añadir servidor",
+    "Could not change servers.": "No se pudieron cambiar los servidores.",
+    "Delete the sign-in and local settings for “{{name}}”?": "¿Eliminar el inicio de sesión y los ajustes locales de «{{name}}»?",
+    "Enter a new name to add a server. Adding or switching restarts the widget.": "Escribe un nombre nuevo para añadir un servidor. Al añadir o cambiar de servidor se reinicia el widget."
   }
 }

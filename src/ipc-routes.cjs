@@ -127,6 +127,7 @@ const IPC_ROUTES = deepFreeze({
   // The app
   'get-login-item-settings': { roles: MAIN },
   'set-login-item-settings': { roles: MAIN },
+  'manage-server': { roles: MAIN },
   'restart-app': { roles: MAIN },
   'check-for-updates': { roles: MAIN },
   'quit-and-install': { roles: MAIN },

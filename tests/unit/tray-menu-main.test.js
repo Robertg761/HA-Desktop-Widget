@@ -31,6 +31,10 @@ function loadTrayMenu({
   const applyPinsHidden = jest.fn();
   const applyHotkeysPaused = jest.fn();
   const context = {
+    serverRegistry: {
+      snapshot: () => ({ activeId: 'home', servers: [{ id: 'home', name: 'Home' }] }),
+    },
+    manageServer: jest.fn(),
     applyPinsHidden,
     applyHotkeysPaused,
     trayQuickActions: createTrayQuickActions({ applyPinsHidden, applyHotkeysPaused }),
@@ -84,7 +88,7 @@ function loadTrayMenu({
   };
   vm.runInNewContext(
     sliceMain('function getWindowDisplaySettings()', 'function getWindowDisplayChoicePatch(') +
-      sliceMain('function buildTrayContextMenu()', 'function getOmarchyBarEntities()'),
+      sliceMain('function serverMenuItems()', 'function getOmarchyBarEntities()'),
     context
   );
   return context;
@@ -93,6 +97,22 @@ function loadTrayMenu({
 const labels = (menu) => menu.map((item) => item.label ?? '---');
 
 describe('the tray menu', () => {
+  it('shows a server menu only for multiple homes and switches by ID', () => {
+    const context = loadTrayMenu();
+    expect(labels(context.buildTrayContextMenu())).not.toContain('Servers');
+    context.serverRegistry.snapshot = () => ({
+      activeId: 'home',
+      servers: [
+        { id: 'home', name: 'Home' },
+        { id: 'office', name: 'Office' },
+      ],
+    });
+    const menu = context.buildTrayContextMenu().find((item) => item.label === 'Servers').submenu;
+    expect(menu.map((item) => item.checked)).toEqual([true, false]);
+    menu[1].click();
+    expect(context.manageServer).toHaveBeenCalledWith({ action: 'switch', id: 'office' });
+  });
+
   it('offers native monitor choices and marks a disconnected preference', () => {
     const context = loadTrayMenu();
     context.config.windowDisplay = { id: '3', label: 'Office', offset: { x: 100, y: 100 } };

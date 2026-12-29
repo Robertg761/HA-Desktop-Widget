@@ -122,6 +122,18 @@ links to the page of your Home Assistant where one is created (`/profile/securit
 entered under **Settings > General > Access token**. Browser authorization is recommended where it
 works.
 
+### Switch between homes
+
+In **Settings > General > Servers**, enter a new name and choose **Add server**. The widget
+restarts into setup. Scan your network or enter the address, then sign in through your browser
+or use an access token. Each server keeps its own sign-in, pages, alerts, pins and settings.
+Use the fallback URL for another address of the same Home Assistant instance.
+
+Switch from the header, the tray’s **Servers** menu, or Command Search (Ctrl+K or Cmd+K).
+Switching restarts the widget, so save any open edits first. To rename or remove a server,
+select it in **Settings > General > Servers**. Switch away from a server before removing it.
+Removal deletes its local sign-in and configuration and leaves Home Assistant itself unchanged.
+
 ## Features
 
 ### Smart Home Control

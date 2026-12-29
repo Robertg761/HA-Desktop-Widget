@@ -153,6 +153,8 @@ const SEASONAL = {
 // values do sync, as the scope descriptions in Settings say; Home Assistant profiles and settings
 // files leave them out.
 const FIELDS = [
+  // Read-only projection of servers.json. Only main can change it, never a profile or file.
+  { key: 'serverRegistry', shape: 'object', localOnly: true },
   // Quick Access layout
   {
     key: 'favoriteEntities',

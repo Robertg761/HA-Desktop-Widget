@@ -152,6 +152,7 @@ describe('preload Electron API', () => {
       ['showWindow', [], 'show-window', []],
       ['publishOmarchyBarTiles', [objectArg], 'publish-omarchy-bar-tiles', [objectArg]],
       ['publishTrayQuickAccess', [[objectArg]], 'publish-tray-quick-access', [[objectArg]]],
+      ['manageServer', [objectArg], 'manage-server', [objectArg]],
       ['restartApp', [], 'restart-app', []],
       [
         'registerHotkey',
@@ -481,6 +482,7 @@ describe('preload Electron API', () => {
     ['disconnectHomeAssistantOAuth', [], 'disconnect-home-assistant-oauth'],
     ['getDesktopCompanionRegistration', [], 'get-desktop-companion-registration'],
     ['applyDesktopCompanionCommand', ['show'], 'apply-desktop-companion-command'],
+    ['manageServer', [{ action: 'switch', id: 'unknown' }], 'manage-server'],
     ['restartApp', [], 'restart-app'],
     ['writeClipboardText', ['report'], 'write-clipboard-text'],
   ])(

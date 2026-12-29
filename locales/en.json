@@ -2089,5 +2089,11 @@
   "{{name}} is now {{state}}. Choose again.": "{{name}} is now {{state}}. Choose again.",
   "The results changed. Choose again.": "The results changed. Choose again.",
   "Offline · last known value": "Offline · last known value",
-  "Previous attempt · {{message}}": "Previous attempt · {{message}}"
+  "Previous attempt · {{message}}": "Previous attempt · {{message}}",
+  "Servers": "Servers",
+  "Server name": "Server name",
+  "Add server": "Add server",
+  "Could not change servers.": "Could not change servers.",
+  "Delete the sign-in and local settings for “{{name}}”?": "Delete the sign-in and local settings for “{{name}}”?",
+  "Enter a new name to add a server. Adding or switching restarts the widget.": "Enter a new name to add a server. Adding or switching restarts the widget."
 }

@@ -104,6 +104,12 @@
     <!-- Minimal header with just drag area and essential controls -->
     <div class="widget-header">
       <div class="drag-area">
+        <select
+          id="header-server"
+          hidden
+          aria-label="Servers"
+          data-i18n-aria-label="Servers"
+        ></select>
         <h1 class="widget-title">Home Assistant</h1>
         <div class="connection-indicator" id="connection-status"></div>
       </div>
@@ -690,6 +696,56 @@
               </p>
             </div>
             <section class="settings-group">
+              <details id="server-settings" hidden>
+                <summary data-i18n="Servers">Servers</summary>
+                <div class="form-group">
+                  <select aria-label="Servers" data-i18n-aria-label="Servers"></select>
+                  <div class="server-actions">
+                    <button
+                      type="button"
+                      class="btn btn-secondary btn-sm"
+                      data-server-action="switch"
+                      data-i18n="Switch"
+                    >
+                      Switch
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-danger btn-sm"
+                      data-server-action="remove"
+                      data-i18n="Remove"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                  <label for="server-name" data-i18n="Server name">Server name</label>
+                  <input id="server-name" type="text" maxlength="64" autocomplete="off" />
+                  <div class="server-actions">
+                    <button
+                      type="button"
+                      class="btn btn-secondary btn-sm"
+                      data-server-action="rename"
+                      data-i18n="Rename"
+                    >
+                      Rename
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-primary btn-sm"
+                      data-server-action="add"
+                      data-i18n="Add server"
+                    >
+                      Add server
+                    </button>
+                  </div>
+                  <small
+                    class="form-help"
+                    data-i18n="Enter a new name to add a server. Adding or switching restarts the widget."
+                    >Enter a new name to add a server. Adding or switching restarts the
+                    widget.</small
+                  >
+                </div>
+              </details>
               <div id="ha-connection-heading" class="settings-group-caption-row">
                 <h4 class="settings-group-caption" data-i18n="Home Assistant">Home Assistant</h4>
               </div>

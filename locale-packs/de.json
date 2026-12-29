@@ -2,7 +2,7 @@
   "locale": "de",
   "displayName": "Deutsch",
   "englishName": "German",
-  "version": "1.2.133",
+  "version": "1.2.134",
   "minAppVersion": "3.4.1",
   "notes": "German language pack for HA Desktop Widget.",
   "messages": {
@@ -2610,6 +2610,12 @@
     "{{name}} is now {{state}}. Choose again.": "{{name}} hat jetzt den Status „{{state}}“. Wähle erneut.",
     "The results changed. Choose again.": "Die Suchergebnisse haben sich geändert. Wähle erneut.",
     "Offline · last known value": "Offline · letzter bekannter Wert",
-    "Previous attempt · {{message}}": "Vorheriger Versuch · {{message}}"
+    "Previous attempt · {{message}}": "Vorheriger Versuch · {{message}}",
+    "Servers": "Server",
+    "Server name": "Servername",
+    "Add server": "Server hinzufügen",
+    "Could not change servers.": "Serveränderung fehlgeschlagen.",
+    "Delete the sign-in and local settings for “{{name}}”?": "Anmeldung und lokale Einstellungen für „{{name}}“ löschen?",
+    "Enter a new name to add a server. Adding or switching restarts the widget.": "Zum Hinzufügen einen neuen Namen eingeben. Beim Hinzufügen oder Wechseln startet das Widget neu."
   }
 }

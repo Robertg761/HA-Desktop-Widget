@@ -1,3 +1,4 @@
+import { renderServerSettings } from './server-controls.js';
 import { applyDesktopAppearance } from './desktop-appearance.js';
 import { getAlertStateSuggestions, normalizeAlertState } from './alert-rules.js';
 import { clearAlertRuleSnooze, previewAlertRule } from './alerts.js';
@@ -6537,6 +6538,7 @@ async function openSettings(uiHooks) {
     }
 
     // Populate fields
+    renderServerSettings();
     const haUrl = document.getElementById('ha-url');
     const haFallbackUrl = document.getElementById('ha-fallback-url');
     const haToken = document.getElementById('ha-token');

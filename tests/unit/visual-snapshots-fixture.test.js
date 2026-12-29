@@ -382,7 +382,7 @@ describe('visual snapshot scenes', () => {
       // Where main.js puts the session data, which may hold Local State.
       expect(helper).toContain("app.setPath('sessionData', path.join(profileDir, 'session'));");
       const main = fs.readFileSync(path.resolve(__dirname, '../../main.js'), 'utf8');
-      expect(main).toContain("app.setPath('sessionData', path.join(userDataPath, 'session'));");
+      expect(main).toContain("app.setPath('sessionData', path.join(serverDirectory, 'session'));");
       expect(helper).toContain('.writeCredentials({');
       expect(helper).toContain('isSecureStorageAvailable: isSecureProfileSyncStorageAvailable');
       expect(helper).toMatch(/writeCredentials\([\s\S]*\bapp\.quit\(\)/);

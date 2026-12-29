@@ -206,6 +206,7 @@ function createElectronApi(ipcRenderer, platform) {
     focusWindow: () => invoke('focus-window'),
     showWindow: () => invoke('show-window'),
     publishOmarchyBarTiles: (payload) => invoke('publish-omarchy-bar-tiles', payload),
+    manageServer: (request) => invokeChecked('manage-server', request),
     restartApp: () => invokeChecked('restart-app'),
 
     registerHotkey: (entityId, hotkey, action) =>

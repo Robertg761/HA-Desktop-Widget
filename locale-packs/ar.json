@@ -2,7 +2,7 @@
   "locale": "ar",
   "displayName": "العربية",
   "englishName": "Arabic",
-  "version": "1.2.134",
+  "version": "1.2.135",
   "minAppVersion": "3.4.1",
   "notes": "Arabic language pack for HA Desktop Widget.",
   "messages": {
@@ -2610,6 +2610,12 @@
     "{{name}} is now {{state}}. Choose again.": "تغيّرت حالة {{name}} إلى «{{state}}». اختر مرة أخرى.",
     "The results changed. Choose again.": "تغيّرت نتائج البحث. اختر مرة أخرى.",
     "Offline · last known value": "غير متصل · آخر قيمة معروفة",
-    "Previous attempt · {{message}}": "المحاولة السابقة · {{message}}"
+    "Previous attempt · {{message}}": "المحاولة السابقة · {{message}}",
+    "Servers": "الخوادم",
+    "Server name": "اسم الخادم",
+    "Add server": "إضافة خادم",
+    "Could not change servers.": "تعذر تغيير الخوادم.",
+    "Delete the sign-in and local settings for “{{name}}”?": "هل تريد حذف بيانات تسجيل الدخول والإعدادات المحلية لـ «{{name}}»؟",
+    "Enter a new name to add a server. Adding or switching restarts the widget.": "أدخل اسمًا جديدًا لإضافة خادم. تؤدي الإضافة أو التبديل إلى إعادة تشغيل الأداة."
   }
 }
