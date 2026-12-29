@@ -2,7 +2,7 @@
   "locale": "de",
   "displayName": "Deutsch",
   "englishName": "German",
-  "version": "1.2.133",
+  "version": "1.2.134",
   "minAppVersion": "3.4.1",
   "notes": "German language pack for HA Desktop Widget.",
   "messages": {
@@ -2610,6 +2610,7 @@
     "{{name}} is now {{state}}. Choose again.": "{{name}} hat jetzt den Status „{{state}}“. Wähle erneut.",
     "The results changed. Choose again.": "Die Suchergebnisse haben sich geändert. Wähle erneut.",
     "Offline · last known value": "Offline · letzter bekannter Wert",
-    "Previous attempt · {{message}}": "Vorheriger Versuch · {{message}}"
+    "Previous attempt · {{message}}": "Vorheriger Versuch · {{message}}",
+    "Shift + scroll to adjust": "Zum Anpassen Umschalttaste gedrückt halten und scrollen"
   }
 }

@@ -16030,6 +16030,7 @@ body.opaque-panels .status-card.primary-entity-card .control-item {
     input[type='range']:not(
       .light-color-temp-slider,
       .desktop-pin-light-slider,
+      .tile-adjust,
       .desktop-pin-panel-slider
     ) {
     background: linear-gradient(
@@ -16039,6 +16040,7 @@ body.opaque-panels .status-card.primary-entity-card .control-item {
     ) !important;
   }
 
+  body.high-contrast .tile-adjust::-webkit-slider-runnable-track,
   body.high-contrast .desktop-pin-panel-slider::-webkit-slider-runnable-track {
     background: linear-gradient(
       var(--slider-dir),
@@ -16059,6 +16061,74 @@ body.high-contrast :focus-visible {
    !important, so it boxed the title of every pop-up like a field. */
 body.high-contrast .modal-header :is(h1, h2, h3)[tabindex='-1']:focus-visible {
   outline: none !important;
+}
+
+/* Leave room under the last line even at compact density. The hit area is taller
+   than the painted track and sits above the tile's primary button. */
+#quick-controls .control-item:has(> .tile-adjust) {
+  padding-block-end: 20px;
+}
+
+.tile-adjust {
+  position: absolute;
+  inset-inline: 10%;
+  inset-block-end: 0;
+  z-index: 2;
+  width: 80%;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  appearance: none;
+  background: transparent;
+  cursor: ew-resize;
+  touch-action: pan-y;
+  -webkit-app-region: no-drag;
+}
+
+.tile-adjust::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(
+    var(--slider-dir),
+    var(--accent) var(--range-progress, 0%),
+    var(--text-faint) var(--range-progress, 0%)
+  );
+}
+
+.tile-adjust::-webkit-slider-thumb {
+  appearance: none;
+  width: 10px;
+  height: 10px;
+  margin-block-start: -3px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 1px var(--bg-primary);
+}
+
+.tile-adjust:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.tile-adjust-value {
+  position: absolute;
+  inset-block-end: 20px;
+  align-self: center;
+  z-index: 2;
+  padding: 2px 6px;
+  border-radius: var(--radius-md);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-size: var(--font-size-sm);
+  pointer-events: none;
+}
+
+@media (forced-colors: active) {
+  .tile-adjust,
+  .tile-adjust::-webkit-slider-thumb {
+    appearance: auto;
+  }
 }
 
 /* The always-visible Controls action: a small sliders button tucked into the tile's

@@ -271,6 +271,11 @@ Open **Settings > General > Connection diagnostics** to inspect connection attem
 
 Light, climate, fan, cover, and media tiles include a **Controls** button (the sliders icon in the tile corner) to open their detailed controls.
 
+On supported Quick Access tiles, click or drag the bar at the bottom to adjust brightness, fan speed,
+cover position, target temperature, or volume. You can also hold Shift and scroll over the tile,
+or Tab to the slider and use the arrow keys. Ordinary scrolling moves the dashboard. The bar is
+hidden while you reorganize tiles or wait for a live reading.
+
 Use Tab to focus a primary card or the Quick Access grid. Arrow keys move between Quick Access
 tiles; Enter or Space activates the focused device. Shift+Enter opens its available detail controls.
 With several pages, Tab reaches the page tabs once: Left and Right (or Home and End) move along them

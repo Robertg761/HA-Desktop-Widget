@@ -1,4 +1,5 @@
 import state from './state.js';
+import { bindQuickAdjust, syncQuickAdjust } from './quick-adjust.js';
 import alertSnooze from './alert-snooze.js';
 import { getScriptFields, getFieldInitialValue, buildScriptFieldData } from './script-fields.js';
 import {
@@ -405,7 +406,12 @@ const entityActions = entityActionsModule.createEntityActions({
   debug: emitUiDebug,
 });
 
-subscribeDeviceConnection(({ connection }) => {
+subscribeDeviceConnection(({ connection, entityId }) => {
+  if (connection || entityId) {
+    document.querySelectorAll('#quick-controls .control-item').forEach((tile) => {
+      if (!entityId || tile.dataset.entityId === entityId) syncQuickAdjust(tile);
+    });
+  }
   if (!connection) return;
   if (!hasLiveState()) {
     entityActions.cancelPending();
@@ -3334,6 +3340,7 @@ function tileControlSelector(control) {
     '.desktop-pin-quick-toggle',
     '.tile-reorder-button',
     '.tile-details-button',
+    '.tile-adjust',
     '.tile-primary-button',
   ].find((selector) => control.matches(selector));
 }
@@ -4166,6 +4173,7 @@ function getQuickAccessTileLabel(item) {
 // A device's controls and title keep getting refreshed while the page is being arranged.
 // Expose only the actions that work now, including on single-action tiles and placeholders.
 function syncQuickAccessMoveButton(item, name) {
+  syncQuickAdjust(item);
   let move = item.querySelector('.tile-reorder-button');
   if (!move) {
     move = document.createElement('button');
@@ -4218,6 +4226,7 @@ function restoreQuickAccessTileActions(item) {
   if (!move) return;
   if (move.dataset.deviceTitle !== undefined) item.title = move.dataset.deviceTitle;
   move.remove();
+  syncQuickAdjust(item);
   if (isComparisonGraphId(entityId)) return;
   item.querySelectorAll('.tile-primary-button, .tile-details-button').forEach((button) => {
     button.hidden = false;
@@ -11882,6 +11891,7 @@ function updateExistingMediaPlayerControl(item, entity) {
   applyQuickAccessTileActiveState(item, entity);
   item.title = t('Click to play/pause, hold for controls');
   setupMediaPlayerControls(item, entity);
+  syncQuickAdjust(item);
   return true;
 }
 
@@ -13093,6 +13103,14 @@ function createControlElement(entity, options = {}) {
         if (!shouldBlockInteraction(div)) openEntityControls(entity);
       });
       div.appendChild(details);
+      if (isQuickAccessContext) {
+        bindQuickAdjust(div, {
+          blocked: () => isReorganizeMode,
+          run: runEntityAction,
+          flush: entityActions.flush,
+          view: getEntityForDisplay,
+        });
+      }
       applyQuickAccessTileAccessibility(div, entity);
     }
 
@@ -13523,6 +13541,7 @@ function updateExistingQuickAccessControl(div, entity, options = {}) {
   }
   if (isQuickAccessContext) {
     applyQuickAccessTileAccessibility(div, displayEntity);
+    syncQuickAdjust(div);
   }
 
   const isTimerSensor = isTimerLikeSensorEntity(displayEntity);
