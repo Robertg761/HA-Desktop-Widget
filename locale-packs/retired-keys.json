@@ -2054,5 +2054,9 @@
   "If this takes a while, check the Home Assistant URL and sign-in in Settings.": {
     "retiredIn": "4.2.4",
     "reason": "Quick Access keeps saved tiles in place while the connection panel reports progress."
+  },
+  "Turn all off": {
+    "retiredIn": "4.2.6",
+    "reason": "Right now names and counts the lights and fans it can switch off together"
   }
 }

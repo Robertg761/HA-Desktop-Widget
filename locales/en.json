@@ -1752,7 +1752,6 @@
   "What is on, open or needs attention right now": "What is on, open or needs attention right now",
   "Timers": "Timers",
   "Low battery": "Low battery",
-  "Turn all off": "Turn all off",
   "Nothing needs you right now": "Nothing needs you right now",
   "Show the Right now page": "Show the Right now page",
   "Pin text size": "Pin text size",
@@ -2076,5 +2075,8 @@
   "Exporting": "Exporting",
   "Scan local network": "Scan local network",
   "Could not scan the local network.": "Could not scan the local network.",
-  "On macOS 15 or later, check System Settings > Privacy & Security > Local Network.": "On macOS 15 or later, check System Settings > Privacy & Security > Local Network."
+  "On macOS 15 or later, check System Settings > Privacy & Security > Local Network.": "On macOS 15 or later, check System Settings > Privacy & Security > Local Network.",
+  "Turn off lights and fans ({{count}})": "Turn off lights and fans ({{count}})",
+  "Turn off lights ({{count}})": "Turn off lights ({{count}})",
+  "Turn off fans ({{count}})": "Turn off fans ({{count}})"
 }

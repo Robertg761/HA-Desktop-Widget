@@ -47,6 +47,24 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
         (tile) => tile.dataset.entityId
       );
     const rightNowTab = () => tabBar.querySelector('.quick-access-tab-link[data-tab="right-now"]');
+    const turnOffButton = () => document.querySelector('#right-now-summary .right-now-all-off');
+    const onCount = () =>
+      document.querySelector('#right-now-summary [data-group="on"] .right-now-chip-count')
+        ?.textContent;
+    const turnedOn = (id) => ({ entity_id: id, state: 'on', attributes: {} });
+    const showRightNow = async () => {
+      ui.renderActiveTab();
+      rightNowTab().click();
+      await flush();
+    };
+    const expectTurnOffCalls = (...ids) => {
+      expect(mockCallService).toHaveBeenCalledTimes(ids.length);
+      for (const id of ids) {
+        expect(mockCallService).toHaveBeenCalledWith(id.split('.')[0], 'turn_off', {
+          entity_id: id,
+        });
+      }
+    };
 
     beforeEach(() => {
       const header = document.createElement('div');
@@ -136,28 +154,55 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
     });
 
     it('switches every light that is on off with one button', async () => {
-      ui.renderActiveTab();
-      rightNowTab().click();
-      await flush();
-      document.querySelector('#right-now-summary .right-now-all-off').click();
+      await showRightNow();
+      expect(turnOffButton().textContent).toBe('Turn off lights (2)');
+      turnOffButton().click();
       await flush();
 
-      // Each through the action runner, as a tile click is.
-      expect(mockCallService).toHaveBeenCalledWith('light', 'turn_off', {
-        entity_id: 'light.desk',
-      });
-      expect(mockCallService).toHaveBeenCalledWith('light', 'turn_off', {
-        entity_id: 'light.hall',
-      });
+      expectTurnOffCalls('light.desk', 'light.hall');
     });
 
-    it('leaves switches, thermostats and vacuums on, however many of them there are', async () => {
+    it('shows seven targets for eight devices on and sends each request only once', async () => {
+      const lights = Array.from({ length: 6 }, (_, index) => `light.lamp_${index}`);
+      const targets = [...lights, 'fan.office'];
+      const devices = [...targets, 'switch.coffee_maker'];
       state.setConfig({
         ...state.CONFIG,
         ui: { ...state.CONFIG.ui, rightNowIncludeSwitches: true },
       });
+      state.setStates(Object.fromEntries(devices.map((id) => [id, turnedOn(id)])));
+      await showRightNow();
+      expect(onCount()).toBe('8');
+      const button = turnOffButton();
+      expect(button.textContent).toBe('Turn off lights and fans (7)');
+      button.click();
+      expect(button.disabled).toBe(true);
+      button.click();
+      await flush();
+      expectTurnOffCalls(...targets);
+      expect(state.STATES['switch.coffee_maker'].state).toBe('on');
+    });
+
+    it('names and counts only the lights and fans it switches off, even with other devices on', async () => {
+      state.setConfig({
+        ...state.CONFIG,
+        ui: { ...state.CONFIG.ui, rightNowIncludeSwitches: true },
+        rightNowHiddenEntities: ['light.hidden'],
+      });
       state.setStates({
         ...homeStates(),
+        'light.hidden': turnedOn('light.hidden'),
+        'light.group': {
+          entity_id: 'light.group',
+          state: 'on',
+          attributes: { entity_id: ['light.hall', 'light.desk'] },
+        },
+        'fan.office': turnedOn('fan.office'),
+        'alarm_control_panel.house': {
+          entity_id: 'alarm_control_panel.house',
+          state: 'triggered',
+          attributes: {},
+        },
         'switch.fridge_plug': { entity_id: 'switch.fridge_plug', state: 'on', attributes: {} },
         'switch.router': { entity_id: 'switch.router', state: 'on', attributes: {} },
         'climate.hall': {
@@ -167,17 +212,136 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
         },
         'vacuum.robot': { entity_id: 'vacuum.robot', state: 'cleaning', attributes: {} },
       });
-      ui.renderActiveTab();
-      rightNowTab().click();
-      await flush();
-      document.querySelector('#right-now-summary .right-now-all-off').click();
+      await showRightNow();
+      expect(onCount()).toBe('7');
+      const button = turnOffButton();
+      // A native button takes its accessible name from its visible text.
+      expect(button.tagName).toBe('BUTTON');
+      expect(button.textContent).toBe('Turn off lights and fans (3)');
+      expect(button.hasAttribute('aria-labelledby')).toBe(false);
+      expect(button.getAttribute('aria-label') ?? button.textContent).toBe(button.textContent);
+      const style = window.getComputedStyle(button);
+      expect(style.whiteSpace).toBe('normal');
+      expect(style.maxWidth).toBe('100%');
+      expect(style.overflowWrap).toBe('anywhere');
+      button.click();
       await flush();
 
-      const switchedOff = mockCallService.mock.calls
-        .filter(([, service]) => service === 'turn_off')
-        .map(([, , data]) => data.entity_id)
-        .sort();
-      expect(switchedOff).toEqual(['light.desk', 'light.hall']);
+      expectTurnOffCalls('fan.office', 'light.desk', 'light.hall');
+    });
+
+    it('updates the type when the number stays the same and acts on the new targets', async () => {
+      state.setStates({
+        'light.desk': homeStates()['light.desk'],
+        'light.hall': homeStates()['light.hall'],
+      });
+      await showRightNow();
+      turnOffButton().focus();
+      state.setStates({ 'fan.desk': turnedOn('fan.desk'), 'fan.hall': turnedOn('fan.hall') });
+      ui.renderQuickControls();
+
+      expect(turnOffButton().textContent).toBe('Turn off fans (2)');
+      expect(document.activeElement).toBe(turnOffButton());
+      turnOffButton().click();
+      await flush();
+      expectTurnOffCalls('fan.desk', 'fan.hall');
+    });
+
+    it('follows a live language and number format change with the same devices on', async () => {
+      const i18n = require('../../src/i18n.js');
+      const previous = i18n.getLocaleState();
+      await showRightNow();
+      try {
+        i18n.setLocaleBootstrap({
+          activeLocale: 'ar',
+          systemLocale: 'ar-EG',
+          messages: require('../../locale-packs/ar.json').messages,
+        });
+        ui.renderQuickControls();
+        expect(turnOffButton().textContent).toBe('إطفاء الأضواء (٢)');
+        expect(onCount()).toBe('٢');
+        i18n.setLocaleBootstrap({ systemLocale: 'ar-EG-u-nu-latn' });
+        ui.renderQuickControls();
+        expect(turnOffButton().textContent).toBe('إطفاء الأضواء (2)');
+        expect(onCount()).toBe('2');
+      } finally {
+        i18n.setLocaleBootstrap(previous);
+      }
+    });
+
+    it('keeps the count current as a fan moves between On and Offline in the same tile position', async () => {
+      const office = { ...turnedOn('fan.office'), attributes: { friendly_name: 'Office fan' } };
+      state.setStates({
+        'light.desk': homeStates()['light.desk'],
+        'light.hall': homeStates()['light.hall'],
+        'fan.office': office,
+      });
+      await showRightNow();
+      const initialTiles = tileIds();
+      expect(turnOffButton().textContent).toBe('Turn off lights and fans (3)');
+      jest.useFakeTimers();
+      try {
+        ui.refreshRightNowPage(['sensor.unrelated']);
+        state.setEntityState({ ...office, state: 'unavailable' });
+        ui.refreshRightNowPage(['fan.office']);
+        // The action is still clickable during the page's delayed refresh.
+        expect(turnOffButton().textContent).toBe('Turn off lights (2)');
+        jest.advanceTimersByTime(200);
+        expect(tileIds()).toEqual(initialTiles);
+        expect(onCount()).toBe('2');
+        expect(turnOffButton().textContent).toBe('Turn off lights (2)');
+
+        state.setEntityState(office);
+        ui.refreshRightNowPage(['fan.office']);
+        jest.advanceTimersByTime(200);
+        expect(tileIds()).toEqual(initialTiles);
+        expect(onCount()).toBe('3');
+        expect(turnOffButton().textContent).toBe('Turn off lights and fans (3)');
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('does not switch off a returning fan before the label includes it again', async () => {
+      const fan = turnedOn('fan.office');
+      state.setStates({ ...homeStates(), 'fan.office': fan });
+      await showRightNow();
+      jest.useFakeTimers();
+      try {
+        state.setEntityState({ ...fan, state: 'unavailable' });
+        ui.refreshRightNowPage(['fan.office']);
+        expect(turnOffButton().textContent).toBe('Turn off lights (2)');
+
+        // The state is back, but its change event has not reached the button yet.
+        state.setEntityState(fan);
+        turnOffButton().click();
+        await flush();
+        expectTurnOffCalls('light.desk', 'light.hall');
+      } finally {
+        jest.advanceTimersByTime(200);
+        jest.useRealTimers();
+      }
+    });
+
+    it('drops a newly offline target at activation without adding an unseen light', async () => {
+      state.setStates({ ...homeStates(), 'fan.office': turnedOn('fan.office') });
+      await showRightNow();
+      const button = turnOffButton();
+      state.setEntityState({ ...turnedOn('fan.office'), state: 'unavailable' });
+      state.setEntityState({ ...homeStates()['light.porch'], state: 'on' });
+      button.click();
+      expect(button.textContent).toBe('Turn off lights (2)');
+      await flush();
+      expectTurnOffCalls('light.desk', 'light.hall');
+    });
+
+    it('removes a stale bulk action when only one target is left at activation', async () => {
+      await showRightNow();
+      state.deleteEntityState('light.desk');
+      turnOffButton().click();
+      await flush();
+      expect(turnOffButton()).toBeNull();
+      expect(mockCallService).not.toHaveBeenCalled();
     });
 
     it('offers no button when only switches and thermostats are on', async () => {
@@ -198,10 +362,8 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
       rightNowTab().click();
       await flush();
 
-      expect(
-        document.querySelector('#right-now-summary .right-now-chip[data-group="on"]')
-      ).not.toBeNull();
-      expect(document.querySelector('#right-now-summary .right-now-all-off')).toBeNull();
+      expect(onCount()).toBe('3');
+      expect(turnOffButton()).toBeNull();
     });
 
     it('says so when nothing needs attention', async () => {
@@ -230,14 +392,8 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
         jest.advanceTimersByTime(200);
         // Still drawn, in its place, now off.
         expect(tileIds()).toContain('light.desk');
-        expect(
-          document.querySelector('#right-now-summary .right-now-chip[data-group="on"]')
-        ).not.toBeNull();
-        expect(
-          document.querySelector(
-            '#right-now-summary .right-now-chip[data-group="on"] .right-now-chip-count'
-          ).textContent
-        ).toBe('1');
+        expect(turnOffButton()).toBeNull();
+        expect(onCount()).toBe('1');
 
         jest.advanceTimersByTime(5100);
         expect(tileIds()).not.toContain('light.desk');
@@ -269,6 +425,28 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
       attributes: { friendly_name: 'Hall smoke', device_class: 'smoke' },
     });
     const alarmDot = () => rightNowTab().querySelector('.right-now-alarm-dot');
+
+    it('updates the summary when the only tile moves between Offline and Alarms', async () => {
+      const panel = { entity_id: 'alarm_control_panel.home', state: 'unavailable', attributes: {} };
+      state.setStates({ [panel.entity_id]: panel });
+      await showRightNow();
+      const group = () =>
+        document.querySelector('#right-now-summary .right-now-chip').dataset.group;
+      expect(group()).toBe('offline');
+      jest.useFakeTimers();
+      try {
+        state.setEntityState({ ...panel, state: 'triggered' });
+        ui.refreshRightNowPage([panel.entity_id]);
+        jest.advanceTimersByTime(200);
+        expect(group()).toBe('alarms');
+        state.setEntityState(panel);
+        ui.refreshRightNowPage([panel.entity_id]);
+        jest.advanceTimersByTime(200);
+        expect(group()).toBe('offline');
+      } finally {
+        jest.useRealTimers();
+      }
+    });
 
     it('puts alarms first in red and problems beside the batteries', async () => {
       state.setStates({

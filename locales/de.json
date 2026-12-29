@@ -1752,7 +1752,6 @@
   "What is on, open or needs attention right now": "Was gerade an oder offen ist oder Aufmerksamkeit braucht",
   "Timers": "Timer",
   "Low battery": "Akku schwach",
-  "Turn all off": "Alle ausschalten",
   "Nothing needs you right now": "Gerade braucht dich nichts",
   "Show the Right now page": "Seite „Gerade jetzt“ anzeigen",
   "Pin text size": "Textgröße des Pins",
@@ -2076,5 +2075,8 @@
   "Exporting": "Einspeisung",
   "Scan local network": "Lokales Netzwerk durchsuchen",
   "Could not scan the local network.": "Das lokale Netzwerk konnte nicht durchsucht werden.",
-  "On macOS 15 or later, check System Settings > Privacy & Security > Local Network.": "Prüfe ab macOS 15 die Berechtigung unter Systemeinstellungen > Datenschutz & Sicherheit > Lokales Netzwerk."
+  "On macOS 15 or later, check System Settings > Privacy & Security > Local Network.": "Prüfe ab macOS 15 die Berechtigung unter Systemeinstellungen > Datenschutz & Sicherheit > Lokales Netzwerk.",
+  "Turn off lights and fans ({{count}})": "Lichter und Ventilatoren ausschalten ({{count}})",
+  "Turn off lights ({{count}})": "Lichter ausschalten ({{count}})",
+  "Turn off fans ({{count}})": "Ventilatoren ausschalten ({{count}})"
 }

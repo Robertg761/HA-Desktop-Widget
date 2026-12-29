@@ -315,11 +315,10 @@ function mergeLingeringIds(previousIds, nextIds, lingerUntil, now = Date.now()) 
   return { entityIds: ids, nextExpiry };
 }
 
-// What the page's "Turn all off" button may switch off.
 const TURN_ALL_OFF_DOMAINS = new Set(['light', 'fan']);
 
 /**
- * The entities of the On group that "Turn all off" switches off: the lights and fans that are on,
+ * The entities of the On group the page can switch off together: the lights and fans that are on,
  * and nothing else. A switch can be a fridge's plug, a router or an integration's own setting, a
  * thermostat that is heating is not something to turn off in passing, and a vacuum goes home by its
  * own button; each of those keeps its tile's click.
