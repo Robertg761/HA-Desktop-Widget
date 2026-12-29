@@ -8,6 +8,7 @@ const {
 } = require('../../src/window-bounds-events.cjs');
 const {
   getDesktopPinBaseBounds,
+  getDesktopPinDomain,
   clampDesktopPinBounds,
   getDesktopPinWindowBounds,
 } = require('../../src/desktop-pin-bounds.js');
@@ -283,6 +284,7 @@ describe('desktop pin bounds on Linux', () => {
       latestEntityStates: new Map(),
       clampDesktopPinBoundsWithWorkArea: clampDesktopPinBounds,
       getDesktopPinBaseBounds,
+      getDesktopPinDomain,
       getDesktopPinWindowBoundsInWorkArea: getDesktopPinWindowBounds,
       snapDesktopPinPosition,
       settingsFields,

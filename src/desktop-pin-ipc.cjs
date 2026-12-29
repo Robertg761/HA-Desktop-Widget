@@ -1,6 +1,7 @@
 const HOME_ASSISTANT_TOKEN_PLACEHOLDER = 'YOUR_LONG_LIVED_ACCESS_TOKEN';
 const HOME_ASSISTANT_URL_PLACEHOLDERS = new Set(['YOUR_HOME_ASSISTANT_URL', 'HOME_ASSISTANT_URL']);
 const DESKTOP_PIN_ALLOWED_ACTIONS = new Set([
+  'camera-signal',
   'focus-main',
   'open-details',
   'open-in-home-assistant',
@@ -8,7 +9,7 @@ const DESKTOP_PIN_ALLOWED_ACTIONS = new Set([
   'service-call',
 ]);
 // A pin may ask the main window to open an entity's details only for the family whose control is
-// that: a camera pin's Open button opens the viewer there instead of inside a 168x148 window.
+// that: a camera pin's Expand button opens the full viewer there.
 const DESKTOP_PIN_OPEN_DETAILS_DOMAINS = new Set(['camera']);
 
 function isPlainObject(value) {
@@ -96,6 +97,28 @@ function normalizeDesktopPinActionRequest(entityId, action, payload = {}) {
       entityId: normalizedEntityId,
       action: normalizedAction,
       payload: { mode },
+    };
+  }
+
+  if (normalizedAction === 'camera-signal') {
+    const invalid = { success: false, error: 'Invalid camera signal' };
+    if (!normalizedEntityId.startsWith('camera.') || !isPlainObject(payload)) return invalid;
+    const { type, key, offer, candidate } = payload;
+    const signal = { type };
+    if (type !== 'camera/stream' && type !== 'camera/webrtc/get_client_config') {
+      if (typeof key !== 'string' || !key || key.length > 64) return invalid;
+      signal.key = key;
+      if (type === 'camera/webrtc/offer' && typeof offer === 'string' && offer.length <= 131072) {
+        signal.offer = offer;
+      } else if (type === 'camera/webrtc/candidate' && isPlainObject(candidate)) {
+        signal.candidate = cloneJsonObject(candidate);
+      } else if (type !== 'stop') return invalid;
+    }
+    return {
+      success: true,
+      entityId: normalizedEntityId,
+      action: normalizedAction,
+      payload: signal,
     };
   }
 

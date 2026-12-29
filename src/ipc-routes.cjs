@@ -63,6 +63,7 @@ const IPC_ROUTES = deepFreeze({
   'sync-desktop-pin-content-min-bounds': { roles: MAIN_AND_PINS, queue: CONFIG_QUEUE },
   'get-desktop-pin-bootstrap': { roles: MAIN_AND_PINS },
   'request-desktop-pin-action': { roles: MAIN_AND_PINS },
+  'publish-camera-pin-signal': { roles: MAIN },
   'desktop-pin-action-response': { roles: MAIN },
 
   // What the main window's Home Assistant connection tells the pins, the tray and the Omarchy bar

@@ -78,6 +78,12 @@ describe('preload Electron API', () => {
         ['light.office', 'focus-main', objectArg],
       ],
       [
+        'publishCameraPinSignal',
+        ['camera.door', objectArg],
+        'publish-camera-pin-signal',
+        ['camera.door', objectArg],
+      ],
+      [
         'respondDesktopPinActionRequest',
         ['request-1', objectArg],
         'desktop-pin-action-response',

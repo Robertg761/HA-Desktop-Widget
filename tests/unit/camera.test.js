@@ -486,6 +486,37 @@ describe('Camera Module', () => {
       expect(activeImage(tile)).toBe(retryBuffer);
     });
 
+    it('uses the pin transport for HLS and discards a late playlist after reconnect', async () => {
+      const tile = createPreviewTile();
+      let resolveFirst;
+      const socket = {
+        request: jest
+          .fn()
+          .mockImplementationOnce(
+            () =>
+              new Promise((resolve) => {
+                resolveFirst = resolve;
+              })
+          )
+          .mockResolvedValue({ success: true, result: { url: '/api/hls/current.m3u8' } }),
+      };
+      camera.mountCameraPreview(tile, 'camera.front_door', 'live', socket);
+      await flushLivePreviewStart();
+      expect(socket.request).toHaveBeenCalledWith({
+        type: 'camera/stream',
+        entity_id: 'camera.front_door',
+        format: 'hls',
+      });
+      camera.refreshCameraPreview('camera.front_door', { force: true });
+      await flushLivePreviewStart();
+      resolveFirst({ success: true, result: { url: '/api/hls/old.m3u8' } });
+      await flushLivePreviewStart();
+      expect(mockHlsInstance.loadSource).toHaveBeenCalledTimes(1);
+      expect(mockHlsInstance.loadSource).toHaveBeenCalledWith('ha://hls/api/hls/current.m3u8');
+      camera.disposeCameraPreview(tile);
+      expect(mockHlsInstance.destroy).toHaveBeenCalledTimes(1);
+    });
+
     it('keeps one authenticated HLS stream open while the tile is visible', async () => {
       const tile = createPreviewTile();
       const video = tile.querySelector('.camera-tile-preview-video');

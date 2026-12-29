@@ -43,7 +43,7 @@ import {
   showDeviceConnectionError,
   subscribeDeviceConnection,
 } from './device-connection.js';
-import * as camera from './camera.js';
+import * as cameraOptions from './camera-options.js';
 import {
   applyUpdateEvent,
   describeUpdateState,
@@ -4967,7 +4967,7 @@ function showRenameModal(entityId) {
         const hadCameraPreviewOverride =
           nextConfig.quickAccessTileOptions?.[entityId]?.cameraPreviewRefresh !== undefined;
         if (hadCameraPreviewOverride) {
-          setQuickAccessCameraPreviewRefresh(entityId, 'off', nextConfig);
+          setQuickAccessCameraPreviewRefresh(entityId, undefined, nextConfig);
           changed = true;
         }
 
@@ -6583,7 +6583,7 @@ function observeSensorTileValueFit(tile) {
  * @param {Element} tile
  */
 function releaseTile(tile) {
-  camera.disposeCameraPreview(tile);
+  camera.disposeCameraPreview?.(tile);
   releaseSensorTileValueFit(tile);
 }
 
@@ -7868,6 +7868,14 @@ function getQuickAccessTileValueSize(entityId) {
   return normalizeQuickAccessTileValueSize(getQuickAccessTileOptions(entityId).valueSize);
 }
 
+// Non-camera pin windows only need the settings vocabulary.
+let camera = cameraOptions;
+let cameraPinSocket;
+export async function loadCameraPlayback(socket) {
+  camera = await import('./camera.js');
+  cameraPinSocket = socket;
+}
+
 function getQuickAccessCameraPreviewRefresh(entityId) {
   return camera.normalizeCameraPreviewRefresh(
     getQuickAccessTileOptions(entityId).cameraPreviewRefresh
@@ -7910,7 +7918,7 @@ function setQuickAccessCameraPreviewRefresh(entityId, refreshValue, targetConfig
   const normalized = camera.normalizeCameraPreviewRefresh(refreshValue);
   const tileOptions = ensureQuickAccessTileOptionsConfig(targetConfig);
 
-  if (normalized === 'off') {
+  if (refreshValue === undefined) {
     if (tileOptions[entityId]) {
       delete tileOptions[entityId].cameraPreviewRefresh;
       if (Object.keys(tileOptions[entityId]).length === 0) {
@@ -10629,54 +10637,60 @@ function updateExistingDesktopPinToggleEntityControl(root, entity) {
   return true;
 }
 
+function cameraPinMode(entityId) {
+  const saved = getQuickAccessTileOptions(entityId).cameraPreviewRefresh;
+  return saved === undefined ? 'live' : camera.normalizeCameraPreviewRefresh(saved);
+}
+
 function createDesktopPinCameraControlElement(entity) {
   const root = createDesktopPinPanelRoot(entity, ['desktop-pin-camera-control'], {
     domain: 'camera',
     state: entity.state,
   });
-
+  const mode = cameraPinMode(entity.entity_id);
+  root.dataset.cameraPreviewRefresh = mode;
+  root.classList.toggle('camera-preview-tile', mode !== 'off');
   root.innerHTML = `
-    <div class="desktop-pin-panel-shell">
-      ${getDesktopPinPanelHeaderMarkup(entity, {
-        statusText: utils.getEntityDisplayState(entity),
-        asideMarkup: '',
-      })}
-      <div class="desktop-pin-panel-body">
-        <div class="desktop-pin-panel-meter desktop-pin-camera-preview">
-          <div class="desktop-pin-panel-glyph">${entityIconMarkup(entity)}</div>
-          <div class="desktop-pin-panel-caption" title="${escapeHtmlAttribute(t('Open camera feed'))}">${utils.escapeHtml(t('Open camera feed'))}</div>
-        </div>
-        <div class="desktop-pin-panel-actions">
-          <button class="desktop-pin-panel-button desktop-pin-panel-chip desktop-pin-camera-open" type="button">${desktopPinButtonLabelMarkup(translateInContext('Action: Open', 'Open'))}</button>
-        </div>
+    <div class="camera-tile-visual" aria-hidden="true">
+      ${
+        mode === 'off'
+          ? `<div class="camera-tile-fallback">${entityIconMarkup(entity)}</div>`
+          : `
+        <video class="camera-tile-preview-video" muted autoplay playsinline></video>
+        <img class="camera-tile-preview-image" alt="" decoding="async">
+        <img class="camera-tile-preview-image" alt="" decoding="async">`
+      }
+    </div>
+    <div class="desktop-pin-camera-bar">
+      <span class="desktop-pin-panel-name"></span>
+      <span class="camera-tile-preview-status" role="status"></span>
+      <div class="desktop-pin-camera-actions">
+        <button class="desktop-pin-camera-mute" type="button" hidden></button>
+        ${mode !== 'off' ? `<button class="desktop-pin-camera-reconnect" type="button" aria-label="${escapeHtmlAttribute(t('Reconnect camera'))}" title="${escapeHtmlAttribute(t('Reconnect camera'))}">${lineIconMarkup('refresh-cw')}</button>` : ''}
+        <button class="desktop-pin-camera-open" type="button" aria-label="${escapeHtmlAttribute(t('Expand'))}" title="${escapeHtmlAttribute(t('Expand'))}">${lineIconMarkup('external-link')}</button>
       </div>
     </div>
   `;
-
+  syncDesktopPinPanelName(root, entity);
   bindDesktopPinButton(root.querySelector('.desktop-pin-camera-open'), () => {
     requestDesktopPinOpenDetails(entity.entity_id);
   });
-
+  bindDesktopPinButton(root.querySelector('.desktop-pin-camera-reconnect'), () => {
+    camera.refreshCameraPreview(entity.entity_id, { force: true });
+  });
   return root;
 }
 
+function mountDesktopPinCamera(root, entity) {
+  const mode = root.dataset.cameraPreviewRefresh;
+  if (mode !== 'off') camera.mountCameraPreview?.(root, entity.entity_id, mode, cameraPinSocket);
+}
+
 function updateExistingDesktopPinCameraControl(root, entity) {
-  if (!root || !root.classList.contains('desktop-pin-camera-control') || !entity?.entity_id) {
-    return false;
-  }
-
-  syncDesktopPinPanelRootState(root, entity, {
-    domain: 'camera',
-  });
-
+  if (root.dataset.cameraPreviewRefresh !== cameraPinMode(entity.entity_id)) return false;
+  syncDesktopPinPanelRootState(root, entity, { domain: 'camera' });
   syncDesktopPinPanelName(root, entity);
-
-  const status = root.querySelector('.desktop-pin-panel-status');
-  if (status) status.textContent = utils.getEntityDisplayState(entity);
-
-  const glyph = root.querySelector('.desktop-pin-panel-glyph');
-  if (glyph) renderEntityIcon(glyph, entity);
-
+  mountDesktopPinCamera(root, entity);
   return true;
 }
 
@@ -12190,7 +12204,7 @@ function renderQuickControls() {
       releaseTile(removed);
       container.removeChild(removed);
     });
-    camera.pruneCameraPreviews();
+    camera.pruneCameraPreviews?.();
 
     if (isReorganizeMode) {
       if (lastRenderedQuickAccessPage?.id !== config.activeTabId) setPickedUpTile(null);
@@ -12475,7 +12489,9 @@ function renderDesktopPinTileInto({
     }
   }
 
+  const previousCamera = container.querySelector('.desktop-pin-camera-control');
   if (fallback) {
+    if (previousCamera) camera.disposeCameraPreview?.(previousCamera);
     container.innerHTML = '';
     setContentVisibility(true);
     renderDesktopPinFallbackSurface(emptyState, fallback);
@@ -12500,6 +12516,7 @@ function renderDesktopPinTileInto({
     fitDesktopPinRows(container);
     return;
   }
+  if (previousCamera) camera.disposeCameraPreview?.(previousCamera);
   container.innerHTML = '';
   const control = createDesktopPinControlElement(entity);
   control.dataset.localeKey = localeKey;
@@ -12517,6 +12534,9 @@ function renderDesktopPinTileInto({
     control.style.pointerEvents = 'none';
   }
   container.appendChild(control);
+  if (interactive && control.classList.contains('desktop-pin-camera-control')) {
+    mountDesktopPinCamera(control, entity);
+  }
   fitDesktopPinRows(container);
 }
 

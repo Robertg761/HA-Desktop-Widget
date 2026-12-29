@@ -112,6 +112,9 @@ const {
 } = desktopPinResize;
 const IS_SPECIAL_PIN_MODE = IS_DESKTOP_PIN_MODE || IS_ALERT_POPUP_MODE;
 const DESKTOP_PIN_ENTITY_ID = WINDOW_QUERY.get('entityId') || '';
+const isCameraPin = IS_DESKTOP_PIN_MODE && DESKTOP_PIN_ENTITY_ID.startsWith('camera.');
+let cameraPinSocket;
+let cameraRelay;
 // Only the main window renders tray entity icons; pin windows share this script but not the job.
 if (window.electronAPI && !IS_SPECIAL_PIN_MODE && getRendererHost().capabilities.supportsTray) {
   initTrayEntityIcons({ electronAPI: window.electronAPI, platform: window.electronAPI.platform });
@@ -2782,6 +2785,24 @@ window.electronAPI.onConfigPersistenceWarning((warnings) => {
 
 window.electronAPI.onDesktopPinActionRequested((payload) => {
   if (IS_DESKTOP_PIN_MODE) return;
+  if (payload?.action === 'camera-signal') {
+    cameraRelay ||= import('./src/camera-pin.js').then(({ createCameraPinRelay }) =>
+      createCameraPinRelay(websocket, (entityId, signal) => {
+        window.electronAPI.publishCameraPinSignal(entityId, signal).catch((error) => {
+          log.warn('Camera pin signal delivery failed', error.message);
+        });
+      })
+    );
+    void cameraRelay
+      .then((relay) => relay(payload.entityId, payload.payload))
+      .catch(() => ({ success: false }))
+      .then((response) => {
+        if (payload.requestId)
+          return window.electronAPI.respondDesktopPinActionRequest(payload.requestId, response);
+      })
+      .catch((error) => log.warn('Camera pin response failed', error.message));
+    return;
+  }
   ui.handleDesktopPinActionRequest(payload);
 });
 
@@ -2842,6 +2863,10 @@ window.addEventListener('quick-access-right-now-changed', () => {
 });
 
 window.electronAPI.onDesktopPinUpdate((payload) => {
+  if (payload?.cameraSignal) {
+    cameraPinSocket?.receive(payload.cameraSignal);
+    return;
+  }
   void handleDesktopPinUpdate(payload);
 });
 
@@ -3020,6 +3045,14 @@ async function init() {
     log.info('Initializing application');
     document.body.classList.toggle('desktop-pin-mode', IS_DESKTOP_PIN_MODE);
 
+    if (isCameraPin) {
+      const { createCameraPinSocket } = await import('./src/camera-pin.js');
+      cameraPinSocket = createCameraPinSocket(DESKTOP_PIN_ENTITY_ID, window.electronAPI);
+      document.body.classList.add('desktop-camera-pin');
+    }
+    if (isCameraPin || (!IS_DESKTOP_PIN_MODE && !IS_ALERT_POPUP_MODE)) {
+      await ui.loadCameraPlayback?.(cameraPinSocket);
+    }
     await refreshLocaleBootstrap();
     uiUtils.showLoading(true);
     if (IS_DESKTOP_PIN_MODE) {
@@ -3824,7 +3857,7 @@ function wireDesktopPinUI() {
       resizeHandle.addEventListener(
         'pointerdown',
         (event) => {
-          if (!desktopPinEditMode) return;
+          if (!desktopPinEditMode && !isCameraPin) return;
 
           event.preventDefault();
           event.stopPropagation();
@@ -3929,7 +3962,7 @@ function wireDesktopPinUI() {
       // together. Once nothing is waiting the bounds Main confirmed (which it may have limited) are
       // the starting point again.
       resizeHandle.addEventListener('keydown', (event) => {
-        if (!desktopPinEditMode || !desktopPinBounds) return;
+        if ((!desktopPinEditMode && !isCameraPin) || !desktopPinBounds) return;
         const delta = getDesktopPinResizeKeyDelta(event.key, { shiftKey: event.shiftKey });
         if (!delta) return;
         event.preventDefault();
