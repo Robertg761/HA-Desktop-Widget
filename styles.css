@@ -6340,12 +6340,18 @@ body.theme-light:not(.high-contrast)
   font-size: var(--font-size-sm);
 }
 
-/* Keyboard focus scrolls rows clear of the sticky pager (about 38px tall) and its focus ring,
-   instead of just to the list edge. */
+/* Previous and Next can wrap onto separate lines. Keep the full height measured by list-pager
+   clear, with room for the focus ring at either edge as Tab and Shift+Tab scroll the rows. */
 :is(#primary-cards-list, #custom-entity-icons-list, #hotkeys-list):has(
   > .primary-cards-pagination
 ) {
-  scroll-padding-bottom: 48px;
+  scroll-padding-block-start: var(--space-3);
+  scroll-padding-block-end: calc(var(--list-pager-height, 0px) + var(--space-3));
+}
+
+/* Shift+Tab can also scroll the Settings page itself, clipping the ring at the page's top. */
+#primary-cards-list:has(> .primary-cards-pagination) [data-primary-assign] {
+  scroll-margin-block-start: var(--space-3);
 }
 
 .primary-cards-pagination [role='status'] {
@@ -6379,11 +6385,6 @@ body.theme-light:not(.high-contrast)
    the list's, to take turns with. Capped at 55% of the window, the whole box fits in the page. */
 :is(#primary-cards-list, #custom-entity-icons-list) {
   max-height: min(400px, 55vh);
-}
-
-#custom-entity-icons-list.custom-entity-icons-list-expanded {
-  max-height: none;
-  overflow: visible;
 }
 
 .custom-entity-icon-preview {
@@ -6452,36 +6453,64 @@ body.theme-light:not(.high-contrast)
   font-size: var(--font-size-sm);
 }
 
+/* Only the open row is an anchor. Use the roomier side of its controls, including when the
+   window is scaled up or the row is at the end of the list. The popover is outside both scrollers. */
+.custom-entity-icon-actions:has(+ .custom-entity-icon-picker) {
+  anchor-name: --custom-icon-actions;
+}
+
 .custom-entity-icon-picker {
-  width: min(620px, 100%);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px;
-  border-radius: var(--radius-md);
+  position: fixed;
+  position-anchor: --custom-icon-actions;
+  inset: auto;
+  position-area: block-end span-all;
+  position-try-fallbacks: flip-block;
+  position-try-order: most-block-size;
+  position-visibility: anchors-visible;
+  justify-self: anchor-center;
+  margin: 6px;
+  width: clamp(288px, anchor-size(width), 620px);
+  max-width: calc(100vw - 12px);
+  max-height: min(380px, 100% - 12px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  padding: 8px;
+  border-radius: var(--radius-tile);
   border: 1px solid rgba(var(--accent-rgb), 0.35);
-  background: var(--surface-1);
-  box-shadow: 0 10px 24px rgb(0 0 0 / 22%);
-  z-index: 2;
+  background: var(--dialog-bg-solid);
+  box-shadow: var(--dialog-shadow);
+  color: var(--text-primary);
 }
 
-.custom-entity-icon-picker-meta {
-  font-size: var(--font-size-sm);
-  color: var(--text-dim);
+.custom-entity-icon-picker-results {
+  display: contents;
 }
 
+.custom-entity-icon-picker .close-btn {
+  grid-row: 1;
+  grid-column: 2;
+}
+
+.custom-entity-icon-picker-meta,
 .custom-entity-icon-picker-empty {
+  align-self: center;
+  overflow-wrap: anywhere;
   font-size: var(--font-size-sm);
   color: var(--text-dim);
 }
 
 .custom-entity-icon-picker-grid {
+  grid-column: 1 / -1;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(36px, 1fr));
   gap: 8px;
-  max-height: min(52vh, 380px);
+  min-height: 44px;
   overflow-y: auto;
-  padding-inline-end: 2px;
+  overscroll-behavior: contain;
+  padding: 4px;
 }
 
 .custom-entity-icon-choice {
@@ -6524,10 +6553,6 @@ body.theme-light:not(.high-contrast)
   }
 
   .custom-entity-icon-input {
-    width: 100%;
-  }
-
-  .custom-entity-icon-picker {
     width: 100%;
   }
 }
@@ -18100,9 +18125,9 @@ body.theme-light
   display: block;
 }
 
-/* Inside the picker disclosures the search box and list speak for themselves. */
-#settings-modal #primary-cards-body .form-group > label,
-#settings-modal #custom-entity-icons-body .form-group > label {
+/* Only the lists use aria-labelledby. The search fields need their .sr-only labels. */
+#settings-modal #primary-cards-list-label,
+#settings-modal #custom-entity-icons-list-label {
   display: none;
 }
 

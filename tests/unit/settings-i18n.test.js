@@ -6,6 +6,7 @@ const fs = require('fs');
 const path = require('path');
 
 const i18n = require('../../src/i18n.js');
+const { loadAppStylesheets, resolvedValue } = require('../helpers/css-cascade.js');
 
 function loadIndexBody() {
   const html = fs.readFileSync(path.resolve(__dirname, '../../index.html'), 'utf8');
@@ -13,6 +14,72 @@ function loadIndexBody() {
   parsed.querySelectorAll('script').forEach((script) => script.remove());
   document.body.innerHTML = parsed.body.innerHTML;
 }
+
+describe('Dashboard entity searches', () => {
+  let styles;
+  beforeAll(() => {
+    styles = loadAppStylesheets();
+  });
+  afterAll(() => styles.remove());
+
+  afterEach(() => {
+    i18n.setLocaleBootstrap({ activeLocale: 'en', messages: {} });
+    document.body.innerHTML = '';
+  });
+
+  const { packs } = require('../../locale-packs/manifest.json');
+  const locales = ['en', ...packs.map((pack) => pack.locale)];
+
+  test.each(locales)('both open pickers keep distinct labels while typing in %s', (locale) => {
+    loadIndexBody();
+    const messages =
+      locale === 'en'
+        ? require('../../locales/en.json')
+        : require(`../../locale-packs/${locale}.json`).messages;
+    i18n.setLocaleBootstrap({ activeLocale: locale, messages });
+    const dashboard = document.getElementById('dashboard-tab');
+    i18n.translateDocument(dashboard);
+    document.getElementById('settings-modal').classList.remove('hidden');
+    document.querySelector('#settings-modal .tab-content.active')?.classList.remove('active');
+    dashboard.classList.add('active');
+    for (const section of dashboard.querySelectorAll('.settings-disclosure-section')) {
+      section.classList.remove('collapsed');
+      section.querySelector('.section-toggle').setAttribute('aria-expanded', 'true');
+    }
+
+    const textboxByLabel = (name) => {
+      const matches = [...dashboard.querySelectorAll('label[for]')].filter(
+        (label) => label.textContent.trim() === name
+      );
+      expect(matches).toHaveLength(1);
+      const [label] = matches;
+      // Chromium ignored display:none labels even though the HTML association still worked.
+      expect(resolvedValue(label, 'display')).not.toBe('none');
+      expect(resolvedValue(label, 'position')).toBe('absolute');
+      expect(resolvedValue(label, 'width')).toBe('1px');
+      expect(label.closest('[hidden], [inert], [aria-hidden="true"]')).toBeNull();
+      return label.control;
+    };
+
+    for (const [id, name] of [
+      ['primary-cards-search', messages['Search entities for primary cards']],
+      ['custom-entity-icons-search', messages['Search entities for custom icons']],
+    ]) {
+      const field = textboxByLabel(name);
+      expect(field).toMatchObject({
+        id,
+        type: 'text',
+        value: '',
+        placeholder: messages['Search entities...'],
+      });
+      field.focus();
+      field.value = 'light';
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      expect(textboxByLabel(name)).toBe(document.activeElement);
+      expect(field.value).toBe('light');
+    }
+  });
+});
 
 describe('index.html static Settings text', () => {
   beforeEach(() => {

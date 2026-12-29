@@ -3429,14 +3429,9 @@ describe('Settings + Config Integration', () => {
 
     test('should make the icon grid one Tab stop that the arrow keys move through', async () => {
       await openSettingsWithCustomIconsExpanded();
-      document.querySelector('[data-custom-icon-picker-toggle="light.living_room"]').click();
+      await catalogLoaded();
       const grid = document.querySelector('.custom-entity-icon-picker-grid');
       const choices = [...grid.querySelectorAll('.custom-entity-icon-choice')];
-      const press = (target, key) => {
-        const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
-        target.dispatchEvent(event);
-        return event;
-      };
 
       // A listbox needs option children; these are buttons in a group.
       expect(grid.getAttribute('role')).toBe('group');
@@ -3452,6 +3447,19 @@ describe('Settings + Config Integration', () => {
       expect(document.activeElement).toBe(choices[0]);
       press(choices[0], 'ArrowLeft');
       expect(document.activeElement).toBe(choices[0]);
+
+      // Simulate the shorter rows of a narrow picker. The vertical step follows its actual width.
+      choices.forEach((choice, index) => {
+        Object.defineProperty(choice, 'offsetTop', { value: Math.floor(index / 5) * 44 });
+      });
+      press(choices[0], 'ArrowDown');
+      expect(document.activeElement).toBe(choices[5]);
+      press(choices[5], 'ArrowUp');
+      expect(document.activeElement).toBe(choices[0]);
+      grid.style.direction = 'rtl';
+      press(choices[0], 'ArrowLeft');
+      expect(document.activeElement).toBe(choices[1]);
+      expect(choices.filter((choice) => choice.tabIndex === 0)).toEqual([choices[1]]);
     });
 
     test('should not open the picker just because its field was focused', async () => {
@@ -3785,7 +3793,15 @@ describe('Settings + Config Integration', () => {
       test('searches in the new language after the interface changes language', async () => {
         await inLanguage('fr', async () => {
           expect(choicesOf(await type('ampoule'))).toContain('💡');
+          rowInput().focus();
+          rowInput().setSelectionRange(1, 4, 'backward');
           await setLanguage('es');
+          expect(document.querySelector('[data-custom-icon-picker]')).toBeTruthy();
+          expect(document.activeElement).toBe(rowInput());
+          expect(rowInput().value).toBe('ampoule');
+          expect(rowInput().selectionStart).toBe(1);
+          expect(rowInput().selectionEnd).toBe(4);
+          expect(rowInput().selectionDirection).toBe('backward');
           expect(choicesOf(await type('bombilla'))).toContain('💡');
           expect(choicesOf(await type('ampoule'))).not.toContain('💡');
         });
@@ -4182,19 +4198,16 @@ describe('Settings + Config Integration', () => {
     });
 
     describe('when the open picker closes because focus moved on', () => {
-      // Opening the picker rebuilds the list, so the control to move to is found after that.
       const openPickerThenMoveFocusTo = (selector) => {
+        const target = document.querySelector(selector);
         rowInput('light.living_room').focus();
         document.querySelector('[data-custom-icon-picker-toggle="light.living_room"]').click();
         expect(
           document.querySelector('[data-custom-icon-picker="light.living_room"]')
         ).toBeTruthy();
-        const target = document.querySelector(selector);
         jest.useFakeTimers();
         try {
           target.focus();
-          expect(document.activeElement).toBe(target);
-          rowInput('light.living_room').dispatchEvent(new Event('focusout', { bubbles: true }));
           jest.runOnlyPendingTimers();
         } finally {
           jest.useRealTimers();
@@ -4203,25 +4216,21 @@ describe('Settings + Config Integration', () => {
         return target;
       };
 
-      test('hands the keyboard to the same button in the rebuilt list', async () => {
+      test('leaves the keyboard on the next row’s button without replacing it', async () => {
         state.CONFIG.customEntityIcons = { 'switch.bedroom': '⚡' };
         await openSettingsWithCustomIconsExpanded();
 
         const reset = openPickerThenMoveFocusTo('[data-custom-icon-reset="switch.bedroom"]');
 
-        expect(reset.isConnected).toBe(false);
-        expect(document.activeElement).toBe(
-          document.querySelector('[data-custom-icon-reset="switch.bedroom"]')
-        );
+        expect(document.activeElement).toBe(reset);
       });
 
-      test('hands the keyboard to the same field in the rebuilt list', async () => {
+      test('leaves the keyboard on the next row’s field without replacing it', async () => {
         await openSettingsWithCustomIconsExpanded();
 
         const field = openPickerThenMoveFocusTo('[data-custom-icon-input="switch.bedroom"]');
 
-        expect(field.isConnected).toBe(false);
-        expect(document.activeElement).toBe(rowInput('switch.bedroom'));
+        expect(document.activeElement).toBe(field);
       });
     });
 
@@ -4458,25 +4467,194 @@ describe('Settings + Config Integration', () => {
         expect(rowInput('light.lamp_120')).toBeTruthy();
       });
 
-      test('opening a picker brings its row back into view', async () => {
-        manyLights(60);
+      const openIconPage = async () => {
+        manyLights(111);
+        // Starting with the section open makes Settings wait for the emoji catalog.
+        document.getElementById('custom-entity-icons-section').classList.remove('collapsed');
         await openSettingsWithCustomIconsExpanded();
-        const scrolled = [];
-        const original = window.HTMLElement.prototype.scrollIntoView;
-        window.HTMLElement.prototype.scrollIntoView = function scrollIntoView(options) {
-          scrolled.push({ element: this, options });
+        // The dialog sets its initial focus on the next tick.
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        return document.getElementById('custom-entity-icons-list');
+      };
+
+      test('opens one attached popover, filters it in place and removes it with Settings', async () => {
+        const list = await openIconPage();
+        const input = rowInput('light.lamp_024');
+        // jsdom has no top layer. Record which connected element would be shown in it.
+        const shown = [];
+        HTMLDivElement.prototype.showPopover = function () {
+          if (this.isConnected) shown.push(this);
         };
         try {
-          document.querySelector('[data-custom-icon-picker-toggle="light.lamp_040"]').click();
-          await new Promise((resolve) => requestAnimationFrame(resolve));
+          input.focus();
+          typeInto(input, 'la');
+          const picker = list.querySelector('[data-custom-icon-picker]');
+          typeInto(input, 'lamp');
+          expect(shown).toEqual([picker]);
+          expect(picker.querySelector('[data-custom-icon-choice="💡"]')).toBeTruthy();
+          settings.closeSettings();
+          expect(picker.isConnected).toBe(false);
         } finally {
-          window.HTMLElement.prototype.scrollIntoView = original;
+          delete HTMLDivElement.prototype.showPopover;
         }
+      });
 
-        const lampRow = rowInput('light.lamp_040').closest('.custom-entity-icon-item');
-        const forLamp = scrolled.filter(({ element }) => element === lampRow);
-        expect(forLamp).toHaveLength(1);
-        expect(forLamp[0].options).toEqual({ block: 'nearest' });
+      test.each([0, 24, 49])(
+        'keeps the list in place when canceling and choosing an icon at index %i',
+        async (index) => {
+          const list = await openIconPage();
+          const row = rows()[index];
+          const input = row.querySelector('[data-custom-icon-input]');
+          const toggle = row.querySelector('[data-custom-icon-picker-toggle]');
+          const pager = list.querySelector('.primary-cards-pagination');
+          // jsdom has no layout. Supply the local offset and detect any forced return scroll.
+          const offset = index * 120;
+          const originalListClass = list.className;
+          list.scrollTop = offset;
+          row.scrollIntoView = jest.fn();
+          toggle.focus();
+          toggle.click();
+          const picker = row.querySelector('[data-custom-icon-picker]');
+          expect(picker.getAttribute('popover')).toBe('manual');
+          expect(picker.dataset.customIconPicker).toBe(input.dataset.customIconInput);
+          expect(input.getAttribute('aria-controls')).toBe(picker.id);
+          expect(toggle.getAttribute('aria-controls')).toBe(picker.id);
+          expect(toggle.getAttribute('aria-expanded')).toBe('true');
+          expect(document.activeElement).toBe(toggle);
+          expect(list.scrollTop).toBe(offset);
+          expect(list.className).toBe(originalListClass);
+          expect(list.querySelector('.primary-cards-pagination')).toBe(pager);
+
+          const choices = picker.querySelectorAll('[data-custom-icon-choice]');
+          choices[0].focus();
+          press(choices[0], 'End');
+          expect(document.activeElement).toBe(choices[choices.length - 1]);
+          expect(press(document.activeElement, 'Escape').defaultPrevented).toBe(true);
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+          expect(picker.isConnected).toBe(false);
+          expect(input.hasAttribute('aria-controls')).toBe(false);
+          expect(toggle.getAttribute('aria-expanded')).toBe('false');
+          expect(toggle.hasAttribute('aria-controls')).toBe(false);
+          expect(document.activeElement).toBe(toggle);
+          expect(rows()[index]).toBe(row);
+          expect(list.scrollTop).toBe(offset);
+          expect(row.scrollIntoView).not.toHaveBeenCalled();
+
+          toggle.click();
+          const choice = row.querySelector('[data-custom-icon-choice="💡"]');
+          choice.focus();
+          choice.click();
+          const applied = rowInput(input.dataset.customIconInput);
+          expect(applied.value).toBe('💡');
+          expect(document.activeElement).toBe(applied);
+          expect(applied.closest('.custom-entity-icon-item')).toBe(rows()[index]);
+          expect(list.scrollTop).toBe(offset);
+          expect(list.querySelector('[data-custom-icon-picker]')).toBeNull();
+          expect(list.querySelector('[role="status"]').textContent).toBe('Page 1 / 3');
+          expect(state.CONFIG.customEntityIcons).toEqual({});
+        }
+      );
+
+      test('keeps the same input and selection through typing, Enter, Escape and Close', async () => {
+        const list = await openIconPage();
+        list.scrollTop = 2400;
+        const input = rowInput('light.lamp_020');
+        input.focus();
+        input.value = '  lamp ';
+        input.setSelectionRange(2, 5, 'backward');
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        expect(document.activeElement).toBe(input);
+        expect(input.selectionStart).toBe(2);
+        expect(press(input, 'Escape', { isComposing: true }).defaultPrevented).toBe(false);
+        expect(list.querySelector('[data-custom-icon-picker]')).toBeTruthy();
+        press(input, 'Enter');
+        expect(document.activeElement.hasAttribute('data-custom-icon-choice')).toBe(true);
+        press(document.activeElement, 'Escape');
+        expect(document.activeElement).toBe(input);
+        expect(input.value).toBe('  lamp ');
+        expect(input.selectionStart).toBe(2);
+        expect(input.selectionEnd).toBe(5);
+        expect(input.selectionDirection).toBe('backward');
+
+        typeInto(input, 'zzzzqq');
+        const picker = list.querySelector('[data-custom-icon-picker]');
+        expect(picker.querySelector('[role="status"]')).toBeTruthy();
+        const close = picker.querySelector('button[aria-label="Close"]');
+        close.focus();
+        close.click();
+        expect(document.activeElement).toBe(input);
+        expect(picker.isConnected).toBe(false);
+        expect(input.value).toBe('zzzzqq');
+        expect(list.scrollTop).toBe(2400);
+      });
+
+      test('reveals the replacement input after the applied badges change row height', async () => {
+        await openIconPage();
+        const input = rowInput('light.lamp_020');
+        const reveal = jest.fn();
+        const previous = HTMLInputElement.prototype.scrollIntoView;
+        HTMLInputElement.prototype.scrollIntoView = reveal;
+        try {
+          input.focus();
+          typeInto(input, '💡');
+          press(input, 'Enter');
+          const replacement = rowInput('light.lamp_020');
+          expect(document.activeElement).toBe(replacement);
+          expect(reveal.mock.contexts).toContain(replacement);
+          expect(reveal).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' });
+        } finally {
+          if (previous) HTMLInputElement.prototype.scrollIntoView = previous;
+          else delete HTMLInputElement.prototype.scrollIntoView;
+        }
+      });
+
+      test('reveals an offscreen picker before moving or applying its keyboard selection', async () => {
+        await openIconPage();
+        const input = rowInput('light.lamp_020');
+        input.focus();
+        typeInto(input, 'lamp');
+        press(input, 'Enter');
+        const choice = document.activeElement;
+        expect(choice.dataset.customIconChoice).toBeTruthy();
+        input.scrollIntoView = jest.fn();
+        choice.getBoundingClientRect = () => ({ top: -100, bottom: -64, height: 36 });
+        expect(press(choice, 'Enter').defaultPrevented).toBe(true);
+        expect(input.scrollIntoView).toHaveBeenCalled();
+        delete choice.getBoundingClientRect;
+        expect(press(choice, 'Enter', { repeat: true }).defaultPrevented).toBe(true);
+        expect(press(choice, 'Enter').defaultPrevented).toBe(false);
+        input.scrollIntoView.mockClear();
+        press(choice, 'ArrowRight');
+        expect(input.scrollIntoView).toHaveBeenCalled();
+        expect(document.activeElement).toBe(choice.nextElementSibling);
+        expect(input.value).toBe('lamp');
+      });
+
+      test('keeps a single picker across rows and clears it when turning the page', async () => {
+        const list = await openIconPage();
+        const first = rows()[0].querySelector('[data-custom-icon-picker-toggle]');
+        const last = rows()[49].querySelector('[data-custom-icon-picker-toggle]');
+        list.scrollTop = 6000;
+        jest.useFakeTimers();
+        try {
+          first.click();
+          last.click();
+          jest.advanceTimersByTime(0);
+          expect(list.querySelectorAll('[data-custom-icon-picker]')).toHaveLength(1);
+          expect(first.getAttribute('aria-expanded')).toBe('false');
+          expect(last.getAttribute('aria-expanded')).toBe('true');
+          const next = list.querySelector('[data-primary-page="next"]');
+          next.focus();
+          next.click();
+          jest.advanceTimersByTime(0);
+          expect(list.querySelector('[data-custom-icon-picker]')).toBeNull();
+          expect(list.querySelector('[role="status"]').textContent).toBe('Page 2 / 3');
+          expect(list.scrollTop).toBe(0);
+          expect(document.activeElement).toBe(list.querySelector('[data-primary-page="next"]'));
+          expect(rows()[0].contains(rowInput('light.lamp_050'))).toBe(true);
+        } finally {
+          jest.useRealTimers();
+        }
       });
     });
   });

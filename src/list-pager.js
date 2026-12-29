@@ -21,6 +21,30 @@ function paginate(items, page = 0) {
   };
 }
 
+// The pager can wrap again at any time as the window, zoom or translated labels change. Its
+// border box is the part of the list it covers, including the padding around the buttons.
+function observePagerHeight(list, pager) {
+  if (typeof ResizeObserver !== 'function') return;
+  const observer = new ResizeObserver(([entry]) => {
+    // A search or a page turn replaces the pager. Its last resize must not size the new page.
+    if (!pager.isConnected || pager.parentElement !== list) {
+      observer.disconnect();
+      return;
+    }
+    const height = entry.borderBoxSize[0].blockSize;
+    if (!height) return;
+    list.style.setProperty('--list-pager-height', `${Math.ceil(height)}px`);
+
+    // Scroll padding takes effect on the next Tab. A button already focused when the pager
+    // wraps needs to come clear of it now, without moving focus or scrolling the Settings page.
+    const focused = list.querySelector(':focus');
+    if (focused && !pager.contains(focused)) {
+      focused.scrollIntoView({ block: 'nearest', inline: 'nearest', container: 'nearest' });
+    }
+  });
+  observer.observe(pager, { box: 'border-box' });
+}
+
 /**
  * Puts the pager at the end of a list: where the person is and Previous/Next. Nothing is added for
  * a single page.
@@ -63,6 +87,7 @@ function renderListPager(list, { page, pageCount, onChange }) {
     navigation.appendChild(button);
   }
   list.appendChild(navigation);
+  observePagerHeight(list, navigation);
 }
 
 export { LIST_PAGE_SIZE, paginate, renderListPager };

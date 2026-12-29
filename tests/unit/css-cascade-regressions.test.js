@@ -1048,13 +1048,94 @@ describe('stylesheet cascade regressions', () => {
       expect(isOpaque(layers.at(-1))).toBe(true);
       expect(background).toContain(resolvedValue(list, 'background'));
     });
+  });
 
-    it('keeps keyboard-focused rows clear of the sticky bar', () => {
-      render('', pagerMarkup);
+  describe('keyboard focus in paged Settings lists', () => {
+    const { renderListPager } = require('../../src/list-pager.js');
+    const originalObserver = window.ResizeObserver;
+    let observer;
+
+    beforeEach(() => {
+      // jsdom has no layout. Report the pager's border box just as Chromium does, including
+      // fractional pixels at non-integer zoom and a zero size while Settings is hidden.
+      window.ResizeObserver = class {
+        constructor(callback) {
+          observer = this;
+          this.observe = jest.fn();
+          this.disconnect = jest.fn();
+          this.resize = (blockSize) => callback([{ borderBoxSize: [{ blockSize }] }]);
+        }
+      };
+    });
+
+    afterEach(() => {
+      if (originalObserver) window.ResizeObserver = originalObserver;
+      else delete window.ResizeObserver;
+    });
+
+    it.each(['primary-cards-list', 'custom-entity-icons-list', 'hotkeys-list'])(
+      'reserves the measured height and room for the ring in both directions in #%s',
+      (id) => {
+        render('', `<div id="settings-modal"><div id="${id}"><button></button></div></div>`);
+        const list = document.getElementById(id);
+        renderListPager(list, { page: 0, pageCount: 2, onChange: jest.fn() });
+        const pager = list.querySelector('.primary-cards-pagination');
+        expect(observer.observe).toHaveBeenCalledWith(pager, { box: 'border-box' });
+        expect(resolvedValue(pager, 'position')).toBe('sticky');
+        expect(resolvedValue(pager, 'flex-wrap')).toBe('wrap');
+        expect(resolvedValue(list, 'scroll-padding-block-start')).toBe('0.5rem');
+
+        const padding = () => resolvedValue(list, 'scroll-padding-block-end');
+        observer.resize(38);
+        expect(padding()).toBe('calc(38px + 0.5rem)');
+        observer.resize(68.67);
+        expect(padding()).toBe('calc(69px + 0.5rem)');
+        observer.resize(0);
+        expect(padding()).toBe('calc(69px + 0.5rem)');
+        observer.resize(37.5);
+        expect(padding()).toBe('calc(38px + 0.5rem)');
+
+        // Filtering to a single page drops the sticky bar and its scroll padding together.
+        pager.remove();
+        renderListPager(list, { page: 0, pageCount: 1, onChange: jest.fn() });
+        expect(padding()).toBeNull();
+        expect(resolvedValue(list, 'scroll-padding-block-start')).toBeNull();
+      }
+    );
+
+    it('reveals the focused row on reflow without scrolling the pager or a different page', () => {
+      render(
+        '',
+        '<div id="primary-cards-list"><button data-primary-assign="1">Set card 2</button></div>'
+      );
       const list = document.getElementById('primary-cards-list');
+      const assign = list.querySelector('button');
+      assign.scrollIntoView = jest.fn();
+      renderListPager(list, { page: 0, pageCount: 2, onChange: jest.fn() });
+      const first = observer;
+      assign.focus();
+      first.resize(70);
+      expect(resolvedValue(assign, 'scroll-margin-block-start')).toBe('0.5rem');
+      expect(assign.scrollIntoView).toHaveBeenCalledWith({
+        block: 'nearest',
+        inline: 'nearest',
+        container: 'nearest',
+      });
+      expect(document.activeElement).toBe(assign);
 
-      // The bar is about 38px tall (28px buttons, padding and border) plus a focus ring.
-      expect(parseFloat(resolvedValue(list, 'scroll-padding-bottom'))).toBeGreaterThanOrEqual(44);
+      const next = list.querySelector('[data-primary-page="next"]');
+      next.scrollIntoView = jest.fn();
+      next.focus();
+      first.resize(38);
+      expect(next.scrollIntoView).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(next);
+
+      list.replaceChildren();
+      renderListPager(list, { page: 1, pageCount: 2, onChange: jest.fn() });
+      observer.resize(72);
+      first.resize(38);
+      expect(first.disconnect).toHaveBeenCalled();
+      expect(resolvedValue(list, 'scroll-padding-block-end')).toBe('calc(72px + 0.5rem)');
     });
   });
 
