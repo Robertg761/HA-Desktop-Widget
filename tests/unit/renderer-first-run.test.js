@@ -256,6 +256,8 @@ describe('Renderer first-run Home Assistant authorization', () => {
     }
   );
 
+  // The dashboard must be configured for its controls to take focus. With no connection the
+  // wizard is on top, and even programmatic focus cannot reach these openers behind it.
   it.each([
     [
       'quick-controls-modal',
@@ -275,6 +277,7 @@ describe('Renderer first-run Home Assistant authorization', () => {
         'text/html'
       );
       await loadRenderer({
+        config: tokenConfig(),
         bodyHtml: `<main class="widget-content"><div class="status-grid">${openerHtml}</div></main>${page.getElementById(id).outerHTML}`,
       });
       const modal = document.getElementById(id);
@@ -467,6 +470,7 @@ describe('Renderer first-run Home Assistant authorization', () => {
         'text/html'
       );
       await loadRenderer({
+        config: tokenConfig(),
         bodyHtml:
           '<main class="widget-content"><div class="status-grid">' +
           '<div id="weather-card" class="status-card weather-card" data-primary-type="weather"' +
@@ -2181,6 +2185,7 @@ describe('Renderer first-run Home Assistant authorization', () => {
 
   it('keeps keyboard focus on the hotkey and alert toggles while main applies them', async () => {
     await loadRenderer({
+      config: tokenConfig(),
       bodyHtml: `
         <main class="widget-content"></main>
         <input id="global-hotkeys-enabled" type="checkbox">
@@ -2226,7 +2231,7 @@ describe('Renderer first-run Home Assistant authorization', () => {
   `;
 
   it('leaves the keyboard where it was when clearing a hotkey fails', async () => {
-    await loadRenderer({ config: unconfiguredConfig(), bodyHtml: clearableRow });
+    await loadRenderer({ config: tokenConfig(), bodyHtml: clearableRow });
     mockHotkeys.clearEntityHotkey.mockResolvedValueOnce(false);
     const clear = document.querySelector('.btn-clear-hotkey');
     clear.focus();
@@ -2239,7 +2244,7 @@ describe('Renderer first-run Home Assistant authorization', () => {
   });
 
   it('moves focus to the cleared row field, since the list is rebuilt and the Clear button is gone', async () => {
-    await loadRenderer({ config: unconfiguredConfig(), bodyHtml: clearableRow });
+    await loadRenderer({ config: tokenConfig(), bodyHtml: clearableRow });
     // What clearEntityHotkey does through renderHotkeysTab: rebuild the rows, which destroys the
     // Clear button that had focus.
     mockHotkeys.clearEntityHotkey.mockImplementationOnce(async () => {

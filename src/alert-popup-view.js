@@ -17,7 +17,7 @@ import { createLineIcon, renderEntityIcon } from './entity-icons.js';
 import { getRendererHost } from '@hadw/renderer/host.js';
 import { prefersReducedMotion } from './motion.js';
 import { getTileColorStyle } from './color-math.js';
-import { createPressConfirmation } from './press-confirmation.js';
+import { createPressConfirmation, preventRepeatedEnter } from './press-confirmation.js';
 
 // How often a camera that has no live stream gets a new snapshot instead.
 const SNAPSHOT_REFRESH_MS = 3000;
@@ -411,6 +411,7 @@ function mountAlertPopup(container, popup, { send } = {}) {
         if (action.name) button.setAttribute('aria-label', `${action.label}: ${action.name}`);
         applyTileColor(button, action.color);
         button.dataset.action = action.action;
+        if (action.confirm) button.addEventListener('keydown', preventRepeatedEnter);
         button.addEventListener('click', () => runAction(button, index, action));
         return button;
       })

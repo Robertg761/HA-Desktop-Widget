@@ -978,6 +978,8 @@ function handlePaletteKeydown(event) {
     if (event.target?.closest?.('.command-palette-close')) return;
     event.preventDefault();
     event.stopPropagation();
+    // Enter on a lock can move the highlight to Unlock. Running it takes a fresh press.
+    if (event.repeat) return;
     if ((event.ctrlKey || event.metaKey) && !event.altKey) {
       const selected = results[highlightedIndex];
       if (selected?.entity) {

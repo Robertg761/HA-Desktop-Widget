@@ -9,6 +9,12 @@
 
 const PRESS_CONFIRMATION_MS = 4000;
 
+// A native button clicks on every Enter keydown. Stop repeats before they become clicks,
+// which carry no repeat flag and can also come from assistive technology.
+export function preventRepeatedEnter(event) {
+  if (event.key === 'Enter' && event.repeat) event.preventDefault();
+}
+
 /**
  * @param {Object} options
  * @param {(button: HTMLElement) => () => void} options.ask Shows the question on the button (its

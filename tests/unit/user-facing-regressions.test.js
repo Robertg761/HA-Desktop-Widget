@@ -3,6 +3,7 @@
  */
 
 const nodeUtil = require('util');
+const { holdKey } = require('../helpers/chromium-keyboard.js');
 const { createMockElectronAPI, resetMockElectronAPI } = require('../mocks/electron.js');
 global.TextEncoder = global.TextEncoder || nodeUtil.TextEncoder;
 global.TextDecoder = global.TextDecoder || nodeUtil.TextDecoder;
@@ -164,6 +165,43 @@ describe('User-facing audit regressions', () => {
         entity_id: 'lock.pin_door',
       });
       expect(label(button)).toBe('Unlock');
+    });
+
+    it.each([
+      ['Enter', 'Enter'],
+      ['Space', ' '],
+    ])('needs a fresh press to unlock after holding %s', async (_name, key) => {
+      const button = pinLock();
+      const held = holdKey(button, key);
+      await jest.advanceTimersByTimeAsync(410);
+      held.repeat();
+      expect(held.repeat().defaultPrevented).toBe(key === 'Enter');
+      expect(mockCallService).not.toHaveBeenCalled();
+      expect(label(button)).toBe(key === 'Enter' ? 'Confirm' : 'Unlock');
+      held.release();
+      expect(label(button)).toBe('Confirm');
+      expect(mockCallService).not.toHaveBeenCalled();
+
+      holdKey(button, key).release();
+      await jest.advanceTimersByTimeAsync(0);
+      expect(mockCallService.mock.calls).toEqual([
+        ['lock', 'unlock', { entity_id: 'lock.pin_door' }],
+      ]);
+    });
+
+    it('lets the four-second confirmation expire even while Enter is held', async () => {
+      const button = pinLock();
+      const held = holdKey(button, 'Enter');
+      await jest.advanceTimersByTimeAsync(3999);
+      held.repeat();
+      expect(label(button)).toBe('Confirm');
+      await jest.advanceTimersByTimeAsync(1);
+      held.repeat();
+      held.release();
+      expect(label(button)).toBe('Unlock');
+      holdKey(button, 'Enter').release();
+      expect(label(button)).toBe('Confirm');
+      expect(mockCallService).not.toHaveBeenCalled();
     });
 
     it('goes back to Unlock when the second press does not come', async () => {

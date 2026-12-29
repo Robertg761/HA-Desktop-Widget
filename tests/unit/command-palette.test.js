@@ -29,6 +29,7 @@ const {
 } = require('../../src/command-palette.js');
 const state = require('../../src/state.js').default;
 const { openEntityDetailModal } = require('../../src/ui.js');
+const { holdKey } = require('../helpers/chromium-keyboard.js');
 
 describe('command palette fuzzy scoring', () => {
   it('offers explicit supported actions and page commands, omitting unavailable devices', () => {
@@ -561,6 +562,8 @@ describe('command palette recents', () => {
       // Enter on Close is Close's own click: it must not also run the command under the highlight.
       const onClose = press(close, 'Enter');
       expect(onClose.defaultPrevented).toBe(false);
+      const repeated = press(input, 'Enter', { repeat: true });
+      expect(repeated.defaultPrevented).toBe(true);
       expect(websocket.callService).not.toHaveBeenCalled();
 
       press(input, 'Enter');
@@ -731,7 +734,7 @@ describe('command palette recents', () => {
       expect(resultNames()[0]).toBe('Lock Front Door');
     });
 
-    it('moves Enter on a lock row to its command instead of closing silently', async () => {
+    it('moves to Unlock on Enter and waits for a fresh press to run it', async () => {
       const { palette, paletteState } = loadLocks();
       const websocket = require('../../src/websocket.js').default;
       paletteState.setStates({ 'lock.front_door': frontDoor('locked') });
@@ -739,10 +742,44 @@ describe('command palette recents', () => {
       const input = search('front door');
       expect(highlightedName()).toBe('Front Door');
 
-      press(input, 'Enter');
+      const held = holdKey(input, 'Enter');
+      expect(highlightedName()).toBe('Unlock Front Door');
+      held.repeat();
+      held.repeat();
+      expect(websocket.callService).not.toHaveBeenCalled();
+      held.release();
       await new Promise((resolve) => setTimeout(resolve, 0));
       expect(paletteOpen()).toBe(true);
       expect(highlightedName()).toBe('Unlock Front Door');
+      expect(websocket.callService).not.toHaveBeenCalled();
+
+      holdKey(input, 'Enter').release();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(websocket.callService.mock.calls).toEqual([
+        ['lock', 'unlock', { entity_id: 'lock.front_door' }],
+      ]);
+    });
+
+    it('cancels a repeated Enter on a focused Unlock button for a lock requiring a code', () => {
+      const { palette, paletteState } = loadLocks();
+      const websocket = require('../../src/websocket.js').default;
+      const lock = frontDoor('locked');
+      lock.attributes.code_format = '^\\d{4}$';
+      paletteState.setStates({ [lock.entity_id]: lock });
+      palette.openCommandPalette();
+      search('unlock');
+      const row = document.querySelector('.command-palette-result.highlighted');
+      row.focus();
+      expect(highlightedName()).toBe('Unlock Front Door');
+      const repeat = new KeyboardEvent('keydown', {
+        key: 'Enter',
+        repeat: true,
+        bubbles: true,
+        cancelable: true,
+      });
+      row.dispatchEvent(repeat);
+      expect(repeat.defaultPrevented).toBe(true);
+      expect(paletteOpen()).toBe(true);
       expect(websocket.callService).not.toHaveBeenCalled();
     });
 
