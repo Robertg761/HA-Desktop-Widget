@@ -53,6 +53,10 @@ const SAMPLES = {
       source: { kind: 'area', id: 'office' },
     },
   ],
+  pageRules: [
+    { kind: 'entity', enabled: true, entityId: 'light.old', state: 'on', pageId: 'home' },
+    { kind: 'schedule', enabled: true, start: '21:00', end: '06:00', days: [5], pageId: 'office' },
+  ],
   rightNowPageAfter: 'home',
   rightNowHiddenEntities: ['light.old'],
   comparisonGraphs: [

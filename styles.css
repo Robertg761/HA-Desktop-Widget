@@ -20996,3 +20996,38 @@ body:is(.high-contrast, .opaque-panels) #settings-modal .seasonal-option.is-disa
   ) {
   line-height: 1.4 !important;
 }
+
+.page-rule {
+  display: grid;
+  gap: 10px;
+  padding-block: 12px;
+  border-block-start: 1px solid var(--tile-border);
+}
+
+.page-rule-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+#settings-modal .page-rule-field {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  min-inline-size: 0;
+}
+
+#settings-modal .page-rule-field :is(input:not([type='checkbox']), select) {
+  flex: 1;
+  min-inline-size: 0;
+  inline-size: 0;
+  unicode-bidi: plaintext;
+}
+
+#settings-modal .page-rule-days .page-rule-field {
+  flex-direction: column;
+  font-size: var(--font-size-xs);
+}

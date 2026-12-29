@@ -15,12 +15,19 @@ function getQuietWindow(quietHours) {
   return { start, end };
 }
 
-function inQuietHours(quietHours, date = new Date()) {
-  const hours = getQuietWindow(quietHours);
-  if (!hours) return false;
+// The local weekday a matching window started on, or null outside the window.
+// For an overnight schedule the part before the end belongs to yesterday.
+function localWindowStartDay(schedule, date) {
+  const hours = getQuietWindow(schedule);
+  if (!hours) return null;
   const { start, end } = hours;
   const minute = date.getHours() * 60 + date.getMinutes();
-  return start < end ? minute >= start && minute < end : minute >= start || minute < end;
+  if (start > end && minute < end) return (date.getDay() + 6) % 7;
+  return minute >= start && (start > end || minute < end) ? date.getDay() : null;
+}
+
+function inQuietHours(quietHours, date = new Date()) {
+  return localWindowStartDay(quietHours, date) !== null;
 }
 
 // The first time after `after` (epoch ms) that the local clock reads `minutes` after midnight.
@@ -429,6 +436,7 @@ export {
   UNAVAILABLE_GRACE_MS,
   UNAVAILABLE_NOTIFY_INTERVAL_MS,
   getQuietHoursAfter,
+  localWindowStartDay,
   inQuietHours,
   isHeldAlertStillTrue,
   matchesAlert,

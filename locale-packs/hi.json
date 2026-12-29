@@ -2,7 +2,7 @@
   "locale": "hi",
   "displayName": "हिन्दी",
   "englishName": "Hindi",
-  "version": "1.2.134",
+  "version": "1.2.135",
   "minAppVersion": "3.4.1",
   "notes": "Hindi language pack for HA Desktop Widget.",
   "messages": {
@@ -2610,6 +2610,15 @@
     "{{name}} is now {{state}}. Choose again.": "{{name}} की स्थिति अब “{{state}}” है। फिर से चुनें।",
     "The results changed. Choose again.": "खोज के नतीजे बदल गए हैं। फिर से चुनें।",
     "Offline · last known value": "ऑफ़लाइन · अंतिम ज्ञात मान",
-    "Previous attempt · {{message}}": "पिछला प्रयास · {{message}}"
+    "Previous attempt · {{message}}": "पिछला प्रयास · {{message}}",
+    "Automatic page switching": "पेज अपने आप बदलें",
+    "The first matching rule wins. Choosing a page pauses switching for 5 minutes. Overnight schedules start on the selected days.": "पहला मेल खाने वाला नियम लागू होगा। पेज चुनने पर 5 मिनट तक अपने आप पेज नहीं बदलेगा। रात की समय सारणी चुने गए दिनों में शुरू होती है।",
+    "Add schedule": "समय सारणी जोड़ें",
+    "Add state rule": "स्थिति का नियम जोड़ें",
+    "Move up": "ऊपर ले जाएँ",
+    "Move down": "नीचे ले जाएँ",
+    "End": "समाप्ति",
+    "Entity ID": "इकाई आईडी",
+    "Check the page rules in Dashboard. Choose a page and either an entity and state or a time range with at least one day.": "डैशबोर्ड में पेज के नियम जाँचें। एक पेज चुनें और फिर इकाई और स्थिति या कम से कम एक दिन के साथ समय सीमा चुनें।"
   }
 }

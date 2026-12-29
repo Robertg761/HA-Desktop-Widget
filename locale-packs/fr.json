@@ -2,7 +2,7 @@
   "locale": "fr",
   "displayName": "Français",
   "englishName": "French",
-  "version": "1.2.133",
+  "version": "1.2.134",
   "minAppVersion": "3.4.1",
   "notes": "French language pack for HA Desktop Widget.",
   "messages": {
@@ -2610,6 +2610,15 @@
     "{{name}} is now {{state}}. Choose again.": "L'état de {{name}} est maintenant « {{state}} ». Faites un nouveau choix.",
     "The results changed. Choose again.": "Les résultats ont changé. Faites un nouveau choix.",
     "Offline · last known value": "Hors ligne · dernière valeur connue",
-    "Previous attempt · {{message}}": "Tentative précédente · {{message}}"
+    "Previous attempt · {{message}}": "Tentative précédente · {{message}}",
+    "Automatic page switching": "Changement automatique de page",
+    "The first matching rule wins. Choosing a page pauses switching for 5 minutes. Overnight schedules start on the selected days.": "La première règle qui correspond s'applique. Choisir une page suspend le changement pendant 5 minutes. Les plages de nuit commencent les jours sélectionnés.",
+    "Add schedule": "Ajouter une plage horaire",
+    "Add state rule": "Ajouter une règle d'état",
+    "Move up": "Monter",
+    "Move down": "Descendre",
+    "End": "Fin",
+    "Entity ID": "ID de l'entité",
+    "Check the page rules in Dashboard. Choose a page and either an entity and state or a time range with at least one day.": "Vérifiez les règles de page du tableau de bord. Choisissez une page et une entité avec son état ou une plage horaire avec au moins un jour."
   }
 }

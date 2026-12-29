@@ -2089,5 +2089,14 @@
   "{{name}} is now {{state}}. Choose again.": "{{name}} is now {{state}}. Choose again.",
   "The results changed. Choose again.": "The results changed. Choose again.",
   "Offline · last known value": "Offline · last known value",
-  "Previous attempt · {{message}}": "Previous attempt · {{message}}"
+  "Previous attempt · {{message}}": "Previous attempt · {{message}}",
+  "Automatic page switching": "Automatic page switching",
+  "The first matching rule wins. Choosing a page pauses switching for 5 minutes. Overnight schedules start on the selected days.": "The first matching rule wins. Choosing a page pauses switching for 5 minutes. Overnight schedules start on the selected days.",
+  "Add schedule": "Add schedule",
+  "Add state rule": "Add state rule",
+  "Move up": "Move up",
+  "Move down": "Move down",
+  "End": "End",
+  "Entity ID": "Entity ID",
+  "Check the page rules in Dashboard. Choose a page and either an entity and state or a time range with at least one day.": "Check the page rules in Dashboard. Choose a page and either an entity and state or a time range with at least one day."
 }

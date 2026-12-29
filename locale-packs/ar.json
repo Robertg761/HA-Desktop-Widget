@@ -2,7 +2,7 @@
   "locale": "ar",
   "displayName": "العربية",
   "englishName": "Arabic",
-  "version": "1.2.134",
+  "version": "1.2.135",
   "minAppVersion": "3.4.1",
   "notes": "Arabic language pack for HA Desktop Widget.",
   "messages": {
@@ -2610,6 +2610,15 @@
     "{{name}} is now {{state}}. Choose again.": "تغيّرت حالة {{name}} إلى «{{state}}». اختر مرة أخرى.",
     "The results changed. Choose again.": "تغيّرت نتائج البحث. اختر مرة أخرى.",
     "Offline · last known value": "غير متصل · آخر قيمة معروفة",
-    "Previous attempt · {{message}}": "المحاولة السابقة · {{message}}"
+    "Previous attempt · {{message}}": "المحاولة السابقة · {{message}}",
+    "Automatic page switching": "التبديل التلقائي للصفحات",
+    "The first matching rule wins. Choosing a page pauses switching for 5 minutes. Overnight schedules start on the selected days.": "تُطبّق أول قاعدة مطابقة. يوقف اختيار صفحة التبديل لمدة 5 دقائق. تبدأ الجداول الليلية في الأيام المحددة.",
+    "Add schedule": "إضافة جدول",
+    "Add state rule": "إضافة قاعدة حالة",
+    "Move up": "نقل لأعلى",
+    "Move down": "نقل لأسفل",
+    "End": "النهاية",
+    "Entity ID": "معرّف الكيان",
+    "Check the page rules in Dashboard. Choose a page and either an entity and state or a time range with at least one day.": "تحقق من قواعد الصفحات في لوحة المعلومات. اختر صفحة وكيانًا وحالة أو فترة زمنية مع يوم واحد على الأقل."
   }
 }

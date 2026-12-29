@@ -1,3 +1,4 @@
+import { MANUAL_PAGE_GRACE_MS, nextPage } from './page-rules.js';
 import state from './state.js';
 import alertSnooze from './alert-snooze.js';
 import { getScriptFields, getFieldInitialValue, buildScriptFieldData } from './script-fields.js';
@@ -694,6 +695,9 @@ function renderQuickAccessConfigState() {
 
 function buildQuickAccessConfigPatch(config) {
   return {
+    ...(Array.isArray(config?.pageRules)
+      ? { pageRules: cloneConfigSnapshot(config.pageRules) }
+      : {}),
     customTabs: cloneConfigSnapshot(config?.customTabs || []),
     // Null, not left out, so moving Right now back to the end reaches main too.
     rightNowPageAfter:
@@ -944,7 +948,7 @@ function scheduleRightNowAlarmDotSync(changedEntityIds = []) {
 // window, even when Right now is already selected. Bring the tab and the alarms under it into view.
 function openRightNowAlarms() {
   exitReorganizeMode();
-  showRightNowPage();
+  void switchQuickAccessPage(RIGHT_NOW_PAGE_ID);
   const tab = document.getElementById('quick-access-tab-right-now');
   tab?.focus({ preventScroll: true });
   tab?.scrollIntoView?.({ block: 'start', inline: 'nearest' });
@@ -1382,7 +1386,25 @@ const QUICK_ACCESS_PAGE_PRESETS = [
   'Garage',
 ];
 
-async function switchQuickAccessPage(tabId) {
+let manualPagePauseUntil = 0;
+
+function applyPageRules() {
+  const config = state.CONFIG;
+  if (!config?.pageRules?.length || pendingQuickAccessWrites) return;
+  const target = nextPage({
+    rules: config.pageRules,
+    states: state.STATES,
+    pageIds: getQuickAccessPageStripIds(config),
+    current: isRightNowPageShowing() ? RIGHT_NOW_PAGE_ID : config.activeTabId,
+    now: Date.now(),
+    pausedUntil: manualPagePauseUntil,
+    blocked: isReorganizeMode || dialogs.hasOpenDialog(),
+  });
+  if (target) void switchQuickAccessPage(target, { automatic: true });
+}
+
+async function switchQuickAccessPage(tabId, { automatic = false } = {}) {
+  if (!automatic) manualPagePauseUntil = Date.now() + MANUAL_PAGE_GRACE_MS;
   if (tabId === RIGHT_NOW_PAGE_ID) return showRightNowPage();
   // Choosing the page already shown changes nothing to save and nobody to tell. From the Right now
   // page, the page that was last chosen is shown again, also without a save.
@@ -21138,6 +21160,7 @@ export {
   callMediaPlayerService,
   getMediaSeekTarget,
   getTodoActiveCount,
+  applyPageRules,
   switchQuickAccessPage,
   isRightNowPageShowing,
   refreshRightNowPage,

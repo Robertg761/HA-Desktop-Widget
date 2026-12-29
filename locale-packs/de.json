@@ -2,7 +2,7 @@
   "locale": "de",
   "displayName": "Deutsch",
   "englishName": "German",
-  "version": "1.2.133",
+  "version": "1.2.134",
   "minAppVersion": "3.4.1",
   "notes": "German language pack for HA Desktop Widget.",
   "messages": {
@@ -2610,6 +2610,15 @@
     "{{name}} is now {{state}}. Choose again.": "{{name}} hat jetzt den Status „{{state}}“. Wähle erneut.",
     "The results changed. Choose again.": "Die Suchergebnisse haben sich geändert. Wähle erneut.",
     "Offline · last known value": "Offline · letzter bekannter Wert",
-    "Previous attempt · {{message}}": "Vorheriger Versuch · {{message}}"
+    "Previous attempt · {{message}}": "Vorheriger Versuch · {{message}}",
+    "Automatic page switching": "Automatischer Seitenwechsel",
+    "The first matching rule wins. Choosing a page pauses switching for 5 minutes. Overnight schedules start on the selected days.": "Die erste passende Regel gilt. Nach einer Seitenwahl pausiert der Wechsel 5 Minuten. Nachtzeiten beginnen an den gewählten Tagen.",
+    "Add schedule": "Zeitplan hinzufügen",
+    "Add state rule": "Zustandsregel hinzufügen",
+    "Move up": "Nach oben",
+    "Move down": "Nach unten",
+    "End": "Ende",
+    "Entity ID": "Entitäts-ID",
+    "Check the page rules in Dashboard. Choose a page and either an entity and state or a time range with at least one day.": "Prüfe die Seitenregeln im Dashboard. Wähle eine Seite und entweder eine Entität mit Zustand oder einen Zeitraum mit mindestens einem Tag."
   }
 }

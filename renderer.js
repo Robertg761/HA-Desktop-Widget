@@ -841,6 +841,7 @@ haSession.subscribe(drawStateChanges);
 // The Right now page is made of whatever is on or needs attention, so any change can add a tile to
 // it or take one away.
 if (!IS_SPECIAL_PIN_MODE) {
+  haSession.subscribe(() => ui.applyPageRules?.());
   haSession.subscribe((changes) =>
     ui.refreshRightNowPage?.(changes.map((change) => change.entityId))
   );
@@ -2181,7 +2182,7 @@ function getNextUiTickDelay(tickTargets) {
   if (tickTargets?.hasVisibleTimers || tickTargets?.mediaEntity) {
     return UI_TICK_ACTIVE_INTERVAL_MS;
   }
-  if (tickTargets?.timeVisible) {
+  if (tickTargets?.timeVisible || (!IS_SPECIAL_PIN_MODE && state.CONFIG?.pageRules?.length)) {
     return getNextMinuteTickDelay();
   }
   return UI_TICK_IDLE_POLL_INTERVAL_MS;
@@ -2229,6 +2230,7 @@ function runUiTick() {
     return;
   }
 
+  if (!IS_SPECIAL_PIN_MODE) ui.applyPageRules?.();
   const tickTargets = ui.getTickTargets?.();
   if (!tickTargets) {
     scheduleNextUiTick(null);

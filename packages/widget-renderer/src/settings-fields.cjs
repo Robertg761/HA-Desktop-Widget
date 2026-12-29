@@ -216,6 +216,24 @@ const FIELDS = [
     haProfile: true,
     default: [],
   },
+  {
+    key: 'pageRules',
+    shape: listOf({
+      kind: oneOf('schedule', 'entity'),
+      enabled: 'boolean',
+      pageId: 'string',
+      start: 'string',
+      end: 'string',
+      days: listOf('number'),
+      entityId: 'entityId',
+      state: 'text',
+    }),
+    sync: 'quickAccessLayout',
+    file: true,
+    haProfile: true,
+    default: [],
+    seeded: false,
+  },
   // Where the Right now page sits among the pages: the id of the page it follows, '' before every
   // page, none after every page. It travels with the pages it names (docs/adr).
   {

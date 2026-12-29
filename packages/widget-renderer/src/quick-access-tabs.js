@@ -219,6 +219,9 @@ function deleteQuickAccessView(config, tabId) {
       : normalized.activeTabId;
   return normalizeQuickAccessConfig({
     ...normalized,
+    ...(Array.isArray(normalized.pageRules)
+      ? { pageRules: normalized.pageRules.filter((rule) => rule?.pageId !== tabId) }
+      : {}),
     ...rightNowPlace,
     customTabs: nextTabs,
     activeTabId,
