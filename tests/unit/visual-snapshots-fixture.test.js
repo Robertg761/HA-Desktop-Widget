@@ -293,6 +293,8 @@ describe('visual snapshot scenes', () => {
       'wizard-welcome-ar',
       'wizard-welcome-minimum',
       'wizard-url-minimum',
+      'wizard-url-invalid-minimum-de',
+      'wizard-url-invalid-minimum-fr',
       'wizard-authorize-minimum',
       'wizard-welcome-s130',
       'wizard-welcome-s150',

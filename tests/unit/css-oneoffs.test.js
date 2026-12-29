@@ -1041,6 +1041,21 @@ describe('stylesheet one-offs', () => {
       expect(resolvedValue(status, 'min-height')).toBeNull();
     });
 
+    it('keeps the focus ring inside the short step when the address error appears', () => {
+      render(step('<label class="first-run-label">Home Assistant URL</label><input />'));
+      const short = { viewport: { width: 320, height: 360 }, reducedMotion: true };
+      const text = document.querySelector('.first-run-content');
+      const status = document.querySelector('.first-run-status');
+      status.classList.remove('connection-status-empty');
+
+      // The blanket 0.01ms transition would leave the scroller at its old height for a frame.
+      expect(resolvedValue(status, 'transition', short)).toBe('none');
+      // The Readable preset draws a 3px outline with a 2px offset. Allow for zoom rounding too.
+      expect(resolvedValue(text, 'scroll-padding-block', short)).toBe('6px');
+      expect(resolvedValue(text, 'padding', short)).toBe('6px');
+      expect(resolvedValue(text, 'margin', short)).toBe('-6px');
+    });
+
     // When the whole card scrolled, a short window put step 3's Back and Connect below its fold.
     it('scrolls the step’s text in a short window, and keeps the buttons in view', () => {
       render(
