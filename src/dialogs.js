@@ -392,8 +392,16 @@ function setDialogToastHost(modal) {
   if (typeof document === 'undefined') return;
   const slot = modal?.querySelector?.('.dialog-toasts');
   const container = document.getElementById('toast-container');
+  if (!container) return;
   const host = slot || document.body;
-  if (!container || container.parentElement === host) return;
+  // Keep earlier errors out of the way of a child (especially a short confirmation).
+  // Only feedback raised while it is open belongs above it.
+  const coveringSettings = !!modal && !slot && !!container.closest('.dialog-toasts');
+  if (coveringSettings || slot || !modal) {
+    for (const toast of getLiveToasts(container))
+      toast.classList.toggle('hidden', coveringSettings);
+  }
+  if (container.parentElement === host) return;
   host.appendChild(container);
   // Distinguish dismissing a notice from the dialog's own Close button.
   container.querySelectorAll('.toast-close').forEach((close) => {
@@ -422,7 +430,7 @@ function layoutToasts() {
   // after the stack is placed, because placing it lets every held toast back before it holds some
   // again.
   getLiveToasts(container).forEach((toast) =>
-    holdToastClock(toast, 'out-of-sight', toast.classList.contains('toast-held'))
+    holdToastClock(toast, 'out-of-sight', toast.matches('.toast-held, .hidden'))
   );
 }
 
@@ -629,6 +637,8 @@ function showToast(
         existing.querySelector('.toast-message')?.textContent === text
     );
     if (showing) {
+      // The child can report the same error that was waiting in Settings.
+      showing.classList.remove('hidden');
       scheduleToastDismiss(showing, lifetime);
       layoutToasts();
       return showing;

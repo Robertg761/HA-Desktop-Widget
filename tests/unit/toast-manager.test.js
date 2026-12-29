@@ -407,12 +407,16 @@ describe('errors while editing Settings', () => {
     const error = dialogs.showToast('Could not save alert', 'error');
     expect(stack.parentElement).toBe(document.body);
     expect(stack.closest('[inert]')).toBeNull();
+    expect(older.classList.contains('hidden')).toBe(true);
+    expect(preview.classList.contains('hidden')).toBe(false);
+    expect(error.classList.contains('hidden')).toBe(false);
     expect(stack.contains(preview)).toBe(true);
     expect(stack.contains(error)).toBe(true);
 
     await dialogs.closeDialog(child);
     expect(settings.contains(stack)).toBe(true);
     expect(stack.contains(older)).toBe(true);
+    expect(older.classList.contains('hidden')).toBe(false);
     expect(error.querySelector('.toast-close').getAttribute('aria-label')).toBe('Dismiss');
     expect(document.activeElement).toBe(field);
     escape();
@@ -479,9 +483,12 @@ describe('errors while editing Settings', () => {
     const confirm = document.getElementById('confirm-modal');
     dialogs.openDialog(confirm);
     jest.advanceTimersByTime(0);
+    // A persistent Settings error must not cover the question or its buttons.
+    expect(toast.classList.contains('hidden')).toBe(true);
     escape();
     expect(confirm.classList.contains('hidden')).toBe(true);
     expect(settings.contains(toast)).toBe(true);
+    expect(toast.classList.contains('hidden')).toBe(false);
     expect(document.activeElement).toBe(field);
 
     field.addEventListener('keydown', (event) => event.preventDefault(), { once: true });
