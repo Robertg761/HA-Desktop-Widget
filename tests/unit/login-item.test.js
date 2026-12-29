@@ -312,6 +312,19 @@ describe('Start at login on Linux', () => {
     fs.writeFileSync(path.join(autostartDir, file), content, 'utf8');
   };
 
+  test('Flatpak reports startup as unsupported and skips XDG registration and repair', () => {
+    const { app, loginItem } = linuxLoginItem({
+      env: { XDG_CONFIG_HOME: root, FLATPAK_ID: APP_ID },
+    });
+
+    expect(loginItem.getSettings()).toEqual({ openAtLogin: false, supported: false });
+    expect(loginItem.setOpenAtLogin(true)).toMatchObject({ success: false, supported: false });
+    expect(loginItem.setOpenAtLogin(false)).toMatchObject({ success: false, supported: false });
+    loginItem.repairOnStartup();
+    expect(app.getPath).not.toHaveBeenCalled();
+    expect(fs.existsSync(autostartDir)).toBe(false);
+  });
+
   test('writes an XDG autostart entry named after the app id, and removes it', () => {
     const { app, loginItem } = linuxLoginItem();
 

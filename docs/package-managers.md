@@ -62,6 +62,9 @@ build with Zypak. Network access includes local and remote Home Assistant server
 fallback X11, shared IPC and graphics access support the widget. The tray uses StatusNotifierWatcher.
 Secret Service access lets Electron use the desktop keyring. Keep a keyring running and unlocked.
 Desktop portals use the default Flatpak bus policy. The app gets no blanket home directory access.
+**Start at login** is disabled in Flatpak. To launch the widget at login, add
+`flatpak run com.github.robertg761.hadesktopwidget` to your desktop’s startup applications.
+
 For a compositor shortcut use `flatpak run com.github.robertg761.hadesktopwidget --toggle`.
 
 ### Nix on Linux
