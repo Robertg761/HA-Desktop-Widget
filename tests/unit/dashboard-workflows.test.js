@@ -527,7 +527,7 @@ describe('alert conditions', () => {
   it('styles the target state field like the other condition fields', () => {
     const fs = require('fs');
     const path = require('path');
-    const html = fs.readFileSync(path.join(__dirname, '../../index.html'), 'utf8');
+    const html = require('../helpers/widget-html');
     const markup = new DOMParser().parseFromString(html, 'text/html');
     const label = markup.querySelector('label[for="target-state-input"]');
     expect(label.textContent).toBe('Target state');

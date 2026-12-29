@@ -423,10 +423,7 @@ describe('shared layout rules for narrow windows and long labels', () => {
 
   describe('the dashboard at 320 by 360', () => {
     const dashboard = new DOMParser()
-      .parseFromString(
-        fs.readFileSync(path.resolve(__dirname, '../../index.html'), 'utf8'),
-        'text/html'
-      )
+      .parseFromString(require('../helpers/widget-html'), 'text/html')
       .querySelector('.widget-content').outerHTML;
     const style = (selector, property, options = MINIMUM) =>
       resolvedValue(document.querySelector(selector), property, options);

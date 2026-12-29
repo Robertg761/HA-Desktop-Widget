@@ -618,10 +618,7 @@ describe('persistent notification helpers', () => {
   it('describes the bell by its count, which its fixed label would otherwise hide', () => {
     // An aria-label replaces the button's content as its name, so a screen reader never reached the
     // number. The count is the button's description instead, which costs no translated string.
-    const html = require('fs').readFileSync(
-      require('path').resolve(__dirname, '../../index.html'),
-      'utf8'
-    );
+    const html = require('../helpers/widget-html');
     document.body.innerHTML = html.slice(
       html.indexOf('<button'),
       html.indexOf('id="settings-btn"')
@@ -637,10 +634,7 @@ describe('persistent notification helpers', () => {
     // The bell said "Home Assistant Notifications", the panel "Persistent Notifications" and the
     // switch "Home Assistant notifications": three names for one thing. The bell now holds the
     // recent alerts as well, so it and its panel name both; the tabs say which is which.
-    const html = require('fs').readFileSync(
-      require('path').resolve(__dirname, '../../index.html'),
-      'utf8'
-    );
+    const html = require('../helpers/widget-html');
     document.body.innerHTML = html.slice(html.indexOf('<body'), html.lastIndexOf('</body>'));
     const name = 'Alerts and notifications';
     const button = document.getElementById('persistent-notifications-btn');

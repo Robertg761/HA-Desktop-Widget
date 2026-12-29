@@ -1,5 +1,3 @@
-const fs = require('fs');
-const path = require('path');
 const { setLocaleBootstrap, translateDocument } = require('../../src/i18n.js');
 const { loadAppStylesheets, resolvedValue } = require('../helpers/css-cascade.js');
 
@@ -8,7 +6,7 @@ describe('Settings section names', () => {
 
   beforeAll(() => {
     loadAppStylesheets(document);
-    document.body.innerHTML = fs.readFileSync(path.resolve(__dirname, '../../index.html'), 'utf8');
+    document.body.innerHTML = require('../helpers/widget-html');
     modal = document.getElementById('settings-modal');
     modal.classList.remove('hidden');
     shell = modal.querySelector('.modal-content');

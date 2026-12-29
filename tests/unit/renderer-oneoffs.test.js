@@ -162,6 +162,7 @@ describe('Renderer one-off behaviours', () => {
       applyAccentTheme: jest.fn(),
       applyBackgroundTheme: jest.fn(),
       applyUiPreferences: jest.fn(),
+      setUiPreferencesObserver: jest.fn(),
       suspendSeasonalColors: jest.fn(),
       applyWindowEffects: jest.fn(),
     };

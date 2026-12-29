@@ -1,0 +1,2984 @@
+<div class="modal-content">
+  <div class="modal-header drag-region">
+    <h2 id="settings-title" data-i18n="Settings">Settings</h2>
+    <button
+      id="close-settings"
+      class="close-btn"
+      type="button"
+      data-i18n-aria-label="Close"
+      aria-label="Close"
+    >
+      ×
+    </button>
+  </div>
+  <div class="dialog-toasts"></div>
+  <div
+    class="modal-tabs"
+    role="tablist"
+    aria-orientation="vertical"
+    aria-label="Settings sections"
+    data-i18n-aria-label="Settings sections"
+  >
+    <button
+      type="button"
+      class="tab-link active"
+      role="tab"
+      aria-selected="true"
+      id="settings-tab-general"
+      aria-controls="general-tab"
+      data-tab="general"
+    >
+      <svg
+        class="tab-link-icon"
+        width="1em"
+        height="1em"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.75"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" />
+        <path
+          d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"
+        />
+      </svg>
+      <span class="tab-link-label" data-i18n="General">General</span>
+    </button>
+    <button
+      type="button"
+      class="tab-link"
+      role="tab"
+      aria-selected="false"
+      id="settings-tab-personalization"
+      aria-controls="personalization-tab"
+      tabindex="-1"
+      data-tab="personalization"
+    >
+      <svg
+        class="tab-link-icon"
+        width="1em"
+        height="1em"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.75"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path
+          d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"
+        />
+        <circle cx="13.5" cy="6.5" r=".5" fill="currentColor" />
+        <circle cx="17.5" cy="10.5" r=".5" fill="currentColor" />
+        <circle cx="6.5" cy="12.5" r=".5" fill="currentColor" />
+        <circle cx="8.5" cy="7.5" r=".5" fill="currentColor" />
+      </svg>
+      <span class="tab-link-label" data-i18n="Appearance">Appearance</span>
+    </button>
+    <button
+      type="button"
+      class="tab-link"
+      role="tab"
+      aria-selected="false"
+      id="settings-tab-dashboard"
+      aria-controls="dashboard-tab"
+      tabindex="-1"
+      data-tab="dashboard"
+    >
+      <svg
+        class="tab-link-icon"
+        width="1em"
+        height="1em"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.75"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <rect width="7" height="9" x="3" y="3" rx="1" />
+        <rect width="7" height="5" x="14" y="3" rx="1" />
+        <rect width="7" height="9" x="14" y="12" rx="1" />
+        <rect width="7" height="5" x="3" y="16" rx="1" />
+      </svg>
+      <span class="tab-link-label" data-i18n="Dashboard">Dashboard</span>
+    </button>
+    <button
+      type="button"
+      class="tab-link"
+      role="tab"
+      aria-selected="false"
+      id="settings-tab-hotkeys"
+      aria-controls="hotkeys-tab"
+      tabindex="-1"
+      data-tab="hotkeys"
+    >
+      <svg
+        class="tab-link-icon"
+        width="1em"
+        height="1em"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.75"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M10 8h.01" />
+        <path d="M12 12h.01" />
+        <path d="M14 8h.01" />
+        <path d="M16 12h.01" />
+        <path d="M18 8h.01" />
+        <path d="M6 8h.01" />
+        <path d="M7 16h10" />
+        <path d="M8 12h.01" />
+        <rect width="20" height="16" x="2" y="4" rx="2" />
+      </svg>
+      <span class="tab-link-label" data-i18n="Hotkeys">Hotkeys</span>
+    </button>
+    <button
+      type="button"
+      class="tab-link"
+      role="tab"
+      aria-selected="false"
+      id="settings-tab-alerts"
+      aria-controls="alerts-tab"
+      tabindex="-1"
+      data-tab="alerts"
+    >
+      <svg
+        class="tab-link-icon"
+        width="1em"
+        height="1em"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.75"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M10.268 21a2 2 0 0 0 3.464 0" />
+        <path
+          d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"
+        />
+      </svg>
+      <span class="tab-link-label" data-i18n="Alerts">Alerts</span>
+    </button>
+    <button
+      type="button"
+      class="tab-link"
+      role="tab"
+      aria-selected="false"
+      id="settings-tab-advanced"
+      aria-controls="advanced-tab"
+      tabindex="-1"
+      data-tab="advanced"
+    >
+      <svg
+        class="tab-link-icon"
+        width="1em"
+        height="1em"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.75"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path
+          d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z"
+        />
+      </svg>
+      <span class="tab-link-label" data-i18n="Advanced">Advanced</span>
+    </button>
+  </div>
+  <div class="modal-body">
+    <div class="form-group settings-search-box">
+      <label for="settings-search" data-i18n="Search settings">Search settings</label>
+      <input
+        id="settings-search"
+        spellcheck="false"
+        autocapitalize="off"
+        type="search"
+        autocomplete="off"
+        placeholder="Search settings"
+        data-i18n-placeholder="Search settings"
+        aria-controls="settings-search-results"
+      />
+      <p id="settings-search-status" class="form-help" role="status"></p>
+    </div>
+    <div
+      id="settings-search-results"
+      role="region"
+      aria-labelledby="settings-search-status"
+      hidden
+    ></div>
+    <div
+      id="general-tab"
+      class="tab-content active"
+      role="tabpanel"
+      aria-labelledby="settings-tab-general"
+    >
+      <div class="settings-page-header">
+        <h3 class="settings-page-title" data-i18n="General">General</h3>
+        <p
+          class="settings-page-description"
+          data-i18n="Connection, window behavior and language."
+        >
+          Connection, window behavior and language.
+        </p>
+      </div>
+      <section class="settings-group">
+        <div id="ha-connection-heading" class="settings-group-caption-row">
+          <h4 class="settings-group-caption" data-i18n="Home Assistant">Home Assistant</h4>
+        </div>
+        <div class="settings-group-body">
+          <div class="form-group">
+            <label for="ha-url" data-i18n="Home Assistant URL">Home Assistant URL</label>
+            <input
+              type="text"
+              id="ha-url"
+              spellcheck="false"
+              autocapitalize="off"
+              autocomplete="off"
+              inputmode="url"
+              placeholder="http://homeassistant.local"
+              data-i18n-placeholder="http://homeassistant.local"
+            />
+          </div>
+          <div class="form-group">
+            <label for="ha-fallback-url" data-i18n="Fallback URL (optional)"
+              >Fallback URL (optional)</label
+            >
+            <input
+              type="text"
+              id="ha-fallback-url"
+              spellcheck="false"
+              autocapitalize="off"
+              autocomplete="off"
+              inputmode="url"
+              aria-describedby="ha-fallback-url-help"
+            />
+            <p
+              class="form-help"
+              id="ha-fallback-url-help"
+              data-i18n="Used automatically when the primary URL is unreachable, such as on a laptop away from home."
+            >
+              Used automatically when the primary URL is unreachable, such as on a laptop away
+              from home.
+            </p>
+          </div>
+          <div id="ha-oauth-status" class="connection-test-status" role="status"></div>
+          <p
+            id="secure-storage-notice"
+            class="form-help form-warning hidden"
+            data-i18n="No unlocked system keyring (Secret Service) was found, so this computer cannot remember your Home Assistant sign-in or sync passphrase. Start gnome-keyring or KWallet, then restart the widget."
+          >
+            No unlocked system keyring (Secret Service) was found, so this computer cannot
+            remember your Home Assistant sign-in or sync passphrase. Start gnome-keyring or
+            KWallet, then restart the widget.
+          </p>
+          <div id="keep-sign-in-row" class="form-group setting-row hidden">
+            <div class="setting-text">
+              <label for="keep-sign-in-without-keyring"
+                ><span data-i18n="Stay signed in without a keyring"
+                  >Stay signed in without a keyring</span
+                ></label
+              >
+              <p
+                class="form-help"
+                id="keep-sign-in-help"
+                data-i18n="Saves your Home Assistant sign-in in a file without encryption, which any program you run can read. Turning this off deletes the file."
+              >
+                Saves your Home Assistant sign-in in a file without encryption, which any
+                program you run can read. Turning this off deletes the file.
+              </p>
+            </div>
+            <input
+              type="checkbox"
+              id="keep-sign-in-without-keyring"
+              aria-describedby="keep-sign-in-help"
+            />
+          </div>
+          <p
+            id="secure-storage-passphrase-notice"
+            class="form-help form-warning hidden"
+            data-i18n="No unlocked system keyring (Secret Service) was found, so this computer cannot remember your sync passphrase. Start gnome-keyring or KWallet, then restart the widget."
+          >
+            No unlocked system keyring (Secret Service) was found, so this computer cannot
+            remember your sync passphrase. Start gnome-keyring or KWallet, then restart the
+            widget.
+          </p>
+          <div class="connection-test-row">
+            <button type="button" id="connect-ha-oauth-btn" class="btn btn-primary">
+              Connect with Home Assistant
+            </button>
+            <button
+              type="button"
+              id="disconnect-ha-oauth-btn"
+              class="btn btn-secondary hidden"
+              data-i18n="Disconnect"
+            >
+              Disconnect
+            </button>
+            <button
+              type="button"
+              id="cancel-ha-oauth-btn"
+              class="btn btn-secondary btn-neutral hidden"
+              data-i18n="Cancel"
+            >
+              Cancel
+            </button>
+          </div>
+          <details id="legacy-ha-token-settings" class="settings-details settings-disclosure">
+            <summary data-i18n="Access token">Access token</summary>
+            <div class="settings-details-body">
+              <div class="form-group">
+                <label for="ha-token" data-i18n="Long-lived access token"
+                  >Long-lived access token</label
+                >
+                <input
+                  type="password"
+                  id="ha-token"
+                  placeholder="Your long-lived access token"
+                  data-i18n-placeholder="Your long-lived access token"
+                />
+                <p
+                  class="form-help"
+                  data-i18n="Create one in Home Assistant: open your profile, then Security, then Long-lived access tokens."
+                >
+                  Create one in Home Assistant: open your profile, then Security, then
+                  Long-lived access tokens.
+                </p>
+              </div>
+              <p
+                id="legacy-ha-token-oauth-note"
+                class="form-help hidden"
+                data-i18n="Browser authorization is active. Disconnect it to use a long-lived access token instead."
+              >
+                Browser authorization is active. Disconnect it to use a long-lived access
+                token instead.
+              </p>
+              <div class="connection-test-row">
+                <button
+                  type="button"
+                  id="test-ha-connection-btn"
+                  class="btn btn-secondary"
+                  data-i18n="Test long-lived access token"
+                >
+                  Test long-lived access token
+                </button>
+              </div>
+              <div
+                id="test-ha-connection-status"
+                class="connection-test-status"
+                role="status"
+              ></div>
+            </div>
+          </details>
+          <div class="setting-row setting-row-action">
+            <button
+              type="button"
+              id="connection-diagnostics-btn"
+              class="btn btn-secondary"
+              data-i18n="Connection diagnostics"
+            >
+              Connection diagnostics
+            </button>
+          </div>
+        </div>
+      </section>
+      <section class="settings-group">
+        <h4 class="settings-group-caption" data-i18n="Window & behavior">
+          Window & behavior
+        </h4>
+        <div class="settings-group-body">
+          <div class="form-group setting-row">
+            <div class="setting-text">
+              <label for="window-display"><span data-i18n="Display">Display</span></label>
+              <p class="form-help" id="window-display-help"></p>
+            </div>
+            <select id="window-display" aria-describedby="window-display-help" disabled>
+              <option value="" data-i18n="Automatic">Automatic</option>
+            </select>
+          </div>
+          <div class="form-group setting-row">
+            <div class="setting-text">
+              <label for="always-on-top"
+                ><span data-i18n="Always on top">Always on top</span></label
+              >
+              <p class="form-help" id="always-on-top-help" hidden></p>
+            </div>
+            <input type="checkbox" id="always-on-top" aria-describedby="always-on-top-help" />
+          </div>
+          <div class="form-group setting-row">
+            <div class="setting-text">
+              <label for="hide-on-blur"
+                ><span data-i18n="Hide to tray when focus is lost"
+                  >Hide to tray when focus is lost</span
+                ></label
+              >
+              <p
+                class="form-help"
+                id="hide-on-blur-help"
+                data-i18n="Clicking another window or switching apps hides the widget. Reopen it from the tray or with your popup hotkey. Desktop pins stay visible."
+              >
+                Clicking another window or switching apps hides the widget. Reopen it from the
+                tray or with your popup hotkey. Desktop pins stay visible.
+              </p>
+            </div>
+            <input type="checkbox" id="hide-on-blur" aria-describedby="hide-on-blur-help" />
+          </div>
+          <div class="form-group setting-row">
+            <div class="setting-text">
+              <label for="start-with-windows"
+                ><span data-i18n="Start at login">Start at login</span></label
+              >
+            </div>
+            <input type="checkbox" id="start-with-windows" />
+          </div>
+        </div>
+      </section>
+      <section class="settings-group">
+        <h4 class="settings-group-caption" data-i18n="Language & localization">
+          Language & localization
+        </h4>
+        <div class="settings-group-body">
+          <div class="form-group language-section">
+            <label for="language-select" data-i18n="Language">Language</label>
+            <select id="language-select">
+              <option value="auto" data-i18n="Auto (system default)">
+                Auto (system default)
+              </option>
+              <option value="en" lang="en">English</option>
+              <option value="de" lang="de">Deutsch</option>
+            </select>
+            <p
+              id="language-select-help"
+              class="help-text"
+              data-no-describe
+              data-i18n="Download a language pack below to enable it in the selector."
+            >
+              Download a language pack below to enable it in the selector.
+            </p>
+            <p class="help-text" data-i18n="Language changes take effect immediately.">
+              Language changes take effect immediately.
+            </p>
+            <p id="language-system-summary" class="help-text" data-no-describe>
+              System language detected: English
+            </p>
+            <p id="language-fallback-summary" class="help-text hidden">
+              Using English until the selected language pack is installed.
+            </p>
+          </div>
+          <details class="settings-details settings-disclosure">
+            <summary data-i18n="Offline language packs">Offline language packs</summary>
+            <div class="settings-details-body">
+              <p
+                class="help-text"
+                data-i18n="Download, update, or remove offline language packs. English and German are always available offline."
+              >
+                Download, update, or remove offline language packs. English and German are
+                always available offline.
+              </p>
+              <div id="language-pack-status" class="help-text hidden"></div>
+              <div id="language-packs-list" class="language-packs-list"></div>
+            </div>
+          </details>
+        </div>
+      </section>
+    </div>
+    <div
+      id="personalization-tab"
+      class="tab-content"
+      role="tabpanel"
+      aria-labelledby="settings-tab-personalization"
+    >
+      <div class="settings-page-header">
+        <h3 class="settings-page-title" data-i18n="Appearance">Appearance</h3>
+        <p
+          class="settings-page-description"
+          data-i18n="Theme, colors, glass and readability."
+        >
+          Theme, colors, glass and readability.
+        </p>
+      </div>
+      <section class="settings-group">
+        <h4 class="settings-group-caption" data-i18n="Theme">Theme</h4>
+        <div class="settings-group-body">
+          <div class="form-group setting-row">
+            <div class="setting-text">
+              <label id="theme-mode-label" data-i18n="Mode">Mode</label>
+              <p
+                id="theme-mode-contrast-note"
+                class="form-help"
+                hidden
+                data-i18n="High contrast uses Dark mode. Your theme choice returns when high contrast is turned off."
+              >
+                High contrast uses Dark mode. Your theme choice returns when high contrast is
+                turned off.
+              </p>
+            </div>
+            <div
+              id="theme-mode-control"
+              class="segmented-control"
+              role="radiogroup"
+              aria-labelledby="theme-mode-label"
+            >
+              <button
+                type="button"
+                class="segmented-option"
+                role="radio"
+                data-theme-mode="auto"
+              >
+                <span data-i18n="Auto">Auto</span>
+              </button>
+              <button
+                type="button"
+                class="segmented-option"
+                role="radio"
+                data-theme-mode="dark"
+              >
+                <span data-i18n="Dark">Dark</span>
+              </button>
+              <button
+                type="button"
+                class="segmented-option"
+                role="radio"
+                data-theme-mode="light"
+              >
+                <span data-i18n="Light">Light</span>
+              </button>
+            </div>
+          </div>
+          <div class="form-group setting-row hidden" id="follow-omarchy-group">
+            <div class="setting-text">
+              <label for="follow-omarchy"
+                ><span data-i18n="Follow Omarchy theme">Follow Omarchy theme</span></label
+              >
+              <p
+                class="form-help"
+                data-i18n="Use the current Omarchy palette. Your custom colors are kept for when this is off."
+              >
+                Use the current Omarchy palette. Your custom colors are kept for when this is
+                off.
+              </p>
+            </div>
+            <input type="checkbox" id="follow-omarchy" />
+          </div>
+        </div>
+      </section>
+      <section class="settings-group" id="colors-group" data-readable-overrides>
+        <h4 class="settings-group-caption" data-i18n="Colors">Colors</h4>
+        <p
+          class="form-help settings-group-note"
+          id="colors-follow-note"
+          data-i18n="The Omarchy palette sets these colors while Follow Omarchy theme is on."
+          hidden
+        >
+          The Omarchy palette sets these colors while Follow Omarchy theme is on.
+        </p>
+        <div class="settings-group-body">
+          <div class="form-group">
+            <label id="color-target-label" data-i18n="Edit colors for">Edit colors for</label>
+            <select
+              id="color-target-select"
+              class="color-target-select-native"
+              aria-hidden="true"
+              tabindex="-1"
+            >
+              <option value="accent" data-i18n="Accent color">Accent color</option>
+              <option value="background" data-i18n="Background color">
+                Background color
+              </option>
+            </select>
+            <div
+              class="color-target-control"
+              role="radiogroup"
+              aria-labelledby="color-target-label"
+            >
+              <button
+                type="button"
+                class="color-target-option active"
+                data-color-target="accent"
+                role="radio"
+                aria-checked="true"
+                title="Edit accent color used for buttons, focus rings, highlights, and active states."
+                data-i18n-title="Edit accent color used for buttons, focus rings, highlights, and active states."
+              >
+                <span
+                  class="color-target-swatch color-target-swatch-accent"
+                  aria-hidden="true"
+                ></span>
+                <span class="color-target-copy">
+                  <span class="color-target-name" data-i18n="Accent">Accent</span>
+                  <span class="color-target-note" data-i18n="Buttons, focus, active states"
+                    >Buttons, focus, active states</span
+                  >
+                </span>
+              </button>
+              <button
+                type="button"
+                class="color-target-option"
+                data-color-target="background"
+                role="radio"
+                aria-checked="false"
+                title="Edit background color used for the window, panels, cards, and glass surfaces."
+                data-i18n-title="Edit background color used for the window, panels, cards, and glass surfaces."
+              >
+                <span
+                  class="color-target-swatch color-target-swatch-background"
+                  aria-hidden="true"
+                ></span>
+                <span class="color-target-copy">
+                  <span class="color-target-name" data-i18n="Background">Background</span>
+                  <span class="color-target-note" data-i18n="Window, panels, cards"
+                    >Window, panels, cards</span
+                  >
+                </span>
+              </button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label id="theme-options-label">Accent colors</label>
+            <div
+              id="theme-options"
+              class="accent-theme-grid"
+              role="radiogroup"
+              aria-labelledby="theme-options-label"
+            ></div>
+            <div class="form-help" id="theme-current-selection"></div>
+          </div>
+          <details class="settings-details settings-disclosure" id="custom-color-details">
+            <summary data-i18n="Custom color">Custom color</summary>
+            <div class="settings-details-body">
+              <div class="form-group custom-color-editor">
+                <label for="custom-color-picker" data-i18n="Custom color">Custom color</label>
+                <div class="custom-color-editor-grid">
+                  <div class="custom-color-field">
+                    <label
+                      for="custom-color-picker"
+                      class="custom-color-field-label"
+                      data-i18n="Picker"
+                      >Picker</label
+                    >
+                    <input
+                      id="custom-color-picker"
+                      type="color"
+                      value="#64B5F6"
+                      aria-label="Color picker"
+                      data-i18n-aria-label="Color picker"
+                    />
+                  </div>
+                  <div class="custom-color-field">
+                    <label
+                      for="custom-color-hex"
+                      class="custom-color-field-label"
+                      data-i18n="Hex"
+                      >Hex</label
+                    >
+                    <input
+                      id="custom-color-hex"
+                      spellcheck="false"
+                      autocapitalize="off"
+                      autocomplete="off"
+                      type="text"
+                      maxlength="7"
+                      placeholder="#RRGGBB"
+                      data-i18n-placeholder="#RRGGBB"
+                      aria-label="Hex color"
+                      data-i18n-aria-label="Hex color"
+                      aria-describedby="custom-color-hex-error"
+                    />
+                  </div>
+                  <div class="custom-color-field">
+                    <label
+                      for="custom-color-r"
+                      class="custom-color-field-label"
+                      data-i18n="Red (R)"
+                      >Red (R)</label
+                    >
+                    <input
+                      id="custom-color-r"
+                      type="number"
+                      min="0"
+                      max="255"
+                      step="1"
+                      placeholder="0-255"
+                      inputmode="numeric"
+                    />
+                  </div>
+                  <div class="custom-color-field">
+                    <label
+                      for="custom-color-g"
+                      class="custom-color-field-label"
+                      data-i18n="Green (G)"
+                      >Green (G)</label
+                    >
+                    <input
+                      id="custom-color-g"
+                      type="number"
+                      min="0"
+                      max="255"
+                      step="1"
+                      placeholder="0-255"
+                      inputmode="numeric"
+                    />
+                  </div>
+                  <div class="custom-color-field">
+                    <label
+                      for="custom-color-b"
+                      class="custom-color-field-label"
+                      data-i18n="Blue (B)"
+                      >Blue (B)</label
+                    >
+                    <input
+                      id="custom-color-b"
+                      type="number"
+                      min="0"
+                      max="255"
+                      step="1"
+                      placeholder="0-255"
+                      inputmode="numeric"
+                    />
+                  </div>
+                  <div class="custom-color-action">
+                    <span
+                      class="custom-color-field-label"
+                      aria-hidden="true"
+                      data-i18n="Action"
+                      >Action</span
+                    >
+                    <button
+                      type="button"
+                      id="save-custom-color-btn"
+                      class="btn btn-secondary"
+                      data-i18n="Save custom color"
+                    >
+                      Save custom color
+                    </button>
+                  </div>
+                </div>
+                <div
+                  id="custom-color-hex-error"
+                  class="form-help form-error hidden"
+                  data-i18n="Use 3 or 6 hex digits, for example #2E9BD6"
+                >
+                  Use 3 or 6 hex digits, for example #2E9BD6
+                </div>
+              </div>
+              <div
+                class="form-group custom-theme-management hidden"
+                id="custom-theme-management"
+              >
+                <label for="custom-color-name-input" data-i18n="Selected custom color"
+                  >Selected custom color</label
+                >
+                <div class="custom-theme-management-row">
+                  <input
+                    id="custom-color-name-input"
+                    spellcheck="false"
+                    autocapitalize="off"
+                    autocomplete="off"
+                    type="text"
+                    maxlength="48"
+                    placeholder="Custom color name"
+                    data-i18n-placeholder="Custom color name"
+                    aria-label="Custom color name"
+                    data-i18n-aria-label="Custom color name"
+                  />
+                  <button
+                    type="button"
+                    id="rename-custom-color-btn"
+                    class="btn btn-secondary"
+                    data-i18n="Rename"
+                  >
+                    Rename
+                  </button>
+                  <button
+                    type="button"
+                    id="remove-custom-color-btn"
+                    class="btn btn-danger"
+                    data-i18n="Remove"
+                  >
+                    Remove
+                  </button>
+                </div>
+              </div>
+            </div>
+          </details>
+        </div>
+      </section>
+      <section class="settings-group">
+        <h4 class="settings-group-caption" data-i18n="Window effects">Window effects</h4>
+        <div class="settings-group-body">
+          <div class="form-group setting-row" data-readable-overrides>
+            <div class="setting-text">
+              <label for="frosted-glass" data-i18n="Frosted glass background"
+                >Frosted glass background</label
+              >
+              <p
+                class="form-help"
+                id="frosted-glass-help"
+                data-i18n="Blurs what's behind the widget to keep it readable while transparent."
+              >
+                Blurs what's behind the widget to keep it readable while transparent.
+              </p>
+              <div
+                class="form-help form-warning hidden"
+                id="frosted-glass-warning"
+                aria-live="polite"
+              >
+                Needs Windows 11 version 22H2 or later.
+              </div>
+            </div>
+            <input
+              type="checkbox"
+              id="frosted-glass"
+              aria-describedby="frosted-glass-help frosted-glass-warning"
+            />
+          </div>
+          <div
+            class="form-group setting-row setting-row-stacked"
+            id="desktop-blur-row"
+            hidden
+          >
+            <p id="desktop-blur-status" class="form-help" role="status"></p>
+            <p
+              class="help-text"
+              data-i18n="Blur changes take effect immediately, without saving."
+            >
+              Blur changes take effect immediately, without saving.
+            </p>
+            <div class="setting-row-action">
+              <button
+                type="button"
+                id="desktop-blur-toggle"
+                class="btn btn-secondary hidden"
+              ></button>
+            </div>
+          </div>
+          <div class="form-group setting-row setting-row-stacked" data-readable-overrides>
+            <div class="setting-text">
+              <label for="opacity-slider" data-i18n="Window opacity">Window opacity</label>
+              <p
+                class="form-help"
+                data-i18n="Adjusts background panels and glass strength without fading controls."
+              >
+                Adjusts background panels and glass strength without fading controls.
+              </p>
+            </div>
+            <div class="setting-slider">
+              <input type="range" id="opacity-slider" min="1" max="100" step="1" value="90" />
+              <span id="opacity-value" class="setting-slider-value">95%</span>
+            </div>
+          </div>
+          <div class="form-group setting-row">
+            <div class="setting-text">
+              <label for="active-tile-glow"
+                ><span data-i18n="Glow tiles that are on">Glow tiles that are on</span></label
+              >
+              <p
+                class="form-help"
+                data-i18n="Tints Quick Access tiles with your accent color while their light, switch, fan or player is running. Sensors and cameras are unaffected."
+              >
+                Tints Quick Access tiles with your accent color while their light, switch, fan
+                or player is running. Sensors and cameras are unaffected.
+              </p>
+            </div>
+            <input type="checkbox" id="active-tile-glow" />
+          </div>
+          <div class="form-group setting-row">
+            <div class="setting-text">
+              <label for="weather-effects-enabled" data-i18n="Subtle weather effects"
+                >Subtle weather effects</label
+              >
+              <p
+                class="form-help"
+                id="weather-effects-help"
+                data-i18n="Ambient background animations based on the current weather."
+              >
+                Ambient background animations based on the current weather.
+              </p>
+              <div
+                class="form-help form-warning hidden"
+                id="weather-effects-warning"
+                aria-live="polite"
+              >
+                Requires Frosted glass background.
+              </div>
+            </div>
+            <input
+              type="checkbox"
+              id="weather-effects-enabled"
+              aria-describedby="weather-effects-help weather-effects-warning"
+            />
+          </div>
+          <div
+            class="form-group setting-row"
+            id="weather-override-group"
+            style="display: none"
+          >
+            <div class="setting-text">
+              <label for="weather-override-select" data-i18n="Weather effect override"
+                >Weather effect override</label
+              >
+              <p
+                class="form-help"
+                data-i18n="Always show this effect instead of following Home Assistant."
+              >
+                Always show this effect instead of following Home Assistant.
+              </p>
+            </div>
+            <select id="weather-override-select">
+              <option value="auto" data-i18n="Auto (Home Assistant)">
+                Auto (Home Assistant)
+              </option>
+              <option value="sunny" data-i18n="Sunny">Sunny</option>
+              <option value="cloudy" data-i18n="Cloudy">Cloudy</option>
+              <option value="rainy" data-i18n="Rainy">Rainy</option>
+              <option value="snowy" data-i18n="Snowy">Snowy</option>
+              <option value="stormy" data-i18n="Stormy">Stormy</option>
+            </select>
+          </div>
+        </div>
+      </section>
+      <section class="settings-group" id="seasonal-settings">
+        <h4 class="settings-group-caption" data-i18n="Seasonal themes">Seasonal themes</h4>
+        <div class="settings-group-body">
+          <div class="form-group setting-row">
+            <div class="setting-text">
+              <label for="seasonal-enabled" data-i18n="Holiday decorations"
+                >Holiday decorations</label
+              >
+              <p
+                class="form-help"
+                id="seasonal-enabled-help"
+                data-i18n="Cobwebs and bats all October, snow all December, and a week of hearts, shamrocks and more around other holidays. Starts off when your system asks for reduced motion or high contrast is on."
+              >
+                Cobwebs and bats all October, snow all December, and a week of hearts,
+                shamrocks and more around other holidays. Starts off when your system asks for
+                reduced motion or high contrast is on.
+              </p>
+              <p class="form-help" id="seasonal-status" aria-live="polite"></p>
+            </div>
+            <input
+              type="checkbox"
+              id="seasonal-enabled"
+              aria-describedby="seasonal-enabled-help seasonal-status"
+            />
+          </div>
+          <div class="form-group setting-row seasonal-option" data-readable-overrides>
+            <div class="setting-text">
+              <label for="seasonal-colors" data-i18n="Holiday colors">Holiday colors</label>
+              <p
+                class="form-help"
+                data-i18n="Swaps in the holiday's colors for your accent and background while it lasts. Yours come back afterwards."
+              >
+                Swaps in the holiday's colors for your accent and background while it lasts.
+                Yours come back afterwards.
+              </p>
+            </div>
+            <input type="checkbox" id="seasonal-colors" />
+          </div>
+          <div class="form-group setting-row seasonal-option">
+            <div class="setting-text">
+              <label for="seasonal-show" data-i18n="Holiday to show">Holiday to show</label>
+              <p
+                class="form-help"
+                data-i18n="Pick one to see it now, whatever the date. The calendar takes over again a day later."
+              >
+                Pick one to see it now, whatever the date. The calendar takes over again a day
+                later.
+              </p>
+            </div>
+            <select id="seasonal-show">
+              <option value="auto" data-i18n="By date">By date</option>
+              <option value="new-year" data-i18n="New Year">New Year</option>
+              <option value="lunar-new-year" data-i18n="Lunar New Year">
+                Lunar New Year
+              </option>
+              <option value="valentines" data-i18n="Valentine's Day">Valentine's Day</option>
+              <option value="st-patricks" data-i18n="St. Patrick's Day">
+                St. Patrick's Day
+              </option>
+              <option value="easter" data-i18n="Easter">Easter</option>
+              <option value="halloween" data-i18n="Halloween">Halloween</option>
+              <option value="thanksgiving" data-i18n="Thanksgiving">Thanksgiving</option>
+              <option value="christmas" data-i18n="Christmas">Christmas</option>
+            </select>
+          </div>
+          <fieldset class="form-group seasonal-option seasonal-holiday-list">
+            <legend class="setting-label" data-i18n="Holidays">Holidays</legend>
+            <p
+              class="form-help"
+              data-i18n="The calendar only shows holidays that are switched on."
+            >
+              The calendar only shows holidays that are switched on.
+            </p>
+            <label class="seasonal-holiday-option">
+              <input type="checkbox" data-holiday="new-year" />
+              <span class="setting-text">
+                <span class="setting-label" data-i18n="New Year">New Year</span>
+                <span class="form-help" data-holiday-dates="new-year"></span>
+              </span>
+            </label>
+            <label class="seasonal-holiday-option">
+              <input type="checkbox" data-holiday="lunar-new-year" />
+              <span class="setting-text">
+                <span class="setting-label" data-i18n="Lunar New Year">Lunar New Year</span>
+                <span class="form-help" data-holiday-dates="lunar-new-year"></span>
+              </span>
+            </label>
+            <label class="seasonal-holiday-option">
+              <input type="checkbox" data-holiday="valentines" />
+              <span class="setting-text">
+                <span class="setting-label" data-i18n="Valentine's Day">Valentine's Day</span>
+                <span class="form-help" data-holiday-dates="valentines"></span>
+              </span>
+            </label>
+            <label class="seasonal-holiday-option">
+              <input type="checkbox" data-holiday="st-patricks" />
+              <span class="setting-text">
+                <span class="setting-label" data-i18n="St. Patrick's Day"
+                  >St. Patrick's Day</span
+                >
+                <span class="form-help" data-holiday-dates="st-patricks"></span>
+              </span>
+            </label>
+            <label class="seasonal-holiday-option">
+              <input type="checkbox" data-holiday="easter" />
+              <span class="setting-text">
+                <span class="setting-label" data-i18n="Easter">Easter</span>
+                <span class="form-help" data-holiday-dates="easter"></span>
+              </span>
+            </label>
+            <label class="seasonal-holiday-option">
+              <input type="checkbox" data-holiday="halloween" />
+              <span class="setting-text">
+                <span class="setting-label" data-i18n="Halloween">Halloween</span>
+                <span class="form-help" data-holiday-dates="halloween"></span>
+              </span>
+            </label>
+            <label class="seasonal-holiday-option">
+              <input type="checkbox" data-holiday="thanksgiving" />
+              <span class="setting-text">
+                <span class="setting-label" data-i18n="Thanksgiving">Thanksgiving</span>
+                <span class="form-help" data-holiday-dates="thanksgiving"></span>
+              </span>
+            </label>
+            <label class="seasonal-holiday-option">
+              <input type="checkbox" data-holiday="christmas" />
+              <span class="setting-text">
+                <span class="setting-label" data-i18n="Christmas">Christmas</span>
+                <span class="form-help" data-holiday-dates="christmas"></span>
+              </span>
+            </label>
+          </fieldset>
+        </div>
+      </section>
+      <section class="settings-group">
+        <h4 class="settings-group-caption" data-i18n="Readability">Readability</h4>
+        <div class="settings-group-body">
+          <div class="form-group setting-row">
+            <div class="setting-text">
+              <label for="ui-scale-select" data-i18n="Text and control size"
+                >Text and control size</label
+              >
+              <p
+                class="form-help"
+                data-i18n="Enlarges the whole interface, including dialogs and desktop pins."
+              >
+                Enlarges the whole interface, including dialogs and desktop pins.
+              </p>
+            </div>
+            <select id="ui-scale-select">
+              <option value="1">100%</option>
+              <option value="1.15">115%</option>
+              <option value="1.3">130%</option>
+              <option value="1.5">150%</option>
+            </select>
+          </div>
+          <div class="form-group setting-row">
+            <div class="setting-text">
+              <label for="density-select" data-i18n="Layout density">Layout density</label>
+              <p
+                class="form-help"
+                data-i18n="Compact mode tightens Quick Access tiles and spacing."
+              >
+                Compact mode tightens Quick Access tiles and spacing.
+              </p>
+            </div>
+            <select id="density-select">
+              <option value="comfortable" data-i18n="Comfortable">Comfortable</option>
+              <option value="compact" data-i18n="Compact">Compact</option>
+            </select>
+          </div>
+          <div class="form-group setting-row">
+            <div class="setting-text">
+              <label for="pin-name-align-select" data-i18n="Desktop pin names"
+                >Desktop pin names</label
+              >
+              <p
+                class="form-help"
+                data-i18n="Where the name sits at the top of each desktop pin."
+              >
+                Where the name sits at the top of each desktop pin.
+              </p>
+            </div>
+            <select id="pin-name-align-select">
+              <option value="left" data-i18n="Left">Left</option>
+              <option value="center" data-i18n="Center">Center</option>
+              <option value="right" data-i18n="Right">Right</option>
+            </select>
+          </div>
+          <div class="form-group setting-row">
+            <div class="setting-text">
+              <label for="pin-text-size-select" data-i18n="Desktop pin text size"
+                >Desktop pin text size</label
+              >
+              <p
+                class="form-help"
+                data-i18n="Enlarges the reading on every desktop pin, and the name unless it has a size of its own. A tile's own settings can change it for its pin."
+              >
+                Enlarges the reading on every desktop pin, and the name unless it has a size
+                of its own. A tile's own settings can change it for its pin.
+              </p>
+            </div>
+            <select id="pin-text-size-select">
+              <option value="normal" data-i18n="Normal">Normal</option>
+              <option value="large" data-i18n="Large">Large</option>
+              <option value="extra-large" data-i18n="Extra large">Extra large</option>
+            </select>
+          </div>
+          <div class="form-group setting-row">
+            <div class="setting-text">
+              <label for="pin-name-size-select" data-i18n="Desktop pin name size"
+                >Desktop pin name size</label
+              >
+              <p
+                class="form-help"
+                data-i18n="The name at the top of every desktop pin can follow the text size or have a size of its own. A tile's own settings can change it for its pin."
+              >
+                The name at the top of every desktop pin can follow the text size or have a
+                size of its own. A tile's own settings can change it for its pin.
+              </p>
+            </div>
+            <select id="pin-name-size-select">
+              <option value="auto" data-i18n="Same as text size">Same as text size</option>
+              <option value="normal" data-i18n="Normal">Normal</option>
+              <option value="large" data-i18n="Large">Large</option>
+              <option value="extra-large" data-i18n="Extra large">Extra large</option>
+            </select>
+          </div>
+          <div class="form-group setting-row">
+            <div class="setting-text">
+              <label for="desktop-pin-icons"
+                ><span data-i18n="Show icons on desktop pins"
+                  >Show icons on desktop pins</span
+                ></label
+              >
+              <p
+                class="form-help"
+                data-i18n="Without its icon, a pin's reading gets its space. A tile's own settings can change it for its pin."
+              >
+                Without its icon, a pin's reading gets its space. A tile's own settings can
+                change it for its pin.
+              </p>
+            </div>
+            <input type="checkbox" id="desktop-pin-icons" />
+          </div>
+          <div class="form-group setting-row">
+            <div class="setting-text">
+              <label for="desktop-pin-snap"
+                ><span data-i18n="Snap desktop pins into line"
+                  >Snap desktop pins into line</span
+                ></label
+              >
+              <p
+                class="form-help"
+                data-i18n="In Reorganize mode, a pin dropped close to another pin's edge lines up with it. Turn off to place pins freely. The arrow keys move a selected pin 1 px at a time (10 px with Shift) and never snap."
+              >
+                In Reorganize mode, a pin dropped close to another pin's edge lines up with
+                it. Turn off to place pins freely. The arrow keys move a selected pin 1 px at
+                a time (10 px with Shift) and never snap.
+              </p>
+            </div>
+            <input type="checkbox" id="desktop-pin-snap" />
+          </div>
+          <div class="form-group setting-row">
+            <div class="setting-text">
+              <label for="readable-preset"
+                ><span data-i18n="High contrast with opaque panels"
+                  >High contrast with opaque panels</span
+                ></label
+              >
+              <p
+                class="form-help"
+                id="readable-preset-help"
+                data-i18n="Turns off transparency and raises text and border contrast everywhere. While it is on, it overrides your colors, glass and holiday colors."
+              >
+                Turns off transparency and raises text and border contrast everywhere. While
+                it is on, it overrides your colors, glass and holiday colors.
+              </p>
+            </div>
+            <input
+              type="checkbox"
+              id="readable-preset"
+              aria-describedby="readable-preset-help"
+            />
+          </div>
+        </div>
+      </section>
+    </div>
+    <div
+      id="dashboard-tab"
+      class="tab-content"
+      role="tabpanel"
+      aria-labelledby="settings-tab-dashboard"
+    >
+      <div class="settings-page-header">
+        <h3 class="settings-page-title" data-i18n="Dashboard">Dashboard</h3>
+        <p class="settings-page-description" data-i18n="What the main window shows.">
+          What the main window shows.
+        </p>
+      </div>
+      <section class="settings-group">
+        <div class="settings-group-caption-row">
+          <h4
+            id="primary-cards-title"
+            class="settings-group-caption"
+            data-i18n="Primary cards"
+          >
+            Primary cards
+          </h4>
+          <button
+            id="primary-cards-reset"
+            aria-describedby="primary-cards-title"
+            class="btn btn-link btn-sm"
+            type="button"
+            data-i18n="Reset"
+          >
+            Reset
+          </button>
+        </div>
+        <div class="settings-group-body">
+          <div class="form-group setting-row primary-card-row">
+            <div class="setting-text">
+              <span
+                id="primary-card-1-label"
+                class="setting-label"
+                data-i18n="Card {{index}}"
+                data-i18n-vars='{"index": 1}'
+                >Card 1</span
+              ><span class="form-help primary-card-value" id="primary-card-1-current"
+                >Weather (default)</span
+              >
+            </div>
+            <div
+              class="primary-card-actions segmented-control"
+              data-primary-card="0"
+              role="group"
+              aria-labelledby="primary-card-1-label"
+            >
+              <button
+                class="btn btn-secondary btn-sm"
+                type="button"
+                data-primary-card="0"
+                data-primary-value="weather"
+                data-i18n="Weather"
+              >
+                Weather
+              </button>
+              <button
+                class="btn btn-secondary btn-sm"
+                type="button"
+                data-primary-card="0"
+                data-primary-value="time"
+                data-i18n="Time"
+              >
+                Time
+              </button>
+              <button
+                class="btn btn-secondary btn-sm"
+                type="button"
+                data-primary-card="0"
+                data-primary-value="energy"
+                data-i18n="Energy"
+              >
+                Energy
+              </button>
+              <button
+                class="btn btn-secondary btn-sm"
+                type="button"
+                data-primary-card="0"
+                data-primary-value="none"
+                data-i18n="Hide"
+              >
+                Hide
+              </button>
+            </div>
+          </div>
+          <div class="form-group setting-row primary-card-row">
+            <div class="setting-text">
+              <span
+                id="primary-card-2-label"
+                class="setting-label"
+                data-i18n="Card {{index}}"
+                data-i18n-vars='{"index": 2}'
+                >Card 2</span
+              ><span class="form-help primary-card-value" id="primary-card-2-current"
+                >Time (default)</span
+              >
+            </div>
+            <div
+              class="primary-card-actions segmented-control"
+              data-primary-card="1"
+              role="group"
+              aria-labelledby="primary-card-2-label"
+            >
+              <button
+                class="btn btn-secondary btn-sm"
+                type="button"
+                data-primary-card="1"
+                data-primary-value="weather"
+                data-i18n="Weather"
+              >
+                Weather
+              </button>
+              <button
+                class="btn btn-secondary btn-sm"
+                type="button"
+                data-primary-card="1"
+                data-primary-value="time"
+                data-i18n="Time"
+              >
+                Time
+              </button>
+              <button
+                class="btn btn-secondary btn-sm"
+                type="button"
+                data-primary-card="1"
+                data-primary-value="energy"
+                data-i18n="Energy"
+              >
+                Energy
+              </button>
+              <button
+                class="btn btn-secondary btn-sm"
+                type="button"
+                data-primary-card="1"
+                data-primary-value="none"
+                data-i18n="Hide"
+              >
+                Hide
+              </button>
+            </div>
+          </div>
+          <div class="form-group" id="energy-card-settings" hidden>
+            <span
+              class="setting-label"
+              id="energy-card-settings-label"
+              data-i18n="Energy card sensors"
+              >Energy card sensors</span
+            >
+            <p
+              class="form-help"
+              data-i18n="Choose the sensors the Energy card shows. Matching power sensors are suggested."
+            >
+              Choose the sensors the Energy card shows. Matching power sensors are suggested.
+            </p>
+            <div role="group" aria-labelledby="energy-card-settings-label">
+              <label for="energy-card-solar" data-i18n="Solar">Solar</label>
+              <select
+                id="energy-card-solar"
+                class="form-control"
+                data-energy-role="solarEntity"
+              ></select>
+              <label for="energy-card-grid" data-i18n="Grid">Grid</label>
+              <select
+                id="energy-card-grid"
+                class="form-control"
+                data-energy-role="gridEntity"
+              ></select>
+              <label for="energy-card-battery" data-i18n="Battery">Battery</label>
+              <select
+                id="energy-card-battery"
+                class="form-control"
+                data-energy-role="batteryEntity"
+              ></select>
+              <label for="energy-card-home" data-i18n="Home">Home</label>
+              <select
+                id="energy-card-home"
+                class="form-control"
+                data-energy-role="homeEntity"
+              ></select>
+            </div>
+          </div>
+          <div
+            class="personalization-section collapsed settings-disclosure-section"
+            id="primary-cards-section"
+          >
+            <button
+              type="button"
+              class="section-toggle"
+              id="primary-cards-toggle"
+              aria-expanded="false"
+              aria-controls="primary-cards-body"
+            >
+              <span data-i18n="Show an entity on a card">Show an entity on a card</span>
+              <svg
+                class="section-toggle-icon"
+                width="1em"
+                height="1em"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.75"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="m9 18 6-6-6-6" />
+              </svg>
+            </button>
+            <div id="primary-cards-body" class="section-body">
+              <!-- Above the search and the list it points down to. -->
+              <div
+                class="form-help"
+                data-i18n="Weather and Time are the defaults. Choose an entity below to pin it to a card."
+              >
+                Weather and Time are the defaults. Choose an entity below to pin it to a card.
+              </div>
+              <div class="form-group">
+                <label
+                  for="primary-cards-search"
+                  class="sr-only"
+                  data-i18n="Search entities for primary cards"
+                  >Search entities for primary cards</label
+                >
+                <input
+                  type="text"
+                  id="primary-cards-search"
+                  spellcheck="false"
+                  autocapitalize="off"
+                  autocomplete="off"
+                  placeholder="Search entities..."
+                  data-i18n-placeholder="Search entities..."
+                />
+              </div>
+              <div class="form-group">
+                <label id="primary-cards-list-label" data-i18n="Available entities"
+                  >Available entities</label
+                >
+                <div
+                  id="primary-cards-list"
+                  class="entity-selector-list"
+                  role="group"
+                  aria-labelledby="primary-cards-list-label"
+                ></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="settings-group">
+        <h4 class="settings-group-caption" data-i18n="Right now">Right now</h4>
+        <div class="settings-group-body">
+          <div class="form-group setting-row">
+            <div class="setting-text">
+              <label for="right-now-page" data-i18n="Show the Right now page"
+                >Show the Right now page</label
+              >
+              <p
+                class="form-help"
+                id="right-now-page-help"
+                data-i18n="A page that fills itself with smoke and leak alarms, lights left on, open doors and windows, running timers, device problems, low batteries and offline devices."
+              >
+                A page that fills itself with smoke and leak alarms, lights left on, open
+                doors and windows, running timers, device problems, low batteries and offline
+                devices.
+              </p>
+            </div>
+            <input
+              type="checkbox"
+              id="right-now-page"
+              aria-describedby="right-now-page-help"
+            />
+          </div>
+          <div class="form-group setting-row">
+            <div class="setting-text">
+              <label for="right-now-battery-threshold" data-i18n="Low battery threshold"
+                >Low battery threshold</label
+              >
+              <p
+                class="form-help"
+                id="right-now-battery-threshold-help"
+                data-i18n="Batteries at or below this level appear on the Right now page."
+              >
+                Batteries at or below this level appear on the Right now page.
+              </p>
+            </div>
+            <select
+              id="right-now-battery-threshold"
+              aria-describedby="right-now-battery-threshold-help"
+            >
+              <option value="10">10%</option>
+              <option value="15">15%</option>
+              <option value="20">20%</option>
+              <option value="25">25%</option>
+              <option value="30">30%</option>
+              <option value="40">40%</option>
+              <option value="50">50%</option>
+            </select>
+          </div>
+          <div class="form-group setting-row">
+            <div class="setting-text">
+              <label for="right-now-include-switches" data-i18n="Include turned-on switches"
+                >Include turned-on switches</label
+              >
+              <p
+                class="form-help"
+                id="right-now-include-switches-help"
+                data-i18n="Show switches that are on alongside lights, fans, active climate and vacuums."
+              >
+                Show switches that are on alongside lights, fans, active climate and vacuums.
+              </p>
+            </div>
+            <input
+              type="checkbox"
+              id="right-now-include-switches"
+              aria-describedby="right-now-include-switches-help"
+            />
+          </div>
+          <div class="form-group setting-row">
+            <div class="setting-text">
+              <label for="right-now-include-updates" data-i18n="Include pending updates"
+                >Include pending updates</label
+              >
+              <p
+                class="form-help"
+                id="right-now-include-updates-help"
+                data-i18n="Show pending Home Assistant and device firmware updates on the Right now page."
+              >
+                Show pending Home Assistant and device firmware updates on the Right now page.
+              </p>
+            </div>
+            <input
+              type="checkbox"
+              id="right-now-include-updates"
+              aria-describedby="right-now-include-updates-help"
+            />
+          </div>
+          <div id="right-now-hidden-section" class="form-group hidden">
+            <div class="right-now-hidden-header">
+              <label data-i18n="Hidden from Right now">Hidden from Right now</label>
+              <button
+                type="button"
+                id="right-now-restore-all-btn"
+                class="btn btn-secondary btn-sm"
+                data-i18n="Show all"
+              >
+                Show all
+              </button>
+            </div>
+            <div id="right-now-hidden-list" class="right-now-hidden-list"></div>
+          </div>
+        </div>
+      </section>
+      <section class="settings-group">
+        <h4 class="settings-group-caption" data-i18n="Date & time">Date & time</h4>
+        <div class="settings-group-body">
+          <div class="form-group setting-row">
+            <div class="setting-text">
+              <label for="time-format" data-i18n="Time format">Time format</label>
+            </div>
+            <select id="time-format">
+              <option value="system" data-i18n="Automatic">Automatic</option>
+              <option value="12-hour" data-i18n="12-hour">12-hour</option>
+              <option value="24-hour" data-i18n="24-hour">24-hour</option>
+            </select>
+          </div>
+          <div class="form-group setting-row">
+            <div class="setting-text">
+              <label for="date-format" data-i18n="Date format">Date format</label>
+            </div>
+            <select id="date-format">
+              <option value="weekday-short" data-i18n="Weekday, short date">
+                Weekday, short date
+              </option>
+              <option value="long" data-i18n="Long date">Long date</option>
+              <option value="numeric" data-i18n="Numeric date">Numeric date</option>
+            </select>
+          </div>
+          <!-- It covers both rows above, so it sits under them instead of squeezing the
+               Date format row's label beside its select. -->
+          <p
+            class="form-help"
+            data-i18n="Date and time always use your selected language and regional conventions."
+          >
+            Date and time always use your selected language and regional conventions.
+          </p>
+        </div>
+      </section>
+      <section class="settings-group">
+        <h4 class="settings-group-caption" data-i18n="Weather source">Weather source</h4>
+        <div class="settings-group-body">
+          <div class="form-group weather-entity-setting">
+            <select
+              id="weather-entity-select"
+              aria-label="Weather source"
+              data-i18n-aria-label="Weather source"
+              aria-describedby="weather-entity-help"
+            ></select>
+            <div id="weather-entity-help" class="form-help" aria-live="polite"></div>
+          </div>
+        </div>
+      </section>
+      <section class="settings-group">
+        <h4 class="settings-group-caption" data-i18n="Media tile">Media tile</h4>
+        <div class="settings-group-body">
+          <div class="form-group">
+            <label for="primary-media-player" data-i18n="Primary media player">
+              Primary media player
+            </label>
+            <select id="primary-media-player">
+              <option value="" data-i18n="None (hide media tile)">
+                None (hide media tile)
+              </option>
+            </select>
+            <p class="form-help" data-i18n="Shown as the media tile under the top cards.">
+              Shown as the media tile under the top cards.
+            </p>
+            <p
+              id="primary-media-player-empty"
+              class="form-help hidden"
+              data-i18n="No media players found in Home Assistant."
+            >
+              No media players found in Home Assistant.
+            </p>
+          </div>
+        </div>
+      </section>
+      <section class="settings-group">
+        <h4 class="settings-group-caption" data-i18n="Custom entity icons">
+          Custom entity icons
+        </h4>
+        <div class="settings-group-body">
+          <div
+            class="personalization-section collapsed settings-disclosure-section"
+            id="custom-entity-icons-section"
+          >
+            <button
+              type="button"
+              class="section-toggle"
+              id="custom-entity-icons-toggle"
+              aria-expanded="false"
+              aria-controls="custom-entity-icons-body"
+            >
+              <span data-i18n="Edit entity icons">Edit entity icons</span>
+              <svg
+                class="section-toggle-icon"
+                width="1em"
+                height="1em"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.75"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="m9 18 6-6-6-6" />
+              </svg>
+            </button>
+            <div id="custom-entity-icons-body" class="section-body">
+              <div class="custom-entity-icons-toolbar">
+                <div class="form-group">
+                  <label
+                    for="custom-entity-icons-search"
+                    class="sr-only"
+                    data-i18n="Search entities for custom icons"
+                    >Search entities for custom icons</label
+                  >
+                  <input
+                    type="text"
+                    id="custom-entity-icons-search"
+                    spellcheck="false"
+                    autocapitalize="off"
+                    autocomplete="off"
+                    placeholder="Search entities..."
+                    data-i18n-placeholder="Search entities..."
+                  />
+                </div>
+                <button
+                  id="custom-entity-icons-reset-all"
+                  class="btn btn-secondary btn-neutral btn-sm"
+                  type="button"
+                  data-i18n="Reset all custom icons"
+                >
+                  Reset all custom icons
+                </button>
+              </div>
+              <div class="form-group">
+                <label id="custom-entity-icons-list-label" data-i18n="Entity icon overrides"
+                  >Entity icon overrides</label
+                >
+                <div
+                  id="custom-entity-icons-list"
+                  class="entity-selector-list"
+                  role="group"
+                  aria-labelledby="custom-entity-icons-list-label"
+                ></div>
+              </div>
+              <div class="form-help" id="custom-entity-icons-summary">
+                No custom icons configured.
+              </div>
+              <div
+                class="form-help"
+                data-i18n="Type keywords in each row to search the emoji picker, or paste one emoji and select Apply."
+              >
+                Type keywords in each row to search the emoji picker, or paste one emoji and
+                select Apply.
+              </div>
+              <div
+                class="form-help"
+                data-i18n="Custom icons change icon appearance only. They do not add entities to Quick Access tiles automatically."
+              >
+                Custom icons change icon appearance only. They do not add entities to Quick
+                Access tiles automatically.
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <div
+      id="hotkeys-tab"
+      class="tab-content"
+      role="tabpanel"
+      aria-labelledby="settings-tab-hotkeys"
+    >
+      <div class="settings-page-header">
+        <h3 class="settings-page-title" data-i18n="Hotkeys">Hotkeys</h3>
+        <p
+          class="settings-page-description"
+          data-i18n="Keyboard shortcuts for the widget and your entities."
+        >
+          Keyboard shortcuts for the widget and your entities.
+        </p>
+      </div>
+      <section class="settings-group" id="desktop-integration" hidden>
+        <h4 class="settings-group-caption" data-i18n="Hyprland shortcuts">
+          Hyprland shortcuts
+        </h4>
+        <div class="settings-group-body">
+          <div class="form-group">
+            <p
+              class="form-help"
+              id="desktop-integration-layer-note"
+              data-i18n="On Hyprland, the widget sits underneath normal windows. Use the popup hotkey to bring it forward, or open it from the tray."
+            >
+              On Hyprland, the widget sits underneath normal windows. Use the popup hotkey to
+              bring it forward, or open it from the tray.
+            </p>
+            <p
+              class="form-help"
+              data-i18n="Choose the format used by your Hyprland configuration, then copy the bindings after checking for key conflicts."
+            >
+              Choose the format used by your Hyprland configuration, then copy the bindings
+              after checking for key conflicts.
+            </p>
+          </div>
+          <div class="form-group setting-row">
+            <div class="setting-text">
+              <label for="desktop-bindings-format" data-i18n="Configuration format"
+                >Configuration format</label
+              >
+            </div>
+            <select id="desktop-bindings-format">
+              <option value="lua" data-i18n="Lua (.lua)">Lua (.lua)</option>
+              <option value="hyprlang" data-i18n="Hyprlang (.conf)">Hyprlang (.conf)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <textarea
+              id="desktop-bindings"
+              spellcheck="false"
+              autocapitalize="off"
+              autocomplete="off"
+              readonly
+              rows="4"
+              aria-label="Hyprland bindings"
+              data-i18n-aria-label="Hyprland bindings"
+            ></textarea>
+          </div>
+          <div class="setting-row setting-row-action">
+            <button
+              type="button"
+              id="desktop-bindings-copy"
+              class="btn btn-secondary"
+              data-i18n="Copy bindings"
+            >
+              Copy bindings
+            </button>
+            <button
+              type="button"
+              id="desktop-integration-refresh"
+              class="btn btn-secondary"
+              data-i18n="Refresh hotkey status"
+            >
+              Refresh hotkey status
+            </button>
+          </div>
+          <p id="desktop-integration-status" class="form-help" role="status"></p>
+          <p id="desktop-integration-legacy" class="form-help" role="status" hidden></p>
+        </div>
+      </section>
+      <section class="settings-group">
+        <h4 class="settings-group-caption" data-i18n="Global popup trigger">
+          Global popup trigger
+        </h4>
+        <div class="settings-group-body">
+          <div class="form-group">
+            <label id="popup-hotkey-mode-label" for="popup-hotkey-input">Popup hotkey</label>
+            <p id="popup-hotkey-help-text" class="form-help" data-search-help>
+              Configure a global hotkey that brings the widget to the front while you hold it
+              down. When you let go, it goes back behind other windows.
+            </p>
+            <p id="popup-hotkey-platform-notice" class="form-help" hidden></p>
+            <p id="layer-toggle-note" class="form-help" hidden></p>
+            <button
+              type="button"
+              id="layer-toggle-copy"
+              class="btn btn-secondary btn-sm"
+              aria-describedby="layer-toggle-note"
+              data-i18n="Copy"
+              hidden
+            >
+              Copy
+            </button>
+            <p
+              id="popup-hotkey-immediate-note"
+              class="help-text"
+              data-i18n="Popup hotkey changes take effect immediately."
+            >
+              Popup hotkey changes take effect immediately.
+            </p>
+            <div class="popup-hotkey-config">
+              <input
+                type="text"
+                id="popup-hotkey-input"
+                spellcheck="false"
+                autocapitalize="off"
+                autocomplete="off"
+                readonly
+              />
+              <button
+                type="button"
+                id="popup-hotkey-set-btn"
+                class="btn btn-secondary btn-sm"
+              >
+                Set hotkey
+              </button>
+              <button
+                type="button"
+                id="popup-hotkey-clear-btn"
+                class="btn btn-danger btn-sm"
+                style="display: none"
+                data-i18n="Action: Clear"
+              >
+                Clear
+              </button>
+            </div>
+            <div class="preset-hotkey-row">
+              <span class="setting-label" data-search-skip data-i18n="Suggestions"
+                >Suggestions</span
+              >
+              <button
+                type="button"
+                class="btn btn-secondary btn-sm preset-hotkey-btn"
+                data-search-skip
+                data-hotkey="Ctrl+Shift+Space"
+              >
+                Ctrl+Shift+Space
+              </button>
+              <button
+                type="button"
+                class="btn btn-secondary btn-sm preset-hotkey-btn"
+                data-search-skip
+                data-hotkey="Ctrl+Alt+H"
+              >
+                Ctrl+Alt+H
+              </button>
+              <button
+                type="button"
+                class="btn btn-secondary btn-sm preset-hotkey-btn"
+                data-search-skip
+                data-hotkey="Ctrl+Shift+F12"
+              >
+                Ctrl+Shift+F12
+              </button>
+            </div>
+          </div>
+          <div class="form-group setting-row">
+            <div class="setting-text">
+              <label
+                id="popup-hotkey-toggle-mode-label"
+                for="popup-hotkey-toggle-mode"
+                data-i18n="Press to toggle"
+                >Press to toggle</label
+              >
+              <p
+                class="form-help"
+                id="popup-hotkey-toggle-mode-help"
+                data-i18n="Press once to show the window and again to hide it, instead of holding."
+              >
+                Press once to show the window and again to hide it, instead of holding.
+              </p>
+            </div>
+            <input type="checkbox" id="popup-hotkey-toggle-mode" />
+          </div>
+          <div class="form-group setting-row">
+            <div class="setting-text">
+              <label
+                id="popup-hotkey-hide-on-release-label"
+                for="popup-hotkey-hide-on-release"
+                data-i18n="Hide when released"
+                >Hide when released</label
+              >
+              <p
+                class="form-help"
+                data-i18n="Hide the window when you let go of the hotkey, instead of only lowering it behind other windows."
+              >
+                Hide the window when you let go of the hotkey, instead of only lowering it
+                behind other windows.
+              </p>
+            </div>
+            <input type="checkbox" id="popup-hotkey-hide-on-release" />
+          </div>
+        </div>
+      </section>
+      <section class="settings-group">
+        <h4 class="settings-group-caption" data-i18n="Entities">Entities</h4>
+        <div class="settings-group-body">
+          <div class="form-group setting-row">
+            <div class="setting-text">
+              <label for="global-hotkeys-enabled" data-i18n="Entity hotkeys"
+                >Entity hotkeys</label
+              >
+              <!-- The key names are this platform's (renderer.js applyPlatformKeyNames):
+                   Shift alone does not make a hotkey, and the Meta key is Super, Win or Cmd. -->
+              <p
+                id="entity-hotkeys-help"
+                class="form-help"
+                data-i18n-html="Toggle or control entities from anywhere. Hold {{ctrl}}, {{alt}} or {{meta}} with the key, and {{shift}} too if you like (for example <code>{{example}}</code>)."
+                data-i18n-vars='{"ctrl": "Ctrl", "alt": "Alt", "meta": "Super", "shift": "Shift", "example": "Ctrl+Shift+A"}'
+              >
+                Toggle or control entities from anywhere. Hold Ctrl, Alt or Super with the
+                key, and Shift too if you like (for example <code>Ctrl+Shift+A</code>).
+              </p>
+              <p
+                id="entity-hotkey-immediate-note"
+                class="help-text"
+                data-i18n="Entity hotkey changes take effect immediately."
+              >
+                Entity hotkey changes take effect immediately.
+              </p>
+            </div>
+            <input type="checkbox" id="global-hotkeys-enabled" />
+          </div>
+          <!-- Shown only while Entity hotkeys is on, as the alert list is under Entity alerts:
+               main registers a hotkey only then, so a list that looked live would take
+               shortcuts that never fire. -->
+          <div id="hotkeys-section" style="display: none">
+            <div id="hotkeys-list-container">
+              <div class="form-group">
+                <input
+                  type="text"
+                  id="hotkey-entity-search"
+                  spellcheck="false"
+                  autocapitalize="off"
+                  autocomplete="off"
+                  aria-label="Search entities"
+                  data-i18n-aria-label="Search entities"
+                  placeholder="Search entities to assign hotkeys..."
+                  data-i18n-placeholder="Search entities to assign hotkeys..."
+                />
+              </div>
+              <div id="hotkeys-list"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <div
+      id="alerts-tab"
+      class="tab-content"
+      role="tabpanel"
+      aria-labelledby="settings-tab-alerts"
+    >
+      <div class="settings-page-header">
+        <h3 class="settings-page-title" data-i18n="Alerts">Alerts</h3>
+        <p
+          class="settings-page-description"
+          data-i18n="Desktop notifications when entities change."
+        >
+          Desktop notifications when entities change.
+        </p>
+      </div>
+      <section class="settings-group">
+        <h4 class="settings-group-caption" data-i18n="Desktop notifications">
+          Desktop notifications
+        </h4>
+        <div class="settings-group-body">
+          <div class="form-group setting-row">
+            <div class="setting-text">
+              <label for="entity-alerts-enabled" data-i18n="Entity alerts"
+                >Entity alerts</label
+              >
+              <p
+                class="form-help"
+                data-i18n="Choose which entities send a desktop notification when they change."
+              >
+                Choose which entities send a desktop notification when they change.
+              </p>
+              <p class="help-text" data-i18n="Entity alert changes take effect immediately.">
+                Entity alert changes take effect immediately.
+              </p>
+            </div>
+            <input type="checkbox" id="entity-alerts-enabled" />
+          </div>
+          <div id="alerts-section" style="display: none">
+            <div id="inline-alerts-list" class="inline-alerts-container">
+              <!-- Inline alerts list will be rendered here -->
+            </div>
+          </div>
+          <div class="form-group setting-row">
+            <div class="setting-text">
+              <label
+                for="persistent-notification-toasts"
+                data-i18n="Home Assistant notifications"
+                >Home Assistant notifications</label
+              >
+              <p
+                class="form-help"
+                data-i18n="Also show the notifications Home Assistant adds as desktop notifications. They stay in the bell either way."
+              >
+                Also show the notifications Home Assistant adds as desktop notifications. They
+                stay in the bell either way.
+              </p>
+            </div>
+            <input type="checkbox" id="persistent-notification-toasts" checked />
+          </div>
+        </div>
+      </section>
+    </div>
+    <div
+      id="advanced-tab"
+      class="tab-content"
+      role="tabpanel"
+      aria-labelledby="settings-tab-advanced"
+    >
+      <div class="settings-page-header">
+        <h3 class="settings-page-title" data-i18n="Advanced">Advanced</h3>
+        <p
+          class="settings-page-description"
+          data-i18n="Updates, sync, diagnostics and support."
+        >
+          Updates, sync, diagnostics and support.
+        </p>
+      </div>
+      <section class="settings-group">
+        <h4 class="settings-group-caption" data-i18n="Application updates">
+          Application updates
+        </h4>
+        <div class="settings-group-body">
+          <div class="form-group setting-row update-section">
+            <div class="setting-text">
+              <span class="setting-label"
+                ><span data-i18n="Version">Version</span>
+                <strong id="current-version">Loading...</strong></span
+              >
+              <p
+                class="form-help update-status"
+                id="update-status"
+                role="status"
+                aria-live="polite"
+                data-state="idle"
+              >
+                <span id="update-status-text">Ready to check for updates</span>
+              </p>
+            </div>
+            <div class="update-actions">
+              <button type="button" id="check-updates-btn" class="btn btn-secondary" disabled>
+                <span id="check-updates-text">Check for updates</span>
+              </button>
+              <button type="button" id="install-update-btn" class="btn btn-primary hidden">
+                <span id="install-update-text">Install update</span>
+              </button>
+              <button
+                type="button"
+                id="whats-new-btn"
+                class="btn btn-link hidden"
+                data-i18n="What's new"
+              >
+                What's new
+              </button>
+            </div>
+          </div>
+          <div
+            class="update-progress hidden"
+            id="update-progress"
+            role="progressbar"
+            aria-labelledby="update-status-text"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow="0"
+          >
+            <div class="progress-bar">
+              <div class="progress-fill" id="progress-fill"></div>
+            </div>
+            <span class="progress-text" id="progress-text">0%</span>
+          </div>
+          <div class="form-group setting-row">
+            <div class="setting-text">
+              <label for="allow-prerelease-updates" data-i18n="Receive beta updates"
+                >Receive beta updates</label
+              >
+              <p
+                class="form-help"
+                data-i18n="Get beta builds from GitHub before they are released to everyone. They can contain bugs."
+              >
+                Get beta builds from GitHub before they are released to everyone. They can
+                contain bugs.
+              </p>
+            </div>
+            <input type="checkbox" id="allow-prerelease-updates" />
+          </div>
+          <div class="form-group setting-row">
+            <div class="setting-text">
+              <label for="anonymous-usage-ping" data-i18n="Count this install"
+                >Count this install</label
+              >
+              <p
+                class="form-help"
+                data-i18n="Once a day, send a random install ID, the app version, and your operating system so the developer can see how many people use the app. Nothing about your Home Assistant, entities, or settings is sent."
+              >
+                Once a day, send a random install ID, the app version, and your operating
+                system so the developer can see how many people use the app. Nothing about
+                your Home Assistant, entities, or settings is sent.
+              </p>
+            </div>
+            <input type="checkbox" id="anonymous-usage-ping" />
+          </div>
+        </div>
+      </section>
+      <section class="settings-group">
+        <h4 class="settings-group-caption" data-i18n="Profile syncing">Profile syncing</h4>
+        <div class="settings-group-body">
+          <div class="form-group setting-row">
+            <div class="setting-text">
+              <label for="profile-sync-enabled" data-i18n="Sync this profile across computers"
+                >Sync this profile across computers</label
+              >
+              <p
+                class="form-help"
+                data-i18n="Keep Quick Access, appearance, alerts, and weather and media choices the same on every computer through a folder your cloud or sync app already keeps in sync. The Home Assistant connection, desktop pins, hotkeys, and window position stay on each computer."
+              >
+                Keep Quick Access, appearance, alerts, and weather and media choices the same
+                on every computer through a folder your cloud or sync app already keeps in
+                sync. The Home Assistant connection, desktop pins, hotkeys, and window
+                position stay on each computer.
+              </p>
+              <!-- Help for the whole of Profile Syncing, so it is a link under its
+                   description and not a third button among the ones that overwrite. -->
+              <button
+                type="button"
+                id="profile-sync-help-btn"
+                class="btn btn-link link-external"
+                data-search-skip
+              >
+                <span data-i18n="Need help?">Need help?</span>
+                <svg
+                  width="12"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M15 3h6v6" />
+                  <path d="M10 14 21 3" />
+                  <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                </svg>
+              </button>
+            </div>
+            <input type="checkbox" id="profile-sync-enabled" />
+          </div>
+          <div id="profile-sync-settings" class="profile-sync-settings hidden">
+            <div class="form-group setting-row">
+              <div class="setting-text">
+                <span class="setting-label" data-i18n="Sync status">Sync status</span>
+                <div class="profile-sync-status-block">
+                  <p
+                    id="profile-sync-status"
+                    class="form-help profile-sync-status"
+                    aria-live="polite"
+                  ></p>
+                  <p
+                    id="profile-sync-error"
+                    class="form-help profile-sync-error is-clamped"
+                    aria-live="polite"
+                  ></p>
+                  <button
+                    type="button"
+                    id="profile-sync-error-toggle"
+                    class="btn btn-link hidden"
+                    aria-expanded="false"
+                    aria-controls="profile-sync-error"
+                    data-i18n="Details"
+                  >
+                    Details
+                  </button>
+                </div>
+              </div>
+              <button
+                type="button"
+                id="profile-sync-now"
+                class="btn btn-secondary"
+                data-i18n="Sync now"
+              >
+                Sync now
+              </button>
+            </div>
+            <div
+              class="form-group setting-row setting-row-stacked profile-sync-resolution hidden"
+              id="profile-sync-resolution"
+            >
+              <div class="setting-text">
+                <span
+                  class="setting-label"
+                  id="profile-sync-resolution-title"
+                  data-i18n="Choose which settings to keep"
+                  >Choose which settings to keep</span
+                >
+                <p class="form-help" id="profile-sync-resolution-text" aria-live="polite"></p>
+              </div>
+              <div class="profile-sync-actions">
+                <button
+                  type="button"
+                  id="profile-sync-resolve-upload"
+                  class="btn btn-primary"
+                  data-i18n="This computer (upload)"
+                >
+                  This computer (upload)
+                </button>
+                <button
+                  type="button"
+                  id="profile-sync-resolve-remote"
+                  class="btn btn-secondary"
+                  data-i18n="Sync file (download)"
+                >
+                  Sync file (download)
+                </button>
+                <button
+                  type="button"
+                  id="profile-sync-resolve-cancel"
+                  class="btn btn-secondary btn-neutral"
+                  data-i18n="Cancel setup"
+                >
+                  Cancel setup
+                </button>
+              </div>
+            </div>
+            <div class="form-group setting-row">
+              <div class="setting-text">
+                <label for="profile-sync-provider" data-i18n="Sync app">Sync app</label>
+                <p
+                  class="form-help"
+                  data-i18n="Suggests the app's usual folder and spots its conflict copies."
+                >
+                  Suggests the app's usual folder and spots its conflict copies.
+                </p>
+              </div>
+              <select id="profile-sync-provider">
+                <option value="cloudFile" data-i18n="Another sync app">
+                  Another sync app
+                </option>
+                <option value="dropbox">Dropbox</option>
+                <option value="oneDrive">OneDrive</option>
+                <option value="icloudDrive">iCloud Drive</option>
+                <option value="googleDrive">Google Drive</option>
+                <option value="syncthing">Syncthing</option>
+              </select>
+            </div>
+            <div
+              class="form-group setting-row setting-row-stacked hidden"
+              id="profile-sync-cloud-account"
+            >
+              <div class="setting-text">
+                <span class="setting-label" data-i18n="Cloud Sync account"
+                  >Cloud Sync account</span
+                >
+                <p class="form-help" id="profile-sync-cloud-summary" aria-live="polite"></p>
+                <div
+                  class="profile-sync-actions"
+                  aria-label="Cloud Sync policies"
+                  data-i18n-aria-label="Cloud Sync policies"
+                >
+                  <button
+                    type="button"
+                    id="profile-sync-cloud-privacy"
+                    class="btn btn-link"
+                    data-i18n="Privacy policy"
+                  >
+                    Privacy policy
+                  </button>
+                  <button
+                    type="button"
+                    id="profile-sync-cloud-terms"
+                    class="btn btn-link"
+                    data-i18n="Subscription terms"
+                  >
+                    Subscription terms
+                  </button>
+                </div>
+              </div>
+              <div class="profile-sync-actions" id="profile-sync-cloud-signed-out">
+                <button
+                  type="button"
+                  id="profile-sync-cloud-google"
+                  class="btn btn-secondary"
+                  data-i18n="Sign in with Google"
+                >
+                  Sign in with Google
+                </button>
+                <button
+                  type="button"
+                  id="profile-sync-cloud-github"
+                  class="btn btn-secondary"
+                  data-i18n="Sign in with GitHub"
+                >
+                  Sign in with GitHub
+                </button>
+                <button
+                  type="button"
+                  id="profile-sync-cloud-cancel"
+                  class="btn btn-secondary btn-neutral hidden"
+                  data-i18n="Cancel sign-in"
+                >
+                  Cancel sign-in
+                </button>
+              </div>
+              <div class="profile-sync-actions hidden" id="profile-sync-cloud-signed-in">
+                <button
+                  type="button"
+                  id="profile-sync-cloud-billing"
+                  class="btn btn-primary"
+                  data-i18n="Subscribe"
+                >
+                  Subscribe
+                </button>
+                <button
+                  type="button"
+                  id="profile-sync-cloud-sign-out"
+                  class="btn btn-secondary"
+                  data-i18n="Sign out"
+                >
+                  Sign out
+                </button>
+                <button
+                  type="button"
+                  id="profile-sync-cloud-delete"
+                  class="btn btn-secondary"
+                  data-i18n="Delete account..."
+                >
+                  Delete account...
+                </button>
+              </div>
+            </div>
+            <div
+              class="form-group setting-row setting-row-stacked hidden"
+              id="profile-sync-cloud-devices"
+            >
+              <div class="setting-text">
+                <span
+                  class="setting-label"
+                  id="profile-sync-cloud-devices-label"
+                  data-i18n="Signed-in devices"
+                  >Signed-in devices</span
+                >
+                <p
+                  class="form-help"
+                  data-i18n="Sign out a computer you no longer use, or one that was lost. It stops syncing at once; settings already on it stay there."
+                >
+                  Sign out a computer you no longer use, or one that was lost. It stops
+                  syncing at once; settings already on it stay there.
+                </p>
+              </div>
+              <p
+                class="form-help hidden"
+                id="profile-sync-cloud-devices-status"
+                aria-live="polite"
+              ></p>
+              <ul
+                class="profile-sync-device-list"
+                id="profile-sync-cloud-devices-list"
+                aria-labelledby="profile-sync-cloud-devices-label"
+              ></ul>
+              <div class="profile-sync-actions">
+                <button
+                  type="button"
+                  id="profile-sync-cloud-sign-out-others"
+                  class="btn btn-secondary hidden"
+                  data-i18n="Sign out all other devices..."
+                >
+                  Sign out all other devices...
+                </button>
+              </div>
+            </div>
+            <div
+              class="form-group setting-row setting-row-stacked"
+              id="profile-sync-folder-row"
+            >
+              <div class="setting-text">
+                <label for="profile-sync-folder-path" data-i18n="Sync folder"
+                  >Sync folder</label
+                >
+                <p
+                  class="form-help"
+                  data-i18n="Choose the same folder on every computer. Other computers pick up changes once your sync app has copied the file."
+                >
+                  Choose the same folder on every computer. Other computers pick up changes
+                  once your sync app has copied the file.
+                </p>
+              </div>
+              <div class="profile-sync-file-row">
+                <input
+                  type="text"
+                  id="profile-sync-folder-path"
+                  spellcheck="false"
+                  autocapitalize="off"
+                  autocomplete="off"
+                  class="form-control"
+                  placeholder="Choose a synced folder..."
+                  data-i18n-placeholder="Choose a synced folder..."
+                  readonly
+                />
+                <button
+                  type="button"
+                  id="profile-sync-choose-folder"
+                  class="btn btn-secondary"
+                  data-i18n="Choose folder..."
+                >
+                  Choose folder...
+                </button>
+              </div>
+              <p
+                class="form-help form-warning hidden"
+                id="profile-sync-provider-hint"
+                aria-live="polite"
+              ></p>
+            </div>
+            <div class="form-group setting-row">
+              <div class="setting-text">
+                <label for="profile-sync-scope-preset" data-i18n="Sync scope"
+                  >Sync scope</label
+                >
+                <p
+                  class="form-help"
+                  data-i18n="Each computer chooses what it sends and receives."
+                >
+                  Each computer chooses what it sends and receives.
+                </p>
+              </div>
+              <select id="profile-sync-scope-preset">
+                <option value="all" data-i18n="All settings that can sync">
+                  All settings that can sync
+                </option>
+                <option value="visual" data-i18n="Appearance only">Appearance only</option>
+                <option value="quick_access" data-i18n="Quick Access and layout only">
+                  Quick Access and layout only
+                </option>
+                <option value="custom" data-i18n="Custom">Custom</option>
+              </select>
+            </div>
+            <div
+              id="profile-sync-scope-advanced"
+              class="form-group profile-sync-scope-advanced hidden"
+            >
+              <label class="profile-sync-scope-option">
+                <input type="checkbox" id="profile-sync-scope-quick-access-layout" />
+                <span class="setting-text">
+                  <span class="setting-label" data-i18n="Quick Access and layout"
+                    >Quick Access and layout</span
+                  >
+                  <span
+                    class="form-help"
+                    data-i18n="Favorites, pages, tile options, custom names and icons, primary cards, comparison graphs and tray values."
+                    >Favorites, pages, tile options, custom names and icons, primary cards,
+                    comparison graphs and tray values.</span
+                  >
+                </span>
+              </label>
+              <label class="profile-sync-scope-option">
+                <input type="checkbox" id="profile-sync-scope-visual-personalization" />
+                <span class="setting-text">
+                  <span class="setting-label" data-i18n="Appearance">Appearance</span>
+                  <span
+                    class="form-help"
+                    data-i18n="Theme, colors, density, language, date and time formats, weather effects, opacity, frosted glass, always on top and hide on focus loss."
+                    >Theme, colors, density, language, date and time formats, weather effects,
+                    opacity, frosted glass, always on top and hide on focus loss.</span
+                  >
+                </span>
+              </label>
+              <label class="profile-sync-scope-option">
+                <input type="checkbox" id="profile-sync-scope-automation-alerts" />
+                <span class="setting-text">
+                  <span class="setting-label" data-i18n="Alerts">Alerts</span>
+                  <span class="form-help" data-i18n="Entity alert notifications."
+                    >Entity alert notifications.</span
+                  >
+                </span>
+              </label>
+              <label class="profile-sync-scope-option">
+                <input type="checkbox" id="profile-sync-scope-connection-media-preferences" />
+                <span class="setting-text">
+                  <span class="setting-label" data-i18n="Weather and media"
+                    >Weather and media</span
+                  >
+                  <span class="form-help" data-i18n="Weather source and primary media player."
+                    >Weather source and primary media player.</span
+                  >
+                </span>
+              </label>
+            </div>
+            <div class="form-group setting-row setting-row-stacked">
+              <div class="setting-text">
+                <label for="profile-sync-interval" data-i18n="Background sync interval"
+                  >Background sync interval</label
+                >
+                <p
+                  class="form-help"
+                  data-i18n="Sync also runs shortly after you change a setting, when the widget regains focus, and after the computer wakes."
+                >
+                  Sync also runs shortly after you change a setting, when the widget regains
+                  focus, and after the computer wakes.
+                </p>
+              </div>
+              <select id="profile-sync-interval">
+                <option value="1" data-i18n="Every 1 minute">Every 1 minute</option>
+                <option value="5" data-i18n="Every 5 minutes">Every 5 minutes</option>
+                <option value="15" data-i18n="Every 15 minutes">Every 15 minutes</option>
+                <option value="30" data-i18n="Every 30 minutes">Every 30 minutes</option>
+                <option value="60" data-i18n="Every hour">Every hour</option>
+              </select>
+            </div>
+            <div class="form-group setting-row">
+              <div class="setting-text">
+                <label
+                  for="profile-sync-encryption-enabled"
+                  data-i18n="Encrypt synced profile with passphrase"
+                  >Encrypt synced profile with passphrase</label
+                >
+                <p
+                  class="form-help"
+                  data-i18n="Locks the sync file with a passphrase. Every computer needs the same passphrase."
+                >
+                  Locks the sync file with a passphrase. Every computer needs the same
+                  passphrase.
+                </p>
+                <p
+                  class="form-help hidden"
+                  id="profile-sync-cloud-encryption-help"
+                  data-i18n="With Cloud Sync, encryption means the service stores only data it cannot read, and nobody can recover it if the passphrase is lost. Without it, your settings are stored readable on the service."
+                >
+                  With Cloud Sync, encryption means the service stores only data it cannot
+                  read, and nobody can recover it if the passphrase is lost. Without it, your
+                  settings are stored readable on the service.
+                </p>
+              </div>
+              <input type="checkbox" id="profile-sync-encryption-enabled" />
+            </div>
+            <div
+              class="form-group setting-row setting-row-stacked profile-sync-passphrase-group"
+              id="profile-sync-passphrase-group"
+            >
+              <label for="profile-sync-passphrase" data-i18n="Sync passphrase"
+                >Sync passphrase</label
+              >
+              <div class="profile-sync-passphrase-row">
+                <input
+                  type="password"
+                  id="profile-sync-passphrase"
+                  autocomplete="off"
+                  placeholder="Enter passphrase (min 8 chars)"
+                  data-i18n-placeholder="Enter passphrase (min 8 chars)"
+                />
+                <button
+                  type="button"
+                  id="profile-sync-passphrase-reveal"
+                  class="btn btn-secondary"
+                  aria-pressed="false"
+                >
+                  <svg
+                    class="passphrase-reveal-icon-hidden"
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"
+                    />
+                    <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242" />
+                    <path
+                      d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"
+                    />
+                    <path d="m2 2 20 20" />
+                  </svg>
+                  <svg
+                    class="passphrase-reveal-icon-shown"
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"
+                    />
+                    <circle cx="12" cy="12" r="3" />
+                  </svg>
+                  <span data-i18n="Show passphrase">Show passphrase</span>
+                </button>
+              </div>
+              <div
+                id="profile-sync-passphrase-confirm-group"
+                class="profile-sync-passphrase-confirm hidden"
+              >
+                <label for="profile-sync-passphrase-confirm" data-i18n="Confirm passphrase"
+                  >Confirm passphrase</label
+                >
+                <input
+                  type="password"
+                  id="profile-sync-passphrase-confirm"
+                  autocomplete="off"
+                />
+              </div>
+              <p
+                class="form-help"
+                data-i18n="At least 8 characters. If you forget it, the data in the sync file cannot be recovered."
+              >
+                At least 8 characters. If you forget it, the data in the sync file cannot be
+                recovered.
+              </p>
+              <label class="profile-sync-remember">
+                <input type="checkbox" id="profile-sync-remember-passphrase" />
+                <span data-i18n="Remember passphrase on this device"
+                  >Remember passphrase on this device</span
+                >
+              </label>
+              <p
+                class="form-help"
+                data-i18n="Saved with your system's secure storage. When this is off, you enter the passphrase again after each restart."
+              >
+                Saved with your system's secure storage. When this is off, you enter the
+                passphrase again after each restart.
+              </p>
+              <div class="profile-sync-actions">
+                <button
+                  type="button"
+                  id="profile-sync-clear-passphrase"
+                  class="btn btn-secondary hidden"
+                  data-i18n="Clear saved passphrase"
+                >
+                  Clear saved passphrase
+                </button>
+                <button
+                  type="button"
+                  id="profile-sync-cancel-encryption-change"
+                  class="btn btn-secondary btn-neutral hidden"
+                  data-i18n="Cancel change"
+                >
+                  Cancel change
+                </button>
+              </div>
+            </div>
+            <div class="form-group setting-row setting-row-stacked">
+              <div class="setting-text">
+                <span class="setting-label" data-i18n="Replace one side"
+                  >Replace one side</span
+                >
+                <p
+                  class="form-help"
+                  data-i18n="Sync now keeps changes from both sides. Sync up replaces the sync file with this computer's settings, and Sync down replaces this computer's settings with the file's. Whatever is replaced is backed up first."
+                >
+                  Sync now keeps changes from both sides. Sync up replaces the sync file with
+                  this computer's settings, and Sync down replaces this computer's settings
+                  with the file's. Whatever is replaced is backed up first.
+                </p>
+              </div>
+              <div class="profile-sync-actions">
+                <button
+                  type="button"
+                  id="profile-sync-push-now"
+                  class="btn btn-secondary"
+                  data-i18n="Sync up"
+                >
+                  Sync up
+                </button>
+                <button
+                  type="button"
+                  id="profile-sync-pull-now"
+                  class="btn btn-secondary"
+                  data-i18n="Sync down"
+                >
+                  Sync down
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="settings-group">
+        <h4 class="settings-group-caption" data-i18n="Settings files">Settings files</h4>
+        <div class="settings-group-body">
+          <div class="form-group setting-row setting-row-stacked">
+            <div class="setting-text">
+              <span class="setting-label" data-i18n="Export and import"
+                >Export and import</span
+              >
+              <p
+                class="form-help"
+                data-i18n="Save your pages, appearance, alerts, weather and media choices in a file. Connection details, desktop pins, hotkeys and profile sync stay on this computer."
+              >
+                Save your pages, appearance, alerts, weather and media choices in a file.
+                Connection details, desktop pins, hotkeys and profile sync stay on this
+                computer.
+              </p>
+            </div>
+            <div class="profile-sync-actions">
+              <button
+                id="export-settings-file"
+                type="button"
+                class="btn btn-secondary"
+                data-i18n="Export settings"
+              >
+                Export settings
+              </button>
+              <button
+                id="import-settings-file"
+                type="button"
+                class="btn btn-secondary"
+                data-i18n="Import settings"
+              >
+                Import settings
+              </button>
+            </div>
+          </div>
+          <div class="form-group setting-row setting-row-stacked">
+            <div class="setting-text">
+              <label for="profile-sync-backup-select" data-i18n="Backups">Backups</label>
+              <p
+                class="form-help"
+                data-i18n="Settings replaced by sync or import, newest first. Restoring a backup applies immediately and follows your existing sync scope."
+              >
+                Settings replaced by sync or import, newest first. Restoring a backup applies
+                immediately and follows your existing sync scope.
+              </p>
+            </div>
+            <div class="profile-sync-file-row profile-sync-backup-row">
+              <select id="profile-sync-backup-select"></select>
+              <button
+                type="button"
+                id="profile-sync-restore-backup"
+                class="btn btn-secondary"
+                data-i18n="Restore"
+              >
+                Restore
+              </button>
+            </div>
+            <p
+              id="profile-sync-backup-detail"
+              class="form-help hidden"
+              aria-live="polite"
+            ></p>
+          </div>
+          <div class="form-group setting-row setting-row-stacked">
+            <div class="setting-text">
+              <span class="setting-label" data-i18n="Page layouts">Page layouts</span>
+              <p class="form-help" data-i18n="Return to one of the last 20 page layouts.">
+                Return to one of the last 20 page layouts.
+              </p>
+            </div>
+            <div class="profile-sync-actions">
+              <button
+                type="button"
+                id="dashboard-history-btn"
+                class="btn btn-secondary"
+                data-i18n="Restore dashboard"
+              >
+                Restore dashboard
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="settings-group">
+        <h4 class="settings-group-caption" data-i18n="Companion integration">
+          Companion integration
+        </h4>
+        <div class="settings-group-body">
+          <div class="form-group setting-row">
+            <div class="setting-text">
+              <label
+                for="report-pc-presence"
+                data-i18n="Share computer presence with Home Assistant"
+                >Share computer presence with Home Assistant</label
+              >
+              <p
+                class="form-help"
+                id="report-pc-presence-help"
+                data-i18n="Sends screen lock, active/idle state, battery power, and sleep/wake status from this computer to the optional Companion integration. Off by default and never synced to other devices."
+              >
+                Sends screen lock, active/idle state, battery power, and sleep/wake status
+                from this computer to the optional Companion integration. Off by default and
+                never synced to other devices.
+              </p>
+            </div>
+            <input
+              type="checkbox"
+              id="report-pc-presence"
+              aria-describedby="report-pc-presence-help"
+            />
+          </div>
+          <div class="form-group setting-row">
+            <div class="setting-text">
+              <label
+                for="report-pc-media-devices"
+                data-i18n="Share microphone and camera activity"
+                >Share microphone and camera activity</label
+              >
+              <p
+                class="form-help"
+                id="report-pc-media-devices-help"
+                data-i18n="Also reports whether a microphone or camera is currently in use on this computer while computer presence sharing is turned on. Off by default and never synced to other devices."
+              >
+                Also reports whether a microphone or camera is currently in use on this
+                computer while computer presence sharing is turned on. Off by default and
+                never synced to other devices.
+              </p>
+            </div>
+            <input
+              type="checkbox"
+              id="report-pc-media-devices"
+              aria-describedby="report-pc-media-devices-help"
+            />
+          </div>
+        </div>
+      </section>
+      <section class="settings-group">
+        <h4 class="settings-group-caption" data-i18n="Diagnostics & troubleshooting">
+          Diagnostics & troubleshooting
+        </h4>
+        <div class="settings-group-body">
+          <div class="form-group setting-row">
+            <div class="setting-text">
+              <label
+                for="enable-interaction-debug-logs"
+                data-i18n="Interaction diagnostics logs"
+                >Interaction diagnostics logs</label
+              >
+              <p
+                class="form-help"
+                data-i18n="Writes detailed UI interaction events to the log. Keep off for normal use."
+              >
+                Writes detailed UI interaction events to the log. Keep off for normal use.
+              </p>
+            </div>
+            <input type="checkbox" id="enable-interaction-debug-logs" />
+          </div>
+          <div class="setting-row setting-row-action">
+            <button
+              type="button"
+              id="view-logs-btn"
+              class="btn btn-secondary"
+              title="Shows the log file in your file manager"
+              data-i18n-title="Shows the log file in your file manager"
+              data-i18n="Show log file"
+            >
+              Show log file
+            </button>
+          </div>
+        </div>
+      </section>
+      <section class="settings-group">
+        <h4 class="settings-group-caption" data-i18n="Support development">
+          Support development
+        </h4>
+        <div class="settings-group-body">
+          <div class="setting-row">
+            <div class="setting-text">
+              <p
+                class="form-help"
+                data-i18n="HA Desktop Widget is free and open source. If it saves you time, you can support its development."
+              >
+                HA Desktop Widget is free and open source. If it saves you time, you can
+                support its development.
+              </p>
+            </div>
+            <button
+              type="button"
+              id="open-donate-modal-btn"
+              class="btn btn-secondary"
+              data-i18n="Support this project"
+            >
+              Support this project
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+  <div class="modal-footer">
+    <button
+      type="button"
+      id="cancel-settings"
+      class="btn btn-secondary btn-neutral"
+      data-i18n="Cancel"
+    >
+      Cancel
+    </button>
+    <button
+      type="button"
+      id="save-settings"
+      class="btn btn-primary"
+      data-i18n="Save and close"
+    >
+      Save and close
+    </button>
+  </div>
+</div>

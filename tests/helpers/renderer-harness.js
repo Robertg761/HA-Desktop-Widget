@@ -344,6 +344,7 @@ function createRendererHarness() {
         applyAccentTheme: jest.fn(),
         applyBackgroundTheme: jest.fn(),
         applyUiPreferences: jest.fn(),
+        setUiPreferencesObserver: jest.fn(),
         applyWindowEffects: jest.fn(),
         // The seasonal theme asks to swap colours in or out whenever the config changes.
         setSeasonalColors: jest.fn(() => false),

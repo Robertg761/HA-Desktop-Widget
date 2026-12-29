@@ -2,14 +2,11 @@
  * @jest-environment jsdom
  */
 
-const fs = require('fs');
-const path = require('path');
-
 const i18n = require('../../src/i18n.js');
 const { loadAppStylesheets, resolvedValue } = require('../helpers/css-cascade.js');
 
 function loadIndexBody() {
-  const html = fs.readFileSync(path.resolve(__dirname, '../../index.html'), 'utf8');
+  const html = require('../helpers/widget-html');
   const parsed = new DOMParser().parseFromString(html, 'text/html');
   parsed.querySelectorAll('script').forEach((script) => script.remove());
   document.body.innerHTML = parsed.body.innerHTML;

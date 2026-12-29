@@ -802,16 +802,17 @@ export function createFirstRunWizard({
     showAgainAfterSettingsClose();
   }
 
-  function skipToSettings() {
+  async function skipToSettings() {
     // A pairing left waiting in the browser would otherwise capture the next Connect in Settings.
     void cancelAuthorization();
     const wizardUrl = normalizeBaseUrl(getTypedUrl());
     settingsDetour = true;
     setVisible(false);
-    openSettings();
+    watchSettingsClose();
+    await openSettings();
     const settingsUrl = document.getElementById('ha-url');
     if (settingsUrl && !settingsUrl.value && wizardUrl) settingsUrl.value = wizardUrl;
-    watchSettingsClose();
+    showAgainAfterSettingsClose();
     // No Settings dialog to wait for: there is no detour to come back from.
     if (!settingsObserver) settingsDetour = false;
   }

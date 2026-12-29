@@ -44,7 +44,7 @@ describe('the title bar as a drag handle', () => {
   });
 
   it('uses the Settings title bar as the handle while it covers the widget header', () => {
-    const html = fs.readFileSync(path.resolve(__dirname, '../../index.html'), 'utf8');
+    const html = require('../helpers/widget-html');
     const settings = new DOMParser()
       .parseFromString(html, 'text/html')
       .getElementById('settings-modal');

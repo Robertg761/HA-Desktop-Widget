@@ -66,7 +66,7 @@ describe('the snapshot runner putting Settings back between scenes', () => {
   });
 
   it('targets a page that exists in the real Settings markup', () => {
-    const html = fs.readFileSync(path.join(__dirname, '../../index.html'), 'utf8');
+    const html = require('../helpers/widget-html');
     const doc = new DOMParser().parseFromString(html, 'text/html');
 
     expect(doc.querySelector('#settings-modal .tab-link[data-tab="general"]')).not.toBeNull();

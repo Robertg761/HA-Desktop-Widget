@@ -1054,7 +1054,7 @@ describe('profile sync runtime safeguards', () => {
   });
 
   it('offers the relocated providers in the settings picker', () => {
-    const html = fs.readFileSync(path.resolve(__dirname, '../../index.html'), 'utf8');
+    const html = require('../helpers/widget-html');
     ['dropbox', 'oneDrive', 'googleDrive', 'icloudDrive', 'syncthing', 'cloudFile'].forEach(
       (provider) => {
         expect(engineSource).toContain(`'${provider}'`);

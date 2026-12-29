@@ -1,13 +1,9 @@
-const fs = require('fs');
 const { initializeSettingsSearch, settingsSearchEntries } = require('../../src/settings-search.js');
 
 describe('settings search', () => {
   let modal, input;
   beforeEach(() => {
-    document.body.innerHTML = fs.readFileSync(
-      require('path').resolve(__dirname, '../../index.html'),
-      'utf8'
-    );
+    document.body.innerHTML = require('../helpers/widget-html');
     modal = document.getElementById('settings-modal');
     modal.classList.remove('hidden');
     input = document.getElementById('settings-search');

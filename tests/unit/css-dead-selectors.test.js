@@ -14,7 +14,13 @@ const postcss = require('postcss');
 const ROOT = path.resolve(__dirname, '../..');
 const STYLESHEETS = ['styles.css', 'dashboard-workflows.css'];
 const SOURCE_DIRS = ['src', 'packages'];
-const SOURCE_FILES = ['index.html', 'renderer.js', 'preload.js', 'main.js'];
+const SOURCE_FILES = [
+  'index.html',
+  'src/settings-content.html',
+  'renderer.js',
+  'preload.js',
+  'main.js',
+];
 
 // Names a library puts on the DOM, or a rule written ahead of the markup that will use it.
 const PRODUCED_ELSEWHERE = {

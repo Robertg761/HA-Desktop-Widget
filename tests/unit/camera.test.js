@@ -30,7 +30,8 @@ mockHls.Events = {
   MANIFEST_PARSED: 'manifestParsed',
 };
 
-jest.mock('hls.js', () => mockHls, { virtual: true });
+const mockImportHls = jest.fn(() => mockHls);
+jest.mock('hls.js', () => mockImportHls(), { virtual: true });
 
 // Mock dependencies
 jest.mock('../../src/dialogs.js', () => ({
@@ -248,6 +249,24 @@ describe('Camera Module', () => {
     afterEach(() => {
       camera.disposeAllCameraPreviews();
       jest.useRealTimers();
+    });
+
+    it('only loads the HLS player after a live stream URL is available', async () => {
+      await jest.isolateModulesAsync(async () => {
+        const player = require('../../src/camera.js');
+        try {
+          mockWebSocketRequest.mockResolvedValueOnce({ success: false });
+          player.mountCameraPreview(createPreviewTile(), 'camera.offline', 'live');
+          await flushLivePreviewStart();
+          expect(mockImportHls).not.toHaveBeenCalled();
+          player.disposeAllCameraPreviews();
+          player.mountCameraPreview(createPreviewTile(), 'camera.front_door', 'live');
+          await flushLivePreviewStart();
+          expect(mockImportHls).toHaveBeenCalledTimes(1);
+        } finally {
+          player.disposeAllCameraPreviews();
+        }
+      });
     });
 
     it('normalizes supported modes and defaults invalid values to off', () => {

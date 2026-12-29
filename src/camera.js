@@ -774,7 +774,6 @@ function playCameraVideoElement(video) {
 
 async function startCameraPreviewHls(record, requestId) {
   try {
-    const HlsLib = await loadHls();
     const hlsUrl = await getHlsStreamUrl(record.entityId);
     if (record.disposed || record.requestId !== requestId) return;
     if (!hlsUrl) {
@@ -782,6 +781,8 @@ async function startCameraPreviewHls(record, requestId) {
       return;
     }
 
+    const HlsLib = await loadHls();
+    if (record.disposed || record.requestId !== requestId) return;
     const video = record.video;
     video.muted = !(record.expandedPreview && record.soundOn);
     video.autoplay = true;
@@ -1806,13 +1807,13 @@ async function openCamera(cameraId, options = {}) {
     };
 
     const startHls = async (generation) => {
-      // Load the optional player and request the stream in parallel. Either may
-      // outlive the modal, so every continuation is generation guarded.
-      const [HlsLib, hlsUrl] = await Promise.all([loadHls(), getHlsStreamUrl(cameraId)]);
+      const hlsUrl = await getHlsStreamUrl(cameraId);
       if (closed || generation !== streamGeneration || !modal.isConnected) return;
       let hlsStarted = false;
 
       if (hlsUrl) {
+        const HlsLib = await loadHls();
+        if (closed || generation !== streamGeneration || !modal.isConnected) return;
         const video = ensureModalVideo();
         if (!video) {
           // Bail out without parking the viewer on a spinner that nothing will ever clear.

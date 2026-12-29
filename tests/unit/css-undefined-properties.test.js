@@ -114,6 +114,7 @@ describe('custom property scanner', () => {
         '/* --only-in-comment: 1; */\n:root { --real: 1; }\na { color: var(--only-in-comment); }'
       );
       write('dashboard-workflows.css', 'b { color: var(--from-html); }');
+      write('src/settings-content.html', '<div></div>');
       write('index.html', '<!-- --hidden: 1 --><div style="--from-html: 2"></div>');
       write('renderer.js', "// --only-in-js-comment\nel.style.color = 'var(--real)';");
       write(

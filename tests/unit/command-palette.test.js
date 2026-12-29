@@ -1502,10 +1502,7 @@ describe('command palette recents', () => {
       const dialogs = require('../../src/dialogs.js');
       const websocket = require('../../src/websocket.js').default;
       paletteState.setStates({ 'light.desk': lamp() });
-      document.body.innerHTML = require('fs').readFileSync(
-        require('path').resolve(__dirname, '../../index.html'),
-        'utf8'
-      );
+      document.body.innerHTML = require('../helpers/widget-html');
       const settings = document.getElementById('settings-modal');
       const field = document.getElementById('ha-fallback-url');
       dialogs.openDialog(settings, { initialFocus: false });

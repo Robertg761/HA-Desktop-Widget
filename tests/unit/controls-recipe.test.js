@@ -105,7 +105,7 @@ describe('the control recipe', () => {
     });
 
     it("marks every Cancel and Close in the window's markup as neutral", () => {
-      document.body.innerHTML = read('index.html').replace(
+      document.body.innerHTML = require('../helpers/widget-html').replace(
         /^[\s\S]*?<body[^>]*>|<\/body>[\s\S]*$/g,
         ''
       );
@@ -154,7 +154,13 @@ describe('the control recipe', () => {
     });
 
     it('has one name for the compact button', () => {
-      for (const file of ['index.html', 'styles.css', 'src/settings.js', 'src/ui.js']) {
+      for (const file of [
+        'index.html',
+        'src/settings-content.html',
+        'styles.css',
+        'src/settings.js',
+        'src/ui.js',
+      ]) {
         expect({ file, uses: /btn-small/.test(read(file)) }).toEqual({ file, uses: false });
       }
     });
@@ -467,7 +473,7 @@ describe('the control recipe', () => {
   });
 
   describe('markup', () => {
-    const html = read('index.html');
+    const html = require('../helpers/widget-html');
 
     it('gives every button in the page a type', () => {
       const untyped = (html.match(/<button\b[^>]*>/g) || []).filter(

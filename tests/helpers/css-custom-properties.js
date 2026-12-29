@@ -21,7 +21,12 @@ const path = require('path');
 const { parse } = require('@babel/parser');
 
 const ROOT = path.resolve(__dirname, '../..');
-const STYLE_FILES = ['styles.css', 'dashboard-workflows.css', 'index.html'];
+const STYLE_FILES = [
+  'styles.css',
+  'dashboard-workflows.css',
+  'index.html',
+  'src/settings-content.html',
+];
 const SCRIPT_ENTRIES = ['renderer.js', 'src', 'packages/widget-renderer/src'];
 // Marks where a template literal interpolates, so a name cut off by `${...}` reads as a prefix.
 const INTERPOLATION = '\u0000';

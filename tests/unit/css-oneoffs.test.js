@@ -457,7 +457,7 @@ describe('stylesheet one-offs', () => {
     });
 
     it('offers Save Custom Color as the secondary action beside the page Save', () => {
-      const html = fs.readFileSync(path.resolve(__dirname, '../../index.html'), 'utf8');
+      const html = require('../helpers/widget-html');
       const button = html.match(/<button[^>]*id="save-custom-color-btn"[^>]*>/s)[0];
       expect(button).toMatch(/class="btn btn-secondary"/);
       expect(button).not.toMatch(/btn-primary/);
