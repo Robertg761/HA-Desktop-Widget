@@ -50,6 +50,16 @@ let intersection;
 const observed = new Set();
 const scrollIntoView = jest.fn();
 beforeAll(() => {
+  // jsdom rematches the entire widget stylesheet on every computed style read. Keep the
+  // actual header, alarm and strip rules for this suite, including the shared visibility rule.
+  const style = document.head.querySelector('style');
+  const relevant =
+    /\.hidden\b|\.control-btn\b|\.header-controls\b|right-now-alarm|quick-access-tab/;
+  style.textContent = [...style.sheet.cssRules]
+    .filter((rule) => relevant.test(rule.selectorText))
+    .map((rule) => rule.cssText)
+    .join('\n');
+
   window.IntersectionObserver = class {
     constructor(callback, options) {
       intersection = { callback, options };
@@ -116,6 +126,7 @@ afterEach(() => {
 
 function expectHeaderCount(count) {
   const action = shortcut();
+  expect(action).not.toBeNull();
   expect(action.closest('.widget-header .header-controls')).not.toBeNull();
   expect(getComputedStyle(action).display).not.toBe('none');
   const bounds = action.getBoundingClientRect();
