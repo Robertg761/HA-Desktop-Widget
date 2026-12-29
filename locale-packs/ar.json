@@ -2611,8 +2611,8 @@
     "The results changed. Choose again.": "تغيّرت نتائج البحث. اختر مرة أخرى.",
     "Offline · last known value": "غير متصل · آخر قيمة معروفة",
     "Previous attempt · {{message}}": "المحاولة السابقة · {{message}}",
-    "Home Assistant Mobile App (built-in)": "تطبيق Home Assistant للجوال (مدمج)",
     "Register this computer for notifications and sensors": "تسجيل هذا الكمبيوتر للإشعارات والمستشعرات",
-    "Shares this computer’s name, activity, screen lock, battery and sleep status. Receives local notifications while connected. Replaces Companion sensor reporting on this computer.": "يشارك اسم الكمبيوتر ونشاطه وقفل الشاشة والبطارية ووضع السكون. يتلقى إشعارات محلية عند الاتصال. يحل محل إرسال بيانات المستشعرات عبر Companion على هذا الكمبيوتر."
+    "Home Assistant mobile app (built-in)": "تطبيق Home Assistant للجوال (مدمج)",
+    "Shares this computer's name, activity, screen lock, battery and sleep status. Receives local notifications while connected. Replaces Companion sensor reporting on this computer.": "يشارك اسم الكمبيوتر ونشاطه وقفل الشاشة والبطارية ووضع السكون. يتلقى إشعارات محلية عند الاتصال. يحل محل إرسال بيانات المستشعرات عبر Companion على هذا الكمبيوتر."
   }
 }

@@ -2611,8 +2611,8 @@
     "The results changed. Choose again.": "Les résultats ont changé. Faites un nouveau choix.",
     "Offline · last known value": "Hors ligne · dernière valeur connue",
     "Previous attempt · {{message}}": "Tentative précédente · {{message}}",
-    "Home Assistant Mobile App (built-in)": "Application mobile Home Assistant (intégrée)",
     "Register this computer for notifications and sensors": "Enregistrer cet ordinateur pour les notifications et les capteurs",
-    "Shares this computer’s name, activity, screen lock, battery and sleep status. Receives local notifications while connected. Replaces Companion sensor reporting on this computer.": "Partage le nom de l’ordinateur, son activité, le verrouillage de l’écran, la batterie et la veille. Reçoit les notifications locales pendant la connexion. Remplace l’envoi des données des capteurs par Companion sur cet ordinateur."
+    "Home Assistant mobile app (built-in)": "Application mobile Home Assistant (intégrée)",
+    "Shares this computer's name, activity, screen lock, battery and sleep status. Receives local notifications while connected. Replaces Companion sensor reporting on this computer.": "Partage le nom de l'ordinateur, son activité, le verrouillage de l'écran, la batterie et la veille. Reçoit les notifications locales pendant la connexion. Remplace l'envoi des données des capteurs par Companion sur cet ordinateur."
   }
 }

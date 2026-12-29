@@ -2611,8 +2611,8 @@
     "The results changed. Choose again.": "搜索结果已更改。请重新选择。",
     "Offline · last known value": "离线 · 上次报告的值",
     "Previous attempt · {{message}}": "上次尝试 · {{message}}",
-    "Home Assistant Mobile App (built-in)": "Home Assistant 移动应用（内置）",
     "Register this computer for notifications and sensors": "注册此电脑以接收通知并提供传感器",
-    "Shares this computer’s name, activity, screen lock, battery and sleep status. Receives local notifications while connected. Replaces Companion sensor reporting on this computer.": "共享此电脑的名称、活动、锁屏、电池和睡眠状态。连接时接收本地通知。启用后将代替 Companion 上报此电脑的传感器数据。"
+    "Home Assistant mobile app (built-in)": "Home Assistant 移动应用（内置）",
+    "Shares this computer's name, activity, screen lock, battery and sleep status. Receives local notifications while connected. Replaces Companion sensor reporting on this computer.": "共享此电脑的名称、活动、锁屏、电池和睡眠状态。连接时接收本地通知。启用后将代替 Companion 上报此电脑的传感器数据。"
   }
 }

@@ -459,7 +459,7 @@ The counter service is in
 
 ## Built-in Home Assistant Mobile App
 
-In **Settings → Advanced → Home Assistant Mobile App (built-in)**, turn on **Register this
+In **Settings → Advanced → Home Assistant mobile app (built-in)**, turn on **Register this
 computer for notifications and sensors**. This uses your existing sign-in and requires Home
 Assistant's Mobile App integration and secure storage on the computer. The switch is local and
 off by default. The widget registers under the computer's hostname and stores the webhook
