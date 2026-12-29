@@ -109,6 +109,20 @@ describe('tab navigation', () => {
       expect(clicked).toEqual(['b', 'c', 'a']);
     });
 
+    it('reveals the focused tab when the rail is shorter than its contents', () => {
+      bindTabListKeyboard(tablist, '.tab', { orientation: 'both' });
+      const [first, , last] = tablist.querySelectorAll('.tab');
+      Object.defineProperty(tablist, 'scrollHeight', { value: 270 });
+      Object.defineProperty(tablist, 'clientHeight', { value: 180 });
+      last.scrollIntoView = jest.fn();
+      first.focus();
+      press(first, 'End');
+      expect(document.activeElement).toBe(last);
+      expect(last.scrollIntoView).toHaveBeenCalledWith(
+        expect.objectContaining({ block: 'nearest' })
+      );
+    });
+
     it('follows the text direction of the list', () => {
       bindTabListKeyboard(tablist, '.tab');
       tablist.style.direction = 'rtl';
@@ -222,6 +236,20 @@ describe('bindTabTooltips', () => {
     expect(bubble().classList.contains('visible')).toBe(false);
   });
 
+  it('places the translated tooltip on the page side of a compact right-to-left rail', () => {
+    const tab = document.getElementById('t2');
+    const { messages } = require('../../locale-packs/ar.json');
+    rail.style.direction = 'rtl';
+    tab.querySelector('.tab-link-label').textContent = messages.Appearance;
+    tab.getBoundingClientRect = () => ({ left: 455, top: 100, height: 40 });
+    tabInto('t2');
+    bubble().getBoundingClientRect = () => ({ width: 70, height: 24 });
+    tab.dispatchEvent(new Event('pointerover', { bubbles: true }));
+    expect(bubble().textContent).toBe(messages.Appearance);
+    expect(bubble().style.left).toBe(`${455 - 8 - 70}px`);
+    expect(bubble().style.top).toBe('108px');
+  });
+
   it('does not name the tab the dialog focuses as it opens', () => {
     // The page is on screen already, and the label covered the start of the search field.
     document.getElementById('opener').focus();
@@ -230,13 +258,35 @@ describe('bindTabTooltips', () => {
     expect(bubble()?.classList.contains('visible') ?? false).toBe(false);
   });
 
-  it('hides when a page is chosen or the rail scrolls, since the tab has moved off its label', () => {
-    for (const eventName of ['click', 'scroll']) {
+  it('hides on selection, scrolling or resizing, when the label may no longer line up', () => {
+    for (const [target, eventName] of [
+      [rail, 'click'],
+      [rail, 'scroll'],
+      [window, 'resize'],
+    ]) {
       tabInto('t1');
       expect(bubble().classList.contains('visible')).toBe(true);
-      rail.dispatchEvent(new Event(eventName));
+      target.dispatchEvent(new Event(eventName));
       expect(bubble().classList.contains('visible')).toBe(false);
     }
+  });
+
+  it('skips the tooltip for hover and focus while the rail shows the names', () => {
+    // The wide layout suppresses the shared bubble. Returning to icons must not reveal a
+    // tooltip positioned for the old width.
+    const style = document.createElement('style');
+    style.textContent = '.tab-tooltip { display: none; }';
+    host.appendChild(style);
+    const tab = document.getElementById('t2');
+    tab.querySelector('.tab-link-label').dispatchEvent(new Event('pointerover', { bubbles: true }));
+    expect(host.querySelector('.tab-tooltip.visible')).toBeNull();
+    tabInto('t2');
+    expect(host.querySelector('.tab-tooltip.visible')).toBeNull();
+
+    style.remove();
+    tabInto('t2');
+    expect(bubble().classList.contains('visible')).toBe(true);
+    expect(bubble().textContent).toBe('Appearance');
   });
 
   it('says nothing for a tab with no label, and creates one bubble however often it is shown', () => {

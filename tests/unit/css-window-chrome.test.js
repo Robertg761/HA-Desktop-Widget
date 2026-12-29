@@ -183,7 +183,7 @@ describe('what floats over the window on Linux, where backdrop blur is off', () 
     expect(background).not.toBe(solid);
   });
 
-  // Settings and the other dialogs keep their blur on Linux, and with it their 96% panel.
+  // Ordinary dialogs keep their blur on Linux. Full-window Settings has its own solid backdrop.
   it('leaves dialogs on their 96% panel in performance mode', () => {
     const { background, solid } = dialogBackground('.modal-content', 'linux-performance-mode');
     expect(background).not.toBe(solid);

@@ -15,8 +15,8 @@
  *   controls are rebuilt or disabled, finding a rebuilt control the way a closing dialog finds its
  *   opener.
  *
- * Dialogs and toasts share a module because each depends on the other: an open dialog lifts the
- * toast stack above its footer, and with no dialog open Escape goes to the newest toast.
+ * Dialogs and toasts share a module because each depends on the other: dialogs make room for
+ * the toast stack, and where the stack sits determines which notice Escape can dismiss.
  */
 import { t } from './i18n.js';
 import { setIconContent } from './icons.js';
@@ -277,9 +277,15 @@ function dismissToast(toast) {
   const timing = toastTiming.get(toast);
   clearTimeout(timing?.timer);
   toastTiming.delete(toast);
-  // A toast that had keyboard focus hands it back to where the user was, not to <body>.
-  if (timing?.returnTo?.isConnected && toast.contains(document.activeElement)) {
-    timing.returnTo.focus({ preventScroll: true });
+  // A toast can outlive the control that led to it. Keep the hand-off inside an open dialog,
+  // even if that control has gone or was on the dashboard before Settings opened.
+  if (toast.contains(document.activeElement)) {
+    const dialog = toast.closest('.dialog-toasts')?.closest('.modal');
+    const previous = timing?.returnTo;
+    if (previous?.isConnected && (!dialog || dialog.contains(previous))) {
+      previous.focus({ preventScroll: !dialog });
+    }
+    if (dialog && toast.contains(document.activeElement)) resolveInitialFocus(dialog)?.focus();
   }
 
   let settled = false;
@@ -305,6 +311,7 @@ function dismissToast(toast) {
   }
 
   toast.addEventListener?.('animationend', handleAnimationEnd);
+  toast.inert = true;
   toast.classList.add('toast-closing');
   fallbackTimer = setTimeout(finish, TOAST_EXIT_FALLBACK_MS);
 }
@@ -395,6 +402,30 @@ function getToastLifetime(type, message, timeout, inPin = false) {
   return timeout;
 }
 
+// Only the top dialog can host notices. When a child covers Settings, return the live region
+// to the window so its messages, buttons and clocks stay together above the child.
+function setDialogToastHost(modal) {
+  // A focus trap can be released by a removal observer as the whole document goes away.
+  if (typeof document === 'undefined') return;
+  const slot = modal?.querySelector?.('.dialog-toasts');
+  const container = document.getElementById('toast-container');
+  if (!container) return;
+  const host = slot || document.body;
+  // Keep earlier errors out of the way of a child (especially a short confirmation).
+  // Only feedback raised while it is open belongs above it.
+  const coveringSettings = !!modal && !slot && !!container.closest('.dialog-toasts');
+  if (coveringSettings || slot || !modal) {
+    for (const toast of getLiveToasts(container))
+      toast.classList.toggle('hidden', coveringSettings);
+  }
+  if (container.parentElement === host) return;
+  host.appendChild(container);
+  // Distinguish dismissing a notice from the dialog's own Close button.
+  container.querySelectorAll('.toast-close').forEach((close) => {
+    close.setAttribute('aria-label', slot ? t('Dismiss') : t('Close'));
+  });
+}
+
 /**
  * Keep the toast stack clear of what its surface is waiting on.
  *
@@ -416,7 +447,7 @@ function layoutToasts() {
   // after the stack is placed, because placing it lets every held toast back before it holds some
   // again.
   getLiveToasts(container).forEach((toast) =>
-    holdToastClock(toast, 'out-of-sight', toast.classList.contains('toast-held'))
+    holdToastClock(toast, 'out-of-sight', toast.matches('.toast-held, .hidden'))
   );
 }
 
@@ -426,7 +457,7 @@ function placeToastStack(container) {
   container
     .querySelectorAll('.toast-held')
     .forEach((toast) => toast.classList.remove('toast-held'));
-  if (!container.querySelector('.toast')) return;
+  if (container.closest('.dialog-toasts') || !container.querySelector('.toast')) return;
   const footers = visibleToastObstacles(TOAST_DIALOG_AVOID_SELECTOR);
   if (footers.length || document.querySelector('.modal:not(.hidden):not(.modal-closing)')) {
     dockToastsAbove(container, footers);
@@ -612,6 +643,7 @@ function showToast(
     const kind = TOAST_TYPES.has(type) ? type : 'info';
     const text = String(message ?? '');
     const inPin = isPinWindow();
+    const slot = container.closest('.dialog-toasts');
     const lifetime = getToastLifetime(kind, text, timeout, inPin);
 
     // The same message twice at once is one problem reported twice: the first stays, with a fresh
@@ -622,6 +654,8 @@ function showToast(
         existing.querySelector('.toast-message')?.textContent === text
     );
     if (showing) {
+      // The child can report the same error that was waiting in Settings.
+      showing.classList.remove('hidden');
       scheduleToastDismiss(showing, lifetime);
       layoutToasts();
       return showing;
@@ -713,7 +747,8 @@ function showToast(
       // A click anywhere on it dismisses it, and so does Escape with focus inside it.
       toast.addEventListener('click', () => dismissToast(toast));
       toast.addEventListener('keydown', (event) => {
-        if (event.key !== 'Escape') return;
+        // Inside a dialog the key router first checks for another layer above this one.
+        if (event.key !== 'Escape' || toast.closest('.dialog-toasts')) return;
         event.preventDefault();
         dismissToast(toast);
       });
@@ -725,7 +760,7 @@ function showToast(
         const close = document.createElement('button');
         close.type = 'button';
         close.className = 'toast-close';
-        close.setAttribute('aria-label', t('Close'));
+        close.setAttribute('aria-label', slot ? t('Dismiss') : t('Close'));
         close.setAttribute('aria-describedby', body.id);
         setIconContent(close, 'close', { size: 14 });
         toast.appendChild(close);
@@ -747,6 +782,15 @@ function showToast(
     container.appendChild(toast);
     scheduleToastDismiss(toast, lifetime);
     layoutToasts();
+    // A new row shortens the form's scroll area. Keep the field being edited in view without
+    // taking focus or changing its selection. A long stack scrolls independently of the form.
+    if (slot && !container.contains(document.activeElement)) {
+      toast.scrollIntoView?.({ block: 'nearest' });
+      const active = document.activeElement;
+      if (slot.closest('.modal')?.contains(active) && active.closest('.modal-body, .modal-tabs')) {
+        active.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+      }
+    }
     return toast;
   } catch (error) {
     console.error('Error showing toast:', error);
@@ -1040,7 +1084,11 @@ function resolveInitialFocus(modal, initialFocus) {
   const marked = modal.querySelector('[data-initial-focus]:not(:disabled)');
   if (isAvailableFocusTarget(marked)) return marked;
   const focusable = getFocusableElements(modal);
-  return focusable.find((element) => !element.closest('.modal-header')) || focusable[0] || null;
+  return (
+    focusable.find((element) => !element.closest('.modal-header, .dialog-toasts')) ||
+    focusable[0] ||
+    null
+  );
 }
 
 // A text field that opens with a value in it (a name being edited) starts selected, so typing
@@ -1157,6 +1205,7 @@ function releaseFocusTrap(modal, { restoreFocus = true, restoreNow = false } = {
     if (index !== -1) dialogStack.splice(index, 1);
     dialogLayers.delete(targetModal);
     unwatchDialogLayout(targetModal);
+    setDialogToastHost(getTopFocusTrapModal());
     targetModal.style?.removeProperty('--dialog-depth');
     // Unlock the layer underneath before trying to give its opener the keyboard.
     syncDialogBackground();
@@ -1296,9 +1345,20 @@ function routeDialogKeydown(event) {
   // raised the dialog, so it must not answer the dialog that just appeared.
   if (event === layer.openingEvent) return;
   if (event.key === 'Escape') {
-    if (!layer.dismiss) return;
+    const notices = modal.querySelector('.dialog-toasts');
+    const toasts = getLiveToasts(notices);
+    const notice =
+      toasts.find((toast) => toast.contains(event.target)) ||
+      toasts.findLast((toast) => toast.classList.contains('error'));
+    if (!notice && !layer.dismiss) return;
     event.preventDefault();
     event.stopImmediatePropagation();
+    // Holding the key that dismissed a problem must not also discard the Settings draft.
+    if (notices && event.repeat) return;
+    if (notice) {
+      dismissToast(notice);
+      return;
+    }
     void layer.dismiss('escape', event);
     return;
   }
@@ -1398,6 +1458,7 @@ function openDialog(modal, options = {}) {
     modal.style.setProperty('--dialog-depth', inheritedDepth || String(depth));
     trapFocus(modal, { initialFocus, focusFallback, opener: inheritedOpener, position });
   }
+  setDialogToastHost(getTopFocusTrapModal());
   watchDialogLayout(modal);
   layoutToasts();
 }
@@ -1417,6 +1478,8 @@ function closeDialog(
   modal,
   { remove = false, restoreFocus = true, animate = true, onClosed = null } = {}
 ) {
+  // Move the shared stack before the host can be removed with its dialog.
+  if (modal?.querySelector?.('.dialog-toasts #toast-container')) setDialogToastHost(null);
   const closed = closeModal(modal, {
     remove,
     releaseFocus: true,
