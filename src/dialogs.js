@@ -388,6 +388,8 @@ function getToastLifetime(type, message, timeout, inPin = false) {
 // Only the top dialog can host notices. When a child covers Settings, return the live region
 // to the window so its messages, buttons and clocks stay together above the child.
 function setDialogToastHost(modal) {
+  // A focus trap can be released by a removal observer as the whole document goes away.
+  if (typeof document === 'undefined') return;
   const slot = modal?.querySelector?.('.dialog-toasts');
   const container = document.getElementById('toast-container');
   const host = slot || document.body;
