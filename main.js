@@ -9046,6 +9046,12 @@ ipcRoutes.handle('start-card-donation', async (_sender, request) => {
   }
 });
 
+// Never expose arbitrary clipboard contents to the renderer.
+ipcRoutes.handle('read-theme-code', async () => {
+  const { decodeThemeCode } = require('./src/theme-code.cjs');
+  return decodeThemeCode(await clipboard.readText());
+});
+
 // The renderer's own clipboard permission stays denied (see session-permissions.cjs); copy
 // buttons go through this narrow, main-window-only channel instead.
 const MAX_CLIPBOARD_TEXT_LENGTH = 256 * 1024;

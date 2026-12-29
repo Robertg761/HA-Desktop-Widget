@@ -314,6 +314,8 @@ Settings are organized into six pages on the left: **General** (Home Assistant c
 
 Use **Search settings** at the top of Settings to find an option by its name or help text. Choose a result to open its page and any collapsed section. Press Escape in the search field to clear the search.
 
+In **Appearance → Colors → Palettes**, choose a swatch to preview a palette. **Copy theme code** shares the current mode, accent, background tint, opacity and frosted glass setting. To try someone else’s theme, copy their entire `hadw-theme:v1:` code and select **Paste theme code**. Save to keep the preview or cancel to restore your previous settings. High contrast keeps its own colors while enabled.
+
 In **Appearance → Readability**, choose **Text and control size** (100%, 115%, 130%, or 150%) to enlarge the interface, dialogs, and desktop pins. Enable **High contrast with opaque panels** for a dark, solid background and brighter text and borders. These preferences save immediately. Desktop pins grow with it, so a pin keeps showing all of its controls.
 
 ### Settings Highlights

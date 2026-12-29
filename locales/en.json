@@ -2089,5 +2089,13 @@
   "{{name}} is now {{state}}. Choose again.": "{{name}} is now {{state}}. Choose again.",
   "The results changed. Choose again.": "The results changed. Choose again.",
   "Offline · last known value": "Offline · last known value",
-  "Previous attempt · {{message}}": "Previous attempt · {{message}}"
+  "Previous attempt · {{message}}": "Previous attempt · {{message}}",
+  "Palettes": "Palettes",
+  "Copy theme code": "Copy theme code",
+  "Paste theme code": "Paste theme code",
+  "Theme code copied": "Theme code copied",
+  "Could not copy the theme code.": "Could not copy the theme code.",
+  "Could not read the clipboard.": "Could not read the clipboard.",
+  "Copy a valid theme code first.": "Copy a valid theme code first.",
+  "Theme preview applied. Save to keep it.": "Theme preview applied. Save to keep it."
 }

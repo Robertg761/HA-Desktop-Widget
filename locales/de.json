@@ -2089,5 +2089,13 @@
   "{{name}} is now {{state}}. Choose again.": "{{name}} hat jetzt den Status „{{state}}“. Wähle erneut.",
   "The results changed. Choose again.": "Die Suchergebnisse haben sich geändert. Wähle erneut.",
   "Offline · last known value": "Offline · letzter bekannter Wert",
-  "Previous attempt · {{message}}": "Vorheriger Versuch · {{message}}"
+  "Previous attempt · {{message}}": "Vorheriger Versuch · {{message}}",
+  "Palettes": "Farbpaletten",
+  "Copy theme code": "Themencode kopieren",
+  "Paste theme code": "Themencode einfügen",
+  "Theme code copied": "Themencode kopiert",
+  "Could not copy the theme code.": "Der Themencode konnte nicht kopiert werden.",
+  "Could not read the clipboard.": "Die Zwischenablage konnte nicht gelesen werden.",
+  "Copy a valid theme code first.": "Kopiere zuerst einen gültigen Themencode.",
+  "Theme preview applied. Save to keep it.": "Themenvorschau aktiviert. Speichere das Thema, um es zu behalten."
 }

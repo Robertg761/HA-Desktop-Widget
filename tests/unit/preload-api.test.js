@@ -182,6 +182,7 @@ describe('preload Electron API', () => {
       ['openLogs', [], 'open-logs', []],
       ['openExternal', ['https://example.test'], 'open-external', ['https://example.test']],
       ['startCardDonation', [5], 'start-card-donation', [{ amount: 5 }]],
+      ['readThemeCode', [], 'read-theme-code', []],
       ['writeClipboardText', ['report'], 'write-clipboard-text', ['report']],
       [
         'testHaConnection',

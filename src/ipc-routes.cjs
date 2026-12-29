@@ -136,6 +136,7 @@ const IPC_ROUTES = deepFreeze({
   'open-external': { roles: MAIN },
   // The donation dialog reads a status, not success.
   'start-card-donation': { roles: MAIN, rejection: { status: 'failed' } },
+  'read-theme-code': { roles: MAIN },
   'write-clipboard-text': { roles: MAIN },
   'debug-log': { roles: ALL_WINDOWS },
 
