@@ -836,6 +836,8 @@ async function captureSharedScenes(selected, { server, baseConfig, failures }) {
       // once it is captured, so no other scene's lists carry them.
       const sceneStates = scene.extraStates ? scene.extraStates(new Date()) : [];
       try {
+        if (scene.failCallsFor)
+          server.setFailingEntities([...FAILING_ENTITIES, ...scene.failCallsFor]);
         if (sceneStates.length) server.changeStates({ add: sceneStates });
         await prepare(scene);
         const result = scene.setup ? await scene.setup(ctx) : null;
@@ -849,7 +851,8 @@ async function captureSharedScenes(selected, { server, baseConfig, failures }) {
         await capture(`${scene.name}-failed`, cdp).catch(() => {});
       }
       try {
-        // First, since nothing in it can fail: rooms a scene gave the home are not the next one's.
+        // Reset the mock even when the scene's setup or capture failed.
+        if (scene.failCallsFor) server.setFailingEntities(FAILING_ENTITIES);
         server.setRegistries(null);
         // A scene that keeps its toast for the picture must not leave it for the next scene.
         await cdp.evaluate(REMOVE_TOASTS);

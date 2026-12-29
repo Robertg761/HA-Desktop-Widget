@@ -85,6 +85,15 @@ describe('shared layout rules for narrow windows and long labels', () => {
       );
     });
 
+    it('keeps the alarm command and panel ID readable while leaving space for the code', () => {
+      render('', dialog('alarm-code-modal'));
+      const title = document.querySelector('.modal-header h2');
+      expect(resolvedValue(title, '-webkit-line-clamp', SHORT)).toBe('unset');
+      expect(resolvedValue(title, 'overflow-wrap', SHORT)).toBe('anywhere');
+      expect(resolvedValue(title, 'overflow', SHORT)).toBe('auto');
+      expect(resolvedValue(title, 'max-height', SHORT)).toBe('30dvh');
+    });
+
     it('lets the confirmation shrink with a window narrower than it', () => {
       render('', dialog('', 'confirm-modal-content'));
       const content = document.querySelector('.modal-content');

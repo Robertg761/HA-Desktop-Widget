@@ -551,6 +551,47 @@ describe('Home Assistant session', () => {
         globalThis.document = { hidden: false };
       };
 
+      it('does not replay an old reading or removal over a reconnect snapshot', () => {
+        start();
+        showWindow();
+        globalThis.requestAnimationFrame = jest.fn(() => 42);
+        globalThis.cancelAnimationFrame = jest.fn();
+        const immediate = jest.fn();
+        session.subscribe(immediate, { immediate: true });
+        transport.connect([favoriteEntity, otherEntity]);
+        transport.stateChanged(FAVORITE, { ...favoriteEntity, state: 'off' });
+        transport.stateChanged(otherEntity.entity_id, null, otherEntity);
+
+        // The window was covered before its frame ran. A quick retry gets a newer reading
+        // before the old frame's fallback timer would paint Off or confirm a new turn_off.
+        jest.advanceTimersByTime(100);
+        const fresh = { ...favoriteEntity, attributes: { brightness: 107 } };
+        transport.connect([fresh, otherEntity]);
+        jest.advanceTimersByTime(250);
+
+        expect(batches).toEqual([]);
+        expect(globalThis.cancelAnimationFrame).toHaveBeenCalledWith(42);
+        expect(immediate).toHaveBeenCalledTimes(2);
+        expect(state.STATES[FAVORITE]).toBe(fresh);
+        expect(state.STATES[otherEntity.entity_id]).toBe(otherEntity);
+      });
+
+      it('starts a fresh hidden-window batch for changes made by a snapshot listener', () => {
+        start();
+        globalThis.document = { hidden: true };
+        transport.connect([favoriteEntity]);
+        transport.stateChanged(FAVORITE, { ...favoriteEntity, state: 'off' });
+        jest.advanceTimersByTime(30);
+
+        const demo = { entity_id: 'climate.demo', state: 'heat' };
+        session.on('snapshot', () => session.receiveEntityState(demo));
+        transport.connect([favoriteEntity]);
+        jest.advanceTimersByTime(49);
+        expect(batches).toEqual([]);
+        jest.advanceTimersByTime(1);
+        expect(batches).toEqual([[{ entityId: demo.entity_id, entity: demo, local: false }]]);
+      });
+
       it('still flushes when the window hides after the animation frame was requested', () => {
         start();
         transport.connect([favoriteEntity]);

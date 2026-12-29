@@ -500,15 +500,16 @@ const SUPERSEDED = Object.freeze({ ok: true, sent: false, superseded: true });
  *   before Home Assistant confirms it, or what it last reported once the change failed or lapsed.
  * @param {(error: Error, entity: Object) => void} [deps.onError] - Tell the user a command failed.
  * @param {(event: string, details: Object) => void} [deps.debug]
- * @returns {{run: Function, view: Function, observe: Function, reset: Function}}
- *   - run(entity, action, value?, {silent}?) acts and resolves to {ok, sent, result?, error?,
+ * @returns {{run: Function, view: Function, observe: Function, cancelPending: Function, reset: Function}}
+ *   - run(entity, action, value?, {silent, onError}?) acts and resolves to {ok, sent, result?, error?,
  *     superseded?}: `sent` is false when nothing was called (the entity is unavailable or cannot
  *     do that), `superseded` when a later value of the same slider replaced this one. Failures are
- *     reported through onError unless `silent`, and never reject.
+ *     reported through the call's onError or the runner's default unless `silent`, and never reject.
  *   - view(entity) is the entity as it should be drawn: with the on/off state just asked for.
  *   - observe(entity) takes a state update from Home Assistant, settles the on/off change it
  *     confirms, and returns the entity to draw.
- *   - reset() drops everything pending, for a new Home Assistant connection.
+ *   - cancelPending() discards unsent actions and redraws unconfirmed toggles on connection loss.
+ *   - reset() also forgets learned brightness levels, for a change of account or server.
  */
 function createEntityActions({
   callService,
@@ -525,7 +526,7 @@ function createEntityActions({
   const confirmationTimers = new Map();
   const lastKnownBrightness = new Map();
   const debounced = new Map();
-  let generation = 0;
+  let accountGeneration = 0;
 
   const live = (entity) => (entity?.entity_id && getEntity(entity.entity_id)) || entity;
 
@@ -603,7 +604,7 @@ function createEntityActions({
   }
 
   function report(error, entity, options) {
-    if (!options?.silent) onError(error, entity);
+    if (!options?.silent) (options?.onError || onError)(error, entity);
   }
 
   // A successful response only says Home Assistant accepted the call. The requested state stays on
@@ -633,11 +634,12 @@ function createEntityActions({
   // Sends the latest on/off state asked for, one call at a time: taps made while a call is out are
   // folded into one follow-up, and none is sent when they end where the first call left it.
   async function sendOnOff(entityId, domain, holder, options) {
-    const runGeneration = generation;
+    const account = accountGeneration;
     let outcome = NOT_SENT;
     try {
       for (;;) {
-        if (getEntity(entityId)?.state === 'unavailable') {
+        const entity = getEntity(entityId);
+        if (entity?.state === 'unavailable') {
           clearPending(entityId);
           return outcome;
         }
@@ -648,7 +650,7 @@ function createEntityActions({
         debug('entity.toggle_attempt', { entityId, domain, service, desiredState: desired });
         try {
           const result = await callService(domain, service, { entity_id: entityId });
-          if (runGeneration !== generation) return { ok: true, sent: true, result };
+          if (inFlight.get(entityId) !== holder) return { ok: true, sent: true, result };
           debug('entity.toggle_success', {
             entityId,
             domain,
@@ -662,7 +664,14 @@ function createEntityActions({
             else clearPending(entityId);
           }
         } catch (error) {
-          if (runGeneration !== generation) return { ok: false, sent: true, error };
+          if (inFlight.get(entityId) !== holder) {
+            // A disconnect cancels follow-up taps, but the first call was sent. Report it
+            // against its original account without touching a new connection's queue.
+            if (account === accountGeneration) {
+              report(error, entity || { entity_id: entityId }, options);
+            }
+            return { ok: false, sent: true, error };
+          }
           const latest = desiredState.get(entityId);
           debug('entity.toggle_primary_error', {
             entityId,
@@ -690,9 +699,7 @@ function createEntityActions({
         if (latest === lastRequestedState.get(entityId)) return outcome;
       }
     } finally {
-      if (runGeneration === generation && inFlight.get(entityId) === holder) {
-        inFlight.delete(entityId);
-      }
+      if (inFlight.get(entityId) === holder) inFlight.delete(entityId);
     }
   }
 
@@ -1099,8 +1106,7 @@ function createEntityActions({
     return send(current, call.domain, call.service, call.data, options);
   }
 
-  function reset() {
-    generation += 1;
+  function clearAllPending() {
     confirmationTimers.forEach((timer) => clearTimeout(timer));
     confirmationTimers.clear();
     [...debounced.keys()].forEach(cancelDebounced);
@@ -1108,10 +1114,25 @@ function createEntityActions({
     optimisticState.clear();
     lastRequestedState.clear();
     inFlight.clear();
+  }
+
+  function cancelPending() {
+    // A repaint can read more than one entity. Drop every optimistic value first.
+    const affected = [...optimisticState.keys()];
+    clearAllPending();
+    for (const entityId of affected) {
+      const entity = getEntity(entityId);
+      if (entity) onChange(entity);
+    }
+  }
+
+  function reset() {
+    accountGeneration += 1;
+    clearAllPending();
     lastKnownBrightness.clear();
   }
 
-  return { run, view, observe, reset };
+  return { run, view, observe, cancelPending, reset };
 }
 
 module.exports = { describeEntity, createEntityActions, getEntityDomain, hasFeature };

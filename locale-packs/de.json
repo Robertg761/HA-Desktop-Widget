@@ -2,7 +2,7 @@
   "locale": "de",
   "displayName": "Deutsch",
   "englishName": "German",
-  "version": "1.2.131",
+  "version": "1.2.133",
   "minAppVersion": "3.4.1",
   "notes": "German language pack for HA Desktop Widget.",
   "messages": {
@@ -2606,6 +2606,10 @@
     "Press Enter or Space to pick up or drop a tile. Use the arrow keys to choose a position. Escape cancels. {{modifier}}+arrow keys move the tile directly.": "Drücke Enter oder die Leertaste, um eine Kachel aufzunehmen oder abzulegen. Wähle die Position mit den Pfeiltasten. Mit Esc brichst du ab. Mit {{modifier}}+Pfeiltasten verschiebst du die Kachel direkt.",
     "Move canceled": "Verschieben abgebrochen",
     "Search entities for primary cards": "Entitäten für die Hauptkarten suchen",
-    "Search entities for custom icons": "Entitäten suchen, um eigene Symbole zuzuweisen"
+    "Search entities for custom icons": "Entitäten suchen, um eigene Symbole zuzuweisen",
+    "{{name}} is now {{state}}. Choose again.": "{{name}} hat jetzt den Status „{{state}}“. Wähle erneut.",
+    "The results changed. Choose again.": "Die Suchergebnisse haben sich geändert. Wähle erneut.",
+    "Offline · last known value": "Offline · letzter bekannter Wert",
+    "Previous attempt · {{message}}": "Vorheriger Versuch · {{message}}"
   }
 }

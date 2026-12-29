@@ -241,6 +241,11 @@ function startMockHomeAssistant({
     );
   };
 
+  // Let a scene stage several real service failures just before the connection drops.
+  server.setFailingEntities = (ids) => {
+    failingEntities = ids;
+  };
+
   // An outage needs the server to stay away, not only to drop the sockets: the app reconnects within
   // a second and would be back before a screenshot.
   let refusing = false;

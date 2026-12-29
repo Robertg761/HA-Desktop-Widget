@@ -15,6 +15,12 @@ import state from './src/state.js';
 import configStore from './src/config-store.js';
 import websocket from './src/websocket.js';
 import { createHaSession } from './src/ha-session.js';
+import {
+  deviceReported,
+  deviceServicesReceived,
+  setDeviceConnection,
+  setDeviceRetry,
+} from './src/device-connection.js';
 import * as hotkeys from './src/hotkeys.js';
 import * as alerts from './src/alerts.js';
 import * as notifications from './src/notifications.js';
@@ -236,6 +242,7 @@ let connectionErrorLoggedThisOutage = false;
 let browserReportedOffline = false;
 let lastDisconnectReason = '';
 let mainConnectionState = 'idle';
+if (!IS_SPECIAL_PIN_MODE) setDeviceConnection(false);
 // Retry on the connection panel. A refused port fails again within milliseconds, which would
 // rebuild the panel exactly as it was and look like a click that did nothing. So the panel says
 // "Retrying..." for a moment, and then says that the retry did not get through, and when.
@@ -254,6 +261,11 @@ let oauthAuthRefreshInFlight = false;
 let oauthReauthorization = { pending: false, error: '', stage: '' };
 function updateMainConnectionState(nextState) {
   mainConnectionState = nextState;
+  if (!IS_SPECIAL_PIN_MODE) {
+    const live = nextState === 'connected' || nextState === 'demo';
+    setDeviceConnection(live, live ? haSession.keptFavoriteIds() : []);
+    if (nextState === 'demo') deviceServicesReceived();
+  }
   if (nextState === 'connected') {
     lastManualRetryAt = 0;
     retryFeedbackUntil = 0;
@@ -832,6 +844,15 @@ if (!IS_SPECIAL_PIN_MODE) {
   haSession.subscribe((changes) =>
     ui.refreshRightNowPage?.(changes.map((change) => change.entityId))
   );
+  // Only a real report can release a favorite that was kept from the previous connection.
+  haSession.subscribe(
+    (changes) => {
+      for (const { entityId, local } of changes) {
+        if (!local) deviceReported(entityId);
+      }
+    },
+    { immediate: true }
+  );
 }
 // The rules hear each change as it arrives, not the batch: a batch keeps only an entity's last
 // change, and a doorbell or button that goes on and back off inside one (about a second while the
@@ -924,6 +945,7 @@ let announcedWidgetStateTitle = '';
 let announcedWidgetStateNote = '';
 
 function removeWidgetStatePanel() {
+  setDeviceRetry(null);
   const existingPanel = document.getElementById('widget-state-panel');
   if (existingPanel) {
     // The button that had focus (Retry) goes with the panel; keep the keyboard in the widget.
@@ -992,6 +1014,7 @@ function renderWidgetStatePanel({
 }) {
   const widgetContent = document.querySelector('.widget-content');
   if (!widgetContent) return;
+  setDeviceRetry(actions.find((action) => action.key === 'retry'));
   const labels = actions.map((action) => action.label);
   const signature = JSON.stringify([tone || '', title, message, host, note, busy, labels]);
   let panel = document.getElementById('widget-state-panel');
@@ -1207,7 +1230,12 @@ function getOAuthStatePanel() {
     message: describeHomeAssistantOAuthRefreshError(state.CONFIG.homeAssistant),
     actions: [
       { label: t('Open Settings'), className: 'btn btn-primary', onClick: openSettingsModal },
-      { label: t('Retry'), className: 'btn btn-secondary', onClick: retryOAuthRestore },
+      {
+        key: 'retry',
+        label: t('Retry'),
+        className: 'btn btn-secondary',
+        onClick: retryOAuthRestore,
+      },
     ],
   };
 }
@@ -1336,7 +1364,12 @@ function renderMainStatePanel() {
           className: 'btn btn-primary',
           onClick: reauthorizeHomeAssistant,
         },
-        { label: t('Retry'), className: 'btn btn-secondary', onClick: retryConnection },
+        {
+          key: 'retry',
+          label: t('Retry'),
+          className: 'btn btn-secondary',
+          onClick: retryConnection,
+        },
       ],
     });
     return;
@@ -2349,6 +2382,7 @@ haSession.on('auth-rejected', () => {
 });
 
 haSession.on('entity-registry-updated', queueEntityRegistryRename);
+haSession.on('services', deviceServicesReceived);
 haSession.on('entity-registry-updated', () => ui.invalidateRightNowRegistry?.());
 haSession.on('registries-updated', ({ kind } = {}) => {
   if (kind === 'entity' || kind === 'device' || kind === 'area') {
@@ -3141,6 +3175,7 @@ function getCommandPaletteAppCommands(config = state.CONFIG) {
   const commands = [
     {
       id: 'ask-assist',
+      requiresConnection: true,
       label: t('Ask Home Assistant Assist'),
       keywords: 'assist voice conversation chat >',
       icon: 'sparkles',

@@ -11,14 +11,23 @@ import {
   isConnectionServiceError,
 } from './ui.js';
 import websocket from './websocket.js';
+import {
+  deviceSession,
+  hasLiveServices,
+  hasLiveState,
+  showDeviceConnection,
+  showDeviceConnectionError,
+  subscribeDeviceConnection,
+} from './device-connection.js';
 import entityActions from './entity-actions.cjs';
 import { RIGHT_NOW_PAGE_ID, isRightNowPageEnabled } from './right-now.js';
-import { closeDialog, openDialog, showToast } from './dialogs.js';
+import { closeDialog, openDialog, renderKeepingFocus, showToast } from './dialogs.js';
 import { formatNumber, t } from './i18n.js';
 import { compareNames, getCloseMatchScore, normalizeSearchText } from './format.js';
 import { renderEntityIcon, setLineIconContent } from './entity-icons.js';
 import { applyCloseButtonIcons } from './icons.js';
 import { getActiveQuickAccessTab } from './quick-access-tabs.js';
+import { entityAreaIds } from './room-dashboard.js';
 import { getActiveHomeAssistantBaseUrl, openEntityInHomeAssistant } from './ha-open-link.js';
 import haDeepLinks from './ha-deep-links.cjs';
 
@@ -38,9 +47,13 @@ let emptyState = null;
 let footer = null;
 let statusRegion = null;
 let unsubscribeStates = null;
+let unsubscribeConnection = null;
 let results = [];
 let highlightedIndex = -1;
+let invalidatedSelection = null;
 let paletteCommands = null;
+let entityCommands = new WeakMap();
+let targetDetails = new Map();
 let appCommandsProvider = null;
 let hint = null;
 // Where the pointer last moved, so a row that renders under a still pointer does not take the
@@ -263,7 +276,7 @@ function ensurePaletteShell() {
 }
 
 function announce(text) {
-  if (statusRegion) statusRegion.textContent = text;
+  if (statusRegion && statusRegion.textContent !== text) statusRegion.textContent = text;
 }
 
 function showHint(text) {
@@ -272,13 +285,18 @@ function showHint(text) {
   announce(text);
 }
 
-function updateHighlightedResult(nextIndex) {
-  if (!results.length) {
+function updateHighlightedResult(nextIndex, { scroll = true } = {}) {
+  if (!results.length || nextIndex === null) {
     highlightedIndex = -1;
     input?.removeAttribute('aria-activedescendant');
     return;
   }
 
+  if (invalidatedSelection) {
+    invalidatedSelection = null;
+    hint.hidden = true;
+    announce('');
+  }
   highlightedIndex = ((nextIndex % results.length) + results.length) % results.length;
   const rows = list.querySelectorAll('.command-palette-result');
   rows.forEach((row, index) => {
@@ -287,60 +305,93 @@ function updateHighlightedResult(nextIndex) {
     row.setAttribute('aria-selected', isHighlighted ? 'true' : 'false');
     if (isHighlighted) {
       input.setAttribute('aria-activedescendant', row.id);
-      row.scrollIntoView({ block: 'nearest' });
+      if (scroll) row.scrollIntoView({ block: 'nearest' });
     }
   });
 }
 
-// The words for each named command Entity Actions offers (describeEntity's commands).
-function getCommandLabel(description, service, name) {
-  switch (service) {
-    case 'turn_on':
-      // A scene or script is run, not turned on.
-      return description.click === 'activate'
-        ? t('Run {{name}}', { name })
-        : t('Turn on {{name}}', { name });
-    case 'turn_off':
-      return t('Turn off {{name}}', { name });
-    case 'lock':
-      return t('Lock {{name}}', { name });
-    case 'unlock':
-      return t('Unlock {{name}}', { name });
-    case 'alarm_arm_home':
-      return t('Arm {{name}} at home', { name });
-    case 'alarm_arm_away':
-      return t('Arm {{name}} away', { name });
-    case 'alarm_arm_night':
-      return t('Arm {{name}} at night', { name });
-    case 'alarm_arm_custom_bypass':
-      return t('Arm {{name}} with bypass', { name });
-    case 'alarm_arm_vacation':
-      return t('Arm {{name}} for vacation', { name });
-    case 'alarm_disarm':
-      return t('Disarm {{name}}', { name });
-    default:
-      return '';
-  }
+// The action on its own line, and the full sentence for search and the alarm code dialog.
+// The target can go anywhere in the translated sentence, even between parts of the action.
+const COMMAND_LABELS = {
+  turn_on: ['Turn on', 'Turn on {{name}}'],
+  turn_off: ['Turn off', 'Turn off {{name}}'],
+  run: ['Run', 'Run {{name}}'],
+  lock: ['Lock', 'Lock {{name}}'],
+  unlock: ['Unlock', 'Unlock {{name}}'],
+  alarm_arm_home: ['Arm home', 'Arm {{name}} at home'],
+  alarm_arm_away: ['Arm away', 'Arm {{name}} away'],
+  alarm_arm_night: ['Arm night', 'Arm {{name}} at night'],
+  alarm_arm_custom_bypass: ['Arm with bypass', 'Arm {{name}} with bypass'],
+  alarm_arm_vacation: ['Arm vacation', 'Arm {{name}} for vacation'],
+  alarm_disarm: ['Disarm', 'Disarm {{name}}'],
+};
+
+function targetKey(entity) {
+  const displayName = utils.getEntityDisplayName(entity);
+  return normalizeSearchValue(displayName) || displayName;
 }
 
-function buildPaletteCommands(entities, config = state.CONFIG, services = state.SERVICES) {
-  const commands = entities.flatMap((entity) => {
-    // Only the commands that change something: a device that is on gets "Turn off".
-    const description = describeEntity(entity, { services: services || {} });
-    const name = utils.getEntityDisplayName(entity);
-    return description.commands
-      .map((service) => [service, getCommandLabel(description, service, name)])
-      .filter(([, displayName]) => displayName)
-      .map(([service, displayName]) => ({
-        entity,
-        displayName,
-        domain: description.domain,
-        service,
-        // Recency belongs to the device, not the action: after "Turn on" the palette offers
-        // "Turn off", and that is the command the user most likely wants next.
-        key: entity.entity_id,
-      }));
+// Count entities before filtering or cutting the list. Of two lights called "Ceiling light",
+// only one may be off, and its Turn on row still needs to say which light it acts on.
+function getTargetDetails(entities) {
+  const byName = new Map();
+  for (const entity of entities) {
+    if (!entity?.entity_id) continue;
+    const name = targetKey(entity);
+    if (!byName.has(name)) byName.set(name, []);
+    byName.get(name).push(entity.entity_id);
+  }
+  const details = new Map();
+  let areas;
+  for (const ids of byName.values()) {
+    if (ids.length < 2) continue;
+    areas ??= entityAreaIds(state.ENTITY_REGISTRY, state.DEVICE_REGISTRY);
+    const rooms = ids.map((id) => state.AREAS?.[areas.get(id)]?.name?.trim());
+    // Rooms can share a name too, and an account may have no access to the registry.
+    const distinct =
+      rooms.every(Boolean) && new Set(rooms.map(normalizeSearchValue)).size === ids.length;
+    ids.forEach((id, index) => details.set(id, distinct ? rooms[index] : id));
+  }
+  return details;
+}
+
+function withTargetDetail(label, detail) {
+  return detail ? `${label} · ${detail}` : label;
+}
+
+function buildEntityCommands(entity, services, cache) {
+  if (!hasLiveServices() || !hasLiveState(entity.entity_id)) return [];
+  if (cache?.has(entity)) return cache.get(entity);
+  // Only the commands that change something: a device that is on gets "Turn off".
+  const description = describeEntity(entity, { services: services || {} });
+  const name = utils.getEntityDisplayName(entity);
+  const commands = description.commands.flatMap((service) => {
+    // A scene or script is run, not turned on.
+    const key = service === 'turn_on' && description.click === 'activate' ? 'run' : service;
+    const [actionKey, sentenceKey] = COMMAND_LABELS[key] || [];
+    if (!actionKey) return [];
+    const actionLabel = t(actionKey);
+    const displayName = t(sentenceKey, { name });
+    const visibleLabel = `${actionLabel} ${name}`;
+    return {
+      entity,
+      displayName,
+      actionLabel,
+      targetName: name,
+      keywords: visibleLabel === displayName ? '' : visibleLabel,
+      domain: description.domain,
+      service,
+      // Recency belongs to the device, not the action: after "Turn on" the palette offers
+      // "Turn off", and that is the command the user most likely wants next.
+      key: entity.entity_id,
+    };
   });
+  cache?.set(entity, commands);
+  return commands;
+}
+
+function buildPaletteCommands(entities, config = state.CONFIG, services = state.SERVICES, cache) {
+  const commands = entities.flatMap((entity) => buildEntityCommands(entity, services, cache));
   const customTabs = config?.customTabs || [];
   // On the Right now page, every page of the person's own is somewhere else to go.
   const rightNowShowing = isRightNowPageShowing(config);
@@ -367,6 +418,7 @@ function buildPaletteCommands(entities, config = state.CONFIG, services = state.
     const appCommands = appCommandsProvider(config) || [];
     appCommands.forEach((cmd) => {
       if (!cmd?.id || !cmd?.label || typeof cmd.run !== 'function') return;
+      if (cmd.requiresConnection && !hasLiveState()) return;
       commands.push({
         appCommandId: cmd.id,
         displayName: cmd.label,
@@ -383,7 +435,8 @@ function buildPaletteCommands(entities, config = state.CONFIG, services = state.
 
 // Whether the palette lists a command (turn on, run, lock) for the entity right now.
 function hasCommandFor(entityId) {
-  return (paletteCommands || []).some((item) => item.entity?.entity_id === entityId);
+  const entity = state.STATES?.[entityId];
+  return !!entity && buildEntityCommands(entity, state.SERVICES, entityCommands).length > 0;
 }
 
 // Whether the palette has commands for this kind of device, whether or not it lists one right now.
@@ -410,7 +463,9 @@ function hasEntityAction(entity) {
   // A dialog opens whatever the state; a toggle, a scene or a button does nothing while unavailable.
   if (description.click === 'dialog' || description.controls) return true;
   return (
-    (description.click === 'toggle' || description.click === 'activate') && description.available
+    hasLiveState(liveEntity.entity_id) &&
+    (description.click === 'toggle' || description.click === 'activate') &&
+    description.available
   );
 }
 
@@ -434,10 +489,45 @@ function redirectToExplicitCommand(selected) {
   );
 }
 
+function selectionChangeMessage(selected) {
+  if (selected.entity) {
+    const current = state.STATES?.[selected.entity.entity_id];
+    const name = utils.getEntityDisplayName(current || selected.entity);
+    if (!current || current.state === 'unavailable') return t('{{name}} is unavailable.', { name });
+    if (current.state !== selected.entity.state) {
+      return t('{{name}} is now {{state}}. Choose again.', {
+        name,
+        state: utils.getEntityDisplayState(current),
+      });
+    }
+  }
+  return t('The results changed. Choose again.');
+}
+
+// Check again at the point of use, including after a code prompt. Neither the list nor its
+// cached commands can authorize a service call.
+function currentCommandEntity(selected) {
+  if (!hasLiveState(selected.entity.entity_id) || !hasLiveServices() || !websocket.isConnected())
+    throw new Error('WebSocket not connected');
+  const current = state.STATES?.[selected.entity.entity_id];
+  if (!current || current.state === 'unavailable') throw new Error(t('Entity is unavailable'));
+  const { domain, commands } = describeEntity(current, { services: state.SERVICES || {} });
+  if (domain !== selected.domain || !commands.includes(selected.service))
+    throw new Error(selectionChangeMessage(selected));
+  return current;
+}
+
 async function executeHighlightedResult() {
   const selected = results[highlightedIndex];
   if (!selected || executing) return;
+  const started = deviceSession();
+  if ((selected.service || selected.assistQuery) && !hasLiveState(selected.entity?.entity_id))
+    return;
   if (!selected.service && !selected.tabId && !selected.appCommandId && !selected.assistQuery) {
+    if (!hasLiveState(selected.entity.entity_id) && !hasEntityAction(selected.entity)) {
+      showHint(t("Not connected to Home Assistant. Changes can't be sent right now."));
+      return;
+    }
     if (COMMAND_ONLY_DOMAINS.has(getEntityDomain(selected.entity.entity_id))) {
       redirectToExplicitCommand(selected);
       return;
@@ -474,6 +564,8 @@ async function executeHighlightedResult() {
     return;
   }
   const hasCommand = hasCommandDomain(selected.entity?.entity_id);
+  // Keep the selected room or ID for the code prompt after the palette closes.
+  const detail = targetDetails.get(selected.entity?.entity_id);
   closeCommandPalette();
   if (!selected.service && !selected.tabId && !selected.appCommandId && !selected.assistQuery) {
     // Opened entities are remembered too, so what is looked up often is where an empty search starts.
@@ -508,19 +600,7 @@ async function executeHighlightedResult() {
       const result = await switchQuickAccessPage(selected.tabId);
       if (result?.success === false) return;
     } else {
-      let current = state.STATES[selected.entity.entity_id];
-      const ensureConnected = () => {
-        // A connection error, so the toast says to check the connection and not that the entity
-        // is unavailable.
-        if (!websocket.isConnected()) throw new Error('WebSocket not connected');
-      };
-      const allowed = () =>
-        current &&
-        buildPaletteCommands([current], state.CONFIG, state.SERVICES).some(
-          (item) => item.service === selected.service && item.domain === selected.domain
-        );
-      ensureConnected();
-      if (!allowed()) throw new Error(t('Entity is unavailable'));
+      let current = currentCommandEntity(selected);
       if (selected.domain === 'script' && getScriptFields(state.SERVICES, current.entity_id)) {
         // The tile's form validates and submits the named script service.
         openEntityDetailModal(current);
@@ -535,20 +615,31 @@ async function executeHighlightedResult() {
         const connection = JSON.stringify(state.CONFIG.homeAssistant);
         // The dialog repeats which command it is for ("Disarm Home alarm") on a button that says it.
         code = await requestAlarmCode(current, {
-          title: selected.displayName,
+          title: withTargetDetail(selected.displayName, detail),
           submitLabel: selected.service === 'alarm_disarm' ? t('Disarm') : t('Arm'),
         });
-        if (code === null) return;
-        current = state.STATES[selected.entity.entity_id];
-        ensureConnected();
-        if (connection !== JSON.stringify(state.CONFIG.homeAssistant) || !allowed())
-          throw new Error(t('Entity is unavailable'));
+        if (code === null || started !== deviceSession()) return;
+        if (connection !== JSON.stringify(state.CONFIG.homeAssistant))
+          throw new Error('WebSocket connection replaced');
+        current = currentCommandEntity(selected);
+        // The palette stopped following registry updates when the code prompt opened.
+        // A panel must still match the name and room the person just confirmed.
+        const currentDetail = getTargetDetails(Object.values(state.STATES)).get(current.entity_id);
+        if (
+          detail !== currentDetail ||
+          utils.getEntityDisplayName(current) !== utils.getEntityDisplayName(selected.entity)
+        ) {
+          throw new Error(t('The results changed. Choose again.'));
+        }
       }
       // The palette says how it went itself, in its own words.
       const outcome = await runEntityAction(current, selected.service, code ?? undefined, {
         silent: true,
       });
-      if (!outcome.sent) throw new Error(t('Entity is unavailable'));
+      if (!outcome.sent) {
+        currentCommandEntity(selected);
+        throw new Error(t('The results changed. Choose again.'));
+      }
       if (!outcome.ok) throw outcome.error;
       showToast(t('Command sent'), 'success', 1600);
     }
@@ -558,13 +649,16 @@ async function executeHighlightedResult() {
     // only a lost connection gets the generic advice.
     if (selected.assistQuery && error?.code === 'unknown_command') {
       showToast(t('Home Assistant Assist is not available on this server.'), 'warning', 4000);
+    } else if (isConnectionServiceError(error)) {
+      showDeviceConnectionError(
+        t('Could not run command. Check your connection and retry.'),
+        started
+      );
     } else {
       showToast(
-        isConnectionServiceError(error)
-          ? t('Could not run command. Check your connection and retry.')
-          : t('Could not run command: {{errorMessage}}', {
-              errorMessage: describeServiceErrorMessage(error),
-            }),
+        t('Could not run command: {{errorMessage}}', {
+          errorMessage: describeServiceErrorMessage(error),
+        }),
         'error'
       );
     }
@@ -591,11 +685,15 @@ function createResultRow(item, index) {
   // are not Tab stops: Tab would walk up to twenty of them, and Enter would run the highlighted
   // row rather than the one under the focus ring.
   row.tabIndex = -1;
-  row.id = `command-palette-result-${index}`;
+  // A focused row can move when the results change. Its replacement must be the same action.
+  const identity = item.service ? `${item.key}:${item.service}` : item.key;
+  row.id = `command-palette-result-${encodeURIComponent(identity)}`;
   row.setAttribute('role', 'option');
   row.setAttribute('aria-selected', 'false');
   // A dead entity is dimmed as its tile is, so it does not look as ready as a working one.
-  if (entity?.state === 'unavailable') row.classList.add('is-unavailable');
+  if (entity && (entity.state === 'unavailable' || !hasLiveState(entity.entity_id))) {
+    row.classList.add('is-unavailable');
+  }
 
   const icon = createElement('span', 'command-palette-result-icon');
   if (entity) renderEntityIcon(icon, entity);
@@ -605,8 +703,24 @@ function createResultRow(item, index) {
   icon.setAttribute('aria-hidden', 'true');
 
   const main = createElement('span', 'command-palette-result-main');
-  const name = createElement('span', 'command-palette-result-name', displayName);
+  const name = createElement('span', 'command-palette-result-name');
+  if (item.service) {
+    name.append(
+      createElement('span', 'command-palette-result-action', item.actionLabel),
+      ' ',
+      createElement('span', 'command-palette-result-target', item.targetName)
+    );
+  } else {
+    name.textContent = displayName;
+  }
   main.append(name);
+  const detail = entity && targetDetails.get(entity.entity_id);
+  if (detail) main.append(' ', createElement('span', 'command-palette-result-detail', detail));
+  const lastKnown =
+    entity && hasLiveState() && !hasLiveState(entity.entity_id)
+      ? t('Offline · last known value')
+      : '';
+  if (lastKnown) main.append(' ', createElement('span', 'command-palette-last-known', lastKnown));
 
   const meta = createElement('span', 'command-palette-result-meta');
   // A command row says what kind of row it is, not the entity's state before the command runs (a
@@ -636,7 +750,13 @@ function createResultRow(item, index) {
   );
   // Long type names ("Panel de control de alarma") end in an ellipsis; the title keeps them whole.
   domain.title = domain.textContent;
-  meta.append(domain, value);
+  meta.append(domain, ' ', value);
+  // The type pill can be hidden in a narrow window. Entity rows take their accessible
+  // name from the visible text, including the room or ID and any last-known notice.
+  // Commands keep their kind even when only the glyph fits.
+  if (item.service) {
+    row.setAttribute('aria-label', [name.textContent, detail, kind].filter(Boolean).join(' '));
+  }
 
   if (
     entity &&
@@ -645,7 +765,9 @@ function createResultRow(item, index) {
   ) {
     const haAction = createElement('span', 'command-palette-result-ha-link');
     haAction.dataset.openInHa = entity.entity_id;
-    const label = t('Open {{name}} in Home Assistant', { name: displayName });
+    const label = t('Open {{name}} in Home Assistant', {
+      name: withTargetDetail(displayName, detail),
+    });
     haAction.title = label;
     haAction.setAttribute('aria-label', label);
     setLineIconContent(haAction, 'external-link');
@@ -658,7 +780,7 @@ function createResultRow(item, index) {
     row.setAttribute('aria-keyshortcuts', 'Control+Enter Meta+Enter');
   }
 
-  row.append(icon, main, meta);
+  row.append(icon, main, ' ', meta);
   row.addEventListener('mousemove', (event) => {
     const position = `${event.screenX},${event.screenY}`;
     const moved = lastPointerPosition !== null && position !== lastPointerPosition;
@@ -671,7 +793,9 @@ function createResultRow(item, index) {
     if (highlightedIndex !== index) updateHighlightedResult(index);
   });
   row.addEventListener('click', () => {
-    highlightedIndex = index;
+    // A state change between pointer down and click may already have replaced this row.
+    if (results[index] !== item) return;
+    updateHighlightedResult(index);
     executeHighlightedResult();
   });
   return row;
@@ -716,6 +840,11 @@ function orderForEmptyQuery(entityRows, commands) {
 function renderEmptyState(query, hasEntities, { assistMode = false } = {}) {
   const title = createElement('div', 'command-palette-empty-title');
   const detail = createElement('div', 'command-palette-empty-hint');
+  if (assistMode && !hasLiveState()) {
+    title.textContent = t('Not connected to Home Assistant');
+    emptyState.replaceChildren(title);
+    return title.textContent;
+  }
   if (assistMode) {
     title.textContent = t('Ask Home Assistant Assist');
     detail.textContent = t('Type a sentence like “turn off kitchen lights” and press Enter');
@@ -730,94 +859,226 @@ function renderEmptyState(query, hasEntities, { assistMode = false } = {}) {
     return title.textContent;
   }
   title.textContent = t('No matching results');
-  detail.textContent = t('Try a device name, a command like “turn on”, or a page name');
+  if (hasLiveState())
+    detail.textContent = t('Try a device name, a command like “turn on”, or a page name');
   emptyState.replaceChildren(title, detail);
   return title.textContent;
 }
 
 // Whether two rows stand for the same thing: one entity, one command on it, one page.
 function isSameResult(a, b) {
-  return a.key === b.key && a.service === b.service && a.assistQuery === b.assistQuery;
+  if (a.key !== b.key || a.service !== b.service || a.assistQuery !== b.assistQuery) return false;
+  if (!a.entity || a.service || a.entity === b.entity || hasCommandDomain(a.entity.entity_id))
+    return true;
+  // A plain result that runs its own action, like a valve or a timer, can reverse too.
+  const before = describeEntity(b.entity);
+  if (before.controls || (before.click !== 'toggle' && before.click !== 'activate')) return true;
+  const after = describeEntity(a.entity);
+  return (
+    before.available === after.available &&
+    before.service === after.service &&
+    (before.service !== 'toggle' || a.entity.state === b.entity.state)
+  );
 }
 
 function renderResults({ keepHighlight = false } = {}) {
   const query = input?.value || '';
   const trimmedStart = query.trimStart();
   const isAssistMode = trimmedStart.startsWith('>');
-  const highlighted = keepHighlight ? results[highlightedIndex] : null;
   const server = state.CONFIG?.homeAssistant?.url || '';
   if (recentServer !== server) {
     recentCommands = readRecentCommands(state.CONFIG);
     recentServer = server;
   }
   const entities = Object.values(state.STATES || {});
+  showDeviceConnection(overlay, null, () => input, entities.length > 0);
   let ranked;
   if (isAssistMode) {
     const assistPrompt = trimmedStart.slice(1).trim();
-    ranked = assistPrompt
-      ? [
-          {
-            assistQuery: assistPrompt,
-            displayName: t('Ask Assist: {{query}}', { query: assistPrompt }),
-            key: 'assist',
-            score: 1000,
-          },
-        ]
-      : [];
+    ranked =
+      assistPrompt && hasLiveState()
+        ? [
+            {
+              assistQuery: assistPrompt,
+              displayName: t('Ask Assist: {{query}}', { query: assistPrompt }),
+              key: 'assist',
+              score: 1000,
+            },
+          ]
+        : [];
   } else {
-    // Building commands interpolates a label per entity action, so do it once per open rather than
-    // on every keystroke. Execution re-reads the live entity state before sending anything.
-    paletteCommands ??= buildPaletteCommands(entities);
+    // Cache translated actions across keystrokes. Build the name map from every device so
+    // filtering out one of two same-name entities never makes the other ambiguous.
+    if (!paletteCommands) {
+      paletteCommands = buildPaletteCommands(
+        entities,
+        state.CONFIG,
+        state.SERVICES,
+        entityCommands
+      );
+      targetDetails = getTargetDetails(entities);
+    }
     const entityRows = rankCommandPaletteEntities(entities, query).map((item) => ({
       ...item,
       key: `entity:${item.entity.entity_id}`,
     }));
     if (query.trim()) {
       const commands = paletteCommands
-        .map((item) => {
-          const labelScore = scoreCommandPaletteMatch(item.displayName, query);
-          const keywordScore = item.keywords
-            ? scoreCommandPaletteMatch(item.keywords, query, { fuzzy: false })
-            : 0;
-          return { ...item, score: Math.max(labelScore, keywordScore) };
-        })
+        .map((item) => ({ ...item, score: commandScore(item, query) }))
         .filter((item) => item.score > 0);
       ranked = [...entityRows, ...commands].sort((a, b) => b.score - a.score);
     } else {
       ranked = orderForEmptyQuery(entityRows, paletteCommands);
     }
   }
-  results = ranked.slice(0, MAX_RESULTS);
-  const kept = highlighted ? results.findIndex((item) => isSameResult(item, highlighted)) : -1;
-  highlightedIndex = kept >= 0 ? kept : results.length ? 0 : -1;
-  list.replaceChildren();
-
-  results.forEach((item, index) => {
-    list.appendChild(createResultRow(item, index));
-  });
-
-  const truncated = ranked.length > results.length;
+  const shown = ranked.slice(0, MAX_RESULTS);
+  const truncated = ranked.length > shown.length;
   footer.hidden = !truncated;
   footer.textContent = truncated
     ? t('Showing {{shown}} of {{total}} results', {
-        shown: formatNumber(results.length),
+        shown: formatNumber(shown.length),
         total: formatNumber(ranked.length),
       })
     : '';
-  emptyState.hidden = results.length > 0;
+  emptyState.hidden = shown.length > 0;
   let spoken;
-  if (results.length) {
+  if (shown.length) {
     emptyState.replaceChildren();
     spoken = truncated
       ? footer.textContent
-      : t('Results: {{count}}', { count: formatNumber(results.length) });
+      : t('Results: {{count}}', { count: formatNumber(shown.length) });
   } else {
     spoken = renderEmptyState(query, entities.length > 0, { assistMode: isAssistMode });
   }
+  input.setAttribute('aria-expanded', String(shown.length > 0));
+  renderRows(shown, { keepHighlight, spoken });
+}
+
+function renderRows(nextResults, { keepHighlight, spoken }) {
+  const previous = results;
+  const highlighted = keepHighlight ? previous[highlightedIndex] : null;
+  results = nextResults;
+  const kept = highlighted ? results.findIndex((item) => isSameResult(item, highlighted)) : -1;
+  // A live update must never hand Enter to another row, even if the list empties and fills again
+  // before the person chooses a new result or edits the query.
+  if (!keepHighlight) invalidatedSelection = null;
+  else if (highlighted && kept < 0) invalidatedSelection = highlighted;
+  // Restoring focus to a row also selects it. Only do that when it still owns the highlight.
+  if (
+    list.contains(document.activeElement) &&
+    (kept < 0 || list.children[highlightedIndex] !== document.activeElement)
+  ) {
+    input.focus({ preventScroll: true });
+  }
+  const scroll = !keepHighlight || kept !== highlightedIndex;
+  highlightedIndex = invalidatedSelection || !results.length ? -1 : Math.max(kept, 0);
+  renderKeepingFocus(
+    list,
+    () => {
+      if (!keepHighlight || previous.length !== results.length) {
+        list.replaceChildren(...results.map(createResultRow));
+        return;
+      }
+      results.forEach((item, index) => {
+        if (item !== previous[index])
+          list.children[index].replaceWith(createResultRow(item, index));
+      });
+    },
+    { fallback: input }
+  );
+
+  // A reading in another row doesn't change the selected option or its announcement.
+  if (!spoken && highlighted && results[kept] === highlighted) return;
   hint.hidden = true;
-  input.setAttribute('aria-expanded', String(results.length > 0));
-  announce(spoken);
-  updateHighlightedResult(highlightedIndex);
+  if (invalidatedSelection) {
+    showHint(selectionChangeMessage(invalidatedSelection));
+  } else {
+    if (kept >= 0 && highlighted.entity && !highlighted.service) {
+      const current = results[kept];
+      const value = utils.getEntityDisplayState(current.entity);
+      if (value !== utils.getEntityDisplayState(highlighted.entity)) {
+        spoken = t('{{name}}: {{state}}', { name: current.displayName, state: value });
+      }
+    }
+    if (spoken) announce(spoken);
+  }
+  updateHighlightedResult(highlightedIndex < 0 ? null : highlightedIndex, { scroll });
+}
+
+function commandScore(item, query) {
+  const labelScore = scoreCommandPaletteMatch(item.displayName, query);
+  const keywordScore = item.keywords
+    ? scoreCommandPaletteMatch(item.keywords, query, { fuzzy: false })
+    : 0;
+  return Math.max(labelScore, keywordScore);
+}
+
+function matchesLiveQuery(entity, query) {
+  if (!entity) return false;
+  if (scoreCommandPaletteMatch(utils.getEntityDisplayName(entity), query)) return true;
+  if (scoreEntityIdMatch(entity.entity_id, query)) return true;
+  const commands = buildEntityCommands(entity, state.SERVICES, entityCommands);
+  return commands.some((item) => commandScore(item, query));
+}
+
+// A new reading or icon does not change how the list ranks. Only a new name or a different set
+// of commands can move the entity's rows or change which queries they match.
+function sameSearchTerms(previous, current, hasCommands) {
+  if (previous === current) return false;
+  if (!hasCommands) return true;
+  const before = buildEntityCommands(previous, state.SERVICES, entityCommands);
+  const after = buildEntityCommands(current, state.SERVICES, entityCommands);
+  return (
+    before.length === after.length &&
+    before.every((item, index) => item.service === after[index].service)
+  );
+}
+
+function refreshPalette(states, entityId, previous) {
+  if (!isPaletteOpen()) return;
+  const query = input.value;
+  const current = states?.[entityId];
+  const hasCommands = entityId && hasCommandDomain(entityId);
+  const nameChanged =
+    !previous ||
+    !current ||
+    utils.getEntityDisplayName(previous) !== utils.getEntityDisplayName(current);
+  if (nameChanged || hasCommands) paletteCommands = null;
+  if (!entityId) entityCommands = new WeakMap();
+  else if (current) entityCommands.delete(current);
+  if (query.trimStart().startsWith('>')) return;
+  if (!entityId) {
+    renderResults({ keepHighlight: true });
+    return;
+  }
+  const visible =
+    invalidatedSelection?.entity?.entity_id === entityId ||
+    results.some((item) => item.entity?.entity_id === entityId);
+  if (!nameChanged && sameSearchTerms(previous, current, hasCommands)) {
+    if (visible) {
+      const updated = results.map((item) =>
+        item.entity?.entity_id === entityId ? { ...item, entity: current } : item
+      );
+      renderRows(updated, { keepHighlight: true });
+    }
+    return;
+  }
+  // Matches below the cut still count towards the total. The first and last entity also add
+  // and remove the Right now page command, even when the entity itself does not match.
+  // Even a device with no matching action can change the room or ID shown on another row.
+  const changedNames = nameChanged ? [previous, current].filter(Boolean).map(targetKey) : [];
+  const firstOrLast = (!previous || !current) && Object.keys(states).length === (current ? 1 : 0);
+  if (
+    visible ||
+    !query.trim() ||
+    firstOrLast ||
+    (nameChanged &&
+      results.some(({ entity }) => entity && changedNames.includes(targetKey(entity)))) ||
+    matchesLiveQuery(previous, query) ||
+    matchesLiveQuery(current, query)
+  ) {
+    renderResults({ keepHighlight: true });
+  }
 }
 
 function openCommandPalette() {
@@ -836,20 +1097,20 @@ function openCommandPalette() {
   overlay.setAttribute('aria-hidden', 'false');
   input.value = '';
   paletteCommands = null;
+  entityCommands = new WeakMap();
   lastPointerPosition = null;
   renderResults();
-  // A full snapshot (the first one after launch, or one after a reconnect) replaces every entity
-  // under an open palette. Page commands and last session's entities can already fill the list
-  // before it arrives, so it is redrawn whether or not the list was empty, with the row the
-  // keyboard is on kept.
   unsubscribeStates?.();
-  unsubscribeStates =
-    state.subscribeStates?.(() => {
-      if (!isPaletteOpen()) return;
-      paletteCommands = null;
-      renderResults({ keepHighlight: true });
-    }) || null;
+  unsubscribeConnection?.();
+  unsubscribeStates = state.subscribeStates?.(refreshPalette, { live: true }) || null;
+  unsubscribeConnection = subscribeDeviceConnection(() => {
+    if (!isPaletteOpen()) return;
+    paletteCommands = null;
+    entityCommands = new WeakMap();
+    renderResults({ keepHighlight: true });
+  });
   requestAnimationFrame(() => {
+    if (!isPaletteOpen()) return;
     input.focus();
     input.select();
   });
@@ -858,10 +1119,18 @@ function openCommandPalette() {
 function closeCommandPalette({ restoreFocus = true } = {}) {
   if (!overlay) return;
   void closeDialog(overlay, { animate: false, restoreFocus });
+  // A keyboard shortcut can open the palette from the document with no control to return to.
+  // Release any remaining focus before hiding the search field from assistive technology.
+  if (overlay.contains(document.activeElement)) document.activeElement.blur();
   overlay.setAttribute('aria-hidden', 'true');
   paletteCommands = null;
+  entityCommands = new WeakMap();
+  invalidatedSelection = null;
+  targetDetails.clear();
   unsubscribeStates?.();
   unsubscribeStates = null;
+  unsubscribeConnection?.();
+  unsubscribeConnection = null;
   input?.setAttribute('aria-expanded', 'false');
   input?.removeAttribute('aria-activedescendant');
   announce('');
@@ -933,7 +1202,10 @@ function handlePaletteKeydown(event) {
       overlay.querySelectorAll(
         'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
       )
-    ).filter((element) => element.getAttribute('aria-hidden') !== 'true' && element.tabIndex >= 0);
+    ).filter(
+      (element) =>
+        !element.hidden && element.getAttribute('aria-hidden') !== 'true' && element.tabIndex >= 0
+    );
     const first = focusable[0];
     const last = focusable[focusable.length - 1];
     if (!first || !last) {
@@ -969,13 +1241,13 @@ function handlePaletteKeydown(event) {
   if (event.key === 'ArrowUp') {
     event.preventDefault();
     event.stopPropagation();
-    updateHighlightedResult(highlightedIndex - 1);
+    updateHighlightedResult(highlightedIndex < 0 ? -1 : highlightedIndex - 1);
     return;
   }
 
   if (event.key === 'Enter') {
     // On the Close button Enter is that button's own click, not a command.
-    if (event.target?.closest?.('.command-palette-close')) return;
+    if (event.target?.closest?.('.command-palette-close, .device-offline-retry')) return;
     event.preventDefault();
     event.stopPropagation();
     // Enter on a lock can move the highlight to Unlock. Running it takes a fresh press.

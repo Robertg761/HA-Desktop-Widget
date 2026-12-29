@@ -2085,5 +2085,9 @@
   "Press Enter or Space to pick up or drop a tile. Use the arrow keys to choose a position. Escape cancels. {{modifier}}+arrow keys move the tile directly.": "Press Enter or Space to pick up or drop a tile. Use the arrow keys to choose a position. Escape cancels. {{modifier}}+arrow keys move the tile directly.",
   "Move canceled": "Move canceled",
   "Search entities for primary cards": "Search entities for primary cards",
-  "Search entities for custom icons": "Search entities for custom icons"
+  "Search entities for custom icons": "Search entities for custom icons",
+  "{{name}} is now {{state}}. Choose again.": "{{name}} is now {{state}}. Choose again.",
+  "The results changed. Choose again.": "The results changed. Choose again.",
+  "Offline · last known value": "Offline · last known value",
+  "Previous attempt · {{message}}": "Previous attempt · {{message}}"
 }

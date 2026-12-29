@@ -516,6 +516,321 @@ describe('command palette recents', () => {
     });
   });
 
+  describe('live results while the palette is open', () => {
+    const coffee = (state) => ({
+      entity_id: 'switch.coffee',
+      state,
+      attributes: { friendly_name: 'Coffee maker' },
+    });
+    const services = { switch: { turn_on: {}, turn_off: {} } };
+    const search = (query) => {
+      const input = document.querySelector('.command-palette-input');
+      input.value = query;
+      input.dispatchEvent(new Event('input'));
+      return input;
+    };
+    const open = (query = 'coffee', extraStates = {}) => {
+      const { palette, paletteState } = load();
+      paletteState.setServices(services);
+      paletteState.setStates({ 'switch.coffee': coffee('off'), ...extraStates });
+      palette.openCommandPalette();
+      return {
+        palette,
+        paletteState,
+        input: search(query),
+        websocket: require('../../src/websocket.js').default,
+      };
+    };
+    const rows = () => [...document.querySelectorAll('.command-palette-result')];
+    const selected = () => document.querySelector('[role="option"][aria-selected="true"]');
+    const status = () => document.querySelector('.command-palette-panel [role="status"]');
+    const hint = () => document.querySelector('.command-palette-hint');
+    const press = (input, key) =>
+      input.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+
+    it('follows Home Assistant state_changed events through an update and removal', () => {
+      const { input } = open('  coffee');
+      const { EventEmitter } = require('events');
+      const transport = new EventEmitter();
+      require('../../src/ha-session.js').createHaSession({ transport });
+      const emit = (newState) =>
+        transport.emit('message', {
+          type: 'event',
+          event: {
+            event_type: 'state_changed',
+            data: { entity_id: 'switch.coffee', new_state: newState },
+          },
+        });
+      const region = status();
+      const activeId = input.getAttribute('aria-activedescendant');
+      expect(resultNames()).toEqual(['Coffee maker', 'Turn on Coffee maker']);
+      expect(selected().querySelector('.command-palette-result-state').textContent).toBe('Off');
+
+      emit(coffee('on'));
+
+      expect(input.value).toBe('  coffee');
+      expect(document.activeElement).toBe(input);
+      expect(resultNames()).toEqual(['Coffee maker', 'Turn off Coffee maker']);
+      expect(selected().id).toBe(activeId);
+      expect(selected().querySelector('.command-palette-result-state').textContent).toBe('On');
+      expect(status()).toBe(region);
+      expect(region.textContent).toBe('Coffee maker: On');
+
+      emit(null);
+      expect(resultNames()).toEqual([]);
+      expect(input.value).toBe('  coffee');
+      expect(input.getAttribute('aria-expanded')).toBe('false');
+      expect(input.hasAttribute('aria-activedescendant')).toBe(false);
+      expect(document.querySelector('.command-palette-empty-title').textContent).toBe(
+        'No matching results'
+      );
+      expect(region.textContent).toContain('Coffee maker is unavailable.');
+    });
+
+    it('uses the active language for the new command, state and announcement', () => {
+      const i18n = require('../../src/i18n.js');
+      i18n.setLocaleBootstrap({ activeLocale: 'de', messages: require('../../locales/de.json') });
+      try {
+        const { input, paletteState } = open();
+        press(input, 'ArrowDown');
+        expect(selected().textContent).toContain('Einschalten Coffee maker');
+        paletteState.setEntityState(coffee('on'));
+        expect(resultNames()).toEqual(['Coffee maker', 'Ausschalten Coffee maker']);
+        expect(status().textContent).toBe('Coffee maker hat jetzt den Status „Ein“. Wähle erneut.');
+        expect(hint().textContent).toBe(status().textContent);
+      } finally {
+        i18n.setLocaleBootstrap({ activeLocale: 'en', messages: {} });
+      }
+    });
+
+    it.each(['single update', 'snapshot'])(
+      'requires a fresh choice when Turn on becomes Turn off after a %s',
+      async (change) => {
+        const { input, paletteState, websocket } = open();
+        press(input, 'ArrowDown');
+        const oldRow = selected();
+        expect(oldRow.textContent).toContain('Turn on Coffee maker');
+        if (change === 'snapshot') paletteState.setStates({ 'switch.coffee': coffee('on') });
+        else paletteState.setEntityState(coffee('on'));
+
+        expect(resultNames()).toEqual(['Coffee maker', 'Turn off Coffee maker']);
+        expect(selected()).toBeNull();
+        expect(input.hasAttribute('aria-activedescendant')).toBe(false);
+        expect(hint().hidden).toBe(false);
+        expect(hint().textContent).toBe('Coffee maker is now On. Choose again.');
+        expect(status().textContent).toBe(hint().textContent);
+
+        // An old click and another refresh must not give Enter a new target either.
+        oldRow.click();
+        paletteState.setEntityState({ ...coffee('on'), last_updated: 'later' });
+        press(input, 'Enter');
+        press(input, 'Enter');
+        expect(selected()).toBeNull();
+        expect(websocket.callService).not.toHaveBeenCalled();
+        expect(require('../../src/ui.js').openEntityDetailModal).not.toHaveBeenCalled();
+        expect(Object.values(localStorage)).toEqual([]);
+        expect(document.activeElement).toBe(input);
+
+        press(input, 'ArrowUp');
+        expect(selected().textContent).toContain('Turn off Coffee maker');
+        expect(hint().hidden).toBe(true);
+        press(input, 'Enter');
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(websocket.callService).toHaveBeenCalledTimes(1);
+        expect(websocket.callService).toHaveBeenCalledWith('switch', 'turn_off', {
+          entity_id: 'switch.coffee',
+        });
+      }
+    );
+
+    it('keeps a still-valid action through reordering and never hands focus to its replacement', () => {
+      const kettle = {
+        entity_id: 'switch.kettle',
+        state: 'off',
+        attributes: { friendly_name: 'Kettle' },
+      };
+      const { input, paletteState, websocket } = open('turn on', { 'switch.kettle': kettle });
+      expect(resultNames()).toEqual(['Turn on Kettle', 'Turn on Coffee maker']);
+      rows()[1].focus();
+      const id = selected().id;
+      paletteState.setEntityState({ ...kettle, state: 'on' });
+      expect(selected().textContent).toContain('Turn on Coffee maker');
+      expect(selected().id).toBe(id);
+      expect(input.getAttribute('aria-activedescendant')).toBe(id);
+      expect(document.activeElement).toBe(selected());
+
+      paletteState.setEntityState(kettle);
+      paletteState.deleteEntityState('switch.coffee');
+      expect(resultNames()).toEqual(['Turn on Kettle']);
+      expect(document.activeElement).toBe(input);
+      expect(selected()).toBeNull();
+      press(input, 'Enter');
+      expect(websocket.callService).not.toHaveBeenCalled();
+      press(input, 'ArrowDown');
+      expect(selected().textContent).toContain('Turn on Kettle');
+    });
+
+    it('does not let a previously focused row reclaim a lost keyboard selection', () => {
+      const { input, paletteState, websocket } = open();
+      const entityRow = rows()[0];
+      entityRow.focus();
+      press(entityRow, 'ArrowDown');
+      expect(selected().textContent).toContain('Turn on Coffee maker');
+      paletteState.setEntityState(coffee('on'));
+      expect(document.activeElement).toBe(input);
+      expect(selected()).toBeNull();
+      press(input, 'Enter');
+      expect(websocket.callService).not.toHaveBeenCalled();
+      expect(require('../../src/ui.js').openEntityDetailModal).not.toHaveBeenCalled();
+    });
+
+    it('also clears a plain row that would now toggle a device the other way', () => {
+      const valve = {
+        entity_id: 'valve.garden',
+        state: 'closed',
+        attributes: { friendly_name: 'Garden valve' },
+      };
+      const { input, paletteState } = open('garden', { 'valve.garden': valve });
+      expect(selected().textContent).toContain('Garden valve');
+      paletteState.setEntityState({ ...valve, state: 'open' });
+      expect(selected()).toBeNull();
+      expect(status().textContent).toBe('Garden valve is now Open. Choose again.');
+      press(input, 'Enter');
+      expect(require('../../src/ui.js').openEntityDetailModal).not.toHaveBeenCalled();
+    });
+
+    it('updates a recent command at the top without selecting its opposite', async () => {
+      const { input, paletteState, palette, websocket } = open();
+      await run('Turn on Coffee maker');
+      websocket.callService.mockClear();
+      palette.openCommandPalette();
+      expect(selected().textContent).toContain('Turn on Coffee maker');
+      paletteState.setEntityState(coffee('on'));
+      expect(resultNames()[0]).toBe('Turn off Coffee maker');
+      expect(selected()).toBeNull();
+      press(input, 'Enter');
+      expect(websocket.callService).not.toHaveBeenCalled();
+      await run('Turn off Coffee maker');
+      expect(websocket.callService).toHaveBeenCalledWith('switch', 'turn_off', {
+        entity_id: 'switch.coffee',
+      });
+    });
+
+    it('dims an unavailable device, removes its action and follows recovery even with no matches', () => {
+      const { input, paletteState, websocket } = open();
+      press(input, 'ArrowDown');
+      paletteState.setEntityState(coffee('unavailable'));
+      expect(resultNames()).toEqual(['Coffee maker']);
+      expect(rows()[0].classList).toContain('is-unavailable');
+      expect(rows()[0].querySelector('.command-palette-result-state').textContent).toBe(
+        'Unavailable'
+      );
+      expect(status().textContent).toBe('Coffee maker is unavailable.');
+      press(input, 'Enter');
+      expect(websocket.callService).not.toHaveBeenCalled();
+
+      search('turn on coffee');
+      expect(rows()).toHaveLength(0);
+      paletteState.setEntityState(coffee('off'));
+      expect(resultNames()).toEqual(['Turn on Coffee maker']);
+      expect(rows()[0].classList).not.toContain('is-unavailable');
+      expect(input.getAttribute('aria-expanded')).toBe('true');
+      paletteState.setEntityState(coffee('unknown'));
+      expect(resultNames()).toEqual([]);
+      paletteState.setEntityState(coffee('off'));
+      expect(resultNames()).toEqual(['Turn on Coffee maker']);
+      expect(selected()).toBeNull();
+      press(input, 'Enter');
+      expect(websocket.callService).not.toHaveBeenCalled();
+    });
+
+    it('refreshes service availability without changing what Enter will run', () => {
+      const { input, paletteState, websocket } = open('turn on coffee');
+      paletteState.setServices({});
+      expect(resultNames()).toEqual([]);
+      expect(status().textContent).toBe('The results changed. Choose again.');
+      paletteState.setServices(services);
+      expect(resultNames()).toEqual(['Turn on Coffee maker']);
+      press(input, 'Enter');
+      expect(websocket.callService).not.toHaveBeenCalled();
+      search('turn on coffee maker');
+      expect(selected().textContent).toContain('Turn on Coffee maker');
+      expect(hint().hidden).toBe(true);
+    });
+
+    it('keeps the other results in place as a visible sensor reports new readings', () => {
+      const temperature = {
+        entity_id: 'sensor.coffee',
+        state: '21',
+        attributes: { friendly_name: 'Coffee temperature' },
+      };
+      const { paletteState } = open('coffee', { 'sensor.coffee': temperature });
+      const original = selected();
+      const command = rows().at(-1);
+      const spoken = status().firstChild;
+      expect(resultNames()).toEqual(['Coffee maker', 'Coffee temperature', 'Turn on Coffee maker']);
+      for (const state of ['22', '23', '24']) {
+        paletteState.setEntityState({ ...temperature, state });
+        expect(rows()[1].querySelector('.command-palette-result-state').textContent).toBe(state);
+        expect(selected()).toBe(original);
+        expect(rows().at(-1)).toBe(command);
+        expect(status().firstChild).toBe(spoken);
+      }
+    });
+
+    it('updates the total for a new or removed match beyond the visible rows', () => {
+      const sensors = Object.fromEntries(
+        Array.from({ length: 21 }, (_, index) => {
+          const entity_id = `sensor.room_${index}`;
+          return [
+            entity_id,
+            { entity_id, state: '1', attributes: { friendly_name: `Room ${index}` } },
+          ];
+        })
+      );
+      const { paletteState } = open('room', sensors);
+      expect(status().textContent).toBe('Showing 20 of 21 results');
+      paletteState.deleteEntityState('sensor.room_20');
+      expect(status().textContent).toBe('Results: 20');
+      paletteState.setEntityState(sensors['sensor.room_20']);
+      expect(status().textContent).toBe('Showing 20 of 21 results');
+    });
+
+    it('also updates the Right now command on the first addition and the last removal', () => {
+      const { paletteState } = open('right now');
+      expect(resultNames()).toEqual(['Switch to Right now']);
+      paletteState.deleteEntityState('switch.coffee');
+      expect(resultNames()).toEqual([]);
+      paletteState.setEntityState(coffee('off'));
+      expect(resultNames()).toEqual(['Switch to Right now']);
+      expect(selected()).toBeNull();
+    });
+
+    it('leaves unrelated searches alone, but uses the latest commands on the next search', () => {
+      const { input, paletteState, palette } = open('kitchen');
+      const original = selected();
+      const spoken = status().firstChild;
+      paletteState.setEntityState(coffee('on'));
+      paletteState.setEntityState({ entity_id: 'sensor.power', state: '12', attributes: {} });
+      expect(selected()).toBe(original);
+      expect(status().firstChild).toBe(spoken);
+      search('coffee');
+      expect(resultNames()).toEqual(['Coffee maker', 'Turn off Coffee maker']);
+      search('> coffee');
+      const assist = selected();
+      paletteState.setEntityState(coffee('off'));
+      expect(selected()).toBe(assist);
+      expect(input.value).toBe('> coffee');
+      search('coffee');
+      expect(resultNames()).toEqual(['Coffee maker', 'Turn on Coffee maker']);
+
+      palette.closeCommandPalette();
+      paletteState.deleteEntityState('switch.coffee');
+      expect(resultNames()).toEqual(['Coffee maker', 'Turn on Coffee maker']);
+      expect(status().textContent).toBe('');
+    });
+  });
+
   describe('keyboard and focus', () => {
     const press = (target, key, init = {}) => {
       const event = new KeyboardEvent('keydown', {
@@ -600,6 +915,39 @@ describe('command palette recents', () => {
       expect(overlay().classList).not.toContain('hidden');
       overlay().click();
       expect(overlay().classList).toContain('hidden');
+    });
+
+    it('releases focus before hiding the palette when the shortcut has no focused opener', () => {
+      const { palette, paletteState } = load();
+      lampStates(paletteState);
+      document.activeElement?.blur();
+      palette.openCommandPalette();
+      const input = document.querySelector('.command-palette-input');
+      expect(document.activeElement).toBe(input);
+      const onBlur = jest.fn(() => overlay().getAttribute('aria-hidden'));
+      input.addEventListener('blur', onBlur, { once: true });
+      palette.closeCommandPalette();
+      expect(onBlur).toHaveReturnedWith('false');
+      expect(overlay().contains(document.activeElement)).toBe(false);
+      expect(overlay().getAttribute('aria-hidden')).toBe('true');
+    });
+
+    it('ignores a deferred focus request after the palette has been closed', () => {
+      const { palette, paletteState } = load();
+      lampStates(paletteState);
+      const frames = [];
+      const frame = jest.spyOn(global, 'requestAnimationFrame').mockImplementation((callback) => {
+        frames.push(callback);
+        return frames.length;
+      });
+      try {
+        palette.openCommandPalette();
+        palette.closeCommandPalette();
+        frames.forEach((callback) => callback(0));
+        expect(overlay().contains(document.activeElement)).toBe(false);
+      } finally {
+        frame.mockRestore();
+      }
     });
 
     it('returns focus to the tile it was opened from, even if that tile was rebuilt meanwhile', () => {
@@ -867,6 +1215,31 @@ describe('command palette recents', () => {
       });
       expect(JSON.stringify(Object.values(localStorage))).not.toContain('0123');
     });
+    it('does not disarm a different room if a panel moves during its code prompt', async () => {
+      const { palette, paletteState, alarm, requestCode, websocket } = loadAlarm();
+      const other = { ...alarm, entity_id: 'alarm_control_panel.other' };
+      paletteState.setEntityState(other);
+      paletteState.setAreas({ east: { name: 'East' }, west: { name: 'West' } });
+      const assign = (a, b) =>
+        paletteState.setEntityRegistry([
+          { entity_id: alarm.entity_id, area_id: a },
+          { entity_id: other.entity_id, area_id: b },
+        ]);
+      assign('west', 'east');
+      requestCode.mockImplementationOnce(async () => {
+        assign('east', 'west');
+        return '0123';
+      });
+      palette.openCommandPalette();
+      search('disarm');
+      await run('Disarm Home alarm');
+      expect(requestCode).toHaveBeenCalledWith(alarm, {
+        title: 'Disarm Home alarm · West',
+        submitLabel: 'Disarm',
+      });
+      expect(websocket.callService).not.toHaveBeenCalled();
+      expect(Object.values(localStorage)).toEqual([]);
+    });
     it('rejects a command if capabilities or the connection changed during code capture', async () => {
       const { palette, paletteState, alarm, requestCode, websocket } = loadAlarm();
       requestCode.mockImplementationOnce(async () => {
@@ -878,8 +1251,41 @@ describe('command palette recents', () => {
       });
       palette.openCommandPalette();
       search('arm away');
-      await run('Arm Home alarm away');
+      await run('Arm away Home alarm');
+      expect(requestCode).toHaveBeenCalledWith(alarm, {
+        title: 'Arm Home alarm away',
+        submitLabel: 'Arm',
+      });
       expect(websocket.callService).not.toHaveBeenCalled();
+    });
+    it.each([
+      ['disarmed', 'Could not run command: Home alarm is now Disarmed. Choose again.'],
+      ['unavailable', 'Could not run command: Entity is unavailable'],
+      ['reconnected', 'Could not run command. Check your connection and retry.'],
+    ])('revalidates Disarm after the code prompt (%s)', async (change, message) => {
+      const { palette, paletteState, alarm, requestCode, websocket } = loadAlarm();
+      const toast = jest
+        .spyOn(require('../../src/dialogs.js'), 'showToast')
+        .mockImplementation(() => {});
+      requestCode.mockImplementationOnce(async () => {
+        if (change === 'reconnected') {
+          paletteState.setConfig({ homeAssistant: { url: 'http://another.local:8123' } });
+        } else {
+          paletteState.setEntityState({ ...alarm, state: change });
+        }
+        return '0123';
+      });
+      palette.openCommandPalette();
+      search('disarm');
+      await run('Disarm Home alarm');
+      expect(websocket.callService).not.toHaveBeenCalled();
+      if (change === 'reconnected') {
+        expect(toast).toHaveBeenCalledWith(message, 'error', 4000, { source: 'device-connection' });
+      } else {
+        expect(toast).toHaveBeenCalledWith(message, 'error');
+      }
+      expect(Object.values(localStorage)).toEqual([]);
+      toast.mockRestore();
     });
   });
 
@@ -1103,21 +1509,28 @@ describe('command palette recents', () => {
       expect(websocket.callService).not.toHaveBeenCalled();
     });
 
-    it('says an entity that went unavailable is unavailable', async () => {
+    it.each([
+      ['unavailable', 'Entity is unavailable'],
+      ['on', 'Desk lamp is now On. Choose again.'],
+    ])('rechecks a command that became stale at execution time (%s)', async (state, message) => {
       const { palette, paletteState } = load();
       const dialogs = require('../../src/dialogs.js');
+      const websocket = require('../../src/websocket.js').default;
       const toast = jest.spyOn(dialogs, 'showToast').mockImplementation(() => {});
       paletteState.setStates({ 'light.desk': lamp() });
+      const launcher = document.createElement('button');
+      document.body.appendChild(launcher);
+      launcher.focus();
       palette.openCommandPalette();
       const input = document.querySelector('.command-palette-input');
       input.value = 'turn on desk';
       input.dispatchEvent(new Event('input'));
-      // One entity changing does not redraw the list (a full snapshot does), so the row is stale
-      // and the command re-checks the entity it is about to run.
-      paletteState.setEntityState({ ...lamp(), state: 'unavailable' });
+      // Change the device as the palette closes, after the user has chosen the command.
+      launcher.addEventListener('focus', () => paletteState.setEntityState({ ...lamp(), state }));
       await run('Turn on Desk lamp');
 
-      expect(toast).toHaveBeenCalledWith('Could not run command: Entity is unavailable', 'error');
+      expect(websocket.callService).not.toHaveBeenCalled();
+      expect(toast).toHaveBeenCalledWith(`Could not run command: ${message}`, 'error');
       toast.mockRestore();
     });
   });
@@ -1696,6 +2109,7 @@ describe('command palette recents', () => {
         activeLocale: 'de',
         messages: {
           'Turn off {{name}}': '{{name}} ausschalten',
+          'Turn off': 'Ausschalten',
           'Switch to {{name}}': 'Zu {{name}} wechseln',
           'Search entities, commands, and pages': 'Entitäten, Befehle und Seiten suchen',
           'Close command palette': 'Befehlspalette schließen',
@@ -1706,8 +2120,12 @@ describe('command palette recents', () => {
       paletteState.setStates({ 'light.bed_light': bedLight('on') });
       palette.openCommandPalette();
 
-      expect(resultNames()).toEqual(
-        expect.arrayContaining(['Bed Light ausschalten', 'Zu Kitchen wechseln'])
+      expect(resultNames()).toContain('Zu Kitchen wechseln');
+      expect(document.querySelector('.command-palette-result-action').textContent).toBe(
+        'Ausschalten'
+      );
+      expect(document.querySelector('.command-palette-result-target').textContent).toBe(
+        'Bed Light'
       );
       const input = document.querySelector('.command-palette-input');
       expect(input.placeholder).toBe('Entitäten, Befehle und Seiten suchen');

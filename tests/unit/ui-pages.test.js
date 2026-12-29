@@ -324,6 +324,43 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
       }
     });
 
+    it('counts only live shutoff targets through a disconnect and a partial snapshot', async () => {
+      const {
+        setDeviceConnection,
+        deviceReported,
+        deviceServicesReceived,
+      } = require('../../src/device-connection.js');
+      const states = { ...homeStates(), 'fan.office': turnedOn('fan.office') };
+      state.setStates(states);
+      await showRightNow();
+      jest.useFakeTimers();
+      try {
+        expect(turnOffButton().textContent).toBe('Turn off lights and fans (3)');
+        setDeviceConnection(false);
+        expect(turnOffButton()).toBeNull();
+
+        // The session kept the missing fan's last value, but cannot act on it yet.
+        state.setStates({ ...states });
+        setDeviceConnection(true, ['fan.office']);
+        ui.renderQuickControls();
+        expect(turnOffButton().textContent).toBe('Turn off lights (2)');
+        turnOffButton().click();
+        await flush();
+        expectTurnOffCalls('light.desk', 'light.hall');
+
+        state.setEntityState(turnedOn('fan.office'));
+        deviceReported('fan.office');
+        ui.refreshRightNowPage(['fan.office']);
+        jest.advanceTimersByTime(200);
+        expect(turnOffButton().textContent).toBe('Turn off lights and fans (3)');
+      } finally {
+        setDeviceConnection(false);
+        setDeviceConnection(true);
+        deviceServicesReceived();
+        jest.useRealTimers();
+      }
+    });
+
     it('drops a newly offline target at activation without adding an unseen light', async () => {
       state.setStates({ ...homeStates(), 'fan.office': turnedOn('fan.office') });
       await showRightNow();

@@ -1112,6 +1112,99 @@ describe('running an action', () => {
       expect(actions.view(light('on')).state).toBe('on');
     });
 
+    it('drops a queued slider and a follow-up tap on disconnect but keeps learned brightness', async () => {
+      let answer;
+      callService.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            answer = resolve;
+          })
+      );
+      const desk = put(light('on', { brightness: 128 }));
+      const sent = actions.run(desk, 'toggle');
+      actions.run(desk, 'toggle');
+      const queued = actions.run(put(entity('light.hall', 'on')), 'brightness', 40);
+      actions.cancelPending();
+      await expect(queued).resolves.toMatchObject({ sent: false, superseded: true });
+      answer({});
+      await sent;
+      jest.advanceTimersByTime(10000);
+      expect(callService).toHaveBeenCalledTimes(1);
+      const off = put(entity('light.desk', 'off'));
+      expect(actions.view(off).state).toBe('off');
+      await actions.run(off, 'toggle');
+      expect(actions.view(off).attributes.brightness).toBe(128);
+    });
+
+    it('repaints every unconfirmed toggle from the last report once when disconnected', async () => {
+      const desk = put(light('on', { brightness: 128 }));
+      const fan = put(entity('fan.office', 'off'));
+      const removed = put(entity('switch.gone', 'off'));
+      await actions.run(desk, 'toggle');
+      await actions.run(fan, 'toggle');
+      await actions.run(removed, 'toggle');
+      delete states[removed.entity_id];
+      const reported = put(light('on', { brightness: 65 }));
+      actions.observe(reported);
+      onChange.mockClear();
+      onChange.mockImplementation(() => {
+        expect(actions.view(reported)).toBe(reported);
+        expect(actions.view(fan)).toBe(fan);
+      });
+
+      actions.cancelPending();
+      actions.cancelPending();
+      jest.advanceTimersByTime(10000);
+      expect(onChange.mock.calls).toEqual([[reported], [fan]]);
+      expect(onError).not.toHaveBeenCalled();
+    });
+
+    it('reports an interrupted toggle once without replacing an identical new request', async () => {
+      const desk = put(light('on'));
+      let fail;
+      callService.mockReturnValueOnce(
+        new Promise((_, reject) => {
+          fail = reject;
+        })
+      );
+      const interrupted = actions.run(desk, 'toggle');
+      actions.run(desk, 'toggle');
+      actions.cancelPending();
+      let answer;
+      callService.mockReturnValueOnce(
+        new Promise((resolve) => {
+          answer = resolve;
+        })
+      );
+      const retry = actions.run(desk, 'turn_off');
+      onChange.mockClear();
+      const error = new Error('WebSocket connection closed');
+      fail(error);
+      await expect(interrupted).resolves.toEqual({ ok: false, sent: true, error });
+      expect(onError.mock.calls).toEqual([[error, desk]]);
+      expect(callService).toHaveBeenCalledTimes(2);
+      expect(onChange).not.toHaveBeenCalled();
+      expect(actions.view(desk).state).toBe('off');
+      expect(actions.run(desk, 'turn_off')).toBe(retry);
+      answer({});
+      await expect(retry).resolves.toMatchObject({ ok: true, sent: true });
+      expect(callService).toHaveBeenCalledTimes(2);
+      jest.advanceTimersByTime(8000);
+      expect(onChange.mock.calls).toEqual([[{ ...desk, state: 'off' }], [desk]]);
+    });
+
+    it.each(['silent', 'reset'])('keeps interrupted %s requests quiet', async (mode) => {
+      const error = new Error('WebSocket connection closed');
+      callService.mockRejectedValueOnce(error);
+      const sent = actions.run(put(light('on')), 'toggle', undefined, {
+        silent: mode === 'silent',
+      });
+      actions.cancelPending();
+      if (mode === 'reset') actions.reset();
+      await expect(sent).resolves.toEqual({ ok: false, sent: true, error });
+      expect(onError).not.toHaveBeenCalled();
+    });
+
     it('forgets everything pending on reset, and what a call from before says', async () => {
       let answer;
       callService.mockImplementationOnce(

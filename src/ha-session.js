@@ -488,6 +488,11 @@ export function createHaSession({ transport, debug = () => {} }) {
       mergedTotal: Object.keys(mergedStates).length,
       favoriteCount,
     });
+    // A covered window can still have a frame queued from the previous connection.
+    // Replaying it after this snapshot could repaint a stale value or confirm a new
+    // command with an old report. Snapshot listeners may queue fresh changes below.
+    cancelScheduledFlush();
+    pendingChanges.clear();
     state.setStates(mergedStates);
     snapshotTimeoutsInARow = 0;
     emit('snapshot', { entityIds: Object.keys(newStates) });
@@ -525,6 +530,7 @@ export function createHaSession({ transport, debug = () => {} }) {
       if (Array.isArray(msg.result)) receiveSnapshot(msg.result);
     } else if (msg.id === getServicesId) {
       state.setServices(msg.result);
+      emit('services');
     } else if (msg.id === getConfigId) {
       receiveHomeAssistantConfig(msg.result);
     } else {
@@ -615,6 +621,7 @@ export function createHaSession({ transport, debug = () => {} }) {
      * - `auth-rejected`: Home Assistant rejected the access token.
      * - `snapshot` ({ entityIds }): a connection's states arrived and replaced the store's;
      *   `entityIds` are the entities Home Assistant sent, without the favorites kept for it.
+     * - `services`: the services offered on this connection have arrived.
      * - `ha-config` ({ timeZoneChanged, unitSystem }): Home Assistant's config arrived.
      * - `entity-registry-updated` (data): an entity registry event, as Home Assistant sent it.
      *

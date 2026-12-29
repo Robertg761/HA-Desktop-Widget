@@ -265,6 +265,8 @@ describe('visual snapshot scenes', () => {
       'focus-tile-settings',
       'toast-error-over-settings',
       'toast-reorganize-notice',
+      'layout-offline-brightness',
+      'layout-offline-palette',
       'layout-offline-toast',
       'layout-offline-toast-narrow',
       'layout-offline-toasts',

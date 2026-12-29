@@ -24,19 +24,29 @@ export function subscribeEntity(entityId, listener) {
   };
 }
 
-// For whoever shows the whole entity list (the command palette) and needs to know when a snapshot
-// replaced it; entity listeners only hear about entities they follow.
 const statesListeners = new Set();
+const liveStatesListeners = new Set();
 
-export function subscribeStates(listener) {
-  statesListeners.add(listener);
-  return () => statesListeners.delete(listener);
+/**
+ * Follow replacements of the whole state list. A live search also needs to hear about entities
+ * outside its results that start matching, available services and the rooms that name targets.
+ * @param {Function} listener - Receives (states, entityId, previous) for a single change or
+ *   removal and (states) for a full snapshot, service list or room assignment change.
+ * @param {{live?: boolean}} [options] - Include individual changes, services and room updates.
+ * @returns {Function} Stops the subscription.
+ */
+export function subscribeStates(listener, { live = false } = {}) {
+  const listeners = live ? liveStatesListeners : statesListeners;
+  listeners.add(listener);
+  return () => listeners.delete(listener);
 }
 
-function notifyStates() {
-  statesListeners.forEach((listener) => {
+function notifyStates(listeners, entityId, previous) {
+  if (!listeners.size) return;
+  listeners.forEach((listener) => {
     try {
-      listener(STATES);
+      if (entityId) listener(STATES, entityId, previous);
+      else listener(STATES);
     } catch (error) {
       console.error('Error updating states subscriber:', error);
     }
@@ -98,7 +108,8 @@ export function setStates(newStates) {
   try {
     STATES = newStates;
     entityListeners.forEach((_, entityId) => notifyEntity(entityId));
-    notifyStates();
+    notifyStates(statesListeners);
+    notifyStates(liveStatesListeners);
   } catch (error) {
     console.error('Error setting states:', error);
   }
@@ -106,8 +117,10 @@ export function setStates(newStates) {
 export function setEntityState(entity) {
   try {
     if (!entity || typeof entity !== 'object' || !entity.entity_id) return;
+    const previous = STATES[entity.entity_id];
     STATES[entity.entity_id] = entity;
     notifyEntity(entity.entity_id);
+    notifyStates(liveStatesListeners, entity.entity_id, previous);
   } catch (error) {
     console.error('Error setting entity state:', error);
   }
@@ -118,8 +131,10 @@ export function deleteEntityState(entityId) {
     if (!STATES || typeof STATES !== 'object') return false;
     const normalizedEntityId = entityId.trim();
     if (!Object.prototype.hasOwnProperty.call(STATES, normalizedEntityId)) return false;
+    const previous = STATES[normalizedEntityId];
     delete STATES[normalizedEntityId];
     notifyEntity(normalizedEntityId);
+    notifyStates(liveStatesListeners, normalizedEntityId, previous);
     return true;
   } catch (error) {
     console.error('Error deleting entity state:', error);
@@ -129,6 +144,7 @@ export function deleteEntityState(entityId) {
 export function setServices(newServices) {
   try {
     SERVICES = newServices;
+    notifyStates(liveStatesListeners);
   } catch (error) {
     console.error('Error setting services:', error);
   }
@@ -136,6 +152,7 @@ export function setServices(newServices) {
 export function setAreas(newAreas) {
   try {
     AREAS = newAreas;
+    notifyStates(liveStatesListeners);
   } catch (error) {
     console.error('Error setting areas:', error);
   }
@@ -159,6 +176,7 @@ export function setLabels(newLabels) {
 export function setEntityRegistry(newEntityRegistry) {
   try {
     ENTITY_REGISTRY = Array.isArray(newEntityRegistry) ? newEntityRegistry : [];
+    notifyStates(liveStatesListeners);
   } catch (error) {
     console.error('Error setting entity registry:', error);
   }
@@ -166,6 +184,7 @@ export function setEntityRegistry(newEntityRegistry) {
 export function setDeviceRegistry(newDeviceRegistry) {
   try {
     DEVICE_REGISTRY = Array.isArray(newDeviceRegistry) ? newDeviceRegistry : [];
+    notifyStates(liveStatesListeners);
   } catch (error) {
     console.error('Error setting device registry:', error);
   }

@@ -62,6 +62,40 @@ describe('State Module', () => {
     expect(listener).toHaveBeenCalledTimes(3);
   });
 
+  test('only live list subscribers also hear individual changes, removals and new services', () => {
+    const snapshots = jest.fn();
+    const live = jest.fn();
+    const stopSnapshots = state.subscribeStates(snapshots);
+    const stopLive = state.subscribeStates(live, { live: true });
+    const entity = sampleStates['light.living_room'];
+    const id = entity.entity_id;
+    const updated = { ...entity, state: 'off' };
+    try {
+      state.setStates({});
+      expect(snapshots).toHaveBeenCalledWith(state.STATES);
+      expect(live).toHaveBeenCalledWith(state.STATES);
+      state.setEntityState(entity);
+      expect(live).toHaveBeenLastCalledWith(state.STATES, id, undefined);
+      state.setEntityState(updated);
+      expect(live).toHaveBeenLastCalledWith(state.STATES, id, entity);
+      state.deleteEntityState(` ${id} `);
+      expect(live).toHaveBeenLastCalledWith(state.STATES, id, updated);
+      expect(state.STATES[id]).toBeUndefined();
+      state.setServices({ light: { turn_off: {} } });
+      expect(live).toHaveBeenLastCalledWith(state.STATES);
+      expect(snapshots).toHaveBeenCalledTimes(1);
+      stopLive();
+      state.setEntityState(entity);
+      state.setStates({});
+      state.setServices({});
+      expect(live).toHaveBeenCalledTimes(5);
+      expect(snapshots).toHaveBeenCalledTimes(2);
+    } finally {
+      stopLive();
+      stopSnapshots();
+    }
+  });
+
   describe('Setter Functions', () => {
     describe('setConfig', () => {
       test('should update CONFIG', () => {
