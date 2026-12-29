@@ -91,15 +91,17 @@ function restoreKeys(target, before, keys) {
  * @param {number} [options.debounceMs] how long `save` waits for further edits before writing
  * @param {object} [options.log]
  */
-function createConfigStore({
-  filePath,
-  encode = (config) => ({ text: JSON.stringify(config, null, 2) }),
-  fs = nodeFs,
-  setTimeout: setTimer = setTimeout,
-  clearTimeout: clearTimer = clearTimeout,
-  debounceMs = DEFAULT_DEBOUNCE_MS,
-  log = silentLog,
-} = { filePath: '' }) {
+function createConfigStore(
+  {
+    filePath,
+    encode = (config) => ({ text: JSON.stringify(config, null, 2) }),
+    fs = nodeFs,
+    setTimeout: setTimer = setTimeout,
+    clearTimeout: clearTimer = clearTimeout,
+    debounceMs = DEFAULT_DEBOUNCE_MS,
+    log = silentLog,
+  } = { filePath: '' }
+) {
   if (typeof filePath !== 'string' || !filePath) {
     throw new TypeError('The config store needs a file path');
   }
