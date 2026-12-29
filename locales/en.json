@@ -2089,5 +2089,10 @@
   "{{name}} is now {{state}}. Choose again.": "{{name}} is now {{state}}. Choose again.",
   "The results changed. Choose again.": "The results changed. Choose again.",
   "Offline · last known value": "Offline · last known value",
-  "Previous attempt · {{message}}": "Previous attempt · {{message}}"
+  "Previous attempt · {{message}}": "Previous attempt · {{message}}",
+  "Create desktop strip with": "Create desktop strip with",
+  "Add to desktop strip": "Add to desktop strip",
+  "Unpin desktop strip": "Unpin desktop strip",
+  "Move earlier": "Move earlier",
+  "Move later": "Move later"
 }

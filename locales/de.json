@@ -2089,5 +2089,10 @@
   "{{name}} is now {{state}}. Choose again.": "{{name}} hat jetzt den Status „{{state}}“. Wähle erneut.",
   "The results changed. Choose again.": "Die Suchergebnisse haben sich geändert. Wähle erneut.",
   "Offline · last known value": "Offline · letzter bekannter Wert",
-  "Previous attempt · {{message}}": "Vorheriger Versuch · {{message}}"
+  "Previous attempt · {{message}}": "Vorheriger Versuch · {{message}}",
+  "Create desktop strip with": "Desktop-Leiste erstellen mit",
+  "Add to desktop strip": "Zur Desktop-Leiste hinzufügen",
+  "Unpin desktop strip": "Desktop-Leiste lösen",
+  "Move earlier": "Nach vorne verschieben",
+  "Move later": "Nach hinten verschieben"
 }

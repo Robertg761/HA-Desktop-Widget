@@ -74,6 +74,7 @@ describe('Renderer desktop pin waiting escape hatch', () => {
     handleDesktopPinActionRequest: jest.fn(),
     updateMediaSeekBar: jest.fn(),
     callMediaTileService: jest.fn(),
+    renderDesktopStrip: jest.fn(),
     renderDesktopPinnedTile: jest.fn((_entityId, entity, options = {}) => {
       document.body.dataset.renderedMode = 'desktop-pin';
       const emptyState = document.getElementById('desktop-pin-empty');
@@ -283,7 +284,8 @@ describe('Renderer desktop pin waiting escape hatch', () => {
     window.history.replaceState(
       {},
       '',
-      'http://localhost/?mode=desktop-pin&entityId=light.bedroom'
+      'http://localhost/?mode=desktop-pin&entityId=' +
+        (bootstrapOverrides.strip ? 'strip:desk' : 'light.bedroom')
     );
     require('../../renderer.js');
     window.dispatchEvent(new Event('DOMContentLoaded'));
@@ -329,6 +331,30 @@ describe('Renderer desktop pin waiting escape hatch', () => {
     triggerMockEvent('desktopPinUpdate', { hasSnapshot: true });
     await flushAsync();
     expect(state.setUnitSystem).not.toHaveBeenCalled();
+  });
+
+  it('replaces the strip snapshot on layout changes and never opens a separate connection', async () => {
+    const light = { entity_id: 'light.bedroom', state: 'on', attributes: {} };
+    const strip = {
+      orientation: 'horizontal',
+      entityIds: ['light.bedroom', 'switch.desk'],
+      states: { 'light.bedroom': light },
+    };
+    await loadRenderer({ bootstrapOverrides: { strip, hasSnapshot: true } });
+    const state = require('../../src/state.js').default;
+    expect(state.STATES).toEqual(strip.states);
+    expect(mockUi.renderDesktopStrip).toHaveBeenCalledWith(strip, {
+      hasSnapshot: true,
+      connectionIssue: '',
+    });
+    const next = { ...strip, orientation: 'vertical', states: {} };
+    triggerMockEvent('desktopPinUpdate', { entityId: 'strip:desk', strip: next, editMode: true });
+    await flushAsync();
+    expect(state.STATES).toEqual({});
+    expect(mockUi.renderDesktopStrip).toHaveBeenLastCalledWith(next, expect.anything());
+    expect(document.getElementById('desktop-pin-content').hasAttribute('inert')).toBe(true);
+    expect(mockWebsocket.connect).not.toHaveBeenCalled();
+    expect(mockUi.renderDesktopPinnedTile).not.toHaveBeenCalled();
   });
 
   it('keeps Focus Main visible and wired during a cold desktop-pin start', async () => {

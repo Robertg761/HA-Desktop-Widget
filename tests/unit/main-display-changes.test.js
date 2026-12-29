@@ -82,6 +82,7 @@ describe('a pin saved on a monitor that is not connected', () => {
       placeLayerWindow: jest.fn(),
       log: { warn: jest.fn() },
     };
+    require('../helpers/pin-window-context.js')(context, mainSource);
     vm.runInNewContext(
       [
         sliceMain(
@@ -225,6 +226,7 @@ describe('the widget after the monitors change', () => {
     context.configStore = store.configStore;
     // A debounced save is only asked for here; what it would write is the config itself.
     jest.spyOn(context.configStore, 'save').mockImplementation(() => {});
+    require('../helpers/pin-window-context.js')(context, mainSource);
     vm.runInNewContext(
       sliceMain(
         'const DISPLAY_CHANGE_RECOVERY_DELAY_MS',

@@ -2,7 +2,7 @@
   "locale": "es",
   "displayName": "Español",
   "englishName": "Spanish",
-  "version": "1.2.133",
+  "version": "1.2.134",
   "minAppVersion": "3.4.1",
   "notes": "Spanish language pack for HA Desktop Widget.",
   "messages": {
@@ -2610,6 +2610,11 @@
     "{{name}} is now {{state}}. Choose again.": "El estado de {{name}} cambió a «{{state}}». Vuelve a elegir.",
     "The results changed. Choose again.": "Los resultados de búsqueda han cambiado. Vuelve a elegir.",
     "Offline · last known value": "Sin conexión · último valor conocido",
-    "Previous attempt · {{message}}": "Intento anterior · {{message}}"
+    "Previous attempt · {{message}}": "Intento anterior · {{message}}",
+    "Create desktop strip with": "Crear barra de escritorio con",
+    "Add to desktop strip": "Añadir a la barra de escritorio",
+    "Unpin desktop strip": "Desanclar barra de escritorio",
+    "Move earlier": "Mover hacia el principio",
+    "Move later": "Mover hacia el final"
   }
 }

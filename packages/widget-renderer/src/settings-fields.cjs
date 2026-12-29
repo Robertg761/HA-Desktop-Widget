@@ -304,6 +304,15 @@ const FIELDS = [
   },
   // This machine only
   { key: 'activeTabId', shape: 'string', haProfile: true, default: '' },
+  {
+    key: 'desktopStrips',
+    shape: mapOf({
+      entityIds: listOf('entityId', { unique: true, max: 8 }),
+      orientation: oneOf('horizontal', 'vertical'),
+      bounds: 'object',
+    }),
+    default: {},
+  },
   { key: 'desktopPins', shape: entityMapOf('any'), default: {} },
   {
     key: 'globalHotkeys',

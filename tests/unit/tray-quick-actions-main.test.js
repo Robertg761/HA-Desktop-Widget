@@ -53,6 +53,7 @@ describe('hidden desktop pins', () => {
         context.syncDesktopPinWindowsWithConfig();
       },
     });
+    require('../helpers/pin-window-context.js')(context, mainSource);
     vm.runInNewContext(
       sliceMain(
         'function syncDesktopPinWindowsWithConfig',
@@ -80,6 +81,25 @@ describe('hidden desktop pins', () => {
     // A config change while hidden (another pin moved, a sync) opens nothing.
     context.syncDesktopPinWindowsWithConfig();
     expect(context.createDesktopPinWindow).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps a strip as a single window even when there are no single pins', () => {
+    const context = loadPins();
+    const strip = {
+      entityIds: ['light.office', 'sensor.desk'],
+      orientation: 'horizontal',
+      bounds: { x: 30, y: 60, width: 296, height: 90 },
+    };
+    context.config.desktopPins = {};
+    context.config.desktopStrips = { 'strip:work': strip };
+    context.syncDesktopPinWindowsWithConfig();
+    expect([...context.desktopPinWindows.keys()]).toEqual(['strip:work']);
+    context.trayQuickActions.setPinsHidden(true);
+    expect(context.desktopPinWindows.size).toBe(0);
+    expect(context.latestEntityStates.size).toBe(1);
+    context.trayQuickActions.setPinsHidden(false);
+    expect([...context.desktopPinWindows.keys()]).toEqual(['strip:work']);
+    expect(context.config.desktopStrips['strip:work']).toEqual(strip);
   });
 
   it('opens them again where they were when shown', () => {

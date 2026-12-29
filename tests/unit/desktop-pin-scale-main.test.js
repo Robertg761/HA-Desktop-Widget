@@ -62,6 +62,7 @@ function loadPinRuntime({ scale, pinBounds }) {
     isPlainObject: (value) => !!value && typeof value === 'object' && !Array.isArray(value),
     log: { warn: jest.fn() },
   };
+  require('../helpers/pin-window-context.js')(context, mainSource);
   vm.runInNewContext(
     [
       sliceMain(

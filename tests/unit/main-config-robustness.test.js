@@ -42,6 +42,7 @@ function loadConfigNormalizers() {
     usesCompositorOwnedPlacement: false,
   };
   vm.createContext(context);
+  require('../helpers/pin-window-context.js')(context, mainSource);
   vm.runInContext(
     sliceMain('function getDesktopPinCascadeOrigin(', 'function getDesktopPinWorkArea(') +
       sliceMain('function getDesktopPinWorkArea(', '/**\n * Native window bounds for a pin') +

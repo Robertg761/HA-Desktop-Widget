@@ -71,6 +71,13 @@ const SAMPLES = {
   selectedWeatherEntity: 'weather.old',
   primaryMediaPlayer: 'media_player.old',
   activeTabId: 'home',
+  desktopStrips: {
+    'strip:1': {
+      entityIds: ['light.old', 'switch.hall'],
+      orientation: 'vertical',
+      bounds: { x: 1, y: 2, width: 148, height: 180 },
+    },
+  },
   desktopPins: { 'light.old': { x: 1, y: 2, width: 168, height: 148 } },
   globalHotkeys: { enabled: true, hotkeys: { 'light.old': { hotkey: 'Ctrl+1' } } },
   'ui.theme': 'dark',

@@ -85,6 +85,7 @@ function loadResizeRuntime({ scale = 1, bounds, layer = null, compositorPlacemen
     pushConfigToRenderer: context.pushConfigToRenderer,
   });
   context.configStore = store.configStore;
+  require('../helpers/pin-window-context.js')(context, mainSource);
   vm.runInNewContext(
     [
       sliceMain(
