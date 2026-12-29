@@ -254,6 +254,8 @@ function createElectronApi(ipcRenderer, platform) {
     disconnectHomeAssistantOAuth: () => invokeChecked('disconnect-home-assistant-oauth'),
     getDesktopCompanionRegistration: async () =>
       (await invokeChecked('get-desktop-companion-registration')).registration,
+    syncMobileApp: (url, missing) => invoke('sync-mobile-app', url, missing),
+    receiveMobileAppPush: (id, event) => invoke('receive-mobile-app-push', id, event),
     getDesktopCompanionState: () => invoke('get-desktop-companion-state'),
     applyDesktopCompanionCommand: async (action) =>
       (await invokeChecked('apply-desktop-companion-command', action)).state,

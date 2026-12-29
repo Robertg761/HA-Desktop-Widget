@@ -208,6 +208,8 @@ describe('preload Electron API', () => {
       ['refreshHomeAssistantOAuth', [], 'refresh-home-assistant-oauth', []],
       ['disconnectHomeAssistantOAuth', [], 'disconnect-home-assistant-oauth', []],
       ['getDesktopCompanionRegistration', [], 'get-desktop-companion-registration', []],
+      ['syncMobileApp', ['url', 'id'], 'sync-mobile-app', ['url', 'id']],
+      ['receiveMobileAppPush', ['id', objectArg], 'receive-mobile-app-push', ['id', objectArg]],
       ['getDesktopCompanionState', [], 'get-desktop-companion-state', []],
       ['applyDesktopCompanionCommand', ['toggle'], 'apply-desktop-companion-command', ['toggle']],
       ['debugLog', [objectArg], 'debug-log', [objectArg]],

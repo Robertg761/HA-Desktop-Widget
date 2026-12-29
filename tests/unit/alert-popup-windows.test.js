@@ -233,3 +233,24 @@ describe('pop-up alert cards on screen', () => {
     expect(manager.list()).toHaveLength(0);
   });
 });
+
+it('keeps mobile notification callbacks in main and never forwards them as entity actions', async () => {
+  const { manager, forwardAction } = setup();
+  const clicked = jest.fn(async () => ({ success: true }));
+  manager.show(
+    {
+      title: 'Visitor',
+      message: 'Door',
+      camera: 'camera.door',
+      actions: [{ label: 'OK', id: 'ANSWER' }],
+    },
+    clicked
+  );
+  const [popup] = manager.list();
+  expect(popup.request.actions).toEqual([{ label: 'OK', action: 'notification' }]);
+  expect((await manager.handleAction(popup, 2)).success).toBe(false);
+  await manager.handleAction(popup, 0);
+  expect(clicked).toHaveBeenCalledWith(0);
+  expect(forwardAction).not.toHaveBeenCalled();
+  expect(manager.list()).toHaveLength(0);
+});

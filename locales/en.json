@@ -2089,5 +2089,8 @@
   "{{name}} is now {{state}}. Choose again.": "{{name}} is now {{state}}. Choose again.",
   "The results changed. Choose again.": "The results changed. Choose again.",
   "Offline · last known value": "Offline · last known value",
-  "Previous attempt · {{message}}": "Previous attempt · {{message}}"
+  "Previous attempt · {{message}}": "Previous attempt · {{message}}",
+  "Home Assistant Mobile App (built-in)": "Home Assistant Mobile App (built-in)",
+  "Register this computer for notifications and sensors": "Register this computer for notifications and sensors",
+  "Shares this computer’s name, activity, screen lock, battery and sleep status. Receives local notifications while connected. Replaces Companion sensor reporting on this computer.": "Shares this computer’s name, activity, screen lock, battery and sleep status. Receives local notifications while connected. Replaces Companion sensor reporting on this computer."
 }

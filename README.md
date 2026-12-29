@@ -457,6 +457,39 @@ and is never synced or exported. `DO_NOT_TRACK=1` stops the request even when th
 The counter service is in
 [`services/usage-counter`](services/usage-counter/README.md).
 
+## Built-in Home Assistant Mobile App
+
+In **Settings → Advanced → Home Assistant Mobile App (built-in)**, turn on **Register this
+computer for notifications and sensors**. This uses your existing sign-in and requires Home
+Assistant's Mobile App integration and secure storage on the computer. The switch is local and
+off by default. The widget registers under the computer's hostname and stores the webhook
+encrypted on this computer, separately for each Home Assistant server.
+
+The widget shares activity, idle time, sleep state and available screen lock and battery readings.
+**Share microphone and camera activity** adds in-use indicators where supported. Each integration
+has its own switch for these indicators. If both integrations
+are enabled, only Mobile App reports sensors. The custom Companion can still control the widget.
+
+Choose the computer's `notify.mobile_app_…` action in Home Assistant. Plain messages use desktop
+notifications. For a card, include a camera entity or up to two buttons as in this example.
+
+```yaml
+action: notify.mobile_app_office_pc
+data:
+  title: Front door
+  message: Someone rang the bell
+  data:
+    camera: camera.front_door
+    actions:
+      - action: ANSWER_DOOR
+        title: Answer
+```
+
+A button press fires `mobile_app_notification_action` with `action` and `device_id` in the event
+data. Push works while the widget is connected. To remove the device, turn the switch off first,
+then delete its Mobile App entry in Home Assistant. Leaving the switch on lets the widget register
+again when Home Assistant reports that the webhook is gone.
+
 ## Home Assistant Companion Integration
 
 The optional `HA Desktop Widget Companion` custom integration makes registered desktops visible as

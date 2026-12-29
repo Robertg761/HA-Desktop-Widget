@@ -62,6 +62,7 @@ let initialLaunchRaise =
   !process.env.HA_WIDGET_LAUNCH_VISIBILITY &&
   (process.argv.includes('--show') || process.argv.includes('--toggle'));
 const { createOmarchyThemeWatcher } = require('./src/omarchy-theme.cjs');
+const { createMobileApp, createRegistrationStore } = require('./src/ha-mobile-app.cjs');
 const { createPcPresenceMonitor } = require('./src/pc-presence.cjs');
 const { createHyprlandBlurController } = require('./src/hyprland-blur.cjs');
 const hyprlandBlur = createHyprlandBlurController();
@@ -3640,8 +3641,11 @@ const pcPresenceMonitor = createPcPresenceMonitor({
 });
 
 function syncPcPresenceMonitorWithConfig() {
-  const enabled = config?.ui?.reportPcPresence === true;
-  const includeMediaDevices = enabled && config?.ui?.reportPcMediaDevices === true;
+  const enabled = config?.ui?.reportPcPresence === true || config?.ui?.mobileAppEnabled === true;
+  const includeMediaDevices =
+    config?.ui?.mobileAppEnabled === true
+      ? config.ui.mobileAppMediaDevices === true
+      : enabled && config?.ui?.reportPcMediaDevices === true;
   const mediaChanged = pcPresenceMonitor.setMediaDevicesEnabled(includeMediaDevices);
   const enabledChanged = pcPresenceMonitor.setEnabled(enabled);
   if (enabledChanged || mediaChanged) {
@@ -3672,7 +3676,7 @@ function getDesktopCompanionState() {
       state.profile_revision = haProfile.revision;
     }
   }
-  if (config?.ui?.reportPcPresence === true) {
+  if (config?.ui?.reportPcPresence === true && config.ui.mobileAppEnabled !== true) {
     const presence = pcPresenceMonitor.getSnapshot();
     if (presence) Object.assign(state, presence);
   }
@@ -3693,7 +3697,7 @@ function getDesktopCompanionRegistration() {
     win32: 'Windows',
   };
   const capabilities = ['visibility', 'switch_page', 'apply_profile'];
-  if (config?.ui?.reportPcPresence === true) {
+  if (config?.ui?.reportPcPresence === true && config.ui.mobileAppEnabled !== true) {
     capabilities.push('pc_presence');
   }
   capabilities.push('show_popup');
@@ -4761,6 +4765,7 @@ async function runPostSaveSideEffect(runtimeWarnings, context, sideEffect) {
 const CONFIG_CHANGE_EFFECTS = {
   // A Settings save: anything may have changed.
   settings: [
+    'pcPresence',
     'syncPush',
     'syncSettings',
     'windowSettings',
@@ -4907,9 +4912,16 @@ subscribeConfigChangeEffect('pinBroadcast', 'desktop pin config broadcast', () =
 subscribeConfigChangeEffect('syncStatus', 'profile sync status broadcast', () =>
   profileSyncEngine.emitStatus()
 );
-subscribeConfigChangeEffect('pcPresence', 'PC presence monitor', () =>
-  syncPcPresenceMonitorWithConfig()
-);
+subscribeConfigChangeEffect('pcPresence', 'PC presence monitor', ({ previous }) => {
+  if (
+    previous?.ui?.mobileAppEnabled !== config.ui?.mobileAppEnabled ||
+    previous?.homeAssistant?.url !== config.homeAssistant?.url ||
+    previous?.ui?.mobileAppMediaDevices !== config.ui?.mobileAppMediaDevices
+  ) {
+    mobileApp.reset();
+  }
+  syncPcPresenceMonitorWithConfig();
+});
 // End of config change effects.
 
 function setupProfileSyncWakeTriggers() {
@@ -7360,6 +7372,45 @@ ipcRoutes.handle('get-desktop-companion-registration', async () => {
   }
   return { success: true, registration: getDesktopCompanionRegistration() };
 });
+
+const mobileApp = createMobileApp({
+  getSession: () => {
+    if (config?.ui?.mobileAppEnabled !== true || !config.homeAssistant?.token) return null;
+    const [server] = getHomeAssistantUrls(config);
+    if (!server) return null;
+    return {
+      server,
+      url: getActiveHomeAssistantUrl(),
+      // OAuth refreshes rotate the token while retaining the same authorization.
+      account: nodeCrypto
+        .createHash('sha256')
+        .update(config.homeAssistant.oauthAuthorizationId || config.homeAssistant.token)
+        .digest('hex'),
+      token: config.homeAssistant.token,
+      get snapshot() {
+        return pcPresenceMonitor.getSnapshot();
+      },
+      media: config.ui.mobileAppMediaDevices === true,
+    };
+  },
+  store: createRegistrationStore(userDataPath, safeStorage, () =>
+    isSecureProfileSyncStorageAvailable(safeStorage, process.platform)
+  ),
+  fetchImpl: (url, init) => net.fetch(url, init),
+  version: app.getVersion(),
+  showPopup: (card, onAction) =>
+    !isLayerShellChildProcess && alertPopupManager.show(card, onAction),
+  notify: ({ title, body }) => {
+    if (!ElectronNotification.isSupported()) return;
+    const notification = new ElectronNotification({ title, body });
+    notification.on('click', () => focusMainWindow());
+    notification.show();
+  },
+  warn: (message) => log.warn(message),
+});
+
+ipcRoutes.handle('sync-mobile-app', (_sender, url, missing) => mobileApp.sync(url, missing));
+ipcRoutes.handle('receive-mobile-app-push', (_sender, id, event) => mobileApp.receive(id, event));
 
 ipcRoutes.handle('get-desktop-companion-state', () => {
   return getDesktopCompanionState();

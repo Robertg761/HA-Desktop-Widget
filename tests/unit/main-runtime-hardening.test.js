@@ -1132,7 +1132,7 @@ describe('profile sync runtime safeguards', () => {
     );
     // Computer presence is registered only while its setting is on.
     expect(mainSource).toMatch(
-      /if \(config\?\.ui\?\.reportPcPresence === true\) \{\s+capabilities\.push\('pc_presence'\);/
+      /if \(config\?\.ui\?\.reportPcPresence === true && config\.ui\.mobileAppEnabled !== true\) \{\s+capabilities\.push\('pc_presence'\);/
     );
     expect(mainSource).not.toContain('os.hostname');
 

@@ -54,6 +54,7 @@ import {
   syncTrayEntityIconsWithConfig,
 } from './src/tray-entity-icons.js';
 import trayQuickAccess from './src/tray-quick-access.cjs';
+import { createMobileAppClient } from './src/ha-mobile-app-client.js';
 import { DesktopCompanionClient } from './src/desktop-companion-client.js';
 import {
   buildConfigPatchFromApplyPayload,
@@ -283,6 +284,11 @@ let firstRunWizard = null;
 let nextStepsCard = null;
 let configuredRuntimeStarted = false;
 let climateDemoController = null;
+const mobileAppClient = createMobileAppClient({
+  websocket,
+  api: window.electronAPI,
+  enabled: () => !IS_DESKTOP_PIN_MODE && state.CONFIG?.ui?.mobileAppEnabled === true,
+});
 let desktopCompanionClient = null;
 let desktopPinStatePublishingActive = false;
 // The pinned entities whose state main was sent, so a pin added later is sent too.
@@ -2322,6 +2328,8 @@ window.addEventListener('offline', () => {
 });
 
 haSession.on('authenticated', () => {
+  mobileAppClient.stop();
+  void mobileAppClient.update();
   // reconnectAttempts is not reset here but once the states arrive: a server that accepts the
   // login and then cannot send them would otherwise be retried at the shortest delay each time.
   oauthAuthRecoveryAttempted = false;
@@ -2490,6 +2498,7 @@ haSession.on('ha-config', ({ timeZoneChanged, unitSystem }) => {
 });
 
 websocket.on('close', (closeInfo = {}) => {
+  mobileAppClient.stop();
   try {
     suspendAlertRules();
     if (!IS_DESKTOP_PIN_MODE) setTrayEntityConnectionState(false);
@@ -2689,8 +2698,8 @@ window.electronAPI.onConfigUpdated(async (nextConfig) => {
     const wasSecureStoragePending = isSecureStoragePending() && !websocket.ws;
     const previousConnection = getConnectionIdentity(state.CONFIG);
     const previousToken = state.CONFIG?.homeAssistant?.token || '';
-    const sharedPcPresence = state.CONFIG?.ui?.reportPcPresence === true;
-    const sharedPcMediaDevices = state.CONFIG?.ui?.reportPcMediaDevices === true;
+    // Settings may already have adopted its save result before this echo.
+    const previousUi = lastAppliedRendererConfig?.ui || state.CONFIG?.ui;
     const applied = applyRendererConfig(nextConfig);
     if (applied === false) return;
     // A page switch or tile edit echoes back a config the renderer already holds and drew.
@@ -2700,15 +2709,21 @@ window.electronAPI.onConfigUpdated(async (nextConfig) => {
     if (!IS_DESKTOP_PIN_MODE && change.other) syncTrayEntityIconsWithConfig();
     // A favourite added or removed, or another page chosen, changes the tray's Quick Access list.
     if (!IS_DESKTOP_PIN_MODE) publishTrayQuickAccessItems();
-    // Sharing computer presence is part of what this computer registers with the Companion
-    // integration, so turning it on or off registers again.
-    if (
-      (state.CONFIG?.ui?.reportPcPresence === true) !== sharedPcPresence ||
-      (state.CONFIG?.ui?.reportPcMediaDevices === true) !== sharedPcMediaDevices
+    const nextConnection = getConnectionIdentity(state.CONFIG);
+    if (nextConnection !== previousConnection) {
+      mobileAppClient.stop();
+    } else if (
+      [
+        'mobileAppEnabled',
+        'mobileAppMediaDevices',
+        'reportPcPresence',
+        'reportPcMediaDevices',
+      ].some((key) => (previousUi?.[key] === true) !== (state.CONFIG?.ui?.[key] === true))
     ) {
+      // Presence changes the capabilities advertised to the custom integration too.
+      void mobileAppClient.update();
       desktopCompanionClient?.restartSession();
     }
-    const nextConnection = getConnectionIdentity(state.CONFIG);
     // Apply the versioned config synchronously before yielding. The preload
     // buffers config echoes while writes are pending, and this avoids an older
     // event resuming after a newer optimistic mutation.
@@ -2828,6 +2843,7 @@ window.electronAPI.onTrayQuickAccessAction?.(({ entityId } = {}) => {
 });
 
 window.electronAPI.onDesktopCompanionStateChanged?.((nextState) => {
+  void mobileAppClient.update();
   void desktopCompanionClient?.reportState(null, nextState);
 });
 
