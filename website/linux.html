@@ -4,14 +4,14 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Native Home Assistant app for the Linux desktop | HA Desktop Widget</title>
-  <meta name="description" content="Home Assistant has no official Linux app. HA Desktop Widget is a free, open-source Home Assistant app for 64-bit Linux, as an AppImage or .deb, with an Arch package you can build.">
+  <meta name="description" content="Home Assistant has no official Linux app. HA Desktop Widget is a free, open-source Home Assistant app for Linux on x64 and arm64, as an AppImage, .deb or .rpm, with an Arch package you can build.">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#0a0c10">
   <link rel="canonical" href="https://hadesktopwidget.com/linux">
   <link rel="icon" type="image/png" href="/assets/icon.png">
   <link rel="apple-touch-icon" href="/assets/icon-180.png">
   <meta property="og:title" content="Native Home Assistant app for the Linux desktop | HA Desktop Widget">
-  <meta property="og:description" content="Home Assistant has no official Linux app. HA Desktop Widget is a free, open-source Home Assistant app for 64-bit Linux, as an AppImage or .deb, with an Arch package you can build.">
+  <meta property="og:description" content="Home Assistant has no official Linux app. HA Desktop Widget is a free, open-source Home Assistant app for Linux on x64 and arm64, as an AppImage, .deb or .rpm, with an Arch package you can build.">
   <meta property="og:image" content="https://hadesktopwidget.com/assets/og.png?v=20261004">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -21,7 +21,7 @@
   <meta property="og:type" content="website">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Native Home Assistant app for the Linux desktop | HA Desktop Widget">
-  <meta name="twitter:description" content="Home Assistant has no official Linux app. HA Desktop Widget is a free, open-source Home Assistant app for 64-bit Linux, as an AppImage or .deb, with an Arch package you can build.">
+  <meta name="twitter:description" content="Home Assistant has no official Linux app. HA Desktop Widget is a free, open-source Home Assistant app for Linux on x64 and arm64, as an AppImage, .deb or .rpm, with an Arch package you can build.">
   <meta name="twitter:image" content="https://hadesktopwidget.com/assets/og.png?v=20261004">
   <meta name="twitter:image:alt" content="HA Desktop Widget: Home Assistant, without the browser tab.">
   <link rel="preload" href="/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -74,18 +74,18 @@
       <div class="eyebrow">Linux</div>
       <h1>A Home Assistant app for the Linux desktop</h1>
     </header>
-    <p>Home Assistant has no official Linux app. HA Desktop Widget is a free, open-source Home Assistant app for 64-bit Linux. It comes as an AppImage that updates itself or as a .deb (from version 4.2.2 also as an .rpm, and for 64-bit ARM computers), and Arch and Omarchy users can build a pacman package. It talks to Home Assistant over a live WebSocket connection and runs in its own window, not in a browser tab.</p>
+    <p>Home Assistant has no official Linux app. HA Desktop Widget is a free, open-source Home Assistant app for Linux on x64 and arm64. Both have a self-updating AppImage, a .deb for Debian and Ubuntu and an .rpm for Fedora and openSUSE. Arch and Omarchy users can build a pacman package. It talks to Home Assistant over a live WebSocket connection and runs in its own window, not in a browser tab.</p>
 
     <h2>Notes for Linux</h2>
     <ul>
       <li>On Omarchy, you can add tiles to the bar too.</li>
       <li>On Hyprland, Sway, niri and river the widget sits on the desktop under your windows. Bind a key to its <code>--toggle</code> command to bring it forward. The <a href="https://github.com/Robertg761/HA-Desktop-Widget#sway-niri-and-river" target="_blank" rel="noopener">README</a> has the lines for each.</li>
-      <li>To remember your sign-in, the widget needs a running keyring such as GNOME Keyring or KWallet. From version 4.2.2 it can also stay signed in without one, if you choose to.</li>
+      <li>The widget saves your sign-in in a keyring such as GNOME Keyring or KWallet. Without one, you can choose to save it in an unencrypted file readable only by your user account.</li>
       <li>On Ubuntu 23.10 and later, install the .deb, or start the AppImage with <code>--no-sandbox</code>.</li>
     </ul>
 
-    <h2>What it does not do</h2>
-    <p>It does not send your Linux PC's sensors to Home Assistant. Use a tool such as go-hass-agent alongside it if you want that.</p>
+    <h2>Computer presence and automation</h2>
+    <p>With a compatible <a href="/companion">Companion integration</a>, you can share active or idle status, screen lock where the desktop reports it, battery level and charging, and sleep and wake events. Microphone and camera activity require a separate opt-in. Home Assistant automations can use <code>show_popup</code> to display a card with a camera and up to two buttons. For more detailed hardware sensors, consider Go Hass Agent.</p>
 
     <p><a class="btn btn-primary" href="/download">Download HA Desktop Widget</a></p>
     <p>Also for <a href="/windows">Windows</a> and <a href="/mac">macOS</a>. Questions? See the <a href="/faq">FAQ</a>. Comparing options? See <a href="/home-assistant-desktop-apps">Home Assistant desktop apps compared</a> and <a href="/home-assistant-tray-app">tray apps</a>.</p>

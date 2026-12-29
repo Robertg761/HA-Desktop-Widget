@@ -106,25 +106,25 @@
       <div class="eyebrow"><a href="/alternatives">← Compare apps</a></div>
       <h1>HA Desktop Widget vs Prism Desktop</h1>
     </header>
-    <p>Both apps are free, MIT-licensed Home Assistant clients for Windows, macOS and Linux. They support browser sign-in and 24-hour sensor graphs. <b>Prism Desktop</b> is a tray dashboard with a floating camera window. <b>HA Desktop Widget</b> is a frosted-glass panel with desktop pins, alerts and graphs that compare several sensors. The HA Desktop Widget project wrote this comparison using Prism's own documentation.</p>
+    <p>Both apps are free, MIT-licensed Home Assistant clients for Windows, macOS and Linux. They support browser sign-in and sensor graphs. <b>Prism Desktop</b> is a tray dashboard with a floating camera window. <b>HA Desktop Widget</b> is a frosted-glass panel with desktop pins, alerts and graphs that compare several sensors. The HA Desktop Widget project wrote this comparison using Prism's own documentation.</p>
 
     <h2>At a glance</h2>
     <table>
       <thead><tr><th></th><th>HA Desktop Widget</th><th>Prism Desktop</th></tr></thead>
       <tbody>
-        <tr><th scope="row">Platforms</th><td>Windows 10 and 11 (x64), macOS 13 or later, 64-bit Linux</td><td>Windows, macOS (Intel and Apple Silicon), Linux</td></tr>
+        <tr><th scope="row">Platforms</th><td>Windows 10 and 11 on x64, Windows 11 on Arm, macOS 13 or later (Intel and Apple Silicon), Linux (x64 and arm64)</td><td>Windows, macOS (Intel and Apple Silicon), Linux</td></tr>
         <tr><th scope="row">Price and licence</th><td>Free, MIT. Optional Cloud Sync is USD 24 a year; folder sync is free.</td><td>Free, MIT</td></tr>
         <tr><th scope="row">Built with</th><td>Electron</td><td>Python and Qt</td></tr>
         <tr><th scope="row">Home Assistant sign-in</th><td>Sign in through your browser or enter a long-lived access token in Settings.</td><td>Prism 2.0 opens Home Assistant in your browser. You can also enter a long-lived access token in Settings.</td></tr>
         <tr><th scope="row">Live connection</th><td>WebSocket</td><td>WebSocket, with REST for service calls and camera images</td></tr>
-        <tr><th scope="row">Camera</th><td>Live or snapshot preview on a tile, a larger viewer, and a pop-up card with a live camera on an alert</td><td>Camera tile, plus a Picture-in-Picture window that stays on top and can be opened from a Home Assistant automation</td></tr>
+        <tr><th scope="row">Camera</th><td>Snapshots or live video with WebRTC where available, a larger viewer and alert cards. Home Assistant automations can use the <a href="/companion">Companion</a> command <code>show_popup</code> to display a card with a camera and up to two buttons.</td><td>Camera tile, plus a Picture-in-Picture window that stays on top and can be opened from a Home Assistant automation</td></tr>
         <tr><th scope="row">Desktop pins</th><td>Yes. Pin tiles as movable, resizable desktop windows.</td><td>Not listed in its README</td></tr>
-        <tr><th scope="row">Sensor graphs</th><td>See one sensor's history or compare up to seven sensors on one 24-hour graph.</td><td>In the new design, a tile can show a 24-hour line graph for one sensor if Home Assistant keeps statistics for it.</td></tr>
-        <tr><th scope="row">Alerts</th><td>Rules in the app: state change, exact state or threshold, with duration, cooldown and quiet hours. Optional pop-up card with buttons.</td><td>Home Assistant alerts arrive as desktop notifications. It can register as a mobile app device, which gives Home Assistant a notify service.</td></tr>
+        <tr><th scope="row">Sensor graphs</th><td>Compare up to seven sensors over 6 hours, 24 hours, 7 days or 30 days. For one sensor, see 30 or 90 days when Home Assistant has long-term statistics.</td><td>In the new design, a tile can show a 24-hour line graph for one sensor if Home Assistant keeps statistics for it.</td></tr>
+        <tr><th scope="row">Alerts</th><td>Set rules for state changes or thresholds, preview a card or notification and snooze a rule for an hour. The bell keeps up to 50 alerts for seven days.</td><td>Home Assistant alerts arrive as desktop notifications. It can register as a mobile app device, which gives Home Assistant a notify service.</td></tr>
         <tr><th scope="row">Global hotkeys</th><td>Entity hotkeys and a popup hotkey</td><td>App toggle and per-entity shortcuts. Its README says per-entity shortcuts are not supported on GNOME Wayland or KDE.</td></tr>
-        <tr><th scope="row">Voice</th><td>Not yet</td><td>Assist (beta), off by default</td></tr>
-        <tr><th scope="row">Extra tiles</th><td>Lights, climate, covers, media, sensors, scenes, scripts and more</td><td>Includes a 3D printer tile, lawn mower and vacuum</td></tr>
-        <tr><th scope="row">Install</th><td>Windows installer or portable .exe, macOS .dmg or .zip, Linux AppImage, .deb or Arch package</td><td>Windows installer or portable .exe, macOS .dmg or .zip, Linux AppImage, Nix flake</td></tr>
+        <tr><th scope="row">Assist</th><td>Type <code>&gt;</code> followed by a request in Command Search with Assist set up in Home Assistant. Text only, with no voice input.</td><td>Voice and text (beta), off by default</td></tr>
+        <tr><th scope="row">Extra tiles</th><td>Lights, climate, covers, media, scenes and scripts, plus an Energy card for solar, grid, battery and home readings</td><td>Includes a 3D printer tile, lawn mower and vacuum</td></tr>
+        <tr><th scope="row">Install</th><td>Windows installer or x64 portable .exe, macOS .dmg or .zip, Linux AppImage, .deb, .rpm or Arch package</td><td>Windows installer or portable .exe, macOS .dmg or .zip, Linux AppImage, Nix flake</td></tr>
       </tbody>
     </table>
     <p class="fine-print">We checked Prism Desktop's <a href="https://github.com/lasselian/prism-desktop" target="_blank" rel="noopener">GitHub README</a> and <a href="https://github.com/lasselian/prism-desktop/releases/tag/2.0" target="_blank" rel="noopener">2.0 release notes</a> on December 27, 2026. A feature marked not listed may still exist.</p>
@@ -139,7 +139,7 @@
 
     <h2>Pick Prism Desktop if</h2>
     <ul>
-      <li>you want a small camera window that stays on top, or want a Home Assistant automation to pop up a camera on your PC</li>
+      <li>you want an automation to open a floating Picture-in-Picture camera window</li>
       <li>you want Assist voice and text in the dashboard</li>
       <li>you want Home Assistant to see your PC as a mobile app device with its own notify service</li>
       <li>you have a 3D printer and want its dedicated tile, or you use Nix</li>

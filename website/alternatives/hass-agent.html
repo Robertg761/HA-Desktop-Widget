@@ -39,7 +39,7 @@
       "name": "What is an alternative to HASS.Agent?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "For PC sensors and commands, System Bridge, Go Hass Agent and LNXlink. For controlling Home Assistant from your desktop, HA Desktop Widget, Prism Desktop, HA Desktop by RikoDEV and Snapdash."
+        "text": "For PC sensors and commands, consider System Bridge, Go Hass Agent or LNXlink. For a desktop control panel, try HA Desktop Widget, Prism Desktop, HA Desktop by RikoDEV or Snapdash. HA Desktop Widget can also share presence and battery status through its optional Companion integration."
       }
     },
     {
@@ -47,7 +47,7 @@
       "name": "Is there a HASS.Agent alternative for Mac or Linux?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Yes. Go Hass Agent and System Bridge cover Linux, the official Home Assistant app covers macOS, and HA Desktop Widget and Prism Desktop run on Windows, macOS and Linux."
+        "text": "Yes. Go Hass Agent and System Bridge support Linux. The official Home Assistant app runs on macOS. HA Desktop Widget and Prism Desktop offer desktop controls on both systems."
       }
     },
     {
@@ -55,7 +55,7 @@
       "name": "Is HASS.Agent still maintained?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "The original was last updated in October 2023. A community fork continues the work, with release 2.2.1 in June 2026."
+        "text": "The original HASS.Agent from LAB02 Research was last updated on GitHub in October 2023. The community fork at hass-agent/HASS.Agent released version 2.2.1 in June 2026."
       }
     }
   ]
@@ -118,7 +118,7 @@
 
     <h2>If you want to control Home Assistant from your desktop</h2>
     <ul>
-      <li><b><a href="/">HA Desktop Widget</a>.</b> A free, open-source panel with tiles, desktop pins, alerts, camera previews and sensor graphs for Windows, macOS and Linux. Sign-in happens on Home Assistant's own page. It does not send PC sensors to Home Assistant. See <a href="/vs/hass-agent">the comparison with HASS.Agent</a>.</li>
+      <li><b><a href="/">HA Desktop Widget</a>.</b> A free, open-source panel with tiles, desktop pins, alerts, camera previews and sensor graphs for Windows, macOS and Linux. Sign-in happens on Home Assistant's own page. With the <a href="/companion">Companion integration</a>, you can opt in to sharing presence and battery status or let automations show pop-up cards. For hardware readings or PC commands, use a PC agent. See <a href="/vs/hass-agent">the comparison with HASS.Agent</a>.</li>
       <li><b><a href="https://github.com/lasselian/prism-desktop" target="_blank" rel="noopener">Prism Desktop</a>.</b> A free, open-source tray dashboard for Windows, macOS and Linux with a floating camera window and optional Assist. In Prism 2.0, you can sign in through Home Assistant in your browser or enter a long-lived access token in Settings. See <a href="/vs/prism-desktop">the comparison</a>.</li>
       <li><b><a href="https://github.com/RikoDEV/ha-desktop" target="_blank" rel="noopener">HA Desktop by RikoDEV</a>.</b> A free, MIT-licensed tray app for Windows, macOS and Linux, built with C# and Avalonia. It signs in through your browser, shows tiles in a tray flyout, and can optionally share this PC's sensors with Home Assistant, so it covers some of both jobs. A young project: v1.1.0 was released on December 5, 2026. See <a href="/vs/ha-desktop-rikodev">the comparison</a>.</li>
       <li><b><a href="https://github.com/schizza/snapdash" target="_blank" rel="noopener">Snapdash</a>.</b> A free, Apache-2.0 Rust app that pins Home Assistant entities to the desktop as widgets, for Windows, macOS (Apple Silicon) and Linux. Its README says it is in early development and asks for a long-lived access token. See <a href="/vs/snapdash">the comparison</a>.</li>
@@ -126,17 +126,13 @@
       <li><b>Your browser, installed as an app.</b> Edge and Chrome can install your Home Assistant dashboard as an app with its own window.</li>
     </ul>
 
-    <h2>About HASS.Agent today</h2>
-    <p>The original HASS.Agent from LAB02 Research was last updated on GitHub in October 2023. A community fork at <a href="https://github.com/hass-agent/HASS.Agent" target="_blank" rel="noopener">hass-agent/HASS.Agent</a> continues the work, and its latest release at the time of writing is 2.2.1 from June 2026. Its README describes it as a Windows-based companion app built on .NET 8. If you are on Windows and need PC sensors and commands, it is still a strong choice.</p>
-
-    <h2>Which should you pick?</h2>
-    <ul>
-      <li>Windows, PC sensors and commands: HASS.Agent or System Bridge</li>
-      <li>Linux, PC sensors: Go Hass Agent, LNXlink or System Bridge</li>
-      <li>Mac: the official companion app for sensors, plus a desktop app for control</li>
-      <li>Control from the desktop on any of the three: HA Desktop Widget, Prism Desktop or HA Desktop by RikoDEV</li>
-      <li>Both directions: run one of each group. They do not conflict.</li>
-    </ul>
+    <h2>Questions</h2>
+    <h3>What is an alternative to HASS.Agent?</h3>
+    <p>For PC sensors and commands, consider System Bridge, Go Hass Agent or LNXlink. For a desktop control panel, try HA Desktop Widget, Prism Desktop, HA Desktop by RikoDEV or Snapdash. HA Desktop Widget can also share presence and battery status through its optional Companion integration.</p>
+    <h3>Is there a HASS.Agent alternative for Mac or Linux?</h3>
+    <p>Yes. Go Hass Agent and System Bridge support Linux. The official Home Assistant app runs on macOS. HA Desktop Widget and Prism Desktop offer desktop controls on both systems.</p>
+    <h3>Is HASS.Agent still maintained?</h3>
+    <p>The original HASS.Agent from LAB02 Research was last updated on GitHub in October 2023. The community fork at <a href="https://github.com/hass-agent/HASS.Agent" target="_blank" rel="noopener">hass-agent/HASS.Agent</a> released version 2.2.1 in June 2026.</p>
     <p class="fine-print">We checked each project's README or documentation on December 5 and 8, 2026, and rechecked Prism Desktop on December 27. See also the <a href="/home-assistant-desktop-apps">full comparison of Home Assistant desktop apps</a>.</p>
 
     <p><a class="btn btn-primary" href="/download">Download HA Desktop Widget</a></p>

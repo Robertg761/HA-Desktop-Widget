@@ -37,7 +37,7 @@
   "url": "https://hadesktopwidget.com/home-assistant-tray-app",
   "name": "Home Assistant tray app for Windows, macOS and Linux",
   "description": "Free Home Assistant tray apps for Windows, macOS and Linux compared: HA Desktop Widget, Prism Desktop, HA Desktop by RikoDEV, and menu bar apps for Mac.",
-  "dateModified": "2026-12-08",
+  "dateModified": "2026-12-29",
   "inLanguage": "en",
   "isPartOf": {
     "@id": "https://hadesktopwidget.com/#website"
@@ -73,7 +73,7 @@
       "name": "Can I see a sensor value in the tray or menu bar?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Yes. HA Desktop Widget can show an entity value as its own tray icon on Windows and Linux, and as menu bar text on macOS. This is currently in beta builds only. On a Mac, Peek is built to show sensor values in the menu bar."
+        "text": "Yes. HA Desktop Widget can show an entity value as its own tray icon on Windows and Linux, and as menu bar text on macOS. On a Mac, Peek is built to show sensor values in the menu bar."
       }
     },
     {
@@ -132,14 +132,14 @@
       <div class="eyebrow"><a href="/alternatives">← Compare apps</a></div>
       <h1>Home Assistant tray app for Windows, macOS and Linux</h1>
     </header>
-    <p><b>Short answer:</b> <a href="/">HA Desktop Widget</a>, <a href="https://github.com/lasselian/prism-desktop" target="_blank" rel="noopener">Prism Desktop</a> and <a href="https://github.com/RikoDEV/ha-desktop" target="_blank" rel="noopener">HA Desktop by RikoDEV</a> are free, open-source Home Assistant tray apps that run on Windows, macOS and Linux. On a Mac you can also use a menu bar app such as <a href="https://github.com/nickustinov/itsyhome-macos" target="_blank" rel="noopener">Itsyhome</a> or <a href="https://github.com/tiagonoronha/peek" target="_blank" rel="noopener">Peek</a>. Pick a tray app if you want Home Assistant one click away without a browser tab. Last updated December 8, 2026.</p>
+    <p><b>Short answer:</b> <a href="/">HA Desktop Widget</a>, <a href="https://github.com/lasselian/prism-desktop" target="_blank" rel="noopener">Prism Desktop</a> and <a href="https://github.com/RikoDEV/ha-desktop" target="_blank" rel="noopener">HA Desktop by RikoDEV</a> are free, open-source Home Assistant tray apps that run on Windows, macOS and Linux. On a Mac you can also use a menu bar app such as <a href="https://github.com/nickustinov/itsyhome-macos" target="_blank" rel="noopener">Itsyhome</a> or <a href="https://github.com/tiagonoronha/peek" target="_blank" rel="noopener">Peek</a>. Pick a tray app if you want Home Assistant one click away without a browser tab. Last updated December 29, 2026.</p>
     <p class="fine-print">Written by the HA Desktop Widget project, so it is a first-party comparison, not an independent review. Other apps are described from their own README or documentation, read on December 8, 2026. Check them for the latest. Corrections are welcome in the <a href="https://github.com/Robertg761/HA-Desktop-Widget/issues" target="_blank" rel="noopener">issue tracker</a>.</p>
 
     <h2>Tray and menu bar apps compared</h2>
     <table>
       <thead><tr><th>App</th><th>Where it lives</th><th>What the panel shows</th><th>Platforms</th></tr></thead>
       <tbody>
-        <tr><th scope="row"><a href="/">HA Desktop Widget</a></th><td>System tray, or the menu bar on a Mac. Can hide to tray and start at login.</td><td>Quick Access tiles for lights, switches, climate, covers, media, cameras and sensors, with 24-hour graphs. Tiles can also be pinned to the desktop.</td><td>Windows 10 and 11, macOS 13 or later, 64-bit Linux</td></tr>
+        <tr><th scope="row"><a href="/">HA Desktop Widget</a></th><td>System tray, or the menu bar on a Mac. Can hide to tray and start at login.</td><td>Control up to 15 favorites from the tray. Open the panel for cameras, desktop pins and comparison graphs from 6 hours to 30 days.</td><td>Windows 10 and 11 on x64, Windows 11 on Arm, macOS 13 or later (Intel and Apple Silicon), Linux (x64 and arm64)</td></tr>
         <tr><th scope="row"><a href="https://github.com/lasselian/prism-desktop" target="_blank" rel="noopener">Prism Desktop</a></th><td>System tray</td><td>A dashboard of entity tiles. Click and hold a tile for finer controls such as dimmers.</td><td>Windows, macOS, Linux</td></tr>
         <tr><th scope="row"><a href="https://github.com/RikoDEV/ha-desktop" target="_blank" rel="noopener">HA Desktop by RikoDEV</a></th><td>System tray</td><td>A flyout with tiles for lights, switches, fans, covers, climate, cameras and sensors, plus weather and media widgets.</td><td>Windows, macOS, Linux</td></tr>
         <tr><th scope="row"><a href="https://github.com/PiotrMachowski/Home-Assistant-Taskbar-Menu" target="_blank" rel="noopener">Home Assistant Taskbar Menu</a></th><td>Windows notification area</td><td>Entity controls, the Home Assistant web interface and mirrored persistent notifications. Last release May 2022.</td><td>Windows</td></tr>
@@ -153,10 +153,12 @@
     <ul>
       <li>Hides to the tray and opens from its menu</li>
       <li>Optional start at login, and start hidden in the tray</li>
-      <li>Any tile can be shown in the tray with its live value, such as a battery percentage or a temperature (beta builds only for now)</li>
-      <li>Global hotkeys and Ctrl+K command search, so you can act without opening the panel</li>
+      <li>Any tile can be shown in the tray with its live value, such as a battery percentage or a temperature</li>
+      <li>Quick Access lists up to 15 favorites, starting with the current page. Switch lights, run scenes or pause music without opening the panel. Locks, alarm panels, covers, valves and sirens stay out of the menu.</li>
+      <li>Hide desktop pins, pause hotkeys or restart the widget from the tray</li>
+      <li>Use global hotkeys from any app, or open Command Search in the panel with Ctrl+K (Cmd+K on Mac)</li>
     </ul>
-    <p>It signs in on Home Assistant's own page and does not send your PC's sensors to Home Assistant. See <a href="/windows">Windows</a>, <a href="/mac">macOS</a> and <a href="/linux">Linux</a> for details. The Linux page has a note on the keyring.</p>
+    <p>It signs in on Home Assistant's own page. You can opt in to sharing presence and battery status through <a href="/companion">Companion</a>. See <a href="/windows">Windows</a>, <a href="/mac">macOS</a> and <a href="/linux">Linux</a> for details. The Linux page has a note on the keyring.</p>
 
     <h2>Questions</h2>
     <h3>What is a Home Assistant tray app?</h3>
@@ -164,7 +166,7 @@
     <h3>Which Home Assistant tray apps are there for Windows?</h3>
     <p>HA Desktop Widget, Prism Desktop and HA Desktop by RikoDEV all live in the tray on Windows and open a panel, and Home Assistant Taskbar Menu is an older Windows-only option (last release May 2022). HASS.Agent has a different job: it reports your PC to Home Assistant rather than giving you a panel to control your home.</p>
     <h3>Can I see a sensor value in the tray or menu bar?</h3>
-    <p>Yes. HA Desktop Widget can show an entity value as its own tray icon on Windows and Linux, and as menu bar text on macOS. This is currently in beta builds only. On a Mac, Peek is built to show sensor values in the menu bar.</p>
+    <p>Yes. HA Desktop Widget can show an entity value as its own tray icon on Windows and Linux, and as menu bar text on macOS. On a Mac, Peek is built to show sensor values in the menu bar.</p>
     <h3>Does the tray app start with my computer?</h3>
     <p>HA Desktop Widget has an optional start at login setting and can start hidden in the tray. Check the README of other apps for their startup options.</p>
 

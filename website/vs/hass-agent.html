@@ -4,14 +4,14 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>HA Desktop Widget vs HASS.Agent: which one do you need? | HA Desktop Widget</title>
-  <meta name="description" content="HASS.Agent turns a Windows PC into a Home Assistant device. HA Desktop Widget puts Home Assistant controls on your Windows, Mac or Linux desktop. Many people run both.">
+  <meta name="description" content="HASS.Agent turns a Windows PC into a Home Assistant device. HA Desktop Widget puts Home Assistant controls on your Windows, Mac or Linux desktop. You can run both.">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#0a0c10">
   <link rel="canonical" href="https://hadesktopwidget.com/vs/hass-agent">
   <link rel="icon" type="image/png" href="/assets/icon.png">
   <link rel="apple-touch-icon" href="/assets/icon-180.png">
   <meta property="og:title" content="HA Desktop Widget vs HASS.Agent: which one do you need? | HA Desktop Widget">
-  <meta property="og:description" content="HASS.Agent turns a Windows PC into a Home Assistant device. HA Desktop Widget puts Home Assistant controls on your Windows, Mac or Linux desktop. Many people run both.">
+  <meta property="og:description" content="HASS.Agent turns a Windows PC into a Home Assistant device. HA Desktop Widget puts Home Assistant controls on your Windows, Mac or Linux desktop. You can run both.">
   <meta property="og:image" content="https://hadesktopwidget.com/assets/og.png?v=20261004">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -21,7 +21,7 @@
   <meta property="og:type" content="website">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="HA Desktop Widget vs HASS.Agent: which one do you need? | HA Desktop Widget">
-  <meta name="twitter:description" content="HASS.Agent turns a Windows PC into a Home Assistant device. HA Desktop Widget puts Home Assistant controls on your Windows, Mac or Linux desktop. Many people run both.">
+  <meta name="twitter:description" content="HASS.Agent turns a Windows PC into a Home Assistant device. HA Desktop Widget puts Home Assistant controls on your Windows, Mac or Linux desktop. You can run both.">
   <meta name="twitter:image" content="https://hadesktopwidget.com/assets/og.png?v=20261004">
   <meta name="twitter:image:alt" content="HA Desktop Widget: Home Assistant, without the browser tab.">
   <link rel="preload" href="/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -74,20 +74,20 @@
       <div class="eyebrow"><a href="/alternatives">← Compare apps</a></div>
       <h1>HA Desktop Widget vs HASS.Agent</h1>
     </header>
-    <p>They do opposite jobs. <b>HASS.Agent</b> lets Home Assistant see and control your Windows PC: PC sensors, commands and notifications. <b>HA Desktop Widget</b> lets you control Home Assistant from your desktop: lights, climate, cameras and sensors in a small panel, without a browser tab, on Windows, macOS or Linux. If you want both directions, run both. They do not conflict.</p>
+    <p><b>HA Desktop Widget</b> puts lights, climate controls, cameras and sensors on your desktop. With a compatible <a href="/companion">Companion integration</a>, you can share active or idle status, screen lock, battery level and charging, and sleep and wake events. Microphone and camera activity require a separate opt-in. On Linux, lock detection depends on the desktop. <b>HASS.Agent</b> gives Home Assistant more detailed PC sensors and lets it run commands on Windows.</p>
 
     <h2>At a glance</h2>
     <table>
       <thead><tr><th></th><th>HA Desktop Widget</th><th>HASS.Agent</th></tr></thead>
       <tbody>
         <tr><th scope="row">Main job</th><td>Control Home Assistant from your desktop</td><td>Make your Windows PC a Home Assistant device</td></tr>
-        <tr><th scope="row">Platforms</th><td>Windows 10 and 11 (x64), macOS 13 or later, 64-bit Linux</td><td>Windows</td></tr>
+        <tr><th scope="row">Platforms</th><td>Windows 10 and 11 on x64, Windows 11 on Arm, macOS 13 or later (Intel and Apple Silicon), Linux (x64 and arm64)</td><td>Windows</td></tr>
         <tr><th scope="row">Built with</th><td>Electron</td><td>.NET 8</td></tr>
         <tr><th scope="row">Price</th><td>Free, MIT. Optional Cloud Sync is USD 24 a year; folder sync is free.</td><td>Free, MIT</td></tr>
-        <tr><th scope="row">PC sensors in Home Assistant</th><td>No</td><td>Yes, this is its main job</td></tr>
-        <tr><th scope="row">Home Assistant runs commands on the PC</th><td>No. With the optional companion integration, Home Assistant can only show or hide the widget, switch pages or push a profile.</td><td>Yes</td></tr>
-        <tr><th scope="row">Windows toast notifications from automations</th><td>Desktop alerts run in the app. Home Assistant's own notifications wait in the bell.</td><td>Yes, including actionable notifications</td></tr>
-        <tr><th scope="row">Tiles, desktop pins and sensor graphs</th><td>Yes. Up to seven sensors on one 24-hour graph.</td><td>No dashboard of its own</td></tr>
+        <tr><th scope="row">PC sensors in Home Assistant</th><td>Optional presence and battery status. No CPU, GPU or disk readings.</td><td>Yes, this is its main job</td></tr>
+        <tr><th scope="row">Home Assistant runs commands on the PC</th><td>No arbitrary PC commands. Companion can show or hide the widget, switch pages, push a profile or display a pop-up card.</td><td>Yes</td></tr>
+        <tr><th scope="row">Notifications from Home Assistant</th><td>Home Assistant notifications appear in the bell. Home Assistant automations can use <code>show_popup</code> to display a card with a camera and up to two buttons.</td><td>Yes, including actionable notifications</td></tr>
+        <tr><th scope="row">Tiles, desktop pins and sensor graphs</th><td>Yes. Compare up to seven sensors over 6 hours, 24 hours, 7 days or 30 days. For one sensor, see 30 or 90 days when Home Assistant has long-term statistics.</td><td>No dashboard of its own</td></tr>
       </tbody>
     </table>
     <p class="fine-print">HASS.Agent facts are from its <a href="https://github.com/hass-agent/HASS.Agent" target="_blank" rel="noopener">GitHub README</a>, read on December 5, 2026. Check it for the latest.</p>
@@ -101,13 +101,13 @@
 
     <h2>Pick HASS.Agent if</h2>
     <ul>
-      <li>you want automations that react to your PC, such as lights off when the PC locks</li>
+      <li>you want automations that use detailed PC hardware readings</li>
       <li>you want Home Assistant to lock, sleep or run commands on the PC</li>
       <li>you want automations to send Windows notifications with action buttons</li>
     </ul>
 
     <h2>Use both if</h2>
-    <p>you want both directions. Use HA Desktop Widget to control your home and HASS.Agent to let your home see your PC.</p>
+    <p>you want desktop controls for your home and Windows commands from Home Assistant. For example, pin a light to your desktop and use HASS.Agent to lock your PC at bedtime.</p>
 
     <h2>Other options</h2>
     <ul>

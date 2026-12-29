@@ -37,7 +37,7 @@
   "url": "https://hadesktopwidget.com/vs/butler",
   "name": "HA Desktop Widget vs Butler for Home Assistant",
   "description": "HA Desktop Widget compared with Butler: platforms, sign-in, features and where each is ahead. First-party comparison, facts from each README.",
-  "dateModified": "2026-12-08",
+  "dateModified": "2026-12-29",
   "inLanguage": "en",
   "isPartOf": {
     "@id": "https://hadesktopwidget.com/#website"
@@ -124,20 +124,20 @@
       <div class="eyebrow"><a href="/alternatives">← Compare apps</a></div>
       <h1>HA Desktop Widget vs Butler</h1>
     </header>
-    <p><a href="/">HA Desktop Widget</a> and <a href="https://github.com/cassidyjames/butler" target="_blank" rel="noopener">Butler</a> both give Linux users a Home Assistant app. Butler wraps your existing Home Assistant dashboard in a native GNOME window. HA Desktop Widget builds its own panel of tiles and also runs on Windows and macOS. Last updated December 8, 2026.</p>
+    <p><a href="/">HA Desktop Widget</a> and <a href="https://github.com/cassidyjames/butler" target="_blank" rel="noopener">Butler</a> both give Linux users a Home Assistant app. Butler wraps your existing Home Assistant dashboard in a native GNOME window. HA Desktop Widget builds its own panel of tiles and also runs on Windows and macOS. Last updated December 29, 2026.</p>
     <p class="fine-print">Written by the HA Desktop Widget project, so it is a first-party comparison, not an independent review. Other apps are described from their own README or documentation, read on December 8, 2026. Check them for the latest. Corrections are welcome in the <a href="https://github.com/Robertg761/HA-Desktop-Widget/issues" target="_blank" rel="noopener">issue tracker</a>.</p>
 
     <h2>At a glance</h2>
     <table>
       <thead><tr><th></th><th>HA Desktop Widget</th><th>Butler</th></tr></thead>
       <tbody>
-        <tr><th scope="row">Platforms</th><td>Windows 10 and 11, macOS 13 or later, 64-bit Linux</td><td>Linux, designed for GNOME</td></tr>
+        <tr><th scope="row">Platforms</th><td>Windows 10 and 11 on x64, Windows 11 on Arm, macOS 13 or later (Intel and Apple Silicon), Linux (x64 and arm64)</td><td>Linux, designed for GNOME</td></tr>
         <tr><th scope="row">What it is</th><td>Its own panel of tiles, desktop pins and graphs</td><td>A native window around your Home Assistant dashboard</td></tr>
         <tr><th scope="row">License and price</th><td>Free, MIT. Optional Cloud Sync is USD 24 a year; folder sync is free.</td><td>Free, GPL-3.0</td></tr>
-        <tr><th scope="row">Install on Linux</th><td>AppImage, .deb, Arch package</td><td>Flathub</td></tr>
-        <tr><th scope="row">Notifications and sensors</th><td>Desktop alerts in the app; does not report PC sensors</td><td>README says it does not currently support notifications or device sensors</td></tr>
+        <tr><th scope="row">Install on Linux</th><td>AppImage, .deb, .rpm, Arch package</td><td>Flathub</td></tr>
+        <tr><th scope="row">Notifications and sensors</th><td>Desktop alerts. The <a href="/companion">Companion integration</a> adds automation pop-ups and opt-in presence and battery reporting. Linux reports screen lock where the desktop supports it.</td><td>README says it does not currently support notifications or device sensors</td></tr>
         <tr><th scope="row">Hotkeys</th><td>Global entity hotkeys and Ctrl+K search</td><td>Not listed in its README</td></tr>
-        <tr><th scope="row">Dashboard</th><td>Quick Access tiles chosen in the app</td><td>Your existing Home Assistant dashboard, unchanged</td></tr>
+        <tr><th scope="row">Dashboard</th><td>Choose tiles yourself or keep a page in sync with a Home Assistant area, floor or label</td><td>Your existing Home Assistant dashboard, unchanged</td></tr>
       </tbody>
     </table>
     <p class="fine-print">Butler facts are from its <a href="https://github.com/cassidyjames/butler" target="_blank" rel="noopener">GitHub README</a>, read on December 8, 2026.</p>
@@ -145,6 +145,7 @@
     <h2>Pick HA Desktop Widget if</h2>
     <ul>
       <li>you want a compact always-on-top panel and desktop pins</li>
+      <li>you want the Right now page to list active devices, open doors, alarms and pending updates automatically</li>
       <li>you use Windows or macOS as well</li>
       <li>you want hotkeys and desktop alerts</li>
       <li>you are not on GNOME</li>

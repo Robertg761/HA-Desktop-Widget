@@ -503,7 +503,7 @@ describe('the steps after a download', () => {
     link.click();
     return steps();
   };
-  const CONNECT = 'Enter your Home Assistant address and approve it in your browser.';
+  const CONNECT = 'Pick a Home Assistant server found on your network or enter its address. Sign in through your browser or use a long-lived access token.';
   const BRING_BACK =
     ' Closing its window only hides it: click the icon, or open the app again, to bring it back.';
 
@@ -594,11 +594,11 @@ describe('the download page without scripts', () => {
 
   it('has the steps of every system, with the same warnings as the scripted ones', () => {
     expect(steps).toEqual([
-      'Windows: run the installer, or double-click the portable .exe, which takes a few seconds to start each time. If Edge says the file “isn’t commonly downloaded”, open the … (More actions) menu beside it and choose Keep, then Show more and Keep anyway. If Windows shows a SmartScreen warning, click More info, then Run anyway. The app isn’t code-signed yet. On an Arm computer it needs Windows 11.',
+      'Windows: run the installer for your processor. On x64 you can also double-click the portable .exe, which takes a few seconds to start each time. If Edge says the file “isn’t commonly downloaded”, open the … (More actions) menu beside it and choose Keep, then Show more and Keep anyway. If Windows shows a SmartScreen warning, click More info, then Run anyway. The app isn’t code-signed yet. On an Arm computer it needs Windows 11.',
       'macOS: open the .dmg and drag the app into Applications. macOS 15 or later: open the app once and choose Done on the warning. Then open System Settings → Privacy & Security, scroll down, choose Open Anyway and confirm with your password or Touch ID. macOS 13 or 14: Control-click the app and choose Open. The build isn’t notarized yet.',
-      'Linux: on Ubuntu, Debian, Mint and Pop!_OS, install the .deb. On other distros, allow the AppImage to run as a program and double-click it. On Ubuntu 23.10 and later, use the .deb or start the AppImage with --no-sandbox. Remembering your sign-in needs a running keyring, such as GNOME Keyring or KWallet. From version 4.2.2, the widget can also stay signed in without one, if you choose to.',
+      'Linux: on Ubuntu, Debian, Mint and Pop!_OS, install the .deb. On Fedora or openSUSE, install the .rpm. On other distros, allow the AppImage to run as a program and double-click it. On Ubuntu 23.10 and later, use the .deb or start the AppImage with --no-sandbox. The widget saves your sign-in in a keyring such as GNOME Keyring or KWallet. Without one, you can choose to save it in an unencrypted file readable only by your user account.',
       'The widget lives in the notification area on Windows (by the clock or under the ^ arrow there), in the menu bar on macOS, and in the system tray on Linux. Closing its window only hides it: click the icon, or open the app again, to bring it back.',
-      'Enter your Home Assistant address and approve it in your browser.',
+      'Pick a Home Assistant server found on your network or enter its address. Sign in through your browser or use a long-lived access token.',
     ]);
   });
 

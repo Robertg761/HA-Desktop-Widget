@@ -116,7 +116,7 @@
       "name": "Can the camera pop up when the doorbell rings?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Yes. Add an alert on the doorbell sensor with a pop-up card. The card can show a camera live and offers up to two buttons."
+        "text": "Yes. Add an alert on the doorbell sensor with a pop-up card. The card can show a camera live and offers up to two buttons. A Home Assistant automation can also send a card through the Companion integration using show_popup."
       }
     },
     {
@@ -190,9 +190,9 @@
     <h2>Good to know</h2>
     <ul>
       <li>Previews pause while the app or the tile is hidden, so a hidden camera does not use bandwidth.</li>
-      <li>Live mode uses the authenticated camera stream. Snapshot modes show the camera integration's latest image, which may be cached.</li>
+      <li>Live previews and the viewer try WebRTC when available and fall back to the regular stream if it fails or stalls. Choose <b>Unmute</b> in the viewer when the stream includes audio. Snapshot modes show the camera integration's latest image, which may be cached.</li>
       <li>If live is not available the tile falls back to a snapshot and says so.</li>
-      <li>Pop-up cards appear above other windows, at most three at a time, and fade after 15 seconds to 2 minutes or stay until closed.</li>
+      <li>Pop-up cards appear above other windows, at most three at a time, and fade after 15 seconds to 2 minutes or stay until closed. On Hyprland, Sway, niri and River, alerts use system notifications instead.</li>
       <li>If you want a small camera window that stays on top and can be opened by a Home Assistant automation, Prism Desktop has a Camera Picture-in-Picture feature for that. See <a href="/vs/prism-desktop">HA Desktop Widget vs Prism Desktop</a>.</li>
     </ul>
 
@@ -204,7 +204,7 @@
     <h3>Can I pin a camera to the desktop?</h3>
     <p>Yes. Camera tiles can be pinned as standalone desktop tiles that you move and resize.</p>
     <h3>Can the camera pop up when the doorbell rings?</h3>
-    <p>Yes. Add an alert on the doorbell sensor with a pop-up card. The card can show a camera live and offers up to two buttons.</p>
+    <p>Yes. Add an alert on the doorbell sensor with a pop-up card. The card can show a camera live and offers up to two buttons. A Home Assistant automation can also send a card through the Companion integration using show_popup.</p>
     <h3>Does it use a lot of bandwidth?</h3>
     <p>Live mode uses more than snapshots, and previews pause while hidden. The 30-second snapshot setting is the lightest.</p>
 

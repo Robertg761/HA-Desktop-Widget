@@ -1,18 +1,19 @@
 # HA Desktop Widget
 
-> Free, open-source (MIT) Home Assistant desktop app and widget for Windows 10 and 11, macOS 13 or later (Intel and Apple Silicon) and 64-bit Linux. Control lights, climate, covers, media and cameras, view sensors, and pin entities to the desktop, over a live WebSocket connection to your own Home Assistant. Independent project; not affiliated with Home Assistant or the Open Home Foundation.
+> Free, open-source (MIT) Home Assistant desktop app and widget for Windows 10 and 11 on x64, Windows 11 on Arm, macOS 13 or later (Intel and Apple Silicon), Linux (x64 and arm64). Control lights, climate, covers, media and cameras, view sensors, and pin entities to the desktop, over a live WebSocket connection to your own Home Assistant. Independent project; not affiliated with Home Assistant or the Open Home Foundation.
 
 - Price: free, no account needed. Optional Cloud Sync is USD 24 a year after a 14-day free trial. Folder sync is free.
-- Sign-in: Home Assistant's own login page in your browser. The app never sees your password. A long-lived access token is an advanced option.
+- Sign-in: Home Assistant's own login page in your browser. The app never sees your password. You can also use a long-lived access token.
 - Privacy: no telemetry, analytics or crash reports by default. An anonymous install count stays off unless you turn it on.
-- Not included: sending PC sensors to Home Assistant or running commands on the PC. See HASS.Agent for Windows, the official Home Assistant app for macOS, or go-hass-agent for Linux.
+- Optional Companion integration: active/idle, screen lock where supported, battery level and charging, sleep/wake and separately enabled microphone/camera activity. Automations can show pop-up cards. No CPU, GPU or disk readings or arbitrary computer commands.
+- Command Search accepts Assist text requests prefixed with >. Live tray values and Quick Access are available in stable builds. Compare up to seven sensors over 6 hours, 24 hours, 7 days or 30 days. For one sensor, see 30 or 90 days when Home Assistant has long-term statistics.
 
 ## Pages
 
-- [Download](https://hadesktopwidget.com/download): Windows installer or portable .exe, macOS .dmg or .zip, Linux AppImage or .deb (.rpm and 64-bit ARM builds from version 4.2.2)
+- [Download](https://hadesktopwidget.com/download): Windows installer or x64 portable .exe, macOS .dmg or .zip, Linux AppImage, .deb or .rpm
 - [Home Assistant app for Windows](https://hadesktopwidget.com/windows): what it does on Windows 10 and 11
 - [Home Assistant app for macOS](https://hadesktopwidget.com/mac): what it does on macOS 13 or later
-- [Home Assistant app for Linux](https://hadesktopwidget.com/linux): AppImage, .deb, Arch and Omarchy notes
+- [Home Assistant app for Linux](https://hadesktopwidget.com/linux): AppImage, .deb, .rpm, Arch and Omarchy notes
 - [HA Desktop Widget vs HASS.Agent](https://hadesktopwidget.com/vs/hass-agent): the two do opposite jobs and can run together
 - [HA Desktop Widget vs Prism Desktop](https://hadesktopwidget.com/vs/prism-desktop): fair comparison of two free, open-source Home Assistant desktop apps, including where Prism is ahead
 - [Alternatives to HASS.Agent](https://hadesktopwidget.com/alternatives/hass-agent): System Bridge and Go Hass Agent for PC sensors, HA Desktop Widget and Prism Desktop for control
@@ -21,7 +22,7 @@
 - [How to control Home Assistant from your computer](https://hadesktopwidget.com/guides/control-home-assistant-from-your-computer): browser, web app or desktop app, plus the Nabu Casa question
 - [All alternatives and comparisons](https://hadesktopwidget.com/alternatives): index of comparison pages
 - [Alternatives to the Home Assistant Companion app on Mac](https://hadesktopwidget.com/alternatives/home-assistant-companion-mac): Mac options with macOS versions and sign-in
-- [HA Desktop Widget vs HA Desktop by RikoDEV](https://hadesktopwidget.com/vs/ha-desktop-rikodev): both free, open source and cross platform; RikoDEV can also share PC sensors
+- [HA Desktop Widget vs HA Desktop by RikoDEV](https://hadesktopwidget.com/vs/ha-desktop-rikodev): both free, open source and cross platform; RikoDEV offers hardware sensors beyond the widget’s optional presence and battery readings
 - [HA Desktop Widget vs Snapdash](https://hadesktopwidget.com/vs/snapdash): Rust desktop widgets, early development, token sign-in
 - [HA Desktop Widget vs Itsyhome](https://hadesktopwidget.com/vs/itsyhome): macOS menu bar app for HomeKit and Home Assistant
 - [HA Desktop Widget vs Butler](https://hadesktopwidget.com/vs/butler): GNOME window around your Home Assistant dashboard

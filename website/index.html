@@ -57,7 +57,7 @@
         "downloadUrl": "https://hadesktopwidget.com/download",
         "applicationCategory": "UtilitiesApplication",
         "applicationSubCategory": "Smart home",
-        "operatingSystem": "Windows 10, Windows 11, macOS 13 or later, Linux",
+        "operatingSystem": "Windows 10 and 11 on x64, Windows 11 on Arm, macOS 13 or later (Intel and Apple Silicon), Linux (x64 and arm64)",
         "image": "https://hadesktopwidget.com/assets/icon-180.png",
         "screenshot": [
           "https://hadesktopwidget.com/assets/Main_View.png",
@@ -67,7 +67,7 @@
         "isAccessibleForFree": true,
         "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
         "datePublished": "2025-08-29",
-        "dateModified": "2026-12-08",
+        "dateModified": "2026-12-29",
         "license": "https://opensource.org/licenses/MIT",
         "codeRepository": "https://github.com/Robertg761/HA-Desktop-Widget",
         "sameAs": ["https://github.com/Robertg761/HA-Desktop-Widget"],
@@ -269,7 +269,7 @@
           <div class="tile-text">
             <span class="tile-icon"><svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-chart"/></svg></span>
             <h3>Comparison graphs</h3>
-            <p>Put up to seven sensors on one 24-hour chart and compare them at a glance.</p>
+            <p>Compare up to seven sensors over 6 hours, 24 hours, 7 days or 30 days.</p>
           </div>
           <div class="chart" aria-hidden="true">
             <div class="chart-plot">
@@ -304,14 +304,14 @@
         <article class="tile reveal">
           <span class="tile-icon"><svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-command"/></svg></span>
           <h3>Search everything</h3>
-          <p>Press <kbd class="kbd-inline" data-mod-key>Ctrl</kbd>+<kbd class="kbd-inline">K</kbd> to find any device, page or action. Global hotkeys control devices from any app.</p>
+          <p>Press <kbd class="kbd-inline" data-mod-key>Ctrl</kbd>+<kbd class="kbd-inline">K</kbd> to find any device, page or action. Type <code>&gt;</code> to ask Assist by text, or use global hotkeys from any app.</p>
           <img class="tile-shot" src="/assets/app/feat-palette.webp" alt="The search box with Movie night and Run Movie night found for “movie”" width="720" height="216" loading="lazy">
         </article>
 
         <article class="tile reveal">
           <span class="tile-icon"><svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-grid"/></svg></span>
           <h3>Quick Access</h3>
-          <p>Your devices in pages of tiles. Click to toggle, hold for more.</p>
+          <p>Keep a page in sync with an area, floor or label. Control up to 15 favorites from the tray.</p>
           <img class="tile-shot" src="/assets/app/feat-quick-access.webp" alt="A page of nine tiles, from the living room light and the thermostat to the robot vacuum" width="720" height="550" loading="lazy">
         </article>
 
@@ -325,7 +325,7 @@
         <article class="tile reveal">
           <span class="tile-icon"><svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-video"/></svg></span>
           <h3>Live cameras</h3>
-          <p>Watch a live feed or refreshing snapshots without leaving the widget.</p>
+          <p>Watch live with WebRTC where available, or choose snapshots that refresh automatically.</p>
           <img class="tile-shot" src="/assets/app/feat-camera.webp" alt="The porch camera streaming live in the widget" width="720" height="579" loading="lazy">
         </article>
 
@@ -341,7 +341,7 @@
         <article class="tile reveal">
           <span class="tile-icon"><svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-lock"/></svg></span>
           <h3>It never sees your password</h3>
-          <p>You sign in on Home Assistant's own page, and the login is kept in your OS keychain.</p>
+          <p>You sign in on Home Assistant's own page, and the app saves your login in your OS keychain when available.</p>
         </article>
 
         <article class="tile t-half reveal">
@@ -406,12 +406,12 @@
         <li class="reveal">
           <span class="step-n">2</span>
           <h3>Point it at Home Assistant</h3>
-          <p>Enter the address you use for Home Assistant and approve it in your browser.</p>
+          <p>Pick a server on your network or enter its address, then sign in through your browser.</p>
         </li>
         <li class="reveal">
           <span class="step-n">3</span>
           <h3>Add your entities</h3>
-          <p>Choose a room to start from, or click <strong>+</strong> and pick the lights, sensors and cameras you want.</p>
+          <p>Start with a room or pick your own tiles. Add an Energy card for solar, grid, battery and home readings.</p>
         </li>
       </ol>
       <p class="fine reveal">Want automations to control it? Try the <a href="/companion">companion integration</a>.</p>
