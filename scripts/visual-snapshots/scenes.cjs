@@ -1055,6 +1055,13 @@ async function focusWithKeyboard(ctx, selector) {
 
 // The page whose tiles open the helper, vacuum, to-do, calendar and repair dialogs.
 const dialogsPage = { customTabs: PAGE_SETS.dialogs, activeTabId: 'default' };
+const emptyPage = {
+  customTabs: [
+    { id: 'default', name: 'Home', entityIds: [] },
+    { id: 'spare', name: 'Spare', entityIds: ['light.desk_lamp'] },
+  ],
+  activeTabId: 'default',
+};
 // The page for the unreachable light and cover that buildUnavailableDevices brings.
 const unavailablePage = {
   customTabs: [{ id: 'gone', name: 'Gone', entityIds: ['light.hall', 'cover.side_gate'] }],
@@ -1154,6 +1161,32 @@ const TILE_NAMES_ALIGNED = `(() => {
   return rows.size > 0 && [...rows.values()].every((tops) => Math.max(...tops) - Math.min(...tops) <= 0.5);
 })()`;
 const NO_SIDEWAYS_SCROLL = `document.documentElement.scrollWidth <= innerWidth + 1`;
+
+// At minimum size the fixture starts with two lights and a temperature, or the two actions
+// on an empty page. A page can pass the sideways check with all of them below the fold.
+async function expectDashboardStart(ctx, empty = false) {
+  const selector = empty
+    ? '.widget-state-empty .widget-state-actions button'
+    : '#quick-controls .control-item';
+  const count = empty ? 2 : 3;
+  await ctx.waitForSelector(selector);
+  await ctx.expect(NO_SIDEWAYS_SCROLL, 'no sideways scroll');
+  await ctx.expect(
+    `(() => {
+      const content = document.querySelector('.widget-content');
+      const start = [...document.querySelectorAll('${selector}')].slice(0, ${count});
+      const visible = (element) => {
+        const box = element.getBoundingClientRect();
+        return box.width > 0 && box.height > 0 && box.left >= 0 && box.right <= innerWidth &&
+          box.top >= content.getBoundingClientRect().top && box.bottom <= innerHeight;
+      };
+      return content.scrollTop === 0 && start.length === ${count} && start.every(visible) &&
+        visible(document.getElementById('media-tile')) && visible(document.getElementById('current-date'));
+    })()`,
+    empty ? 'both empty page actions are in view' : 'the first row of devices is in view'
+  );
+}
+
 // A pop-up alert card, opened the way a user's is: the alert rule's entity changes in Home
 // Assistant, the widget's alert rule asks for a card, and the card window appears in the corner of
 // the screen. The layout checks hold on any font: the buttons and the text stay inside the card.
@@ -2733,16 +2766,7 @@ const scenes = [
     },
   },
   // A page with nothing on it says so instead of showing an empty grid.
-  {
-    name: 'empty-page',
-    config: {
-      customTabs: [
-        { id: 'default', name: 'Home', entityIds: [] },
-        { id: 'spare', name: 'Spare', entityIds: ['light.desk_lamp'] },
-      ],
-      activeTabId: 'default',
-    },
-  },
+  { name: 'empty-page', config: emptyPage },
 
   // Pages the six-tab set adds: a tab strip that overflows, media tiles and a helper dialog.
   { name: 'six-tabs', config: sixPages('devices') },
@@ -3908,7 +3932,27 @@ const scenes = [
   {
     name: 'layout-main-minimum',
     size: MINIMUM_SIZE,
-    setup: async (ctx) => ctx.expect(NO_SIDEWAYS_SCROLL, 'no sideways scroll'),
+    setup: expectDashboardStart,
+  },
+  {
+    name: 'layout-main-minimum-ar',
+    size: MINIMUM_SIZE,
+    ui: { language: 'ar', dateFormat: 'long' },
+    config: { primaryMediaPlayer: 'media_player.kitchen_speaker' },
+    setup: expectDashboardStart,
+  },
+  {
+    name: 'layout-main-minimum-single',
+    size: MINIMUM_SIZE,
+    ui: { language: 'es', dateFormat: 'long' },
+    config: { primaryCards: ['none', 'time'] },
+    setup: expectDashboardStart,
+  },
+  {
+    name: 'layout-empty-minimum',
+    size: MINIMUM_SIZE,
+    config: emptyPage,
+    setup: (ctx) => expectDashboardStart(ctx, true),
   },
   {
     name: 'layout-main-s150',

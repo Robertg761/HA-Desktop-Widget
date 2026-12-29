@@ -303,18 +303,34 @@ describe('Renderer first-run Home Assistant authorization', () => {
     }
   );
 
-  it('opens Manage Quick Access on its search field, and returns to the button that opened it', async () => {
+  it('opens Manage Quick Access from the Add devices grid and returns focus there on Escape', async () => {
     const page = new DOMParser().parseFromString(
       fs.readFileSync(path.join(__dirname, '../../index.html'), 'utf8'),
       'text/html'
     );
     await loadRenderer({
-      bodyHtml: `<main class="widget-content"><button id="manage-quick-controls-btn"></button></main>${page.getElementById('quick-controls-modal').outerHTML}`,
+      config: tokenConfig(),
+      bodyHtml: `<main class="widget-content">${page.querySelector('.quick-access-header').outerHTML}</main>${page.getElementById('quick-controls-modal').outerHTML}`,
     });
+    const edit = document.getElementById('reorganize-quick-controls-btn');
+    expect(edit.querySelector('svg').dataset.icon).toBe('pencil');
+    expect(edit.querySelector('.qa-action-label').textContent).toBe('Edit');
+    expect(edit.getAttribute('aria-label')).toBe('Edit');
+    expect(edit.title).toBe('Reorganize Quick Access');
+
     const opener = document.getElementById('manage-quick-controls-btn');
     const modal = document.getElementById('quick-controls-modal');
+    const grid = opener.querySelector('svg');
+    expect(grid.dataset.icon).toBe('grid-2x2-plus');
+    expect(grid.getAttribute('aria-hidden')).toBe('true');
+    expect(grid.querySelectorAll('rect')).toHaveLength(3);
+    expect(opener.querySelector('.qa-action-label').textContent).toBe('Add devices');
+    expect(opener.getAttribute('aria-label')).toBe('Add devices');
+    expect(opener.title).toBe('Manage Quick Access');
+    // The glyph alone must work in a narrow window, without hovering over the button.
+    opener.removeAttribute('title');
     opener.focus();
-    opener.click();
+    grid.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     await flushAsync();
     await new Promise((resolve) => setTimeout(resolve, 0));
 

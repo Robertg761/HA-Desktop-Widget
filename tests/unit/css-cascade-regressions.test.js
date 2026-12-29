@@ -77,8 +77,18 @@ describe('stylesheet cascade regressions', () => {
             </div>${otherPage}
           </div>
         </div>
-        <button class="qa-tab-add" data-focus-visible><span>Add page</span></button>
-        <div class="section-buttons"></div>
+        <button class="qa-tab-add" data-focus-visible>
+          <svg class="entity-line-icon"></svg><span>Add page</span>
+        </button>
+        <div class="section-buttons">
+          <button class="section-btn" id="undo-dashboard-btn"><svg></svg></button>
+          <button class="section-btn" id="reorganize-quick-controls-btn">
+            <svg class="entity-line-icon"></svg><span class="qa-action-label">Edit</span>
+          </button>
+          <button class="section-btn" id="manage-quick-controls-btn">
+            <svg class="entity-line-icon"></svg><span class="qa-action-label">Add devices</span>
+          </button>
+        </div>
       </div>`;
 
     // The pages scroll inside the bar; the bar is the pill, so it keeps its shape.
@@ -198,13 +208,38 @@ describe('stylesheet cascade regressions', () => {
       expect(resolvedValue(document.querySelector('.quick-access-tab'), 'max-width')).toBe('100%');
     });
 
-    it('gives up the words of Add page in a narrow window, and keeps them otherwise', () => {
-      render('reorganize', strip('reorganize'));
-      const label = document.querySelector('.qa-tab-add span');
-      expect(resolvedValue(label, 'display')).toBeNull();
-      expect(resolvedValue(label, 'display', { viewport: { width: 360, height: 600 } })).toBe(
-        'none'
-      );
+    it.each(['ltr', 'rtl'])('keeps the icons when the action labels give way (%s)', (dir) => {
+      render('', `<div dir="${dir}">${strip()}</div>`);
+      const labels = [...document.querySelectorAll('.qa-tab-add span, .section-btn span')];
+      const visibleLabels = (width) =>
+        labels
+          .filter((label) => resolvedValue(label, 'display', { viewport: { width } }) !== 'none')
+          .map((label) => label.textContent);
+      expect(visibleLabels(320)).toEqual([]);
+      expect(visibleLabels(400)).toEqual([]);
+      expect(visibleLabels(401)).toEqual(['Add page']);
+      expect(visibleLabels(500)).toEqual(['Add page', 'Edit', 'Add devices']);
+      document.querySelector('.section-buttons').classList.add('icons-only');
+      expect(visibleLabels(500)).toEqual(['Add page']);
+      for (const icon of document.querySelectorAll(
+        '.qa-tab-add svg, #manage-quick-controls-btn svg'
+      )) {
+        const narrow = { viewport: { width: 320, height: 360 } };
+        expect(resolvedValue(icon, 'display', narrow)).toBe('block');
+        expect(resolvedValue(icon, 'font-size', narrow)).toBe('1.125rem');
+        expect(resolvedValue(icon, 'flex-shrink', narrow)).toBe('0');
+      }
+    });
+
+    it('uses the gaps for 44px touch targets without taking more of the narrow page strip', () => {
+      render('', strip());
+      const touch = { viewport: { width: 320, height: 360 }, pointer: 'coarse' };
+      for (const button of document.querySelectorAll('.qa-tab-add, .section-btn')) {
+        expect(resolvedValue(button, 'min-width', touch)).toBe('44px');
+        expect(resolvedValue(button, 'min-height', touch)).toBe('44px');
+      }
+      expect(resolvedValue(document.querySelector('.section-buttons'), 'gap', touch)).toBe('0');
+      expect(resolvedValue(document.querySelector('.quick-access-header'), 'gap', touch)).toBe('0');
     });
   });
 
@@ -245,23 +280,74 @@ describe('stylesheet cascade regressions', () => {
       }
     });
 
-    it('shrinks the buttons to fit the 82px tiles of a narrow window', () => {
-      const markup = `<div class="reorganize-mode"><div class="control-item">
-        <button class="rename-btn"></button><button class="remove-btn"></button>
-        <button class="desktop-pin-quick-toggle"></button>
-      </div></div>`;
-      render('', markup);
-      const rename = document.querySelector('.rename-btn');
-      expect(resolvedValue(rename, 'width')).toBe('24px');
-      const narrow = { viewport: { width: 340, height: 600 } };
-      for (const button of document.querySelectorAll('.control-item button')) {
-        expect(resolvedValue(button, 'width', narrow)).toBe('20px');
+    it.each(['ltr', 'rtl'])(
+      'keeps 24px edit targets clear of each other in a narrow %s window',
+      (dir) => {
+        const markup = `<div class="reorganize-mode" dir="${dir}"><div class="control-item">
+          <button class="desktop-pin-quick-toggle"></button>
+          <button class="rename-btn"></button><button class="remove-btn"></button>
+        </div></div>`;
+        render('density-compact', markup);
+        const pin = document.querySelector('.desktop-pin-quick-toggle');
+        const rename = document.querySelector('.rename-btn');
+        const remove = document.querySelector('.remove-btn');
+        const narrow = { viewport: { width: 340, height: 600 } };
+        for (const button of [pin, rename, remove]) {
+          expect(resolvedValue(button, 'width', narrow)).toBe('24px');
+          expect(resolvedValue(button, 'height', narrow)).toBe('24px');
+          expect(resolvedValue(button, 'top', narrow)).toBe('5px');
+          expect(resolvedValue(button, 'pointer-events', narrow)).toBe('auto');
+        }
+        // An 82px tile has 80px inside its border. The targets start at 2, 28 and 54px,
+        // leaving 2px between them. On a 98px tile those gaps grow to 6px.
+        expect(resolvedValue(pin, 'inset-inline-start', narrow)).toBe('min(6px, 25% - 18px)');
+        expect(resolvedValue(rename, 'inset-inline-end', narrow)).toBe('min(36px, 50% - 12px)');
+        expect(resolvedValue(remove, 'inset-inline-end', narrow)).toBe('min(6px, 25% - 18px)');
       }
-      // Centre to centre they stay 24px apart: 6px in, 20px wide, then 30px from the far edge.
-      expect(resolvedValue(rename, 'inset-inline-end', narrow)).toBe('30px');
-      expect(resolvedValue(document.querySelector('.remove-btn'), 'inset-inline-end', narrow)).toBe(
-        '6px'
+    );
+
+    it.each(THEME_CASES)(
+      'keeps the Move button under the edit controls with focus inside the tile (%s)',
+      (_, theme) => {
+        render(
+          theme,
+          `<div id="quick-controls" class="reorganize-mode">
+            <div class="control-item" role="group">
+              <button class="tile-primary-button" hidden></button>
+              <button class="tile-details-button" hidden></button>
+              <button class="tile-reorder-button" tabindex="0" data-hover data-focus-visible></button>
+              <button class="rename-btn"></button>
+            </div>
+          </div>`
+        );
+        for (const hidden of document.querySelectorAll('.control-item [hidden]')) {
+          expect(resolvedValue(hidden, 'display')).toBe('none');
+        }
+        const move = document.querySelector('.tile-reorder-button');
+        expect(resolvedValue(move, 'inset')).toBe('0');
+        expect(resolvedValue(move, 'pointer-events')).toBe('auto');
+        expect(resolvedValue(move, 'background')).toBe('transparent');
+        expect(resolvedValue(move, 'outline')).toMatch(
+          theme.includes('high-contrast') ? /^3px solid / : /^2px dashed /
+        );
+        expect(resolvedValue(move, 'outline-offset')).toBe('-3px');
+        expect(Number(resolvedValue(move, 'z-index'))).toBeLessThan(
+          Number(resolvedValue(document.querySelector('.rename-btn'), 'z-index'))
+        );
+      }
+    );
+
+    it('marks the picked tile under the pointer and with forced colours', () => {
+      render(
+        'theme-light',
+        `<div id="quick-controls" class="reorganize-mode">
+           <div class="control-item reorder-picked" data-hover></div>
+         </div>`
       );
+      const picked = document.querySelector('.reorder-picked');
+      expect(resolvedValue(picked, 'box-shadow')).toContain('0 0 0 2px');
+      expect(resolvedValue(picked, 'outline', { forcedColors: true })).toBe('2px solid Highlight');
+      expect(resolvedValue(picked, 'outline-offset', { forcedColors: true })).toBe('0');
     });
 
     it('lets a touch or pen drag follow the pointer, and tilts the native drag image', () => {

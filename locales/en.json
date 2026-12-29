@@ -2078,5 +2078,10 @@
   "On macOS 15 or later, check System Settings > Privacy & Security > Local Network.": "On macOS 15 or later, check System Settings > Privacy & Security > Local Network.",
   "Turn off lights and fans ({{count}})": "Turn off lights and fans ({{count}})",
   "Turn off lights ({{count}})": "Turn off lights ({{count}})",
-  "Turn off fans ({{count}})": "Turn off fans ({{count}})"
+  "Turn off fans ({{count}})": "Turn off fans ({{count}})",
+  "Add devices": "Add devices",
+  "Move {{name}}": "Move {{name}}",
+  "Move {{name}} to the position of {{target}}": "Move {{name}} to the position of {{target}}",
+  "Press Enter or Space to pick up or drop a tile. Use the arrow keys to choose a position. Escape cancels. {{modifier}}+arrow keys move the tile directly.": "Press Enter or Space to pick up or drop a tile. Use the arrow keys to choose a position. Escape cancels. {{modifier}}+arrow keys move the tile directly.",
+  "Move canceled": "Move canceled"
 }

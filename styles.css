@@ -4081,6 +4081,9 @@ body.first-run-active .widget-content > * {
 
 /* Status grid - top cards */
 .status-grid {
+  /* The same divider is an inset shadow normally and a border in forced colours. */
+  --card-divider-inline: 1px;
+  --card-divider-block: 0;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
@@ -4486,6 +4489,7 @@ body.first-run-active .widget-content > * {
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: var(--space-2);
   min-width: 24px;
   min-height: 24px;
   line-height: 1;
@@ -4810,23 +4814,36 @@ body.first-run-active .widget-content > * {
   box-shadow: none;
 }
 
-/* Add page sits beside the strip, in the header, typeset like the pages it adds to. */
+/* The actions use sentence case to distinguish them from page names and leave room for the strip. */
+.qa-tab-add,
+.qa-action-label {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+}
+
+.qa-tab-add svg,
+#manage-quick-controls-btn svg {
+  font-size: var(--font-size-lg);
+}
+
+/* Keep the grid and its plus legible in the same 24px target as the other toolbar icons. */
+#manage-quick-controls-btn {
+  padding-inline: 3px;
+}
+
 .qa-tab-add {
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
+  justify-content: center;
   gap: var(--space-2);
   min-height: 28px;
-  padding: 0 var(--space-3);
+  padding: 0 6px;
   border: 1px dashed var(--border-hover);
   border-radius: var(--radius-md);
   background: transparent;
   color: var(--text-secondary);
-  font-size: var(--font-size-xs-plus);
-  font-weight: var(--font-weight-semibold);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  white-space: nowrap;
   cursor: pointer;
   transition:
     background-color var(--transition-base),
@@ -4834,10 +4851,20 @@ body.first-run-active .widget-content > * {
     color var(--transition-base);
 }
 
-/* In a narrow window the button gives up its words (its name and tooltip remain). */
+/* The names stay on the buttons when only the icons fit. */
+.section-buttons.icons-only .qa-action-label {
+  display: none;
+}
+
+@media (max-width: 479px) {
+  .qa-action-label {
+    display: none;
+  }
+}
+
 @media (max-width: 400px) {
   .qa-tab-add {
-    padding: 0 6px;
+    padding: 0 4px;
   }
 
   .qa-tab-add span {
@@ -4845,14 +4872,19 @@ body.first-run-active .widget-content > * {
   }
 }
 
+/* The four 44px touch targets already include the space between icons. Recover the gaps for
+   the scrolling strip so it keeps its width when Add page gets the same target as the others. */
+@media (max-width: 400px) and (pointer: coarse) {
+  .section-header.quick-access-header,
+  .quick-access-header .section-buttons {
+    gap: 0;
+  }
+}
+
 .qa-tab-add:hover {
   border-color: var(--accent);
   color: var(--accent-text);
   background: var(--accent-bg);
-}
-
-.qa-tab-add svg {
-  display: block;
 }
 
 /* Add-page modal preset quick-pick chips */
@@ -12832,6 +12864,7 @@ body {
   -webkit-user-select: none;
 }
 
+.reorganize-mode .control-item .tile-reorder-button,
 .reorganize-mode .control-item .remove-btn,
 .reorganize-mode .control-item .rename-btn,
 .reorganize-mode .control-item .desktop-pin-quick-toggle {
@@ -13291,13 +13324,6 @@ body {
     margin-bottom: 6px;
   }
 
-  /* Enlarged text shrinks the 500px window to 333-385 CSS px, where stacked cards took 40% of the
-     window and left room for one row of tiles, so they stay side by side (the 300px rule below
-     still stacks them). */
-  body:not(.large-interface) .status-grid {
-    grid-template-columns: 1fr;
-  }
-
   .media-tile {
     grid-template-columns: 48px minmax(0, 1fr);
     margin-bottom: 6px;
@@ -13491,23 +13517,135 @@ body {
   }
 }
 
-@media (max-width: 300px) {
-  .status-grid {
+/* Stack the cards only where there is height to spare. Enlarged text already keeps them
+   side by side in a narrow window. Below 301px neither size has room for two columns. */
+@media (max-width: 420px) and (height > 460px) {
+  body:not(.large-interface) .status-grid {
     grid-template-columns: 1fr;
+    --card-divider-inline: 0px;
+    --card-divider-block: 1px;
   }
 }
 
-/* A narrow window that is also short (the 300x360 minimum, or 150% text in the default window)
-   leaves the two hero cards the most room to take, and pushed the Quick Access header below the
-   fold. The short-window rule above only covers windows wider than 420px. */
+@media (max-width: 300px) {
+  .status-grid {
+    grid-template-columns: 1fr;
+    --card-divider-inline: 0px;
+    --card-divider-block: 1px;
+  }
+}
+
+/* At 320 x 360 the two primary cards and the player left the first tile below the window.
+   Give that row room without reducing the text, tile height or size of the player buttons. */
 @media (max-width: 420px) and (max-height: 460px) {
-  .status-card {
-    padding: 10px;
+  .status-grid.single-card {
+    margin-bottom: 6px;
+  }
+
+  .status-card:not(.primary-entity-card),
+  .status-grid.single-card .status-card:not(.primary-entity-card) {
+    padding: 6px var(--space-3);
   }
 
   .weather-card,
-  .status-card.time-card {
+  .status-card.time-card,
+  .status-card.energy-card,
+  .status-grid.single-card .status-card {
     min-height: 0;
+  }
+
+  .status-card.primary-entity-card .control-item,
+  .status-grid.single-card .status-card.primary-entity-card .control-item {
+    min-height: 72px;
+    padding: var(--space-3);
+  }
+
+  /* Let humidity and wind use the width under the icon as well as the temperature.
+     They can still wrap as whole readings, and a long condition or date can grow the row. */
+  .status-card.weather-card {
+    display: grid;
+    grid-template-columns: auto minmax(0, auto);
+    align-content: center;
+    gap: var(--space-2) var(--space-3);
+  }
+
+  .weather-card .weather-content {
+    display: contents;
+  }
+
+  .weather-card .weather-icon:empty + .weather-content .weather-main,
+  .weather-card .weather-details {
+    grid-column: 1 / -1;
+    margin-top: 0;
+  }
+
+  .status-card.time-card .time-content {
+    height: auto;
+    gap: var(--space-2);
+    max-width: 100%;
+    margin-inline: 0;
+  }
+
+  /* Artwork and track still open the full player, including seeking. Put the transport
+     beside the track so the elapsed time and full timeline fit just beneath them. */
+  .media-tile {
+    align-items: center;
+    gap: var(--space-3);
+    padding: 6px var(--space-3);
+    min-height: 0;
+  }
+
+  .media-tile-content {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-2) var(--space-3);
+  }
+
+  .media-tile-info {
+    grid-column: 1;
+    min-height: 24px;
+    justify-content: center;
+  }
+
+  .media-tile-controls {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .media-tile-seek {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .media-tile-seek[data-empty='true'] {
+    display: none;
+  }
+
+  /* An empty page takes the place of the first row. The page name in the explanation
+     can run to several lines, so put the actions immediately under the heading. */
+  .controls-section:has(+ .widget-state-empty) {
+    margin-bottom: 0;
+  }
+
+  .widget-state-empty {
+    display: grid;
+    padding: var(--space-3);
+  }
+
+  .widget-state-empty .widget-state-actions {
+    grid-row: 2;
+    flex-wrap: nowrap;
+    margin-top: var(--space-2);
+  }
+
+  .widget-state-empty .widget-state-actions .btn {
+    padding-inline: var(--space-3);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .widget-state-empty .widget-state-copy {
+    margin-top: var(--space-3);
+    overflow-wrap: anywhere;
   }
 }
 
@@ -15749,6 +15887,7 @@ body.opaque-panels .status-card.primary-entity-card .control-item {
         :disabled,
         [aria-disabled='true'],
         .tile-primary-button,
+        .tile-reorder-button,
         .section-toggle,
         .tab-link,
         .light-color-swatch,
@@ -15941,9 +16080,10 @@ body.large-interface .modal-footer {
   flex-wrap: wrap;
 }
 
-/* Native primary and detail actions share a labelled tile group. */
-body.high-contrast .tile-primary-button,
-.tile-primary-button {
+/* The device action and its Reorganize replacement both cover the face of the tile. */
+body.high-contrast :is(.tile-primary-button, .tile-reorder-button),
+.tile-primary-button,
+.tile-reorder-button {
   position: absolute;
   inset: 0;
   z-index: 1;
@@ -15961,19 +16101,18 @@ body.high-contrast .tile-primary-button,
   outline-offset: -3px;
 }
 
-/* Editing keeps the tile itself as the drag target and its editing actions on top. */
-.control-item.reorganize-mode .tile-primary-button,
-.control-item.reorganize-mode .tile-details-button {
-  pointer-events: none;
+/* A dashed focus ring marks the move target, distinct from the picked tile's solid edge. */
+.control-item .tile-reorder-button:focus-visible {
+  outline: 2px dashed var(--focus-ring);
+  outline-offset: -3px;
 }
 
-/* The editing buttons take the corners the Controls button normally sits in. */
-.control-item.reorganize-mode .tile-details-button,
-.reorganize-mode .control-item .tile-details-button {
-  visibility: hidden;
+/* The Controls button's display: grid otherwise wins over the browser's hidden rule. */
+.control-item :is(.tile-primary-button, .tile-details-button)[hidden] {
+  display: none;
 }
 
-body.high-contrast .tile-primary-button:focus-visible {
+body.high-contrast :is(.tile-primary-button, .tile-reorder-button):focus-visible {
   outline-offset: -3px !important;
 }
 
@@ -16193,6 +16332,7 @@ body.software-glass.frosted-glass .modal-content {
   .segmented-option,
   .media-tile-btn,
   .control-btn,
+  .qa-tab-add,
   .section-btn {
     min-height: 44px !important;
     min-width: 44px;
@@ -18386,7 +18526,12 @@ body.theme-light:not(.high-contrast)
    little. Lit and unavailable tiles keep their own hover. */
 body.theme-light:not(.high-contrast)
   #quick-controls
-  .control-item:not([data-active='true'], [data-unavailable='true'], [data-readonly='true']):hover {
+  .control-item:not(
+    [data-active='true'],
+    [data-unavailable='true'],
+    [data-readonly='true'],
+    .reorder-picked
+  ):hover {
   background-color: color-mix(in srgb, rgb(var(--accent-rgb)) 6%, var(--tile-bg-hover));
   box-shadow: var(--shadow-sm);
 }
@@ -18414,31 +18559,8 @@ body.theme-light:not(.high-contrast) :is(#quick-controls .control-item, .status-
   background: transparent;
 }
 
-/* The hairline sits on the side the first card is on, which a right-to-left page swaps. */
-.status-grid:not(.single-card):not(.primary-cards-hidden) > .status-card + .status-card {
-  box-shadow: inset calc(1px * var(--inline-sign)) 0 0 var(--tile-border);
-}
-
 .status-grid:not(.single-card):not(.primary-cards-hidden) > .status-card:hover {
   background: var(--tile-bg);
-}
-
-/* Stacked in narrow windows, the hairline moves to the top edge. The cards stack where the
-   .status-grid rules above make them one column: under 420px except at enlarged text, where they
-   stay side by side and keep the vertical hairline, and under 300px at any text size. */
-@media (max-width: 420px) {
-  body:not(.large-interface)
-    .status-grid:not(.single-card):not(.primary-cards-hidden)
-    > .status-card
-    + .status-card {
-    box-shadow: inset 0 1px 0 var(--tile-border);
-  }
-}
-
-@media (max-width: 300px) {
-  .status-grid:not(.single-card):not(.primary-cards-hidden) > .status-card + .status-card {
-    box-shadow: inset 0 1px 0 var(--tile-border);
-  }
 }
 
 /* The hero pane clips its overflow and its cards fill it, so the global ring (drawn 2px outside) was
@@ -18450,18 +18572,10 @@ body.theme-light:not(.high-contrast) :is(#quick-controls .control-item, .status-
   box-shadow: none;
 }
 
-.status-grid:not(.single-card):not(.primary-cards-hidden)
-  > .status-card
-  + .status-card:focus-visible {
-  box-shadow: inset calc(1px * var(--inline-sign)) 0 0 var(--tile-border);
-}
-
-@media (max-width: 420px) {
-  .status-grid:not(.single-card):not(.primary-cards-hidden)
-    > .status-card
-    + .status-card:focus-visible {
-    box-shadow: inset 0 1px 0 var(--tile-border);
-  }
+/* Keep the hairline on the edge that meets the first card, also while focused. */
+.status-grid:not(.single-card):not(.primary-cards-hidden) > .status-card + .status-card {
+  --card-divider-x: calc(var(--card-divider-inline) * var(--inline-sign));
+  box-shadow: inset var(--card-divider-x) var(--card-divider-block) 0 var(--tile-border);
 }
 
 /* --- Quick Access views as a segmented control --- */
@@ -19179,25 +19293,23 @@ body.density-compact
   padding-top: 32px;
 }
 
-/* In a narrow window tiles are as little as 82px wide, and three 24px buttons do not fit with
-   room between them: they shrink to 20px, still 24px apart centre to centre. */
+/* Keep the 24px targets even on an 82px tile. Divide the space left by three buttons into
+   four equal gaps (2px at the minimum), capped at 6px on wider tiles. */
 @media (max-width: 360px) {
   .reorganize-mode .control-item :is(.rename-btn, .remove-btn, .desktop-pin-quick-toggle) {
-    width: 20px;
-    height: 20px;
-    top: 6px;
+    top: 5px;
   }
 
   .reorganize-mode .control-item .desktop-pin-quick-toggle {
-    inset-inline-start: 6px;
+    inset-inline-start: min(6px, 25% - 18px);
   }
 
   .reorganize-mode .control-item .rename-btn {
-    inset-inline-end: 30px;
+    inset-inline-end: min(36px, 50% - 12px);
   }
 
   .reorganize-mode .control-item .remove-btn {
-    inset-inline-end: 6px;
+    inset-inline-end: min(6px, 25% - 18px);
   }
 }
 
@@ -20219,6 +20331,13 @@ body:is(.high-contrast, .opaque-panels) #settings-modal .seasonal-option.is-disa
     background: CanvasText;
   }
 
+  /* Forced colours discard the picked tile's shadow. Keep its mark outside the tile so the
+     keyboard can still point to a destination with the focus ring inside it. */
+  #quick-controls.reorganize-mode .control-item.reorder-picked {
+    outline: 2px solid Highlight;
+    outline-offset: 0;
+  }
+
   /* In edit mode the active page's wrapper owns the highlight. The link inside it would ring as
      well, and its transparent border is redrawn in ButtonText, which makes a second box around the
      page name; a Canvas border is not drawn against the pane. */
@@ -20415,14 +20534,8 @@ body:is(.high-contrast, .opaque-panels) #settings-modal .seasonal-option.is-disa
   /* The hero pane's divider is an inset shadow, which is dropped; a border stays. */
   .status-grid:not(.single-card):not(.primary-cards-hidden) > .status-card + .status-card {
     box-shadow: none;
-    border-inline-start: 1px solid CanvasText;
-  }
-
-  @media (max-width: 420px) {
-    .status-grid:not(.single-card):not(.primary-cards-hidden) > .status-card + .status-card {
-      border-inline-start: none;
-      border-block-start: 1px solid CanvasText;
-    }
+    border-inline-start: var(--card-divider-inline) solid CanvasText;
+    border-block-start: var(--card-divider-block) solid CanvasText;
   }
 
   /* An inline icon keeps a colour written on the icon itself in forced colours, so the active

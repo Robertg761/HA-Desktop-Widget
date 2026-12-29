@@ -2,7 +2,7 @@
   "locale": "es",
   "displayName": "Español",
   "englishName": "Spanish",
-  "version": "1.2.128",
+  "version": "1.2.130",
   "minAppVersion": "3.4.1",
   "notes": "Spanish language pack for HA Desktop Widget.",
   "messages": {
@@ -2599,6 +2599,11 @@
     "On macOS 15 or later, check System Settings > Privacy & Security > Local Network.": "En macOS 15 o posterior, revisa Ajustes del Sistema > Privacidad y seguridad > Red local.",
     "Turn off lights and fans ({{count}})": "Apagar las luces y los ventiladores ({{count}})",
     "Turn off lights ({{count}})": "Apagar las luces ({{count}})",
-    "Turn off fans ({{count}})": "Apagar los ventiladores ({{count}})"
+    "Turn off fans ({{count}})": "Apagar los ventiladores ({{count}})",
+    "Add devices": "Añadir dispositivos",
+    "Move {{name}}": "Mover {{name}}",
+    "Move {{name}} to the position of {{target}}": "Mover {{name}} a la posición de {{target}}",
+    "Press Enter or Space to pick up or drop a tile. Use the arrow keys to choose a position. Escape cancels. {{modifier}}+arrow keys move the tile directly.": "Pulsa Intro o Espacio para seleccionar o colocar una tarjeta. Elige la posición con las flechas. Pulsa Esc para cancelar. Para mover la tarjeta directamente, pulsa {{modifier}}+flechas.",
+    "Move canceled": "Movimiento cancelado"
   }
 }

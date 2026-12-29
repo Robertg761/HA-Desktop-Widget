@@ -25,7 +25,7 @@ import * as dialogs from './src/dialogs.js';
 import * as utils from './src/utils.js';
 import { formatTime, isolateLtr, setLocaleBootstrap, t, translateDocument } from './src/i18n.js';
 import { applyCloseButtonIcons, setIconContent } from './src/icons.js';
-import { lineIconMarkup, setLineIconContent } from './src/entity-icons.js';
+import { createLineIcon, lineIconMarkup, setLineIconContent } from './src/entity-icons.js';
 import { animateEnter, syncSlidingIndicator } from './src/motion.js';
 import {
   bindTabListKeyboard,
@@ -2864,12 +2864,12 @@ function replaceEmojiIcons() {
   try {
     log.info('Applying SVG icons to runtime controls');
 
-    // Quick Access Controls
+    // Keep the translated labels alongside the icons, even when the window only fits the icons.
     const reorganizeBtn = document.getElementById('reorganize-quick-controls-btn');
-    if (reorganizeBtn) setLineIconContent(reorganizeBtn, 'grip-vertical');
+    reorganizeBtn?.prepend(createLineIcon('pencil'));
 
     const manageBtn = document.getElementById('manage-quick-controls-btn');
-    if (manageBtn) setLineIconContent(manageBtn, 'plus');
+    manageBtn?.prepend(createLineIcon('grid-2x2-plus'));
 
     const undoBtn = document.getElementById('undo-dashboard-btn');
     if (undoBtn) setLineIconContent(undoBtn, 'undo-2');

@@ -1571,9 +1571,22 @@ function restoreQuickAccessTabFocus(scroller, control) {
   target?.focus({ preventScroll: true });
 }
 
-// Add page lives beside the strip rather than in it, so it stays in reach however many pages
-// scroll, and it is there in and out of reorganize mode: the "+" among the section buttons adds
-// entities, not pages. One element is kept between renders, so it keeps focus too.
+// Leave room for the page name, its three edit buttons, both fades and the two header gaps.
+// A synced page has another button and a sync icon. Reserve those throughout reorganizing
+// so the actions stay in place when switching pages.
+function fitQuickAccessActionLabels(header) {
+  const toolbar = header?.querySelector('.section-buttons');
+  const addButton = header?.querySelector('.qa-tab-add');
+  if (!toolbar || !addButton) return;
+
+  toolbar.classList.remove('icons-only');
+  const remaining = header.clientWidth - addButton.offsetWidth - toolbar.offsetWidth;
+  const hasSyncControls = isReorganizeMode && state.CONFIG?.customTabs?.some(isDynamicPage);
+  toolbar.classList.toggle('icons-only', remaining < (hasSyncControls ? 224 : 184));
+}
+
+// Add page stays beside the scrolling strip in and out of reorganize mode. Keeping one button
+// between renders preserves focus.
 function syncQuickAccessAddPageButton(tabBar) {
   let addBtn = tabBar.nextElementSibling?.classList.contains('qa-tab-add')
     ? tabBar.nextElementSibling
@@ -1583,7 +1596,7 @@ function syncQuickAccessAddPageButton(tabBar) {
     addBtn = document.createElement('button');
     addBtn.type = 'button';
     addBtn.className = 'qa-tab-add';
-    setIconContent(addBtn, 'add', { size: 14 });
+    setLineIconContent(addBtn, 'file-plus');
     addBtn.appendChild(document.createElement('span'));
     addBtn.addEventListener('click', (event) => {
       event.preventDefault();
@@ -1602,6 +1615,14 @@ function syncQuickAccessAddPageButton(tabBar) {
       showAddPageModal({ starter: firstPageToMake });
     });
     tabBar.after(addBtn);
+    // The strip itself resizes when the labels go away. Watch the header and Add page, whose
+    // widths don't depend on that decision.
+    if (typeof ResizeObserver === 'function') {
+      const header = tabBar.parentElement;
+      const observer = new ResizeObserver(() => fitQuickAccessActionLabels(header));
+      observer.observe(header);
+      observer.observe(addBtn);
+    }
   }
   addBtn.title = t('Add page');
   addBtn.setAttribute('aria-label', t('Add page'));
@@ -3227,7 +3248,7 @@ function getQuickAccessTiles() {
   const container = document.getElementById('quick-controls');
   if (!container) return [];
   return Array.from(container.querySelectorAll('.control-item[data-entity-id]')).filter(
-    (tile) => !isLeaving(tile)
+    (tile) => !isLeaving(tile) && !tile.inert
   );
 }
 
@@ -3236,6 +3257,14 @@ function getQuickAccessGridColumnCount(container) {
   const columns = window.getComputedStyle(container).gridTemplateColumns || '';
   const count = columns.split(' ').filter(Boolean).length;
   return count > 0 ? count : 1;
+}
+
+// Only one tile is in the tab order. Reorganize replaces its device action with Move, while
+// Pin, Edit and Remove stay separate stops, just as Controls is outside Reorganize.
+function getQuickAccessFocusTarget(tile) {
+  return (
+    tile.querySelector(isReorganizeMode ? '.tile-reorder-button' : '.tile-primary-button') || tile
+  );
 }
 
 function syncQuickAccessRovingTabIndex(preferredTile = null) {
@@ -3253,10 +3282,26 @@ function syncQuickAccessRovingTabIndex(preferredTile = null) {
   }
 
   visibleTiles.forEach((tile, index) => {
-    const target = tile.querySelector('.tile-primary-button') || tile;
+    const target = getQuickAccessFocusTarget(tile);
     if (target !== tile) tile.removeAttribute('tabindex');
     target.setAttribute('tabindex', index === quickAccessRovingIndex ? '0' : '-1');
   });
+}
+
+function focusQuickAccessTile(tile, control = getQuickAccessFocusTarget(tile)) {
+  syncQuickAccessRovingTabIndex(tile);
+  control.focus();
+}
+
+function tileControlSelector(control) {
+  return [
+    '.rename-btn',
+    '.remove-btn',
+    '.desktop-pin-quick-toggle',
+    '.tile-reorder-button',
+    '.tile-details-button',
+    '.tile-primary-button',
+  ].find((selector) => control.matches(selector));
 }
 
 // Says something to screen readers without showing anything.
@@ -3273,21 +3318,23 @@ function announceQuickAccessChange(message) {
 }
 
 // Puts a tile where another is, the other making way, and saves the order like a drag does.
-function moveQuickAccessTile(tile, target) {
+function moveQuickAccessTile(tile, target, control) {
   const tiles = getQuickAccessTiles();
   const index = tiles.indexOf(tile);
   const targetIndex = tiles.indexOf(target);
-  if (index < 0 || targetIndex < 0 || index === targetIndex) return false;
+  if (index < 0 || targetIndex < 0 || index === targetIndex) return;
 
+  setPickedUpTile(null);
   tile.parentElement.insertBefore(tile, targetIndex > index ? target.nextSibling : target);
   saveQuickAccessOrder(tile);
+  // Moving the node drops its focus. Keep the same button under the keyboard at its new place.
+  focusQuickAccessTile(tile, control);
   announceQuickAccessChange(
     t('Moved to position {{position}} of {{total}}', {
-      position: formatNumber(getQuickAccessTiles().indexOf(tile) + 1),
+      position: formatNumber(targetIndex + 1),
       total: formatNumber(tiles.length),
     })
   );
-  return true;
 }
 
 // Reorganize mode without a mouse: Alt and an arrow key move the tile that has focus (or one of its
@@ -3316,10 +3363,7 @@ function handleQuickAccessReorderKeydown(event) {
       window.getComputedStyle(tile.parentElement).direction || document.documentElement.dir
     );
   }
-  if (moveQuickAccessTile(tile, tiles[targetIndex])) {
-    // Moving a node drops its focus.
-    event.target.focus();
-  }
+  moveQuickAccessTile(tile, tiles[targetIndex], event.target);
 }
 
 // --- Moving a tile to another page ---
@@ -3423,9 +3467,40 @@ function stopTileDropTracking(endEvent) {
 let pickedUpTile = null;
 let lastQuickAccessDragEnd = 0;
 
-function clearPickedUpTile() {
+function syncQuickAccessMoveState(move) {
+  const tile = move.parentElement;
+  const name = tile.getAttribute('aria-label');
+  const destination = pickedUpTile && pickedUpTile !== tile;
+  move.title = destination
+    ? t('Move {{name}} to the position of {{target}}', {
+        name: pickedUpTile.getAttribute('aria-label'),
+        target: name,
+      })
+    : t('Move {{name}}', { name });
+  move.setAttribute('aria-label', move.title);
+  if (destination) move.removeAttribute('aria-pressed');
+  else move.setAttribute('aria-pressed', String(tile === pickedUpTile));
+  tile.classList.toggle('reorder-picked', tile === pickedUpTile);
+}
+
+function syncQuickAccessMoveTargets() {
+  document
+    .querySelectorAll('#quick-controls .tile-reorder-button')
+    .forEach(syncQuickAccessMoveState);
+}
+
+function setPickedUpTile(tile) {
+  if (tile === pickedUpTile) return;
   pickedUpTile?.classList.remove('reorder-picked');
-  pickedUpTile = null;
+  pickedUpTile = tile;
+  syncQuickAccessMoveTargets();
+}
+
+function cancelQuickAccessMove() {
+  const tile = pickedUpTile;
+  setPickedUpTile(null);
+  focusQuickAccessTile(tile);
+  announceQuickAccessChange(t('Move canceled'));
 }
 
 function handleQuickAccessReorderClick(event) {
@@ -3433,13 +3508,16 @@ function handleQuickAccessReorderClick(event) {
   // A drag that ends over a tile can still be followed by a click.
   if (Date.now() - lastQuickAccessDragEnd < 400) return;
   const tile = event.target?.closest?.('#quick-controls .control-item[data-entity-id]');
-  // The buttons on a tile do their own work.
-  if (!tile || event.target.closest('button')) return;
+  // Pin, Edit and Remove do their own work. A click on the tile or its Move button is the
+  // same selection, including a button activated by assistive technology.
+  if (!tile || tile.inert || event.target.closest('button:not(.tile-reorder-button)')) return;
+  selectQuickAccessTileForMove(tile);
+}
 
+function selectQuickAccessTileForMove(tile) {
   if (!pickedUpTile?.isConnected) {
-    clearPickedUpTile();
-    pickedUpTile = tile;
-    tile.classList.add('reorder-picked');
+    setPickedUpTile(tile);
+    focusQuickAccessTile(tile);
     // Said, not shown: the highlight on the tile is the cue, and a toast would cover the tiles
     // that come next.
     announceQuickAccessChange(
@@ -3450,15 +3528,15 @@ function handleQuickAccessReorderClick(event) {
     );
     return;
   }
-  const moving = pickedUpTile;
-  clearPickedUpTile();
-  if (moving !== tile) moveQuickAccessTile(moving, tile);
+  if (pickedUpTile === tile) cancelQuickAccessMove();
+  else moveQuickAccessTile(pickedUpTile, tile);
 }
 
 function handleQuickAccessGridKeydown(event) {
   if (isReorganizeMode) {
-    handleQuickAccessReorderKeydown(event);
-    return;
+    if (event.altKey) return handleQuickAccessReorderKeydown(event);
+    // The other buttons keep their native Enter/Space and leave the plain arrows alone.
+    if (!event.target?.matches?.('.tile-reorder-button')) return;
   }
   if (event.ctrlKey || event.metaKey || event.altKey) return;
   const tile = event.target?.closest?.('#quick-controls .control-item');
@@ -3469,7 +3547,9 @@ function handleQuickAccessGridKeydown(event) {
     // A held key repeats about 30 times a second: one press is one action, not a script run
     // dozens of times or a cover flipping between open and stop.
     if (event.repeat) return;
-    if (event.shiftKey) {
+    if (isReorganizeMode) {
+      if (!event.shiftKey) selectQuickAccessTileForMove(tile);
+    } else if (event.shiftKey) {
       const entity = state.STATES?.[tile.dataset.entityId];
       if (entity && !shouldBlockInteraction(tile)) openEntityControls(entity);
     } else {
@@ -3517,8 +3597,7 @@ function handleQuickAccessGridKeydown(event) {
   const nextTile = visibleTiles[nextIndex];
   if (!nextTile) return;
 
-  syncQuickAccessRovingTabIndex(nextTile);
-  (nextTile.querySelector('.tile-primary-button') || nextTile).focus();
+  focusQuickAccessTile(nextTile);
 }
 
 function setupQuickAccessGridKeyboardNavigation() {
@@ -3876,6 +3955,24 @@ function renderPrimaryCards() {
   }
 }
 
+function syncReorganizeButton() {
+  const button = document.getElementById('reorganize-quick-controls-btn');
+  if (!button) return;
+
+  // A language change while reorganizing must keep the Done action and its Escape hint.
+  const name = isReorganizeMode ? 'Save and exit reorganize mode (Esc)' : 'Reorganize Quick Access';
+  button.dataset.i18nTitle = name;
+  // Voice controls should accept the words printed on the button, even when only its icon fits.
+  button.dataset.i18nAriaLabel = isReorganizeMode ? 'Done' : 'Edit';
+  button.classList.toggle('reorganize-active', isReorganizeMode);
+  const label = document.createElement('span');
+  label.className = 'qa-action-label';
+  label.dataset.i18n = button.dataset.i18nAriaLabel;
+  button.replaceChildren(createLineIcon(isReorganizeMode ? 'check' : 'pencil'), label);
+  translateDocument(button);
+  fitQuickAccessActionLabels(button.closest('.quick-access-header'));
+}
+
 function toggleReorganizeMode() {
   try {
     // Clear any active long-press timers to prevent state inconsistency
@@ -3887,17 +3984,13 @@ function toggleReorganizeMode() {
 
     isReorganizeMode = !isReorganizeMode;
     const container = document.getElementById('quick-controls');
-    const btn = document.getElementById('reorganize-quick-controls-btn');
+    const focusedTile = document.activeElement?.closest('#quick-controls .control-item');
+    syncReorganizeButton();
 
     if (isReorganizeMode) {
       quickAccessOrderChanged = false;
+      lastQuickAccessDragEnd = 0;
       container.classList.add('reorganize-mode');
-      if (btn) {
-        setLineIconContent(btn, 'check');
-        btn.classList.add('reorganize-active');
-        btn.title = t('Save and exit reorganize mode (Esc)');
-        btn.setAttribute('aria-label', t('Save and exit reorganize mode (Esc)'));
-      }
 
       // Initialize SortableJS for drag-and-drop
       sortableInstance = Sortable.create(container, {
@@ -3911,7 +4004,7 @@ function toggleReorganizeMode() {
         onStart: () => startTileDropTracking(),
         onEnd: (evt) => {
           lastQuickAccessDragEnd = Date.now();
-          clearPickedUpTile();
+          setPickedUpTile(null);
           // Dropped on another page's tab: the tile goes to that page, and the order it was
           // dragged through on the way is not saved (the redraw puts it back).
           const pageId = stopTileDropTracking(evt?.originalEvent);
@@ -3923,10 +4016,13 @@ function toggleReorganizeMode() {
           // SortableJS has already reordered the DOM
           // Just save the new order (pass moved item for duplicate cleanup)
           saveQuickAccessOrder(evt?.item || null);
+          syncQuickAccessRovingTabIndex(evt?.item);
         },
       });
 
       addRemoveButtons();
+      // A status region must be in the page before the first pickup is announced.
+      announceQuickAccessChange('');
       addEscapeKeyListener();
       window.electronAPI.setDesktopPinEditMode(true).catch((error) => {
         console.error('Failed to enable desktop pin edit mode:', error);
@@ -3949,14 +4045,9 @@ function toggleReorganizeMode() {
       }
 
       closeAddPageModal();
-      clearPickedUpTile();
+      setPickedUpTile(null);
+      announceQuickAccessChange('');
       container.classList.remove('reorganize-mode');
-      if (btn) {
-        setLineIconContent(btn, 'grip-vertical');
-        btn.classList.remove('reorganize-active');
-        btn.title = t('Reorganize Quick Access');
-        btn.setAttribute('aria-label', t('Reorganize Quick Access'));
-      }
       saveQuickAccessOrder();
       removeRemoveButtons();
       removeEscapeKeyListener();
@@ -3968,6 +4059,11 @@ function toggleReorganizeMode() {
       }
       quickAccessOrderChanged = false;
     }
+
+    // Entering from a tile's menu or finishing with Escape replaces the focused action. The
+    // header's Reorganize/Done button, on the other hand, keeps focus when used directly.
+    syncQuickAccessRovingTabIndex(focusedTile);
+    if (focusedTile && !focusedTile.inert) getQuickAccessFocusTarget(focusedTile).focus();
 
     // Refresh the tab bar and dynamic page banner so page-management affordances
     // reflect the new reorganize state.
@@ -4016,11 +4112,12 @@ function addRemoveButtons() {
 
 function removeRemoveButtons() {
   try {
-    document.querySelectorAll('#quick-controls .remove-btn').forEach((btn) => btn.remove());
-    document.querySelectorAll('#quick-controls .rename-btn').forEach((btn) => btn.remove());
-    document
-      .querySelectorAll('#quick-controls .desktop-pin-quick-toggle')
-      .forEach((btn) => btn.remove());
+    document.querySelectorAll('#quick-controls .control-item').forEach((item) => {
+      item
+        .querySelectorAll('.remove-btn, .rename-btn, .desktop-pin-quick-toggle')
+        .forEach((btn) => btn.remove());
+      restoreQuickAccessTileActions(item);
+    });
   } catch (error) {
     console.error('Error removing remove buttons:', error);
   }
@@ -4030,6 +4127,71 @@ function removeRemoveButtons() {
 function getQuickAccessTileLabel(item) {
   const name = item.querySelector('.control-name, .comparison-graph-title')?.textContent.trim();
   return name || item.dataset.entityId || '';
+}
+
+// A device's controls and title keep getting refreshed while the page is being arranged.
+// Expose only the actions that work now, including on single-action tiles and placeholders.
+function syncQuickAccessMoveButton(item, name) {
+  let move = item.querySelector('.tile-reorder-button');
+  if (!move) {
+    move = document.createElement('button');
+    move.type = 'button';
+    move.className = 'tile-reorder-button';
+    move.tabIndex = -1;
+    move.setAttribute(
+      'aria-keyshortcuts',
+      'Enter Space Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown'
+    );
+    move.setAttribute(
+      'aria-description',
+      t(
+        'Press Enter or Space to pick up or drop a tile. Use the arrow keys to choose a position. Escape cancels. {{modifier}}+arrow keys move the tile directly.',
+        {
+          modifier: accelerators.formatAccelerator('Alt', window.electronAPI?.platform),
+        }
+      )
+    );
+    item.prepend(move);
+  }
+  if (item.hasAttribute('title')) {
+    move.dataset.deviceTitle = item.title;
+    item.removeAttribute('title');
+  }
+  item.setAttribute('role', 'group');
+  item.setAttribute('aria-label', name);
+  // A rename of the picked tile also changes the action on every destination.
+  if (item === pickedUpTile) syncQuickAccessMoveTargets();
+  else syncQuickAccessMoveState(move);
+  item.removeAttribute('tabindex');
+  item.removeAttribute('aria-keyshortcuts');
+  item.removeAttribute('aria-describedby');
+  item.querySelectorAll('.tile-primary-button, .tile-details-button').forEach((button) => {
+    button.hidden = true;
+    button.tabIndex = -1;
+    button.removeAttribute('aria-keyshortcuts');
+  });
+  const unavailable = item.querySelector('.unavailable-state');
+  if (unavailable) {
+    item.classList.remove('repairable');
+    unavailable.textContent = t('Unavailable');
+  }
+}
+
+function restoreQuickAccessTileActions(item) {
+  const entityId = item.dataset.entityId;
+  if (isDevelopmentClimateOverlayEntity(entityId)) item.inert = false;
+  const move = item.querySelector('.tile-reorder-button');
+  if (!move) return;
+  if (move.dataset.deviceTitle !== undefined) item.title = move.dataset.deviceTitle;
+  move.remove();
+  if (isComparisonGraphId(entityId)) return;
+  item.querySelectorAll('.tile-primary-button, .tile-details-button').forEach((button) => {
+    button.hidden = false;
+    button.removeAttribute('tabindex');
+  });
+  applyQuickAccessDeviceActions(item, getQuickAccessTileLabel(item));
+  if (item.classList.contains('unavailable-entity'))
+    updateExistingUnavailableControl(item, entityId);
 }
 
 // The Reorganize chips (edit, duplicate, remove) draw with the same line icons as the pin beside
@@ -4043,7 +4205,10 @@ function setChipIcon(button, name, size) {
 function addButtonsToElement(item) {
   try {
     if (!item || item.dataset.primaryCard === 'true') return;
-    if (isDevelopmentClimateOverlayEntity(item.dataset.entityId)) return;
+    if (isDevelopmentClimateOverlayEntity(item.dataset.entityId)) {
+      item.inert = true;
+      return;
+    }
 
     // A placeholder stands in for something Home Assistant has not reported: there is nothing
     // to edit or pin, only to remove.
@@ -4147,6 +4312,7 @@ function addButtonsToElement(item) {
     // The buttons are named for their tile, as the icons inside them only say "Edit" and "Close".
     // Tiles are reused when renamed, so this runs every time.
     const tileName = getQuickAccessTileLabel(item);
+    syncQuickAccessMoveButton(item, tileName);
     item
       .querySelector('.rename-btn')
       ?.setAttribute('aria-label', t('Edit settings for {{name}}', { name: tileName }));
@@ -5016,18 +5182,18 @@ function updateEntityInUI(entity, options = {}) {
       if (isDesktopPin && updateExistingDesktopPinPanelControl(item, renderEntity)) {
         return;
       }
-      if (updateExistingMediaPlayerControl(item, renderEntity)) {
-        return;
-      }
       const isPrimary = item.dataset.primaryCard === 'true';
       const isQuickAccessTile = !isDesktopPin && !isPrimary && !!item.closest('#quick-controls');
-      const nextSignature = getControlRenderSignature(renderEntity);
+      const updatedMedia = updateExistingMediaPlayerControl(item, renderEntity);
+      const nextSignature = updatedMedia ? null : getControlRenderSignature(renderEntity);
       if (
-        item.dataset.renderSignature === nextSignature &&
-        updateExistingQuickAccessControl(item, renderEntity, {
-          context: isQuickAccessTile ? 'quick-access' : 'default',
-        })
+        updatedMedia ||
+        (item.dataset.renderSignature === nextSignature &&
+          updateExistingQuickAccessControl(item, renderEntity, {
+            context: isQuickAccessTile ? 'quick-access' : 'default',
+          }))
       ) {
+        if (isReorganizeMode && isQuickAccessTile) addButtonsToElement(item);
         return;
       }
       const newControl = isDesktopPin
@@ -5047,15 +5213,7 @@ function updateEntityInUI(entity, options = {}) {
       }
       const focused = document.activeElement;
       const hadFocus = item.contains(focused);
-      const focusedControl = hadFocus
-        ? [
-            '.rename-btn',
-            '.remove-btn',
-            '.desktop-pin-quick-toggle',
-            '.tile-details-button',
-            '.tile-primary-button',
-          ].find((selector) => focused.matches(selector))
-        : null;
+      const focusedControl = hadFocus ? tileControlSelector(focused) : null;
       const wasActive = item.dataset.active === 'true';
       releaseTile(item);
       item.replaceWith(newControl);
@@ -5065,13 +5223,17 @@ function updateEntityInUI(entity, options = {}) {
 
       // If in reorganize mode, add buttons to the newly created element
       // Note: SortableJS automatically handles drag behavior for all children
-      if (isReorganizeMode) {
+      if (isReorganizeMode && isQuickAccessTile) {
+        if (item === pickedUpTile) setPickedUpTile(newControl);
         addButtonsToElement(newControl);
       }
       if (hadFocus) {
         // Editing buttons must exist before restoring their focus. If an action
         // disappeared, focus the tile rather than a different device action.
-        const target = (focusedControl && newControl.querySelector(focusedControl)) || newControl;
+        const target =
+          (focusedControl && newControl.querySelector(focusedControl)) ||
+          newControl.querySelector('.tile-reorder-button') ||
+          newControl;
         target.tabIndex = 0;
         target.focus();
       }
@@ -11589,8 +11751,7 @@ function focusQuickAccessPinToggle(entityId) {
     document.querySelectorAll('#quick-controls .desktop-pin-quick-toggle')
   ).find((candidate) => candidate.dataset.desktopPinQuickToggle === entityId);
   const tile = button?.closest('.control-item');
-  if (tile) syncQuickAccessRovingTabIndex(tile);
-  (button && !button.disabled ? button : tile)?.focus();
+  if (tile) focusQuickAccessTile(tile, button.disabled ? undefined : button);
 }
 
 // "Pinned", and where the pin went when that is not beside the widget, where the person is
@@ -11722,9 +11883,9 @@ function updateTodoTileCount(entityId) {
     const entity = state.STATES?.[entityId];
     const countEl = item.querySelector('.todo-active-count');
     if (countEl && entity) countEl.textContent = getTodoTileCountLabel(entity);
-    item.title = entity
-      ? t('Click to view {{name}}', { name: utils.getEntityDisplayName(entity) })
-      : item.title;
+    if (entity && !shouldBlockInteraction(item)) {
+      item.title = t('Click to view {{name}}', { name: utils.getEntityDisplayName(entity) });
+    }
   });
 }
 
@@ -11897,6 +12058,13 @@ function renderQuickControls() {
     // One recorder request for every chart on the page. The per-tile fetches issued while the
     // tiles mount then join this in-flight request instead of each sending their own.
     prefetchQuickAccessSensorHistory(favorites);
+    // A reconnect can replace either end of a keyboard move. Focus can be on the
+    // destination, even while a different tile is picked up.
+    const focusedTile =
+      isReorganizeMode && lastRenderedQuickAccessPage?.id === config.activeTabId
+        ? document.activeElement?.closest('#quick-controls .control-item')
+        : null;
+    const focusedControl = focusedTile && tileControlSelector(document.activeElement);
     const desiredNodes = [];
     const existingNodesById = new Map();
     container.querySelectorAll('.control-item[data-entity-id]').forEach((node) => {
@@ -11991,8 +12159,25 @@ function renderQuickControls() {
     camera.pruneCameraPreviews();
 
     if (isReorganizeMode) {
+      if (lastRenderedQuickAccessPage?.id !== config.activeTabId) setPickedUpTile(null);
+      else if (pickedUpTile && !pickedUpTile.isConnected) {
+        // Pinning or changing a tile's options can replace it without changing the page.
+        setPickedUpTile(
+          desiredNodes.find((node) => node.dataset.entityId === pickedUpTile.dataset.entityId) ||
+            null
+        );
+      }
       container.classList.add('reorganize-mode');
       addRemoveButtons();
+      if (focusedTile && document.activeElement === document.body) {
+        const tile = desiredNodes.find(
+          (node) => node.dataset.entityId === focusedTile.dataset.entityId
+        );
+        if (tile) {
+          const control = focusedControl && tile.querySelector(focusedControl);
+          focusQuickAccessTile(tile, control && !control.disabled ? control : undefined);
+        }
+      }
     }
     // After insertion, so the grid's real column count is known.
     applyComparisonGraphSpans(container);
@@ -12956,25 +13141,28 @@ function getControlTileTitle(entity, hint) {
 
 function applyQuickAccessTileAccessibility(div, entity) {
   if (!div || !entity?.entity_id) return;
-  const primary = div.querySelector('.tile-primary-button');
   const readOnly = isQuickAccessTileReadOnly(entity, div);
   // The stylesheet keeps a tile that does nothing from looking pressable (no pointer, no hover
   // lift, no press shrink).
   if (readOnly) div.dataset.readonly = 'true';
   else delete div.dataset.readonly;
+  applyQuickAccessDeviceActions(div, utils.getEntityDisplayName(entity));
+}
+
+// The same actions on first draw and after Done, using the name and state on the tile now.
+function applyQuickAccessDeviceActions(div, name) {
+  const primary = div.querySelector('.tile-primary-button');
+  const readOnly = div.dataset.readonly === 'true';
   div.setAttribute('role', primary || readOnly ? 'group' : 'button');
-  div.setAttribute('aria-label', utils.getEntityDisplayName(entity));
+  div.setAttribute('aria-label', name);
   if (primary) {
     div.removeAttribute('tabindex');
     div.removeAttribute('aria-keyshortcuts');
-    primary.setAttribute('aria-label', utils.getEntityDisplayName(entity));
+    primary.setAttribute('aria-label', name);
     primary.setAttribute('aria-keyshortcuts', 'Enter Space Shift+Enter');
     div
       .querySelector('.tile-details-button')
-      ?.setAttribute(
-        'aria-label',
-        t('Controls for {{name}}', { name: utils.getEntityDisplayName(entity) })
-      );
+      ?.setAttribute('aria-label', t('Controls for {{name}}', { name }));
   } else {
     div.setAttribute('tabindex', '-1');
     // Only tiles with a Controls button advertise Shift+Enter.
@@ -12985,7 +13173,9 @@ function applyQuickAccessTileAccessibility(div, entity) {
 }
 
 function linkTileStateReadout(div) {
-  const readout = div.querySelector('.control-state');
+  // A missing tile's accessible name already says whether it can be repaired. After Done,
+  // don't also announce its visible repair prompt as a device state.
+  const readout = div.querySelector('.control-state:not(.unavailable-state)');
   const described = div.querySelector('.tile-primary-button') || div;
   if (!readout) {
     described.removeAttribute('aria-describedby');
@@ -20519,15 +20709,12 @@ function handleEscapeKey(e) {
   // way would still reach here), or an inline rename in the page tabs.
   if (e.defaultPrevented || dialogs.hasOpenDialog()) return;
   if (document.querySelector('#quick-access-tabs .qa-tab-rename-input')) return;
-  if (pickedUpTile?.isConnected) {
-    e.preventDefault();
-    e.stopPropagation();
-    clearPickedUpTile();
-    return;
-  }
   e.preventDefault();
   e.stopPropagation();
-  toggleReorganizeMode();
+  // Holding the key that canceled the move must not also finish Reorganize.
+  if (e.repeat) return;
+  if (pickedUpTile?.isConnected) cancelQuickAccessMove();
+  else toggleReorganizeMode();
 }
 
 function addEscapeKeyListener() {

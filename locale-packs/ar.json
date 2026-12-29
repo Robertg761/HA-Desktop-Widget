@@ -2,7 +2,7 @@
   "locale": "ar",
   "displayName": "العربية",
   "englishName": "Arabic",
-  "version": "1.2.129",
+  "version": "1.2.131",
   "minAppVersion": "3.4.1",
   "notes": "Arabic language pack for HA Desktop Widget.",
   "messages": {
@@ -2599,6 +2599,11 @@
     "On macOS 15 or later, check System Settings > Privacy & Security > Local Network.": "في macOS 15 أو أحدث، تحقّق من إعدادات النظام > الخصوصية والأمان > الشبكة المحلية.",
     "Turn off lights and fans ({{count}})": "إطفاء الأضواء والمراوح ({{count}})",
     "Turn off lights ({{count}})": "إطفاء الأضواء ({{count}})",
-    "Turn off fans ({{count}})": "إيقاف المراوح ({{count}})"
+    "Turn off fans ({{count}})": "إيقاف المراوح ({{count}})",
+    "Add devices": "إضافة أجهزة",
+    "Move {{name}}": "نقل {{name}}",
+    "Move {{name}} to the position of {{target}}": "نقل {{name}} إلى موضع {{target}}",
+    "Press Enter or Space to pick up or drop a tile. Use the arrow keys to choose a position. Escape cancels. {{modifier}}+arrow keys move the tile directly.": "اضغط Enter أو Space لاختيار بطاقة أو وضعها. حدّد الموضع بمفاتيح الأسهم. اضغط Escape للإلغاء. لنقل البطاقة مباشرةً، اضغط {{modifier}} مع أحد مفاتيح الأسهم.",
+    "Move canceled": "تم إلغاء النقل"
   }
 }
