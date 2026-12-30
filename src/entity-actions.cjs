@@ -493,7 +493,7 @@ const SUPERSEDED = Object.freeze({ ok: true, sent: false, superseded: true });
  *   before Home Assistant confirms it, or what it last reported once the change failed or lapsed.
  * @param {(error: Error, entity: Object) => void} [deps.onError] - Tell the user a command failed.
  * @param {(event: string, details: Object) => void} [deps.debug]
- * @returns {{run: Function, view: Function, observe: Function, cancelPending: Function, reset: Function}}
+ * @returns {{run: Function, flush: Function, view: Function, observe: Function, cancelPending: Function, reset: Function}}
  *   - run(entity, action, value?, {silent, onError}?) acts and resolves to {ok, sent, result?, error?,
  *     superseded?}: `sent` is false when nothing was called (the entity is unavailable or cannot
  *     do that), `superseded` when a later value of the same slider replaced this one. Failures are
