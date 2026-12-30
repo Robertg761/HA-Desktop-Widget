@@ -11,7 +11,7 @@ const calendar = require('../../src/seasonal-calendar.js');
 // A holiday held back for a newcomer (see holdsSeasonalTheme in renderer.js) is not "on": the
 // line says what it is waiting for instead of naming a holiday nobody can see.
 describe('the seasonal status line in Settings', () => {
-  const source = fs.readFileSync(path.join(__dirname, '../../src/settings.js'), 'utf8');
+  const source = fs.readFileSync(path.join(__dirname, '../../src/settings/appearance.js'), 'utf8');
   const syncSeasonalControls = source.slice(
     source.indexOf('function syncSeasonalControls('),
     source.indexOf('/**\n * Dim the rows the Readable preset replaces')
@@ -43,6 +43,7 @@ describe('the seasonal status line in Settings', () => {
       t: (text, values = {}) =>
         text.replace(/\{\{(\w+)\}\}/g, (_match, name) => String(values[name] ?? '')),
       ...calendar,
+      inputsDraft: { seasonalEnabledTouched: false },
       prefersReducedMotion: () => false,
       formatSeasonalRange: () => '',
       formatSeasonalDate: () => 'a date',
@@ -50,10 +51,7 @@ describe('the seasonal status line in Settings', () => {
       getClockFaceTimeOptions: () => ({}),
       ui,
     });
-    vm.runInContext(
-      `let seasonalEnabledTouched = false;\n${syncSeasonalControls}\nsyncSeasonalControls(ui);`,
-      context
-    );
+    vm.runInContext(`${syncSeasonalControls}\nsyncSeasonalControls(ui);`, context);
     return document.getElementById('seasonal-status').textContent;
   };
 

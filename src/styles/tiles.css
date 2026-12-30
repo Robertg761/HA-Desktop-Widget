@@ -1,0 +1,1248 @@
+/* Activation Feedback Animation */
+@keyframes activationPulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(var(--accent-rgb), 0.7);
+    transform: scale(1);
+  }
+  50% {
+    box-shadow: 0 0 0 10px rgba(var(--accent-rgb), 0);
+    transform: scale(1.02);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(var(--accent-rgb), 0);
+    transform: scale(1);
+  }
+}
+
+@keyframes activationRipple {
+  0% {
+    transform: scale(0);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(4);
+    opacity: 0;
+  }
+}
+
+.control-item.activating {
+  animation: activationPulse 0.6s ease-out;
+}
+
+.control-item.activating::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 20px;
+  height: 20px;
+  background: radial-gradient(circle, rgba(var(--accent-rgb), 0.4) 0%, transparent 70%);
+  border-radius: 50%;
+  transform: translate(-50%, -50%) scale(0);
+  animation: activationRipple 0.6s ease-out;
+  pointer-events: none;
+}
+
+/* Enhanced Control Items */
+.control-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 8px;
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+  min-height: 60px;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* Quick Access tiles share one height, so the grid reads as an even field of panes. */
+#quick-controls .control-item {
+  min-height: 104px;
+}
+
+/* Tiles are styled the same whatever they are, except for the opt-out accent glow that
+   marks a Quick Access tile whose entity is currently on (Personalization > Window
+   Effects): the resting pane plus a wash of the accent, an accent icon with a soft halo,
+   and a brighter state line. Read-only tiles never carry data-active, so they never glow, and a
+   tile that needs attention (below) is never drawn as an "on" tile, whatever the accent. */
+body.active-tile-glow #quick-controls .control-item[data-active='true']:not([data-attention]) {
+  background-color: color-mix(
+    in srgb,
+    rgb(var(--accent-rgb)) var(--dash-tile-wash),
+    var(--tile-bg)
+  );
+  border-color: rgba(var(--accent-rgb), 0.42);
+}
+
+body.active-tile-glow
+  #quick-controls
+  .control-item[data-active='true']:not([data-attention]):hover {
+  background-color: color-mix(
+    in srgb,
+    rgb(var(--accent-rgb)) var(--dash-tile-wash-hover),
+    var(--tile-bg-hover)
+  );
+  border-color: rgba(var(--accent-rgb), 0.55);
+}
+
+body.active-tile-glow
+  #quick-controls
+  .control-item[data-active='true']:not([data-attention])
+  .control-icon {
+  color: var(--accent-text);
+  filter: drop-shadow(0 0 8px rgba(var(--accent-rgb), 0.6));
+}
+
+body.active-tile-glow
+  #quick-controls
+  .control-item[data-active='true']:not([data-attention])
+  .control-state {
+  color: color-mix(in srgb, var(--text-primary) 82%, transparent);
+}
+
+/* A grey accent (slate, a custom grey) has no hue to set a lit icon apart: its accent text was
+   dimmer than the idle icons beside it. It draws the lit icon in the text colour, with the halo. */
+body.active-tile-glow[data-accent-neutral]
+  #quick-controls
+  .control-item[data-active='true']:not([data-attention])
+  .control-icon {
+  color: var(--text-primary);
+}
+
+/* Light theme: the icon takes the same solved accent text (3:1 and up on the tinted tile), with a
+   softer halo, since a glow around a dark glyph on a pale tile reads as a smudge. */
+body.theme-light.active-tile-glow
+  #quick-controls
+  .control-item[data-active='true']:not([data-attention])
+  .control-icon {
+  filter: drop-shadow(0 0 6px rgba(var(--accent-rgb), 0.45));
+}
+
+/* An accent near the amber or the red of the tiles below (a holiday's orange, red, pink or gold, or
+   the Rose, Coral or Amber preset; see applyAccentColor) lit every lamp that is on like an unlocked
+   door and an armed alarm more strongly than one that went off, since the accent is more saturated
+   than the status colours, which are pale enough to be read as text. With such an accent a lit tile
+   takes about half the wash, so the tiles that need attention stay the most colourful on the page.
+   The Readable preset draws its own blue accent whatever the chosen one is, so it keeps the whole
+   wash. */
+body[data-accent-warm]:not(.high-contrast) {
+  --dash-tile-wash: var(--dash-tile-wash-warm);
+  --dash-tile-wash-hover: var(--dash-tile-wash-warm-hover);
+}
+
+/* A Quick Access tile with a colour of its own (Tile settings > Tile color). color-math.js solves the
+   colour's accent values for both themes as --tile-* properties on the tile (getTileColorStyle),
+   and here they become the tile's accent, so its lit wash and edge, its icon and the controls in it
+   follow the colour as they follow the window's accent, with the same contrast. The Readable preset
+   keeps its own palette, so it leaves tile colours out. */
+body:not(.high-contrast) #quick-controls .control-item[data-tile-color] {
+  --accent: var(--tile-accent);
+  --accent-rgb: var(--tile-accent-rgb);
+  --accent-hover: var(--tile-accent-hover-dark);
+  --on-accent: var(--tile-on-accent);
+  --accent-text-dark: var(--tile-accent-text-dark);
+  --accent-text-dark-hover: var(--tile-accent-text-dark-hover);
+  --accent-text-light: var(--tile-accent-text-light);
+  --accent-text-light-hover: var(--tile-accent-text-light-hover);
+  --accent-ring-dark: var(--tile-accent-ring-dark);
+  --accent-text: var(--tile-accent-text-dark);
+  --accent-text-hover: var(--tile-accent-text-dark-hover);
+  --accent-bg: rgba(var(--tile-accent-rgb), 0.18);
+  --focus-ring: var(--tile-accent-ring-dark);
+  --glow-accent: 0 0 20px rgba(var(--tile-accent-rgb), 0.35);
+  --glow-focus: 0 0 0 3px rgba(var(--tile-accent-rgb), 0.25);
+  --dash-tile-wash: var(--dash-tile-wash-cool);
+  --dash-tile-wash-hover: var(--dash-tile-wash-cool-hover);
+}
+
+body.theme-light:not(.high-contrast) #quick-controls .control-item[data-tile-color] {
+  --accent-hover: var(--tile-accent-hover-light);
+  --accent-text: var(--tile-accent-text-light);
+  --accent-text-hover: var(--tile-accent-text-light-hover);
+  --accent-bg: rgba(var(--tile-accent-rgb), 0.12);
+  --focus-ring: color-mix(in srgb, var(--tile-accent) 55%, #000);
+  --glow-accent: 0 0 20px rgba(var(--tile-accent-rgb), 0.22);
+  --glow-focus: 0 0 0 3px rgba(var(--tile-accent-rgb), 0.18);
+}
+
+/* A warm tile colour takes the lighter wash a warm accent gives, for the same reason. */
+body:not(.high-contrast) #quick-controls .control-item[data-tile-color-tone='warm'] {
+  --dash-tile-wash: var(--dash-tile-wash-warm);
+  --dash-tile-wash-hover: var(--dash-tile-wash-warm-hover);
+}
+
+/* The colour is what tells the tile apart, so its icon wears it when the tile is off too. A grey
+   has no hue to show, and a tile that needs attention or is unavailable keeps its own look. */
+body:not(.high-contrast)
+  #quick-controls
+  .control-item[data-tile-color]:not(
+    [data-tile-color-tone='neutral'],
+    [data-attention],
+    [data-unavailable='true']
+  )
+  .control-icon {
+  color: var(--accent-text);
+}
+
+/* Under a grey window accent a lit icon is drawn in the text colour (above); a tile in a colour
+   with a hue keeps that colour, and a tile in a grey of its own gets the text colour whatever the
+   window's accent is. */
+body.active-tile-glow:not(.high-contrast)
+  #quick-controls
+  .control-item[data-tile-color][data-active='true']:not([data-attention])
+  .control-icon {
+  color: var(--accent-text);
+}
+
+body.active-tile-glow:not(.high-contrast)
+  #quick-controls
+  .control-item[data-tile-color-tone='neutral'][data-active='true']:not([data-attention])
+  .control-icon {
+  color: var(--text-primary);
+}
+
+/* Security states that have to catch the eye: an alarm that went off (red), a lock that is jammed
+   or a door that is unlocked (amber). They used to be lit like an "on" tile in their own colour,
+   and a holiday's orange or red, or the Amber accent, lit an armed alarm or a lamp the same way, so
+   an armed alarm read as one that went off. They have a look no accent gives, with the glow on or
+   off: a wash and an edge two pixels wide in the status colour, the icon and the state line in it,
+   and a badge with an exclamation mark on the icon, which says it without the colour. The accent
+   rules above and the solid-panel and Readable ones below leave these tiles out. While such a tile
+   is dragged in Reorganize, its drop slot is the dashed accent slot every tile leaves (see
+   .sortable-ghost), so the wash and the edge leave the slot out. */
+#quick-controls .control-item[data-attention] {
+  --attention-color: var(--warning-text);
+  --attention-wash: color-mix(
+    in srgb,
+    var(--attention-color) var(--dash-attention-wash),
+    transparent
+  );
+}
+
+#quick-controls .control-item[data-attention='danger'] {
+  --attention-color: var(--error-text);
+}
+
+#quick-controls .control-item[data-attention]:not(.sortable-ghost) {
+  border-color: var(--attention-color);
+  /* A layer over the tile's own fill, so it sits on the glass, the solid panels and the Readable
+     preset's grey alike. */
+  background-image: linear-gradient(var(--attention-wash), var(--attention-wash));
+}
+
+/* The edge's second pixel. It steps aside for the focus ring, which takes the outline. */
+#quick-controls .control-item[data-attention]:not(:focus-visible, .sortable-ghost) {
+  outline: 1px solid var(--attention-color);
+  outline-offset: -2px;
+}
+
+#quick-controls .control-item[data-attention] > .control-icon {
+  position: relative;
+  color: var(--attention-color);
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--attention-color) 45%, transparent));
+}
+
+#quick-controls .control-item[data-attention] .control-state {
+  color: color-mix(in srgb, var(--attention-color) var(--dash-attention-ink), var(--text-primary));
+}
+
+/* The badge: a disc in the status colour with the exclamation mark cut out of it, so the mark is
+   the tile's own wash, at the top corner of the glyph on the end side. It is sized in em, so it
+   follows the icon in compact density and with larger text, and mirrors in a right-to-left
+   language. */
+#quick-controls .control-item[data-attention] > .control-icon::after {
+  content: '';
+  position: absolute;
+  top: -0.26em;
+  inset-inline-start: calc(50% + 0.32em);
+  width: 0.62em;
+  height: 0.62em;
+  background: var(--attention-color);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath fill-rule='evenodd' d='M6 0a6 6 0 1 1 0 12A6 6 0 0 1 6 0Zm-.8 2.4a.8.8 0 0 1 1.6 0v4a.8.8 0 0 1-1.6 0ZM6 8.2a.95.95 0 1 1 0 1.9.95.95 0 0 1 0-1.9Z'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  pointer-events: none;
+}
+
+#quick-controls .control-item[data-unavailable='true'] {
+  background: transparent;
+  border-style: dashed;
+}
+
+/* Dimmed by colour rather than opacity, so the name and "Unavailable" stay readable (4.5:1+). A
+   primary card dims the same way (it has no edge of its own to dash). */
+:is(#quick-controls, .status-card.primary-entity-card)
+  .control-item[data-unavailable='true']
+  > .control-icon {
+  opacity: 0.55;
+}
+
+:is(#quick-controls, .status-card.primary-entity-card)
+  .control-item[data-unavailable='true']
+  .control-name {
+  color: var(--text-dim);
+}
+
+:is(#quick-controls, .status-card.primary-entity-card)
+  .control-item[data-unavailable='true']
+  .control-state {
+  color: var(--text-faint);
+}
+
+.control-icon {
+  font-size: var(--font-size-2xl);
+  width: 32px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+#quick-controls .control-icon {
+  font-size: var(--font-size-icon);
+  min-height: var(--font-size-icon);
+  margin-bottom: 2px;
+}
+
+.control-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+}
+
+body.density-compact .controls-grid {
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 6px;
+}
+
+body.density-compact #quick-controls .control-item {
+  min-height: 72px;
+  padding: 8px 6px;
+  gap: 4px;
+}
+
+body.density-compact #quick-controls .control-icon {
+  width: 26px;
+  font-size: var(--font-size-xl);
+  min-height: var(--font-size-xl);
+}
+
+/* The narrow compact icon box would squash album art; keep it square. */
+body.density-compact #quick-controls .media-player-entity .control-icon.has-artwork {
+  width: 40px;
+  height: 40px;
+}
+
+body.density-compact #quick-controls .control-name {
+  font-size: var(--font-size-xs-plus);
+  line-height: 1.15;
+}
+
+body.density-compact #quick-controls .control-state {
+  font-size: var(--font-size-xs-plus);
+  line-height: 1.15;
+}
+
+body.density-compact #quick-controls .control-item.sensor-numeric-entity {
+  min-height: 62px;
+}
+
+body.density-compact #quick-controls .control-item.sensor-numeric-entity[data-chart-type='gauge'] {
+  min-height: 72px;
+}
+
+body.density-compact #quick-controls .control-item.sensor-numeric-entity[data-chart-type='none'] {
+  min-height: 0;
+}
+
+/* Camera visuals are opt-in per Quick Access tile. Live streams are torn down when
+   hidden; expanding a preview reuses the same image element and stream connection. */
+#quick-controls .control-item.camera-preview-tile {
+  min-height: 104px;
+  align-items: stretch;
+  isolation: isolate;
+  background: linear-gradient(145deg, rgba(25, 31, 40, 0.96), rgba(11, 14, 20, 0.98));
+}
+
+/* A picture fills the tile, and the caption sits on its scrim at the foot. Until the first frame
+   the tile is laid out like any other (see below). */
+#quick-controls .control-item.camera-preview-tile[data-camera-preview-has-frame='true'] {
+  padding: 0;
+  justify-content: flex-end;
+}
+
+.camera-tile-visual {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  background:
+    radial-gradient(circle at 50% 32%, rgba(var(--accent-rgb), 0.16), transparent 54%),
+    rgba(10, 13, 18, 0.96);
+  pointer-events: none;
+}
+
+.camera-tile-preview-image,
+.camera-tile-preview-video {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transform: scale(1.015);
+  filter: saturate(0.92) contrast(1.03);
+  transition:
+    opacity var(--transition-base),
+    transform var(--transition-slow),
+    filter var(--transition-base);
+}
+
+/* Two image buffers alternate so a refresh decodes off screen: the active buffer stays on top
+   until the next frame is ready, and a failed refresh leaves the visible frame untouched. */
+.camera-tile-preview-image[data-camera-buffer-active='true'] {
+  z-index: 1;
+}
+
+/* 'loading' is included so the warmup still shows while a live stream is negotiating; a buffer
+   is only marked loaded once it actually holds a decoded frame. */
+.camera-preview-tile[data-camera-preview-source='image'][data-camera-preview-state='loading']
+  .camera-tile-preview-image[data-camera-buffer-loaded='true'],
+.camera-preview-tile[data-camera-preview-source='image'][data-camera-preview-state='ready']
+  .camera-tile-preview-image[data-camera-buffer-loaded='true'],
+.camera-preview-tile[data-camera-preview-source='image'][data-camera-preview-state='refreshing']
+  .camera-tile-preview-image[data-camera-buffer-loaded='true'],
+.camera-preview-tile[data-camera-preview-source='image'][data-camera-preview-state='fallback']
+  .camera-tile-preview-image[data-camera-buffer-loaded='true'],
+.camera-preview-tile[data-camera-preview-source='image'][data-camera-preview-state='stale']
+  .camera-tile-preview-image[data-camera-buffer-loaded='true'],
+.camera-preview-tile[data-camera-preview-source='image'][data-camera-preview-state='unavailable']
+  .camera-tile-preview-image[data-camera-buffer-loaded='true'],
+.camera-preview-tile[data-camera-preview-source='video'][data-camera-preview-state='ready']
+  .camera-tile-preview-video {
+  opacity: 1;
+}
+
+.camera-tile-fallback {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  color: var(--text-secondary);
+  opacity: 1;
+  transition: opacity var(--transition-base);
+}
+
+.camera-tile-fallback .control-icon {
+  width: 38px;
+  height: 38px;
+  margin: 0;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.05);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+}
+
+.camera-preview-tile[data-camera-preview-state='ready'] .camera-tile-fallback,
+.camera-preview-tile[data-camera-preview-state='refreshing'] .camera-tile-fallback,
+.camera-preview-tile[data-camera-preview-state='fallback'] .camera-tile-fallback,
+.camera-preview-tile[data-camera-preview-state='stale'] .camera-tile-fallback,
+.camera-preview-tile[data-camera-preview-state='unavailable'][data-camera-preview-has-frame='true']
+  .camera-tile-fallback,
+.camera-preview-tile[data-camera-preview-state='loading'][data-camera-preview-has-frame='true']
+  .camera-tile-fallback {
+  opacity: 0;
+}
+
+/* A retained frame from a camera that has gone offline is desaturated so it does not read as a
+   current picture. */
+.camera-preview-tile[data-camera-preview-state='unavailable'] .camera-tile-preview-image {
+  filter: saturate(0.25) brightness(0.7);
+}
+
+.camera-tile-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background: linear-gradient(
+    180deg,
+    rgba(4, 7, 10, 0.08) 24%,
+    rgba(4, 7, 10, 0.42) 58%,
+    rgba(4, 7, 10, 0.92) 100%
+  );
+}
+
+.camera-tile-copy {
+  position: relative;
+  z-index: 2;
+  min-width: 0;
+  padding: 28px 10px 9px;
+  text-align: start;
+  pointer-events: none;
+}
+
+/* The caption shows the camera's whole name, like every other tile: it wraps, and the tile grows
+   to fit it with the picture behind. */
+.camera-preview-tile .camera-tile-copy .control-name {
+  margin: 0 0 2px;
+  overflow-wrap: anywhere;
+  color: rgba(255, 255, 255, 0.96);
+  font-size: var(--font-size-sm);
+  line-height: 1.2;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+}
+
+.camera-preview-tile .camera-tile-preview-status {
+  min-height: 0;
+  overflow: hidden;
+  color: rgba(255, 255, 255, 0.66);
+  font-size: var(--font-size-xs-plus);
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: start;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+  white-space: nowrap;
+}
+
+.camera-tile-preview-badge {
+  position: absolute;
+  top: 7px;
+  inset-inline-end: 7px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: var(--radius-full);
+  background: rgba(8, 11, 16, 0.64);
+  color: rgba(255, 255, 255, 0.8);
+  font-size: var(--font-size-2xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  text-transform: uppercase;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.24);
+  backdrop-filter: blur(8px) saturate(130%);
+  -webkit-backdrop-filter: blur(8px) saturate(130%);
+  pointer-events: none;
+}
+
+.camera-tile-preview-dot {
+  width: 5px;
+  height: 5px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.18);
+}
+
+.camera-preview-tile[data-camera-preview-state='loading'] .camera-tile-preview-dot,
+.camera-preview-tile[data-camera-preview-state='refreshing'] .camera-tile-preview-dot {
+  animation: cameraPreviewPulse 1.4s ease-in-out infinite;
+}
+
+.camera-preview-tile[data-camera-preview-state='error'] .camera-tile-preview-dot,
+.camera-preview-tile[data-camera-preview-state='fallback'] .camera-tile-preview-dot,
+.camera-preview-tile[data-camera-preview-state='stale'] .camera-tile-preview-dot,
+.camera-preview-tile[data-camera-preview-state='unavailable'] .camera-tile-preview-dot {
+  background: var(--warning-text);
+  box-shadow: 0 0 0 2px rgba(255, 152, 0, 0.16);
+}
+
+.camera-preview-tile[data-camera-preview-state='error'] .camera-tile-preview-status,
+.camera-preview-tile[data-camera-preview-state='fallback'] .camera-tile-preview-status,
+.camera-preview-tile[data-camera-preview-state='stale'] .camera-tile-preview-status,
+.camera-preview-tile[data-camera-preview-state='unavailable'] .camera-tile-preview-status {
+  color: rgba(255, 209, 151, 0.82);
+}
+
+#quick-controls .camera-preview-tile:hover .camera-tile-preview-image,
+#quick-controls .camera-preview-tile:hover .camera-tile-preview-video {
+  transform: scale(1.045);
+  filter: saturate(1) contrast(1.05);
+}
+
+@keyframes cameraPreviewPulse {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Until a camera has sent a frame, its tile is a plain pane like its neighbours rather than a
+   black video slab: the dark stage and the bottom scrim only exist to seat a picture and the
+   caption over it. The stage's soft glow is the pane's. */
+#quick-controls .control-item.camera-preview-tile:not([data-camera-preview-has-frame='true']) {
+  background:
+    radial-gradient(circle at 50% 36%, rgba(var(--accent-rgb), 0.1), transparent 60%),
+    var(--tile-bg);
+}
+
+#quick-controls
+  .camera-preview-tile:not([data-camera-preview-has-frame='true'])
+  .camera-tile-scrim {
+  display: none;
+}
+
+/* Without a picture the tile is laid out like its neighbours: its icon, a plain glyph, in the flow
+   of the tile, and the name and status hung under it at the same offset as theirs, so a row of
+   tiles shares one line for its names. Held at the foot of the tile, with the icon placed above
+   it, the camera's name sat about 15px below the lamp's beside it. The stage and the placeholder
+   that hold the icon over a picture give way to their contents, so the stage has no box for the
+   viewer's transition to grow from, and the tile stands in for it (nameCameraPreviewTransition in
+   camera.js). The caption is centred, as their name and state are; over a picture it keeps to the
+   start edge. */
+#quick-controls
+  .camera-preview-tile:not([data-camera-preview-has-frame='true'])
+  :is(.camera-tile-visual, .camera-tile-fallback) {
+  display: contents;
+}
+
+#quick-controls .camera-preview-tile:not([data-camera-preview-has-frame='true']) .camera-tile-copy {
+  flex: 1;
+  padding: var(--qa-tile-info-offset) 0 0;
+}
+
+#quick-controls
+  .camera-preview-tile:not([data-camera-preview-has-frame='true'])
+  :is(.camera-tile-copy, .camera-tile-preview-status) {
+  text-align: center;
+}
+
+#quick-controls
+  .camera-preview-tile:not([data-camera-preview-has-frame='true'])
+  .camera-tile-fallback
+  .control-icon {
+  align-self: center;
+  width: auto;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+#quick-controls
+  .camera-preview-tile:not([data-camera-preview-has-frame='true'])
+  .camera-tile-copy
+  .control-name {
+  color: var(--text-primary);
+  text-shadow: none;
+}
+
+#quick-controls
+  .camera-preview-tile:not([data-camera-preview-has-frame='true'])
+  .camera-tile-preview-badge {
+  border-color: var(--tile-border-hover);
+  background: var(--tile-bg);
+  color: color-mix(in srgb, var(--text-primary) 65%, transparent);
+  box-shadow: none;
+}
+
+/* With no picture the label ("Snapshot", "Live") names what is not there, and at its full width
+   the pill reached past the middle of the tile, into the icon above the name. Only its light stays
+   in the corner, beside the status line that says what the camera is doing. */
+#quick-controls
+  .camera-preview-tile:not([data-camera-preview-has-frame='true'])
+  .camera-tile-preview-badge {
+  padding: 3px;
+}
+
+#quick-controls
+  .camera-preview-tile:not([data-camera-preview-has-frame='true'])
+  .camera-tile-preview-badge-label {
+  display: none;
+}
+
+/* The caption colours above are for a picture. A tile with none shows its status on a plain pane,
+   in every state: the white and pale orange it keeps otherwise vanish on the light one. A failed
+   or stale snapshot says so in a warning tone that follows the theme. */
+#quick-controls
+  .camera-preview-tile:not([data-camera-preview-has-frame='true'])
+  .camera-tile-preview-status {
+  color: var(--text-dim);
+  text-shadow: none;
+}
+
+#quick-controls
+  .camera-preview-tile:not([data-camera-preview-has-frame='true']):is(
+    [data-camera-preview-state='error'],
+    [data-camera-preview-state='fallback'],
+    [data-camera-preview-state='stale']
+  )
+  .camera-tile-preview-status {
+  color: color-mix(in srgb, var(--warning-text) 70%, var(--text-primary));
+}
+
+/* Offline with nothing to show: the same dashed, dimmed pane as any other unavailable tile, in
+   quiet greys instead of warning orange. */
+#quick-controls
+  .control-item.camera-preview-tile[data-camera-preview-state='unavailable']:not(
+    [data-camera-preview-has-frame='true']
+  ) {
+  background: transparent;
+  border-style: dashed;
+}
+
+#quick-controls
+  .camera-preview-tile[data-camera-preview-state='unavailable']:not(
+    [data-camera-preview-has-frame='true']
+  )
+  :is(.camera-tile-fallback .control-icon, .camera-tile-copy, .camera-tile-preview-badge) {
+  opacity: 0.55;
+}
+
+#quick-controls
+  .camera-preview-tile[data-camera-preview-state='unavailable']:not(
+    [data-camera-preview-has-frame='true']
+  )
+  .camera-tile-preview-dot {
+  background: var(--text-tertiary);
+  box-shadow: none;
+}
+
+body.density-compact #quick-controls .control-item.camera-preview-tile {
+  min-height: 78px;
+}
+
+body.density-compact
+  #quick-controls
+  .camera-preview-tile[data-camera-preview-has-frame='true']
+  .camera-tile-copy {
+  padding: 24px 8px 7px;
+}
+
+body.density-compact #quick-controls .camera-preview-tile .camera-tile-preview-status {
+  font-size: var(--font-size-2xs);
+}
+
+.camera-expanded-preview {
+  /* The viewer stays dark in every theme, so its focus ring keeps the (light) accent rather than
+     the light theme's darkened ring. */
+  --focus-ring: var(--accent);
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-modal-backdrop) + var(--dialog-depth, 0));
+  display: grid;
+  padding: 16px;
+  place-items: center;
+  background: rgba(3, 6, 10, 0.76);
+  animation: cameraExpandedBackdropIn var(--duration-fast) ease-out both;
+  backdrop-filter: blur(12px) saturate(120%);
+  -webkit-app-region: no-drag;
+  -webkit-backdrop-filter: blur(12px) saturate(120%);
+  cursor: zoom-out;
+}
+
+.camera-expanded-preview-shell {
+  display: flex;
+  width: min(94vw, 960px);
+  height: min(88vh, 720px);
+  max-height: calc(100vh - 24px);
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: var(--radius-xl);
+  background: rgba(10, 14, 20, 0.98);
+  box-shadow:
+    0 28px 80px rgba(0, 0, 0, 0.56),
+    0 0 0 1px rgba(0, 0, 0, 0.28);
+  cursor: default;
+}
+
+.camera-expanded-preview-header,
+.camera-expanded-preview-footer {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(13, 18, 25, 0.98);
+}
+
+.camera-expanded-preview-header {
+  min-height: 58px;
+  gap: 14px;
+  padding: 10px 12px;
+  padding-inline-start: 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.camera-expanded-preview-heading {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+}
+
+.camera-expanded-preview-heading h2 {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: rgba(255, 255, 255, 0.96);
+  font-size: var(--font-size-md);
+  font-weight: 650;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.camera-expanded-preview-badge {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 7px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: var(--radius-full);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.76);
+  font-size: var(--font-size-2xs);
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.camera-expanded-preview-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.2);
+}
+
+.camera-expanded-preview[data-camera-preview-state='loading'] .camera-expanded-preview-dot,
+.camera-expanded-preview[data-camera-preview-state='refreshing'] .camera-expanded-preview-dot {
+  animation: cameraPreviewPulse 1.4s ease-in-out infinite;
+}
+
+.camera-expanded-preview[data-camera-preview-state='error'] .camera-expanded-preview-dot,
+.camera-expanded-preview[data-camera-preview-state='fallback'] .camera-expanded-preview-dot,
+.camera-expanded-preview[data-camera-preview-state='stale'] .camera-expanded-preview-dot,
+.camera-expanded-preview[data-camera-preview-state='unavailable'] .camera-expanded-preview-dot {
+  background: var(--warning);
+  box-shadow: 0 0 0 2px rgba(255, 152, 0, 0.16);
+}
+
+/* The viewer is dark in every theme, so its close button (the dialogs' .close-btn) keeps light
+   ink instead of the theme's. */
+.camera-expanded-preview .camera-expanded-preview-close {
+  flex: 0 0 auto;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.camera-expanded-preview .camera-expanded-preview-close:hover,
+.camera-expanded-preview .camera-expanded-preview-close:focus-visible {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+
+.camera-expanded-preview-stage {
+  position: relative;
+  display: grid;
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  place-items: center;
+  background:
+    radial-gradient(circle at 50% 44%, rgba(var(--accent-rgb), 0.08), transparent 58%), #05070a;
+}
+
+.camera-expanded-preview-stage .camera-tile-visual {
+  position: relative;
+  inset: auto;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+
+.camera-expanded-preview-stage .camera-tile-preview-image,
+.camera-expanded-preview-stage .camera-tile-preview-video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: none;
+  transform: none;
+  transition: none;
+}
+
+.camera-expanded-preview[data-camera-preview-source='image']
+  .camera-tile-preview-image[data-camera-buffer-loaded='true'],
+.camera-expanded-preview[data-camera-preview-state='loading']
+  .camera-tile-preview-image[data-camera-buffer-loaded='true'],
+.camera-expanded-preview[data-camera-preview-source='video'] .camera-tile-preview-video {
+  opacity: 1;
+}
+
+.camera-expanded-preview[data-camera-preview-state='ready'] .camera-tile-fallback,
+.camera-expanded-preview[data-camera-preview-state='refreshing'] .camera-tile-fallback,
+.camera-expanded-preview[data-camera-preview-state='fallback'] .camera-tile-fallback,
+.camera-expanded-preview[data-camera-preview-state='stale'] .camera-tile-fallback,
+.camera-expanded-preview[data-camera-preview-state='unavailable'][data-camera-preview-has-frame='true']
+  .camera-tile-fallback,
+.camera-expanded-preview[data-camera-preview-state='loading'][data-camera-preview-has-frame='true']
+  .camera-tile-fallback {
+  opacity: 0;
+}
+
+/* The tile desaturates the last frame of a camera that went offline so it does not pass for a
+   current picture; the viewer opened over it does the same. */
+.camera-expanded-preview[data-camera-preview-state='unavailable']
+  .camera-expanded-preview-stage
+  .camera-tile-preview-image {
+  filter: saturate(0.25) brightness(0.7);
+}
+
+.camera-expanded-preview-stage .camera-tile-scrim {
+  display: none;
+}
+
+.camera-expanded-preview-footer {
+  min-height: 40px;
+  gap: 10px;
+  padding: 8px 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.camera-expanded-preview-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+.camera-expanded-preview-status {
+  overflow: hidden;
+  color: rgba(255, 255, 255, 0.62);
+  font-size: var(--font-size-xs-plus);
+  font-weight: 550;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.camera-expanded-preview-mute,
+.camera-expanded-preview-reconnect {
+  flex: 0 0 auto;
+  padding: 5px 9px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: var(--radius-full);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.76);
+  font: inherit;
+  font-size: var(--font-size-xs-plus);
+  font-weight: 650;
+  line-height: 1;
+  transition:
+    background var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast);
+  cursor: pointer;
+}
+
+.camera-expanded-preview-mute[hidden] {
+  display: none;
+}
+
+.camera-expanded-preview-mute.active {
+  border-color: rgba(var(--accent-rgb), 0.48);
+  background: rgba(var(--accent-rgb), 0.18);
+  color: #fff;
+}
+
+.camera-expanded-preview-mute:hover,
+.camera-expanded-preview-mute:focus-visible,
+.camera-expanded-preview-reconnect:hover,
+.camera-expanded-preview-reconnect:focus-visible {
+  border-color: rgba(var(--accent-rgb), 0.42);
+  background: rgba(var(--accent-rgb), 0.14);
+  color: #fff;
+}
+
+.camera-expanded-preview-close:focus-visible,
+.camera-expanded-preview-mute:focus-visible,
+.camera-expanded-preview-reconnect:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.camera-expanded-preview-reconnect:disabled {
+  cursor: progress;
+  opacity: 0.56;
+}
+
+.camera-expanded-preview[data-camera-preview-state='error'] .camera-expanded-preview-status,
+.camera-expanded-preview[data-camera-preview-state='fallback'] .camera-expanded-preview-status,
+.camera-expanded-preview[data-camera-preview-state='stale'] .camera-expanded-preview-status,
+.camera-expanded-preview[data-camera-preview-state='unavailable'] .camera-expanded-preview-status {
+  color: rgba(255, 209, 151, 0.86);
+}
+
+::view-transition-group(expanded-camera-preview-image) {
+  z-index: calc(var(--z-modal-backdrop) + 1);
+  animation-duration: var(--duration-slow);
+  animation-timing-function: var(--ease-out);
+}
+
+::view-transition-old(expanded-camera-preview-image),
+::view-transition-new(expanded-camera-preview-image) {
+  height: 100%;
+  animation-duration: var(--duration-slow);
+  mix-blend-mode: normal;
+  object-fit: cover;
+}
+
+@keyframes cameraExpandedBackdropIn {
+  from {
+    background: rgba(3, 6, 10, 0);
+    backdrop-filter: blur(0) saturate(100%);
+    -webkit-backdrop-filter: blur(0) saturate(100%);
+  }
+}
+
+@media (max-width: 520px) {
+  .camera-expanded-preview {
+    padding: 8px;
+  }
+
+  .camera-expanded-preview-shell {
+    width: 100%;
+    height: min(92vh, 720px);
+    max-height: calc(100vh - 16px);
+    border-radius: var(--radius-xl);
+  }
+
+  .camera-expanded-preview-header {
+    min-height: 52px;
+    padding: 8px 9px;
+    padding-inline-start: 12px;
+  }
+
+  .camera-expanded-preview-heading h2 {
+    font-size: var(--font-size-base);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .camera-expanded-preview {
+    animation: none;
+  }
+}
+
+.control-name {
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-primary);
+  margin-bottom: 2px;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  hyphens: auto;
+  line-height: 1.2;
+  width: 100%;
+}
+
+.control-state {
+  font-size: var(--font-size-xs-plus);
+  color: var(--text-dim);
+  font-weight: var(--font-weight-medium);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  line-height: 1.2;
+  min-height: 13px;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  width: 100%;
+  transition: color var(--transition-base);
+}
+
+#quick-controls .control-item.sensor-numeric-entity {
+  min-height: 74px;
+}
+
+#quick-controls .control-item.sensor-numeric-entity .control-info {
+  position: relative;
+  z-index: 1;
+  padding-bottom: 18px;
+}
+
+#quick-controls .control-item.sensor-numeric-entity .control-name {
+  line-height: 1.15;
+  margin-bottom: 4px;
+}
+
+#quick-controls .control-item.sensor-numeric-entity .control-sensor-readout {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 3px;
+  width: 100%;
+  min-height: 24px;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+#quick-controls .control-item.sensor-numeric-entity .control-sensor-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--font-display);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: -0.03em;
+  line-height: 1;
+  /* A line as tall as the text clipped the tail of a comma in a grouped number; the padding makes
+     room for it and the margin takes the room back out of the layout. */
+  padding-block: 0.1em;
+  margin-block: -0.1em;
+}
+
+#quick-controls .control-item.sensor-numeric-entity .control-sensor-unit {
+  flex-shrink: 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1;
+  color: var(--text-dim);
+}
+
+/* The trend line is the tile's only picture of change, so it is a graphic that has to reach 3:1.
+   Drawn as the raw accent at about half strength it came out at 1.5 to 2.2:1 on the dark tile
+   (Indigo and Rose all but vanished), so it takes the accent solved for a 3:1 ring on that tile.
+   The light theme draws it in its own solved colour (below). */
+#quick-controls .control-item.sensor-numeric-entity .control-sensor-sparkline {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: 0;
+  height: 22px;
+  color: var(--accent-ring-dark, var(--accent));
+  pointer-events: none;
+}
+
+/* The Readable preset's accent is its own, and the solved colour is the user's. */
+body.high-contrast #quick-controls .control-item.sensor-numeric-entity .control-sensor-sparkline {
+  color: var(--accent);
+}
+
+#quick-controls .control-item.sensor-numeric-entity .control-sensor-sparkline-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 1px 3px rgba(var(--accent-rgb), 0.2));
+}
+
+/* The 96x24 viewBox is stretched to a band about 14px high and as wide as the tile, so a scaled
+   stroke came out about 1px on flat runs and 3px on steep ones. Keep it one width. */
+#quick-controls .control-item.sensor-numeric-entity .control-sensor-sparkline-svg polyline {
+  vector-effect: non-scaling-stroke;
+  stroke-width: 1.5px;
+}
+
+/* The dark theme's pale accent colours are about 1.3:1 on the near-white tile, so the light theme
+   draws the sparkline and the gauge in the solved accent text. */
+body.theme-light:not(.high-contrast)
+  #quick-controls
+  .control-item.sensor-numeric-entity
+  :is(.control-sensor-sparkline, .control-sensor-gauge) {
+  color: var(--accent-text);
+}
+
+body.theme-light:not(.high-contrast)
+  #quick-controls
+  .control-item.sensor-numeric-entity
+  .control-sensor-sparkline {
+  opacity: 0.85;
+}
+
+/* Per-tile chart type: the gauge needs a taller band, "none" gives the space back. */
+#quick-controls .control-item.sensor-numeric-entity[data-chart-type='none'] {
+  min-height: 0;
+}
+
+#quick-controls .control-item.sensor-numeric-entity[data-chart-type='none'] .control-info {
+  padding-bottom: 0;
+}
+
+#quick-controls .control-item.sensor-numeric-entity[data-chart-type='gauge'] {
+  min-height: 84px;
+}
+
+#quick-controls .control-item.sensor-numeric-entity[data-chart-type='gauge'] .control-info {
+  padding-bottom: 30px;
+}
+
+#quick-controls .control-item.sensor-numeric-entity .control-sensor-gauge {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: 0;
+  height: 32px;
+  color: rgba(var(--accent-rgb), 0.9);
+  pointer-events: none;
+}
+
+#quick-controls .control-item.sensor-numeric-entity .control-sensor-gauge-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.control-sensor-gauge-track {
+  fill: none;
+  stroke: rgba(var(--accent-rgb), 0.18);
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+
+.control-sensor-gauge-value {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 6;
+  stroke-linecap: round;
+  filter: drop-shadow(0 1px 3px rgba(var(--accent-rgb), 0.25));
+}
+
+.control-sensor-gauge-marker {
+  fill: var(--bg-primary, #fff);
+  stroke: currentcolor;
+  stroke-width: 2;
+}
+
+.control-sensor-gauge-bound {
+  fill: var(--text-secondary);
+  font-size: var(--font-size-2xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.tile-gauge-range-inputs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tile-gauge-range-inputs .form-control {
+  min-width: 0;
+  flex: 1;
+}
+
+.tile-gauge-range-separator {
+  color: var(--text-secondary);
+}

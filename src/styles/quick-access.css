@@ -1,0 +1,736 @@
+/* Sections */
+.controls-section {
+  margin-bottom: 16px;
+}
+
+.section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+  padding: 0 4px;
+}
+
+.section-buttons {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.section-btn {
+  background: none;
+  border: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  padding: 4px;
+  border-radius: var(--radius-md);
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast);
+  font-size: var(--font-size-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: 24px;
+  min-height: 24px;
+  line-height: 1;
+  font-family: var(--font-sans);
+  font-weight: normal;
+  transform: translateY(0);
+}
+
+.section-btn:hover {
+  background: var(--tile-bg-hover);
+  color: var(--text-primary);
+}
+
+.section-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+  background: none;
+}
+
+/* Section labels: small, tracked capitals, well below the content in weight. */
+.section-label {
+  /* The Quick Access label is an h2, for heading navigation; it keeps the look of a caption. */
+  margin: 0;
+  font-family: inherit;
+  line-height: inherit;
+  font-size: var(--font-size-xs-plus);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* With a single view there are no tabs to name the grid, so the label does. */
+.quick-access-tabs:not(.hidden) ~ .quick-access-label {
+  display: none;
+}
+
+/* Reorganize button active state */
+.section-btn.reorganize-active {
+  background: var(--accent-bg);
+  color: var(--accent-text);
+  box-shadow:
+    0 0 0 1px var(--accent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.section-btn.reorganize-active:hover {
+  background: rgba(var(--accent-rgb), 0.25);
+  color: var(--accent-text);
+  box-shadow:
+    0 0 0 1px var(--accent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.15),
+    var(--glow-focus);
+}
+
+/* Controls grid */
+.quick-access-tabs {
+  display: flex;
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  border-bottom: 1px solid var(--border-color);
+}
+
+/* The pages scroll in here rather than in the bar, so the bar keeps its shape (the pill, or the
+   editing row) and Add page beside it never scrolls away. There is no scrollbar: a fade at an edge
+   that clips pages says the strip scrolls, and the wheel, touch and the arrow keys scroll it. */
+.quick-access-tab-scroll {
+  --qa-tab-fade: 20px;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  /* Focus scrolls a page clear of the fade, not just to the edge. */
+  scroll-padding-inline: var(--qa-tab-fade);
+  scrollbar-width: none;
+}
+
+.quick-access-tab-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* The scripts mark the edges that have more pages beyond them. */
+.quick-access-tab-scroll[data-overflow='right'] {
+  mask-image: linear-gradient(to right, #000 calc(100% - var(--qa-tab-fade)), transparent);
+}
+
+.quick-access-tab-scroll[data-overflow='left'] {
+  mask-image: linear-gradient(to left, #000 calc(100% - var(--qa-tab-fade)), transparent);
+}
+
+.quick-access-tab-scroll[data-overflow='both'] {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--qa-tab-fade),
+    #000 calc(100% - var(--qa-tab-fade)),
+    transparent
+  );
+}
+
+/* Views read as section labels; the active one is lit and carries the accent. */
+.quick-access-tabs .tab-link {
+  width: auto;
+  min-height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  color: var(--text-faint);
+  font-size: var(--font-size-xs-plus);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-align: center;
+  white-space: nowrap;
+  /* A long name is cut short (the tooltip has all of it) rather than filling the strip. The
+     capitals are tracked wide, so this is about 20 of them. */
+  max-width: 34ch;
+  /* It gives way to the page around it, below (the shared .tab-link never shrinks). */
+  flex-shrink: 1;
+  min-width: 0;
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+/* The active page also carries its buttons while editing, so its name gives way sooner. */
+.quick-access-tabs.reorganize .tab-link {
+  max-width: 28ch;
+}
+
+/* The ellipsis needs a block to cut, which the flex button itself is not. */
+.quick-access-tab-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quick-access-tabs .tab-link:hover {
+  border-color: transparent;
+  background: var(--tile-bg);
+  color: var(--text-primary);
+}
+
+.quick-access-tabs .tab-link.active {
+  color: var(--text-primary);
+  border-color: transparent;
+  background: rgba(var(--accent-rgb), 0.14);
+  box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.28);
+}
+
+/* The strip clips whatever lies outside it and the pill is only 3px deep, so the ring is drawn
+   inside the control. The longer selector outranks the global [tabindex] focus rule, which would
+   push it back outside. */
+.quick-access-tabs .quick-access-tab-scroll :is(.tab-link, .qa-tab-btn):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+  box-shadow: none;
+}
+
+/* Quick Access header: the page tabs sit inline with the section buttons
+   (the "Quick Access" title has been removed from the main face). */
+.section-header.quick-access-header {
+  justify-content: flex-start;
+  gap: var(--space-2);
+  /* The pill and the buttons line up with the cards and tiles; the heading's 4px inset is for text. */
+  padding-inline: 0;
+}
+
+.quick-access-header .section-buttons {
+  flex: 0 0 auto;
+  margin-inline-start: auto; /* keep the reorganize/manage buttons pinned to the end */
+  order: 2;
+}
+
+/* With one page there are no tabs for Add page to sit beside, and the heading takes their place:
+   Add page follows the heading as it follows the tabs. */
+.quick-access-tabs.hidden + .qa-tab-add {
+  order: 1;
+}
+
+.quick-access-header .quick-access-tabs {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+/* --- Reorganize-mode page management on the Quick Access tab bar --- */
+.quick-access-tabs.reorganize {
+  /* Only as wide as its pages, so Add page sits right after the last one, and as tall as the pill
+     so the grid below does not move when editing starts. */
+  flex: 0 1 auto;
+  align-items: center;
+  min-height: 32px;
+}
+
+.quick-access-tab {
+  display: inline-flex;
+  /* Keep its width; the strip scrolls instead of squeezing a page. */
+  flex: 0 0 auto;
+  /* But never one that is wider than the strip shows between the fades: a page with its buttons
+     in a narrow strip (a long Add page label beside it) would have its last button under the
+     fade or out of reach. The name gives way, ending in an ellipsis. */
+  max-width: calc(100% - 2 * var(--qa-tab-fade));
+  align-items: center;
+  gap: var(--space-1);
+  border-radius: var(--radius-sm);
+}
+
+/* A lone page has nothing to scroll to, so no fades: it only has to fit the strip. The strip is as
+   wide as its pages, so taking the fades off its width would trim the one page by 40px. */
+.quick-access-tab:only-child {
+  max-width: 100%;
+}
+
+.quick-access-tabs.reorganize .quick-access-tab {
+  min-height: 28px;
+}
+
+.quick-access-tabs.reorganize .quick-access-tab.active {
+  /* Same accent wash as the normal-mode active tab. */
+  background: rgba(var(--accent-rgb), 0.14);
+  box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.28);
+  border-radius: var(--radius-md);
+  padding-inline-end: 2px;
+}
+
+/* A tile dragged over another page's tab goes to that page when dropped: the tab says so. */
+.quick-access-tabs.reorganize .quick-access-tab.tile-drop-target {
+  background: rgba(var(--accent-rgb), 0.22);
+  box-shadow: inset 0 0 0 2px var(--accent-text);
+  border-radius: var(--radius-md);
+}
+
+/* In reorganize mode the wrapper owns the active highlight. */
+.quick-access-tabs.reorganize .quick-access-tab.active .tab-link.active {
+  background: transparent;
+  box-shadow: none;
+  border-color: transparent;
+}
+
+.qa-tab-btn {
+  display: inline-flex;
+  /* The name gives way, not the buttons. */
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition:
+    background-color var(--transition-base),
+    color var(--transition-base);
+}
+
+.qa-tab-btn:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+/* Delete is the one that cannot be taken back with a click, so it keeps a little apart. */
+.qa-tab-delete {
+  margin-inline-start: var(--space-2);
+}
+
+.qa-tab-delete:hover {
+  color: var(--error-text);
+  background: rgba(239, 83, 80, 0.15);
+}
+
+.qa-tab-btn svg {
+  display: block;
+}
+
+.qa-tab-rename-input {
+  min-width: 90px;
+  max-width: 160px;
+  min-height: 28px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+/* The strip clips anything outside the field, so the ring is drawn inside it, and replaces the
+   border rather than stacking on it. */
+.qa-tab-rename-input:focus {
+  border-color: transparent;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -1px;
+  box-shadow: none;
+}
+
+/* While a page is renamed the field stands alone: its other buttons wait, and the page's own
+   highlight would only show at the field's corners. */
+.quick-access-tab:has(.qa-tab-rename-input) .qa-tab-btn {
+  display: none;
+}
+
+.quick-access-tabs.reorganize .quick-access-tab.active:has(.qa-tab-rename-input) {
+  background: none;
+  box-shadow: none;
+}
+
+/* The actions use sentence case to distinguish them from page names and leave room for the strip. */
+.qa-tab-add,
+.qa-action-label {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+}
+
+.qa-tab-add svg,
+#manage-quick-controls-btn svg {
+  font-size: var(--font-size-lg);
+}
+
+/* Keep the grid and its plus legible in the same 24px target as the other toolbar icons. */
+#manage-quick-controls-btn {
+  padding-inline: 3px;
+}
+
+.qa-tab-add {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 28px;
+  padding: 0 6px;
+  border: 1px dashed var(--border-hover);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition:
+    background-color var(--transition-base),
+    border-color var(--transition-base),
+    color var(--transition-base);
+}
+
+/* The names stay on the buttons when only the icons fit. */
+.section-buttons.icons-only .qa-action-label {
+  display: none;
+}
+
+@media (max-width: 479px) {
+  .qa-action-label {
+    display: none;
+  }
+}
+
+@media (max-width: 400px) {
+  .qa-tab-add {
+    padding: 0 4px;
+  }
+
+  .qa-tab-add span {
+    display: none;
+  }
+}
+
+/* The four 44px touch targets already include the space between icons. Recover the gaps for
+   the scrolling strip so it keeps its width when Add page gets the same target as the others. */
+@media (max-width: 400px) and (pointer: coarse) {
+  .section-header.quick-access-header,
+  .quick-access-header .section-buttons {
+    gap: 0;
+  }
+}
+
+.qa-tab-add:hover {
+  border-color: var(--accent);
+  color: var(--accent-text);
+  background: var(--accent-bg);
+}
+
+/* Add-page modal preset quick-pick chips */
+.add-page-modal .qa-add-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.add-page-modal .qa-add-chip {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--glass-surface);
+  color: var(--text-primary);
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+  transition: var(--transition-base);
+}
+
+.add-page-modal .qa-add-chip:hover,
+.add-page-modal .qa-add-chip:focus-visible {
+  border-color: var(--focus-ring);
+  background: var(--accent-bg);
+  color: var(--accent-text);
+}
+
+.add-page-modal .qa-add-chip:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.quick-controls-target-hint {
+  margin-bottom: var(--space-3);
+  font-style: italic;
+}
+
+/* Tiles sit in the order they are saved and tabbed in. The grid does not pack densely, which
+   would back-fill the gap beside a wide tile with a later one and part the picture from the order. */
+.controls-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+  align-items: stretch;
+}
+
+.control-item {
+  background: var(--tile-bg);
+  border: 1px solid var(--tile-border);
+  border-radius: var(--radius-tile);
+  padding: var(--space-3);
+  text-align: center;
+  cursor: pointer;
+  transition:
+    background-color var(--transition-base),
+    border-color var(--transition-base),
+    transform var(--duration-fast) var(--ease-emphasized);
+  min-height: 64px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: stretch;
+  box-sizing: border-box;
+  height: auto;
+  position: relative;
+  overflow: hidden;
+}
+
+.control-item[data-desktop-pinned='true'] {
+  border-color: rgba(var(--accent-rgb), 0.3);
+}
+
+/* Ensure child content can actually use the full width */
+.control-item > .control-info {
+  width: 100%;
+  min-width: 0;
+}
+
+/* Keep icons centered horizontally even when items stretch */
+.control-item > .control-icon {
+  align-self: center;
+}
+
+/* A tile that does nothing (data-readonly: a person, a sun, a binary sensor) takes no hover and no
+   press: :where() leaves the weight of these rules as it was. */
+.control-item:where(:not([data-readonly='true'])):hover {
+  background: var(--tile-bg-hover);
+  border-color: var(--tile-border-hover);
+}
+
+.control-item:where(:not([data-readonly='true'])):active {
+  transform: scale(0.96);
+}
+
+#quick-controls:not(.reorganize-mode) .control-item[data-readonly='true'] {
+  cursor: default;
+}
+
+#quick-controls:not(.reorganize-mode) .control-item[data-timeline-clickable='true'] {
+  cursor: pointer;
+}
+
+.control-item:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  box-shadow: var(--glow-focus);
+}
+
+/* A pin's tile colours follow its own data-state. Quick Access tiles do not: their lit state is
+   body.active-tile-glow [data-active='true'], so the glow opt-out covers every tile, and a media
+   player that Home Assistant reports as 'on' no longer glows on its own. */
+.desktop-pin-control[data-state='on'],
+.desktop-pin-control[data-state='open'],
+.desktop-pin-control[data-state='unlocked'],
+.desktop-pin-control[data-state='home'] {
+  background: linear-gradient(
+    135deg,
+    rgba(var(--accent-rgb), 0.16) 0%,
+    rgba(var(--accent-rgb), 0.05) 100%
+  );
+  border-color: rgba(var(--accent-rgb), 0.45);
+  box-shadow:
+    0 0 15px rgba(var(--accent-rgb), 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.desktop-pin-control[data-state='on']:hover,
+.desktop-pin-control[data-state='open']:hover,
+.desktop-pin-control[data-state='unlocked']:hover,
+.desktop-pin-control[data-state='home']:hover {
+  border-color: rgba(var(--accent-rgb), 0.7);
+  box-shadow:
+    0 0 20px rgba(var(--accent-rgb), 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+/* Locked state styling */
+.desktop-pin-control[data-state='locked'] {
+  background: linear-gradient(135deg, rgba(255, 152, 0, 0.16) 0%, rgba(255, 152, 0, 0.05) 100%);
+  border-color: rgba(255, 152, 0, 0.45);
+  box-shadow:
+    0 0 15px rgba(255, 152, 0, 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.desktop-pin-control[data-state='locked']:hover {
+  border-color: rgba(255, 152, 0, 0.7);
+  box-shadow:
+    0 0 20px rgba(255, 152, 0, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+/* Climate active state */
+.desktop-pin-control[data-state='heat'],
+.desktop-pin-control[data-state='cool'],
+.desktop-pin-control[data-state='heat_cool'],
+.desktop-pin-control[data-state='auto'] {
+  background: linear-gradient(
+    135deg,
+    rgba(var(--accent-rgb), 0.16) 0%,
+    rgba(var(--accent-rgb), 0.05) 100%
+  );
+  border-color: rgba(var(--accent-rgb), 0.45);
+  box-shadow:
+    0 0 15px rgba(var(--accent-rgb), 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.desktop-pin-control[data-state='heat_cool']:hover,
+.desktop-pin-control[data-state='auto']:hover {
+  border-color: rgba(var(--accent-rgb), 0.7);
+  box-shadow:
+    0 0 20px rgba(var(--accent-rgb), 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.desktop-pin-control[data-state='heat'] {
+  background: linear-gradient(135deg, rgba(255, 110, 64, 0.16) 0%, rgba(255, 110, 64, 0.05) 100%);
+  border-color: rgba(255, 110, 64, 0.45);
+  box-shadow:
+    0 0 15px rgba(255, 110, 64, 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.desktop-pin-control[data-state='heat']:hover {
+  border-color: rgba(255, 110, 64, 0.7);
+  box-shadow:
+    0 0 20px rgba(255, 110, 64, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.desktop-pin-control[data-state='cool'] {
+  background: linear-gradient(135deg, rgba(3, 169, 244, 0.16) 0%, rgba(3, 169, 244, 0.05) 100%);
+  border-color: rgba(3, 169, 244, 0.45);
+  box-shadow:
+    0 0 15px rgba(3, 169, 244, 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.desktop-pin-control[data-state='cool']:hover {
+  border-color: rgba(3, 169, 244, 0.7);
+  box-shadow:
+    0 0 20px rgba(3, 169, 244, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+/* Unavailable entity styling: the same pane, dashed and dimmed by colour. Fading the whole tile
+   as well took its name under 3:1 and left the hint brighter than the name. */
+.control-item.unavailable-entity {
+  background: transparent;
+  border-style: dashed;
+  border-color: var(--tile-border-hover);
+  cursor: not-allowed;
+}
+
+/* Only the tiles that can actually open the repair picker advertise a click. */
+.control-item.unavailable-entity.repairable {
+  cursor: pointer;
+}
+
+.control-item.unavailable-entity:hover {
+  transform: none;
+  background: var(--tile-bg);
+  border-color: var(--tile-border-hover);
+}
+
+.desktop-pin-panel-control[data-state],
+.desktop-pin-panel-control[data-state]:hover {
+  border-color: transparent;
+  box-shadow: var(--desktop-pin-control-shadow);
+}
+
+.control-item.unavailable-entity .unavailable-icon {
+  color: var(--warning-text);
+  opacity: 0.85;
+}
+
+.control-item.unavailable-entity .control-name {
+  color: var(--text-dim);
+}
+
+.control-item.unavailable-entity .unavailable-state {
+  color: var(--text-faint);
+  font-size: var(--font-size-xs-plus);
+  font-style: italic;
+}
+
+.control-icon {
+  font-size: var(--font-size-lg);
+  margin-bottom: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 18px;
+  line-height: 1;
+  color: color-mix(in srgb, var(--text-primary) 72%, transparent);
+  transition:
+    filter var(--transition-base),
+    color var(--transition-base);
+}
+
+/* Line icons are drawn at 1em; block display drops the inline baseline gap. */
+.entity-line-icon {
+  display: block;
+  flex-shrink: 0;
+}
+
+.desktop-pin-control[data-state='on'] .control-icon,
+.desktop-pin-control[data-state='open'] .control-icon,
+.desktop-pin-control[data-state='unlocked'] .control-icon,
+.desktop-pin-control[data-state='home'] .control-icon {
+  filter: drop-shadow(0 0 4px rgba(var(--accent-rgb), 0.75));
+  color: var(--accent-text);
+}
+
+.desktop-pin-control[data-state='locked'] .control-icon {
+  filter: drop-shadow(0 0 4px rgba(255, 152, 0, 0.6));
+  color: #ff9800;
+}
+
+.desktop-pin-control[data-state='heat'] .control-icon {
+  filter: drop-shadow(0 0 5px rgba(255, 110, 64, 0.8));
+  color: #ff6e40;
+}
+
+.desktop-pin-control[data-state='cool'] .control-icon {
+  filter: drop-shadow(0 0 5px rgba(3, 169, 244, 0.8));
+  color: #03a9f4;
+}
+
+.desktop-pin-control[data-state='heat_cool'] .control-icon,
+.desktop-pin-control[data-state='auto'] .control-icon {
+  filter: drop-shadow(0 0 5px rgba(0, 150, 136, 0.8));
+  color: #009688;
+}
+
+.control-name {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: -0.005em;
+  width: 100%;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  hyphens: auto;
+  line-height: 1.25;
+  padding: 1px 0;
+}

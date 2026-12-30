@@ -273,10 +273,7 @@ describe('SeasonalEffectsManager', () => {
     });
 
     test('keeps the CSS decorations still too', () => {
-      const css = require('fs').readFileSync(
-        require('path').resolve(__dirname, '../../styles.css'),
-        'utf8'
-      );
+      const css = require('../helpers/read-styles').readStyles();
       // The motion block that animates the holiday art, just above its keyframes.
       const end = css.indexOf('@keyframes season-spider-dangle');
       const motion = css.slice(

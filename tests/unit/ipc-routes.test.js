@@ -2,9 +2,6 @@
  * @jest-environment node
  */
 
-const fs = require('fs');
-const path = require('path');
-
 const { IPC_ROUTES, createIpcRoutes } = require('../../src/ipc-routes.cjs');
 const { createElectronApi } = require('../../src/preload-api.cjs');
 
@@ -258,7 +255,7 @@ describe('IPC route table', () => {
   });
 
   test('main.js gives every route exactly one handler', () => {
-    const mainSource = fs.readFileSync(path.resolve(__dirname, '../../main.js'), 'utf8');
+    const mainSource = require('../helpers/main-source');
     const handled = [...mainSource.matchAll(/ipcRoutes\.handle\(\s*'([^']+)'/g)].map(
       ([, channel]) => channel
     );
@@ -394,7 +391,7 @@ describe('IPC route table', () => {
 // createRoutes() above builds its own role adapters; this runs the ones main.js really passes.
 describe("main.js's route wiring", () => {
   function loadMainWiring() {
-    const mainSource = fs.readFileSync(path.resolve(__dirname, '../../main.js'), 'utf8');
+    const mainSource = require('../helpers/main-source');
     const start = mainSource.indexOf('const ipcRoutes = createIpcRoutes({');
     const end = mainSource.indexOf('function normalizeIpcEntityIdForKey(', start);
     expect(start).toBeGreaterThan(-1);

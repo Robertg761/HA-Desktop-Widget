@@ -2,9 +2,6 @@
  * @jest-environment jsdom
  */
 
-const fs = require('fs');
-const path = require('path');
-
 const {
   buildDesktopPinContextMenuTemplate,
   buildEntityHomeAssistantMenuItems,
@@ -578,7 +575,7 @@ describe('renderer deep-link helpers and UI wiring', () => {
   });
 
   it('wires native tile and desktop pin context menus in main.js', () => {
-    const mainSource = fs.readFileSync(path.resolve(__dirname, '../../main.js'), 'utf8');
+    const mainSource = require('../helpers/main-source');
     expect(mainSource).toContain('buildEntityHomeAssistantMenuItems');
     expect(mainSource).toContain('buildDesktopPinContextMenuTemplate');
     expect(mainSource).toContain("normalizedAction === 'show-context-menu'");

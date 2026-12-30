@@ -1,0 +1,879 @@
+/* Weather Configuration Styles. The current entity sits in the same pane as the list below it. */
+.weather-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px;
+  background: var(--tile-bg);
+  border: 1px solid var(--tile-border);
+  border-radius: var(--radius-tile);
+}
+
+.weather-info span {
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.weather-info #current-weather-name[data-state='selected'] {
+  font-weight: 600;
+  color: var(--accent-text);
+}
+
+.weather-info #current-weather-name:is([data-state='auto'], [data-state='none']) {
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+.weather-info #current-weather-name[data-state='auto'] {
+  font-style: italic;
+}
+
+/* Enhanced Weather Card Styles */
+.weather-card {
+  min-height: 104px;
+}
+
+.status-card.weather-card {
+  justify-content: center;
+  /* A click opens the weather picker (a long press still does). */
+  cursor: pointer;
+}
+
+.status-card.weather-card .weather-content {
+  flex: 0 1 auto;
+  align-items: center;
+  text-align: center;
+}
+
+.status-card.weather-card .weather-main {
+  align-items: center;
+}
+
+.status-card.weather-card .weather-details {
+  justify-content: center;
+}
+
+.weather-icon {
+  --weather-primary: #f7c948;
+  --weather-secondary: #63c5da;
+  --weather-cloud: #b9c8d8;
+  --weather-cloud-fill: #58718a;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform var(--transition-slow);
+}
+
+.weather-glyph {
+  display: block;
+  overflow: visible;
+  fill: none;
+  stroke: var(--weather-primary);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.8;
+  filter: drop-shadow(0 1px 3px rgba(var(--window-bg-rgb), 0.8));
+}
+
+.weather-glyph-fill,
+.weather-glyph-hail {
+  fill: var(--weather-primary);
+  stroke: none;
+}
+
+.weather-glyph-cloud {
+  fill: var(--weather-cloud-fill);
+  stroke: var(--weather-cloud);
+}
+
+.weather-glyph-ray,
+.weather-glyph-precip,
+.weather-glyph-wind,
+.weather-glyph-fog,
+.weather-glyph-alert-mark {
+  fill: none;
+  stroke: var(--weather-secondary);
+}
+
+.weather-glyph-bolt,
+.weather-glyph-alert {
+  fill: var(--weather-secondary);
+  stroke: var(--weather-primary);
+}
+
+.weather-glyph-unknown {
+  fill: none;
+  stroke: var(--weather-primary);
+}
+
+.weather-glyph-ray,
+.weather-glyph-bolt {
+  stroke: #ffd166;
+}
+
+.weather-glyph-precip {
+  stroke: #67d5f5;
+}
+
+.weather-glyph-hail {
+  fill: #d8f5ff;
+}
+
+.weather-glyph-wind,
+.weather-glyph-fog {
+  stroke: #a8dff0;
+}
+
+.weather-glyph-alert {
+  fill: #f47c7c;
+  stroke: #ffd166;
+}
+
+.weather-icon-clear-night {
+  --weather-primary: #a9c7ff;
+  --weather-secondary: #f5edff;
+}
+
+.weather-icon-cloudy,
+.weather-icon-partlycloudy {
+  --weather-cloud: #c3d7e9;
+  --weather-cloud-fill: #f8fbff;
+}
+
+.weather-icon-fog {
+  --weather-primary: #bfe9f5;
+  --weather-secondary: #84c9e2;
+}
+
+.weather-icon-exceptional {
+  --weather-primary: #ffd166;
+  --weather-secondary: #f47c7c;
+}
+
+/* The palette above is drawn for a dark card: pale cloud, pale rays and a white halo come out at
+   1.0 to 1.6:1 on the light one. The light theme gets the same hues stepped down to 3:1 and up on
+   the near-white card (and the dialog behind the weather picker). The Readable preset and the
+   desktop pins are dark whatever theme is chosen, so they keep the palette above. */
+body.theme-light:not(.high-contrast, .desktop-pin-mode) .weather-icon {
+  --weather-primary: #c07800;
+  --weather-secondary: #2b86a8;
+  --weather-cloud: #5f7c99;
+  --weather-cloud-fill: #dbe6f2;
+}
+
+body.theme-light:not(.high-contrast, .desktop-pin-mode)
+  :is(.weather-icon-cloudy, .weather-icon-partlycloudy) {
+  --weather-cloud: #5f7c99;
+  --weather-cloud-fill: #e6eef7;
+}
+
+body.theme-light:not(.high-contrast, .desktop-pin-mode) .weather-icon-fog {
+  --weather-primary: #4f93ad;
+  --weather-secondary: #2b86a8;
+}
+
+body.theme-light:not(.high-contrast, .desktop-pin-mode) .weather-icon-clear-night {
+  --weather-primary: #5a78c8;
+  --weather-secondary: #8a6fc0;
+}
+
+body.theme-light:not(.high-contrast, .desktop-pin-mode) .weather-icon-exceptional {
+  --weather-primary: #c07800;
+  --weather-secondary: #c8423f;
+}
+
+body.theme-light:not(.high-contrast, .desktop-pin-mode)
+  :is(.weather-glyph-ray, .weather-glyph-bolt) {
+  stroke: #c07800;
+}
+
+body.theme-light:not(.high-contrast, .desktop-pin-mode) .weather-glyph-precip {
+  stroke: #1f8fc0;
+}
+
+body.theme-light:not(.high-contrast, .desktop-pin-mode) .weather-glyph-hail {
+  fill: #2f8fc4;
+}
+
+body.theme-light:not(.high-contrast, .desktop-pin-mode)
+  :is(.weather-glyph-wind, .weather-glyph-fog) {
+  stroke: #4f93ad;
+}
+
+body.theme-light:not(.high-contrast, .desktop-pin-mode) .weather-glyph-alert {
+  fill: #c8423f;
+  stroke: #c07800;
+}
+
+body.theme-light:not(.high-contrast, .desktop-pin-mode) .weather-glyph {
+  filter: drop-shadow(0 1px 2px rgba(20, 30, 50, 0.3));
+}
+
+/* Weather icon base styles. The glyph is an SVG that stays still; motion lives in the ambient
+   weather effects. */
+.weather-icon {
+  position: relative;
+  overflow: visible;
+}
+
+.weather-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.weather-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.weather-temp {
+  font-family: var(--font-display);
+  font-size: var(--font-size-2xl-plus);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+  line-height: 1;
+}
+
+.weather-condition {
+  font-size: var(--font-size-sm);
+  color: var(--text-dim);
+  line-height: 1.2;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+}
+
+.weather-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin-top: 6px;
+}
+
+/* Humidity and wind as quiet inline readouts, not chips. In a narrow card they wrap as a whole, one
+   under the other, and never inside ('12 km/' over 'h'). */
+.weather-detail {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  font-size: var(--font-size-xs-plus);
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The wind glyph is three strokes 4 units apart in a 24-unit box. At 12px on a 1x display they
+   are 0.9px lines 2px apart and ran together into a blob; 14px with a slightly heavier stroke keeps
+   them apart, and full strength stops the droplet from fading to 3:1. */
+.detail-icon {
+  display: flex;
+  font-size: var(--font-size-base);
+}
+
+.detail-icon .entity-line-icon {
+  stroke-width: 2;
+}
+
+.detail-value {
+  font-weight: var(--font-weight-medium);
+  color: color-mix(in srgb, var(--text-primary) 72%, transparent);
+}
+
+/* Weather Forecast Dialog */
+.weather-forecast-modal .modal-content {
+  width: min(460px, 92vw);
+}
+
+.weather-forecast-header-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.weather-forecast-entity-name {
+  font-size: var(--font-size-xs-plus);
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.weather-forecast-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.weather-forecast-current {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding-block: var(--space-4);
+  padding-inline: var(--space-4);
+  background: var(--tile-bg);
+  border: 1px solid var(--tile-border);
+  border-radius: var(--radius-lg);
+}
+
+.weather-forecast-current-icon {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+}
+
+.weather-forecast-current-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.weather-forecast-current-temp {
+  font-family: var(--font-display);
+  font-size: var(--font-size-3xl);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+  line-height: 1;
+}
+
+.weather-forecast-current-condition {
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+  line-height: var(--line-height-tight);
+}
+
+.weather-forecast-current-metrics {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  flex-shrink: 0;
+  text-align: end;
+}
+
+.weather-forecast-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.weather-forecast-metric-label {
+  font-size: var(--font-size-xs);
+  color: var(--text-tertiary);
+}
+
+.weather-forecast-metric-value {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+.weather-forecast-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  padding: var(--space-1);
+  background: var(--tile-bg);
+  border: 1px solid var(--tile-border);
+  border-radius: var(--radius-md);
+}
+
+.weather-forecast-tab {
+  appearance: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  padding-block: var(--space-2);
+  padding-inline: var(--space-3);
+  cursor: pointer;
+  transition:
+    background var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+}
+
+.weather-forecast-tab:hover {
+  color: var(--text-primary);
+  background: var(--tile-bg-hover);
+}
+
+.weather-forecast-tab.active {
+  background: var(--accent-bg);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  color: var(--accent-text);
+}
+
+.weather-forecast-tab:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.weather-forecast-panel {
+  min-height: 120px;
+}
+
+.weather-forecast-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding-block: var(--space-6);
+  padding-inline: var(--space-4);
+  text-align: center;
+  background: var(--tile-bg);
+  border: 1px solid var(--tile-border);
+  border-radius: var(--radius-lg);
+}
+
+.weather-forecast-state-text {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+  line-height: var(--line-height-normal);
+}
+
+.weather-forecast-spinner {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid var(--border-color);
+  border-block-start-color: var(--accent);
+  animation: weatherForecastSpin 0.8s linear infinite;
+}
+
+@keyframes weatherForecastSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.weather-forecast-entry-icon {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+}
+
+.weather-forecast-hourly-list {
+  display: flex;
+  gap: var(--space-2);
+  overflow-x: auto;
+  padding-block-end: var(--space-2);
+  scroll-snap-type: x proximity;
+}
+
+.weather-forecast-hourly-item {
+  flex: 0 0 auto;
+  min-width: 68px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding-block: var(--space-3);
+  padding-inline: var(--space-2);
+  background: var(--tile-bg);
+  border: 1px solid var(--tile-border);
+  border-radius: var(--radius-md);
+  scroll-snap-align: start;
+}
+
+.weather-forecast-hourly-time {
+  font-size: var(--font-size-xs-plus);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.weather-forecast-hourly-temp {
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.weather-forecast-precip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: var(--font-size-xs);
+  color: var(--accent-text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.weather-forecast-precip-icon {
+  display: inline-flex;
+  font-size: var(--font-size-xs-plus);
+}
+
+.weather-forecast-daily-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.weather-forecast-daily-row {
+  display: grid;
+  grid-template-columns: minmax(64px, 0.9fr) minmax(0, 1.3fr) auto auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding-block: var(--space-2);
+  padding-inline: var(--space-3);
+  background: var(--tile-bg);
+  border: 1px solid var(--tile-border);
+  border-radius: var(--radius-md);
+}
+
+.weather-forecast-daily-day {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.weather-forecast-daily-condition {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.weather-forecast-daily-condition .weather-forecast-entry-icon {
+  width: 24px;
+  height: 24px;
+}
+
+.weather-forecast-daily-condition-label {
+  font-size: var(--font-size-xs-plus);
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.weather-forecast-daily-precip {
+  min-width: 38px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.weather-forecast-daily-temps {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.weather-forecast-daily-low {
+  font-size: var(--font-size-xs-plus);
+  color: var(--text-secondary);
+  min-width: 34px;
+  text-align: end;
+}
+
+.weather-forecast-daily-high {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-primary);
+  min-width: 34px;
+  text-align: start;
+}
+
+.weather-forecast-temp-track {
+  position: relative;
+  width: 48px;
+  height: 4px;
+  border-radius: var(--radius-full);
+  background: var(--border-color);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.weather-forecast-temp-fill {
+  position: absolute;
+  inset-block: 0;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+}
+
+.weather-forecast-footer {
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+@media (max-width: 420px) {
+  .weather-forecast-current {
+    flex-wrap: wrap;
+  }
+
+  .weather-forecast-current-metrics {
+    flex-direction: row;
+    gap: var(--space-4);
+    text-align: start;
+    width: 100%;
+  }
+
+  .weather-forecast-daily-row {
+    grid-template-columns: minmax(56px, 0.85fr) auto auto auto;
+    gap: var(--space-2);
+  }
+
+  .weather-forecast-daily-condition-label,
+  .weather-forecast-temp-track {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .weather-forecast-spinner {
+    animation: none;
+  }
+}
+
+/* Enhanced Time Card Styles */
+.status-card.time-card {
+  min-height: 104px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* The clock is sized to its card (see .time-display), so it shrinks in the half-width card that
+     enlarged text leaves instead of ending in an ellipsis. */
+  container-type: inline-size;
+}
+
+.status-card.time-card .time-content {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  /* It may shrink to the card, so a long date (Spanish 'miércoles, 30 de septiembre de 2026')
+     wraps instead of being cut off at both ends. The card's padding is 16px a side and a date
+     that only just fits used to spill a few pixels into it; those 8px a side stay available, so
+     only a date that really is too long wraps. */
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: calc(100% + 16px);
+  margin-inline: -8px;
+}
+
+.status-card.time-card .time-main {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+}
+
+.status-card.time-card .time-display {
+  font-size: clamp(var(--font-size-lg), 16cqi, var(--font-size-3xl));
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-primary);
+  line-height: 1;
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  text-align: center;
+  width: 100%;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  hyphens: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+  box-sizing: border-box;
+  /* The line is one em tall so the clock stays compact, but the clipping box cut the tails off an
+     Arabic or Hindi AM/PM marker, and a Spanish "p. m.". The padding gives them room and the
+     negative margin hands it back, so the card does not grow. */
+  padding: 0.2em 4px;
+  margin-block: -0.2em;
+}
+
+.status-card.time-card .date-display {
+  font-size: var(--font-size-xs-plus);
+  color: var(--accent-text);
+  text-align: center;
+  font-weight: var(--font-weight-semibold);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  transition: color var(--transition-slow);
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  hyphens: auto;
+  width: 100%;
+  text-wrap: balance;
+}
+
+/* Energy primary card: a title and one row per sensor, label then value. */
+.status-card.energy-card {
+  min-height: 104px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.energy-card-content {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+
+.energy-card-title {
+  font-size: var(--font-size-xs-plus);
+  color: var(--accent-text);
+  font-weight: var(--font-weight-semibold);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.energy-card-empty {
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+}
+
+.energy-card-rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 4px 12px;
+  margin: 0;
+}
+
+.energy-card-row {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.energy-card-label {
+  font-size: var(--font-size-xs-plus);
+  color: var(--text-secondary);
+}
+
+.energy-card-value {
+  margin: 0;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.energy-card-direction {
+  margin-inline-start: 6px;
+  font-size: var(--font-size-xs-plus);
+  font-weight: var(--font-weight-normal);
+  color: var(--text-secondary);
+}
+
+/* Primary Entity Card Styles */
+.status-card.primary-entity-card {
+  padding: 0;
+  display: block;
+}
+
+.status-card.primary-entity-card.primary-light-card::after {
+  content: '';
+  position: absolute;
+  inset: 10px;
+  border-radius: calc(var(--radius-lg) - 10px);
+  background:
+    radial-gradient(
+      circle at 50% 24%,
+      rgba(255, 210, 110, 0.34) 0,
+      rgba(255, 186, 64, 0.2) 18%,
+      rgba(255, 167, 38, 0.1) 34%,
+      transparent 64%
+    ),
+    radial-gradient(circle at 50% 72%, rgba(255, 184, 77, 0.14) 0, transparent 58%);
+  filter: blur(18px);
+  opacity: 0.85;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.status-card.primary-entity-card.primary-light-card[data-state='off']::after,
+.status-card.primary-entity-card.primary-light-card[data-state='unavailable']::after,
+.status-card.primary-entity-card.primary-light-card:not([data-state='on'])::after {
+  opacity: 0.35;
+  background: radial-gradient(
+    circle at 50% 24%,
+    rgba(255, 205, 120, 0.18) 0,
+    rgba(255, 170, 70, 0.08) 20%,
+    transparent 58%
+  );
+}
+
+/* A lit primary light card warms its icon to match the glow behind it. */
+.status-card.primary-entity-card.primary-light-card[data-state='on'] .control-icon {
+  color: var(--lit-light);
+  filter: drop-shadow(0 0 10px rgba(255, 196, 110, 0.55));
+}
+
+body.theme-light:not(.high-contrast)
+  .status-card.primary-entity-card.primary-light-card[data-state='on']
+  .control-icon {
+  filter: drop-shadow(0 0 8px rgba(var(--lit-light-rgb), 0.4));
+}
+
+.status-card.primary-entity-card .control-item {
+  width: 100%;
+  height: 100%;
+  min-height: 120px;
+  padding: var(--space-4);
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  position: relative;
+  z-index: 1;
+}
+
+.status-card.primary-entity-card .control-item:hover {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  transform: none;
+}
+
+.status-grid.single-card .status-card.primary-entity-card .control-item {
+  min-height: 160px;
+}
+
+.status-card.primary-entity-card .control-icon {
+  font-size: var(--font-size-2xl);
+  min-height: 24px;
+}
+
+.status-card.primary-entity-card .control-name {
+  font-size: var(--font-size-base);
+  letter-spacing: -0.01em;
+}
+
+.status-card.primary-entity-card .control-state {
+  font-size: var(--font-size-base);
+}

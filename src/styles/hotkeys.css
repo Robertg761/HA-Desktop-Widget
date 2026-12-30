@@ -1,0 +1,272 @@
+/* Popup Hotkey Configuration */
+.popup-hotkey-config {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+/* The field gets its own row: "Not set (click Set Hotkey)" runs long in most languages. */
+#popup-hotkey-input {
+  flex: 1 1 100%;
+  min-width: 200px;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-base);
+  letter-spacing: 0.5px;
+}
+
+/* The saved hotkey and the "Not set" hint are placeholders, as is an entity row's "None"; read them
+   as text, not as code. In the code face "None" was spaced out, and in Arabic, Hindi and Chinese
+   it fell to a mismatched fallback font. */
+:is(#popup-hotkey-input, .hotkey-input)::placeholder {
+  font-family: var(--font-sans);
+  font-size: var(--font-size-sm);
+  letter-spacing: 0;
+}
+
+/* While a field listens its value is an instruction ('Press keys...', 'Recording...') and not a
+   hotkey, so it is text too. As code it fell to a mismatched fallback face in Arabic, Hindi and
+   Chinese. */
+#popup-hotkey-input[data-recording='true'],
+.hotkey-input[data-recording='true'] {
+  font-family: var(--font-sans);
+  letter-spacing: 0;
+}
+
+.help-text {
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+  margin: 4px 0 8px 0;
+  line-height: 1.4;
+}
+
+.preset-hotkey-btn {
+  margin: 4px 0;
+  margin-inline-end: 4px;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+}
+
+#hotkeys-list-container {
+  margin-top: 16px;
+}
+
+#hotkey-entity-search {
+  width: 100%;
+  margin-bottom: 12px;
+}
+
+#hotkeys-list {
+  /* The list holds every entity that can take a hotkey, hundreds in a large home, so it keeps its
+     own scroller inside the Settings page, as do the primary cards and custom icons lists; the
+     wheel passes on to the page at either end. The alert rows are a handful the user added and
+     scroll with the page. Rows are two lines tall now; 40vh of the default window showed less
+     than three. At 150% text, where the window is 400px tall, the 20rem floor was most of the
+     page, so the list stops at 60% of the window. */
+  max-height: min(max(40vh, 20rem), 60vh);
+  overflow-y: auto;
+  overflow-x: hidden;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+}
+
+/* Nothing to list: no entity matches the search, or Home Assistant has not sent its entities yet. */
+.hotkeys-empty {
+  padding: 20px;
+  text-align: center;
+  color: var(--text-secondary);
+  font-size: var(--font-size-base);
+}
+
+.hotkey-item {
+  display: flex;
+  /* Controls drop below the name when a longer translation needs the room. */
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-bottom: 1px solid var(--border-color);
+  transition: background-color var(--transition-base);
+  min-width: 0;
+}
+
+.hotkey-item:last-child {
+  border-bottom: none;
+}
+
+.hotkey-item:hover {
+  background: rgba(255, 255, 255, 0.02);
+}
+
+/* Every row has two tiers: the name on its own line, wrapping to a second one for a long name,
+   and the controls under it. Beside the controls the name had about 90px at the default window
+   and was cut to 'Coffee ma...', and a row that gained a clear button once a hotkey was set no
+   longer fitted and jumped to two lines while the others stayed on one. */
+.hotkey-item .entity-name {
+  font-size: var(--font-size-base);
+  font-weight: 500;
+  color: var(--text-color);
+  flex: 1 1 100%;
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+/* Why a saved hotkey cannot fire, under its name: Home Assistant no longer lists the entity, or a
+   hotkey cannot act on it. Its field is dimmed as disabled, and only the clear button is live. */
+.hotkey-item .hotkey-item-note {
+  flex: 1 1 100%;
+  min-width: 0;
+  margin-top: -8px;
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+/* The hotkey takes what the action and the clear button leave, and the action drops under it when
+   the row is too narrow for both (150% text, a small window). The clear button keeps its place
+   when there is nothing to clear, so setting or recording a hotkey moves nothing, and every row
+   wraps alike. */
+.hotkey-input-container {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.hotkey-input {
+  /* Compact, level with the action select beside it. The fill, border and corners come from
+     the field recipe; only the value is set in mono. */
+  min-height: 32px;
+  flex: 1 1 8rem;
+  min-width: 0;
+  text-align: center;
+  cursor: pointer;
+  padding: 6px 10px;
+  font-size: var(--font-size-sm);
+  font-family: var(--font-mono);
+  letter-spacing: 0.5px;
+}
+
+/* The action select, compact and level with the hotkey field beside it. Its chevron is the shared
+   select one, set closer to the edge for the narrower field; the ID outranks the select rules.
+   It is 120px and gives way to the row (the guard keeps it inside a container narrower than its
+   minimum), and the hotkey field takes what it leaves; in a row too narrow for both it wraps. */
+#settings-modal .hotkey-input-container select.hotkey-action-select {
+  width: 120px;
+  flex-shrink: 1;
+  min-width: min(100px, 100%);
+  min-height: 32px;
+  padding-block: 6px;
+  padding-inline: 8px 24px;
+  font-size: var(--font-size-sm);
+  background-position: right 8px center;
+  background-size: 12px 12px;
+}
+
+[dir='rtl'] #settings-modal .hotkey-input-container select.hotkey-action-select {
+  background-position: left 8px center;
+}
+
+/* The same line X as the other close and remove buttons, in a square as tall and as round as the
+   32px field and select beside it. The icon is drawn at 1em. */
+.btn-clear-hotkey {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border: 1px solid var(--tile-border-hover);
+  background: transparent;
+  color: var(--text-dim);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  font-size: var(--font-size-md);
+  transition: all var(--transition-base);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn-clear-hotkey:hover {
+  background: rgba(239, 83, 80, 0.14);
+  color: var(--error-text);
+  border-color: rgba(239, 83, 80, 0.45);
+}
+
+/* Nothing to clear until a hotkey is set, or while one is being recorded. */
+.hotkey-input:placeholder-shown ~ .btn-clear-hotkey,
+.hotkey-input[data-recording='true'] ~ .btn-clear-hotkey {
+  visibility: hidden;
+}
+
+/* Unlike the other dialogs this one has no header, body or footer to pad it, so the card pads its
+   own text; without it the prompt touched the top edge and the preview box ran edge to edge. */
+.hotkey-capture-modal .modal-content {
+  padding: var(--space-6) var(--space-5);
+  text-align: center;
+  color: var(--text-primary);
+}
+
+/* The card is a column whose rows stretch, so Cancel ran the full width with "Press Esc to cancel."
+   sitting flush on it, read as its label, and the note was as large as the prompt. The note is a
+   small dim line under the preview, and Cancel is a button of the usual size with room above it. */
+.hotkey-capture-modal .modal-content small {
+  color: var(--text-dim);
+  font-size: var(--font-size-sm);
+}
+
+.hotkey-capture-modal .hotkey-capture-cancel {
+  align-self: center;
+  margin-top: var(--space-4);
+}
+
+/* The full-screen overlay takes focus while recording; a ring around the window would only distract. */
+.hotkey-capture-modal:focus {
+  outline: none;
+}
+
+.hotkey-preview-box {
+  margin: 16px 0;
+  padding: 12px 20px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--accent-text);
+  font-size: var(--font-size-lg);
+  line-height: 1.5;
+  /* One line of text, so the box (and the dialog around it) keeps its height when the first key
+     is pressed and the combination is written into it. */
+  min-height: calc(var(--font-size-lg) * 1.5 + 26px);
+  display: grid;
+  place-items: center;
+}
+
+/* Until a key is pressed the strip holds a quiet ellipsis instead of looking like a missing field.
+   The empty alternative keeps it out of what a screen reader reads from the status box. */
+.hotkey-preview-box:empty::before {
+  content: '\2026' / '';
+  color: var(--text-dim);
+}
+
+.hotkey-capture-modal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Above --z-notification: this prompt blocks the window waiting for a
+     keypress, so a toast must never paint over the keys being shown. The
+     loading overlay stays *below* toasts on purpose (see the :root scale). */
+  z-index: calc(var(--z-notification) + 1);
+  font-size: var(--font-size-lg);
+  animation: modalFadeIn var(--duration-base) var(--ease-emphasized);
+}

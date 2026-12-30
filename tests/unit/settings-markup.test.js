@@ -99,7 +99,7 @@ describe('index.html', () => {
     // Every file the window's script is built from, the alerts' desktop notifications included.
     const rendererSources = (dir) =>
       fs
-        .readdirSync(path.resolve(__dirname, '../..', dir))
+        .readdirSync(path.resolve(__dirname, '../..', dir), { recursive: true })
         .filter((file) => file.endsWith('.js'))
         .map((file) => `${dir}/${file}`);
 
@@ -133,16 +133,10 @@ describe('index.html', () => {
     test('the choices the tile, camera and chart settings offer are written in it', () => {
       // "Auto (Default)" and "Line chart (Default)" sat under the "Tile settings" title, beside
       // "Reset to default".
-      const sources = fs
-        .readdirSync(path.resolve(__dirname, '../../src'))
-        .filter((file) => file.endsWith('.js'))
-        .map((file) => `src/${file}`)
-        .concat(
-          fs
-            .readdirSync(path.resolve(__dirname, '../../packages/widget-renderer/src'))
-            .filter((file) => file.endsWith('.js'))
-            .map((file) => `packages/widget-renderer/src/${file}`)
-        );
+      const sources = [
+        ...rendererSources('src'),
+        ...rendererSources('packages/widget-renderer/src'),
+      ];
       const labels = sources.flatMap(optionLabelLiterals);
       expect(labels).toEqual(expect.arrayContaining(['Static icon (default)', 'Gauge']));
       expect(labels.filter(titleCased)).toEqual([]);

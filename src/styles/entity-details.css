@@ -1,0 +1,686 @@
+/* Home Assistant update.* entity detail and control dialog. */
+.update-detail-modal .modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.update-detail-subtitle {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.update-detail-subtitle.hidden,
+.update-detail-progress.hidden,
+.update-detail-summary.hidden,
+.update-detail-release-notes.hidden,
+.update-detail-backup.hidden,
+.update-detail-actions.hidden,
+.update-action-skip.hidden,
+.update-action-install.hidden {
+  display: none;
+}
+
+.update-detail-versions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.update-version-badge {
+  display: inline-flex;
+  align-items: center;
+  padding-block: var(--space-1);
+  padding-inline: var(--space-3);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-full);
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  font-family: var(--font-mono, monospace);
+  font-size: var(--font-size-sm);
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.update-version-latest {
+  border-color: rgba(var(--accent-rgb), 0.45);
+  background: rgba(var(--accent-rgb), 0.14);
+  color: var(--text-primary);
+  font-weight: var(--font-weight-semibold);
+}
+
+.update-version-arrow {
+  color: var(--text-tertiary);
+  font-size: var(--font-size-sm);
+}
+
+.update-version-status {
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.update-detail-progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.update-progress-label {
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.update-progress-track {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--surface-2);
+}
+
+.update-progress-fill {
+  height: 100%;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+}
+
+.update-progress-fill.is-indeterminate {
+  width: 40%;
+  animation: update-progress-slide 1.2s ease-in-out infinite;
+}
+
+@keyframes update-progress-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+
+  100% {
+    transform: translateX(300%);
+  }
+}
+
+.update-detail-summary {
+  padding: var(--space-3);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--glass-surface);
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.update-detail-release-notes {
+  display: flex;
+  align-items: center;
+}
+
+.update-release-notes-link {
+  color: var(--accent-text);
+  font-size: var(--font-size-sm);
+  text-decoration: underline;
+}
+
+.update-detail-backup {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+.update-backup-checkbox {
+  flex: 0 0 auto;
+}
+
+.update-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.recent-alert-item .persistent-notification-time {
+  display: inline-block;
+}
+
+/* Held back by the rule's quiet hours, so it was listed rather than shown. */
+.recent-alert-held {
+  display: inline-block;
+  margin-top: var(--space-2);
+  margin-inline-start: var(--space-3);
+  color: var(--warning-text);
+  font-size: var(--font-size-xs-plus);
+  line-height: var(--line-height-tight);
+}
+
+.modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-5);
+  border-top: 1px solid var(--border-color);
+  background: transparent;
+}
+
+.entity-detail-modal-content {
+  width: var(--dialog-width);
+  max-width: var(--dialog-width);
+}
+
+.entity-detail-empty {
+  padding: 16px;
+  color: var(--text-secondary);
+  font-size: var(--font-size-base);
+  text-align: center;
+}
+
+/* The line that introduces a dialog's content: the repair explanation, the calendar's date window,
+   a helper's current value. */
+.modal-lead {
+  margin: 0 0 var(--space-4);
+  color: var(--text-secondary);
+  font-size: var(--font-size-base);
+  line-height: 1.5;
+}
+
+.sensor-detail-summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 4px 0 16px;
+}
+
+.sensor-detail-icon {
+  color: var(--accent-text);
+  font-size: var(--font-size-3xl);
+  line-height: 1;
+}
+
+.sensor-detail-readout {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 6px;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.sensor-detail-value {
+  font-size: var(--font-size-5xl);
+  font-weight: 800;
+  line-height: 1;
+}
+
+.sensor-detail-unit {
+  color: var(--text-secondary);
+  font-size: var(--font-size-md);
+  font-weight: 700;
+}
+
+.sensor-detail-sparkline {
+  height: 120px;
+  color: var(--accent-text);
+  opacity: 0.82;
+  border: 1px solid rgba(var(--accent-rgb), 0.16);
+  border-radius: var(--radius-md);
+  background: rgba(var(--accent-rgb), 0.05);
+  padding: 12px;
+}
+
+.sensor-detail-sparkline[hidden] {
+  display: none;
+}
+
+.sensor-detail-sparkline-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 2px 8px rgba(var(--accent-rgb), 0.22));
+}
+
+/* The viewBox is stretched to the frame, so the line keeps its width in screen pixels instead of
+   going thin where it runs flat and thick where it climbs. */
+.sensor-detail-sparkline-svg polyline {
+  vector-effect: non-scaling-stroke;
+  stroke-width: 1.5px;
+}
+
+.sensor-detail-sparkline-dot {
+  stroke: currentcolor;
+  stroke-width: 6px;
+  vector-effect: non-scaling-stroke;
+}
+
+/* Subtle Activity button in entity adjust/detail dialog headers */
+.modal-header-activity-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: none;
+  margin-inline-start: auto;
+  height: 28px;
+  padding-inline: var(--space-2);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--glass-surface);
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  transition: var(--transition-base);
+}
+
+.modal-header-activity-btn:hover {
+  color: var(--text-primary);
+  border-color: var(--tile-border-hover);
+  background: var(--tile-bg-hover);
+}
+
+.modal-header-activity-btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.modal-header-activity-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+.modal-header-activity-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* Entity Activity Timeline Modal */
+.entity-timeline-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding-block: var(--space-1) var(--space-3);
+}
+
+.entity-timeline-summary-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+  background: var(--glass-surface);
+  color: var(--accent-text);
+  font-size: var(--font-size-xl);
+}
+
+.entity-timeline-summary-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.entity-timeline-summary-state {
+  color: var(--text-primary);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.entity-timeline-summary-type {
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs);
+  line-height: 1.3;
+}
+
+.entity-timeline-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  max-height: 320px;
+  overflow-y: auto;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--glass-surface);
+  transition: opacity var(--transition-base);
+}
+
+.entity-timeline-list[hidden] {
+  display: none;
+}
+
+.entity-timeline-list.is-loading {
+  opacity: 0.4;
+}
+
+.entity-timeline-item {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: var(--space-3);
+  padding-block: var(--space-3);
+  padding-inline: var(--space-3) var(--space-4);
+  position: relative;
+}
+
+.entity-timeline-item + .entity-timeline-item {
+  border-top: 1px solid var(--border-color);
+}
+
+.entity-timeline-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+  padding-top: 5px;
+}
+
+.entity-timeline-rail::after {
+  content: '';
+  position: absolute;
+  top: 18px;
+  bottom: calc(-1 * var(--space-3));
+  inset-inline-start: 50%;
+  width: 2px;
+  transform: translateX(calc(-50% * var(--inline-sign, 1)));
+  background: var(--border-color);
+}
+
+.entity-timeline-item:last-child .entity-timeline-rail::after {
+  display: none;
+}
+
+.entity-timeline-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--text-secondary);
+  border: 2px solid var(--border-color);
+  flex: none;
+  z-index: 1;
+}
+
+.entity-timeline-item[data-tone='active'] .entity-timeline-dot {
+  background: var(--accent-text);
+  border-color: rgba(var(--accent-rgb), 0.35);
+}
+
+.entity-timeline-item[data-tone='warning'] .entity-timeline-dot {
+  background: var(--warning-text);
+  border-color: var(--warning-text);
+}
+
+.entity-timeline-item[data-tone='danger'] .entity-timeline-dot {
+  background: var(--error-text);
+  border-color: var(--error-text);
+}
+
+.entity-timeline-item[data-tone='muted'] .entity-timeline-dot {
+  background: transparent;
+  border-color: var(--text-secondary);
+}
+
+.entity-timeline-item-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.entity-timeline-item-main {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.entity-timeline-state {
+  color: var(--text-primary);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.entity-timeline-relative {
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+  flex: none;
+}
+
+.entity-timeline-item-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs);
+  line-height: 1.4;
+}
+
+.entity-timeline-message {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.entity-timeline-time {
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex: none;
+}
+
+body.high-contrast .modal-header-activity-btn,
+body.high-contrast .entity-timeline-summary-icon,
+body.high-contrast .entity-timeline-list {
+  border-color: var(--text-primary);
+}
+
+body.high-contrast .entity-timeline-dot {
+  border-color: var(--text-primary);
+}
+
+/* In a long list the add field used to scroll away with the first rows, and adding is what this
+   dialog is for. It stays at the top of the scrolling body. The negative margin and the padding that
+   gives the space back let its backing reach the body's edges, and the negative top is the body's
+   padding: a sticky box is held at the content edge, not the scrollport's. */
+.todo-add-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  position: sticky;
+  top: calc(-1 * var(--modal-body-inset));
+  z-index: 1;
+  margin: calc(-1 * var(--modal-body-inset)) 0 0;
+  /* At the end it reaches the scrollbar's room, which the body's end padding leaves out. */
+  margin-inline: calc(-1 * var(--modal-body-inset))
+    calc(var(--modal-scrollbar-size) - var(--modal-body-inset));
+  padding: var(--modal-body-inset) var(--modal-body-inset) 14px;
+  padding-inline-end: calc(var(--modal-body-inset) - var(--modal-scrollbar-size));
+  container-type: scroll-state;
+}
+
+/* The panel's own glass, blurred behind, so the rows passing under the field do not show through.
+   Only while it is held at the top: at rest it would be a second layer of glass on the dialog's. */
+.todo-add-form::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(var(--glass-elevated), var(--glass-elevated)), var(--modal-backstop);
+  backdrop-filter: blur(var(--blur-lg));
+  -webkit-backdrop-filter: blur(var(--blur-lg));
+  opacity: 0;
+  transition: opacity var(--transition-fast);
+}
+
+@container scroll-state(stuck: top) {
+  .todo-add-form::before {
+    opacity: 1;
+  }
+}
+
+.calendar-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.calendar-toolbar .modal-lead {
+  margin: 0;
+}
+
+.calendar-toolbar .btn {
+  flex-shrink: 0;
+}
+
+/* The window and its dialogs inherit 16px, which is the dialog title's size, so 'Milk' read as big as
+   'Shopping list' and bigger than the 14px Add item field above it. */
+.todo-items-list,
+.calendar-events-list {
+  display: grid;
+  gap: 8px;
+  font-size: var(--font-size-base);
+}
+
+/* A list being read again keeps its rows on screen, dimmed, until the new ones replace them. This is
+   not aria-busy: that attribute draws a spinner in the middle of the dialog and blocks the pointer. */
+.todo-detail-list-container[data-refreshing='true'] {
+  opacity: 0.6;
+  transition: opacity var(--duration-fast) var(--ease-in-out);
+}
+
+.todo-item-row,
+.calendar-event-row {
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.045);
+}
+
+.theme-light .todo-item-row,
+.theme-light .calendar-event-row {
+  background: rgba(0, 0, 0, 0.03);
+}
+
+.todo-item-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  cursor: pointer;
+}
+
+/* A ticked box is the solved accent, which keeps 3:1 on the light panel where the raw accent of a
+   pale preset did not. */
+.todo-item-row input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent-text);
+  cursor: pointer;
+}
+
+.todo-item-row input[type='checkbox']:disabled {
+  cursor: not-allowed;
+}
+
+.todo-item-row[data-status='completed'] .todo-item-summary {
+  color: var(--text-secondary);
+  text-decoration: line-through;
+}
+
+.todo-item-summary,
+.calendar-event-summary,
+.calendar-event-description {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.calendar-event-row {
+  padding: 12px;
+}
+
+.calendar-event-summary {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.calendar-event-time,
+.calendar-event-location,
+.calendar-event-description {
+  margin-top: 4px;
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+/* The place, with a pin glyph in front of it, so it does not read as part of the time. */
+.calendar-event-location {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.calendar-event-location > .entity-line-icon {
+  flex-shrink: 0;
+}
+
+/* Keep the paragraphs and line breaks of multi-line descriptions. */
+.calendar-event-description {
+  white-space: pre-line;
+}
+
+/* The window cannot be selected (a drag would select tiles), but a meeting link, a phone number or
+   an address in an event is meant to be copied. */
+.calendar-event-summary,
+.calendar-event-time,
+.calendar-event-location,
+.calendar-event-description {
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+}
+
+/* Form elements */
+.form-group {
+  margin-bottom: var(--space-5);
+}
+
+/* The last field of a dialog needs no margin of its own: the body's padding already closes the
+   dialog, and the two together left 32px under it against 16px above the first one. */
+.modal-body > .form-group:last-child {
+  margin-bottom: 0;
+}
+
+/* A group of controls with no single field to point a label at is named by a .form-label. */
+.form-group label,
+.form-group .form-label {
+  display: block;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--text-primary);
+  margin-bottom: var(--space-2);
+  letter-spacing: 0.01em;
+}

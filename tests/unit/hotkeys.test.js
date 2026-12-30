@@ -2003,11 +2003,9 @@ describe('hotkeys module', () => {
 });
 
 describe('entity hotkey row layout', () => {
-  const fs = require('fs');
-  const path = require('path');
   // Without its comments, which would otherwise count as part of the selector that follows them.
-  const styles = fs
-    .readFileSync(path.resolve(__dirname, '../../styles.css'), 'utf8')
+  const styles = require('../helpers/read-styles')
+    .readStyles()
     .replace(/\/\*[\s\S]*?\*\//g, '');
   // Every declaration block whose selector list names `selector` exactly.
   const declarationsFor = (selector) =>

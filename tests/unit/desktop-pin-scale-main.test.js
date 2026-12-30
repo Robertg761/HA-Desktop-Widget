@@ -1,5 +1,3 @@
-const fs = require('fs');
-const path = require('path');
 const vm = require('vm');
 const {
   getDesktopPinBaseBounds,
@@ -8,7 +6,7 @@ const {
 } = require('../../src/desktop-pin-bounds.js');
 const { boundsVisibleOnAnyWorkArea } = require('../../src/window-placement.cjs');
 
-const mainSource = fs.readFileSync(path.resolve(__dirname, '../../main.js'), 'utf8');
+const mainSource = require('../helpers/main-source');
 
 function sliceMain(startMarker, endMarker) {
   const start = mainSource.indexOf(startMarker);

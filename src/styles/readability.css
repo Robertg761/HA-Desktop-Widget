@@ -1,0 +1,496 @@
+/* Readability preferences deliberately override custom palettes and glass effects. */
+body.high-contrast {
+  /* Accent text and text on accent fills follow the high-contrast accent set below. */
+  --accent-text: var(--accent) !important;
+  --accent-text-hover: var(--accent) !important;
+  --on-accent: #0a0c10 !important;
+  --text-color: #fff !important;
+  --text-primary: #fff !important;
+  --text-secondary: #eee !important;
+  --text-tertiary: #ddd !important;
+  --muted-text: #ddd !important;
+  /* Help text, captions and unavailable tiles are the smallest text; they keep to 7:1 as well. */
+  --text-dim: #ddd !important;
+  --text-faint: #ccc !important;
+  /* Status colours as text, on the dark panels whichever theme sits beneath: 7:1 and up. */
+  --success-text: #a5d6a7 !important;
+  --warning-text: #ffcc80 !important;
+  --error-text: #ff9e99 !important;
+  --bg-color: #141414 !important;
+  --bg-primary: #141414 !important;
+  --bg-elevated: #202020 !important;
+  --card-bg: #202020 !important;
+  --surface-1: #141414 !important;
+  --surface-2: #202020 !important;
+  --surface-3: #282828 !important;
+  --surface-hover: #333 !important;
+  --border-color: #aaa !important;
+  --border-hover: #fff !important;
+  --tile-bg: #202020 !important;
+  --tile-bg-hover: #333 !important;
+  --tile-border: #aaa !important;
+  --tile-border-hover: #fff !important;
+  --accent: #8ed1ff !important;
+  --accent-rgb: 142, 209, 255 !important;
+  --window-bg-rgb: 20, 20, 20 !important;
+  /* The light theme's glass and settings panel colours are near-white, so the dark preset
+     replaces them too (white text would otherwise sit on them). */
+  --glass-surface: #202020 !important;
+  --glass-elevated: #202020 !important;
+  --glass-overlay: #141414 !important;
+  --modal-backstop-rgb: 20, 20, 20 !important;
+  --settings-modal-bg-rgb: 20, 20, 20 !important;
+  --settings-modal-bg-alpha: 1 !important;
+  --settings-modal-panel-rgb: 32, 32, 32 !important;
+  --settings-modal-panel-alpha: 1 !important;
+  --desktop-pin-ink-rgb: 255, 255, 255 !important;
+  --focus-ring: #fff !important;
+  /* Dialogs, toasts, the command palette and menus draw their edge and backdrop from these; the
+     defaults are a 10% hairline, which barely separates a panel from what is behind it. */
+  --dialog-border: #aaa !important;
+  --dialog-scrim: rgba(8, 10, 14, 0.7) !important;
+  --window-highlight: rgba(255, 255, 255, 0.1) !important;
+  color: #fff;
+  color-scheme: dark !important;
+}
+
+/* A pin's body is the transparent window around its rounded shell, which this paints instead, so
+   the preset gives the pin no square plate behind its corners. */
+body.opaque-panels:not(.desktop-pin-mode),
+body.opaque-panels
+  :is(
+    .widget-header,
+    .widget-content,
+    .modal-content,
+    .desktop-pin-shell,
+    .status-card,
+    .media-tile,
+    .control-item
+  ) {
+  background: var(--bg-primary) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* That leaves the main view's tiles the colour of the panel, told apart only by their edge, so
+   they get a small lift: a touch toward white on the dark panel, and white on the pale one. */
+body.opaque-panels:not(.high-contrast)
+  :is(#quick-controls .control-item, .status-card, .media-tile) {
+  background: color-mix(in srgb, var(--bg-primary), white 7%) !important;
+}
+
+body.theme-light.opaque-panels:not(.high-contrast)
+  :is(#quick-controls .control-item, .status-card, .media-tile) {
+  background: color-mix(in srgb, var(--bg-primary), white 70%) !important;
+}
+
+/* The opaque fill above is a background shorthand, which also wiped the accent wash of an "on" tile,
+   the wash of a tile that needs attention and the tint of a running or paused timer. Each is
+   painted back as a layer over that fill: only the background image is set, so the opaque colour
+   underneath (the panel's, or the lifted tile's) stays. */
+body.opaque-panels.active-tile-glow
+  #quick-controls
+  .control-item[data-active='true']:not([data-attention]) {
+  --active-tile-wash: color-mix(in srgb, rgb(var(--accent-rgb)) var(--dash-tile-wash), transparent);
+  background-image: linear-gradient(var(--active-tile-wash), var(--active-tile-wash)) !important;
+}
+
+body.opaque-panels #quick-controls .control-item[data-attention]:not(.sortable-ghost) {
+  background-image: linear-gradient(var(--attention-wash), var(--attention-wash)) !important;
+}
+
+body.opaque-panels.active-tile-glow #quick-controls .control-item[data-active='true']:hover {
+  --active-tile-wash: color-mix(
+    in srgb,
+    rgb(var(--accent-rgb)) var(--dash-tile-wash-hover),
+    transparent
+  );
+}
+
+body.opaque-panels #quick-controls .timer-entity:is([data-state='active'], [data-state='paused']) {
+  --timer-wash: color-mix(in srgb, rgb(var(--timer-rgb)) 18%, transparent);
+  background-image: linear-gradient(var(--timer-wash), var(--timer-wash)) !important;
+}
+
+/* A primary card holds its entity's tile, which fills the card. The panel colour rule above
+   reaches that tile too and would cover the card's lift, so it stays clear and the card shows. */
+body.opaque-panels .status-card.primary-entity-card .control-item {
+  background: transparent !important;
+}
+
+/* The Readable preset's colours for buttons, fields, chips, tabs and slider tracks. Forced colours
+   (a Windows contrast theme) replace each of them with a system colour, so none is ever drawn, yet
+   a rule they discard still outranks a lower one that names a system colour. With the preset on as
+   well, its white edge beat the primary action's Highlight edge, its white text beat GrayText on a
+   control that is only aria-disabled, and its accent edge on the active page link beat the Canvas
+   one that keeps edit mode from drawing a second box around it. So they stay out while forced
+   colours are active, and the rules for forced colours at the end of this file decide. */
+@media (forced-colors: none) {
+  /* Ranges are handled below; :where keeps this rule's specificity unchanged. Section headers,
+     tabs and the media card's track are text-like buttons: a fill would draw a bar across the
+     panel (behind the track's title, an unpadded slab), and their own hover, active and focus
+     styles stay visible without it. A colour swatch is its fill. */
+  body.high-contrast
+    :is(button, input, select, textarea):not(
+      :where([type='range'], .section-toggle, .tab-link, .light-color-swatch, .media-tile-info)
+    ) {
+    color: #fff !important;
+    background: #202020 !important;
+    border-color: #aaa !important;
+  }
+
+  /* The primary fill marks the main action and the selected choice (Primary Cards, the theme mode),
+     so it stays a solid accent fill with dark text instead of the grey fill every other button
+     gets. */
+  body.high-contrast :is(.btn-primary, .segmented-option.active) {
+    color: #141414 !important;
+    background: var(--accent) !important;
+    border-color: #fff !important;
+  }
+
+  body.high-contrast :is(#settings-modal, .quick-access-tabs) .tab-link.active {
+    border-color: var(--accent);
+    color: #fff;
+  }
+
+  /* Without the grey fill a hovered tab needs its own edge; the refreshed tabs hover with a fill
+     that barely differs from the readable panels. */
+  body.high-contrast :is(#settings-modal, .quick-access-tabs) .tab-link:not(.active):hover {
+    border-color: var(--border-hover);
+  }
+
+  /* The grey fill above also flattens the selected chip, whose accent border and tint were its
+     mark, so the chip keeps a heavier accent edge: the current mode, and the current brightness or
+     speed preset in the lamp and fan pop-ups. The same goes for the selected colour, the Accent and
+     Background choice, the edit button while editing, and a pin's on or current chip. */
+  body.high-contrast
+    :is(
+      .climate-mode-btn,
+      .climate-fan-mode-btn,
+      .climate-preset-mode-btn,
+      .brightness-preset-btn,
+      .fan-preset-btn,
+      .media-mute-toggle
+    ).active,
+  body.high-contrast :is(.color-target-option.active, .section-btn.reorganize-active),
+  body.high-contrast .theme-option.selected,
+  body.high-contrast .donate-amount-chip.selected,
+  body.high-contrast #profile-sync-passphrase-reveal[aria-pressed='true'],
+  body.high-contrast
+    :is(
+      .desktop-pin-panel-button,
+      .desktop-pin-light-preset,
+      .desktop-pin-power
+    )[data-active='true'] {
+    border-color: var(--accent) !important;
+    box-shadow: inset 0 0 0 2px var(--accent);
+  }
+
+  /* The grey fill is !important, so a button's own hover colour never shows and nothing answered
+     the pointer. A hovered button lightens and takes a white edge instead. The primary fill and
+     the selected chips outrank this rule and keep theirs, and the tile's overlay button has to
+     stay clear or it would cover the tile's text. */
+  body.high-contrast
+    :is(button, select):hover:not(
+      :where(
+        :disabled,
+        [aria-disabled='true'],
+        .tile-primary-button,
+        .tile-reorder-button,
+        .section-toggle,
+        .tab-link,
+        .light-color-swatch,
+        .media-tile-info
+      )
+    ) {
+    background: #333 !important;
+    border-color: #fff !important;
+  }
+
+  /* Without a fill of their own these icon buttons were flat grey blocks, as dark as the panel
+     around them; an edge shows where they are. */
+  body.high-contrast :is(.media-tile-btn, .section-btn) {
+    border: 1px solid #aaa;
+    border-radius: var(--radius-md);
+  }
+
+  /* An on switch and an off one shared the grey track, told apart only by the side the knob sat
+     on. On is the accent with a dark knob, as the primary button is. */
+  body.high-contrast .form-group input[type='checkbox']:checked {
+    background: var(--accent) !important;
+    border-color: #fff !important;
+  }
+
+  body.high-contrast .form-group input[type='checkbox']:checked::after {
+    background: #141414 !important;
+    box-shadow: none !important;
+  }
+
+  /* An "on" tile is a wash of the accent in an accent edge two pixels wide, and a running or paused
+     timer takes its own colour the same way, the paused one dashed. With the opaque panels' fill
+     the wash is the layer set above; the edge is drawn on top. The outline half of the edge steps
+     aside while the tile has keyboard focus: the focus ring is white whatever this says, but it
+     took this rule's -2px offset and sat on top of the edge, hiding it. */
+  body.active-tile-glow.high-contrast
+    #quick-controls
+    .control-item[data-active='true']:not([data-attention], :focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+
+  body.active-tile-glow.high-contrast
+    #quick-controls
+    .control-item[data-active='true']:not([data-attention]) {
+    background-color: rgba(var(--accent-rgb), 0.26);
+    border-color: var(--accent);
+  }
+
+  /* A tile that needs attention keeps its own colour here as well, at the same weight: its edge was
+     the accent's, the same as an armed alarm's. */
+  body.high-contrast
+    #quick-controls
+    .control-item[data-attention]:not(:focus-visible, .sortable-ghost) {
+    outline-width: 2px;
+  }
+
+  body.high-contrast
+    #quick-controls
+    .timer-entity:is([data-state='active'], [data-state='paused']) {
+    border-color: rgb(var(--timer-rgb));
+  }
+
+  body.high-contrast
+    #quick-controls
+    .timer-entity:is([data-state='active'], [data-state='paused']):not(:focus-visible) {
+    outline: 2px solid rgb(var(--timer-rgb));
+    outline-offset: -2px;
+  }
+
+  body.high-contrast #quick-controls .timer-entity[data-state='paused']:not(:focus-visible) {
+    outline: 2px dashed rgb(var(--timer-rgb));
+  }
+
+  /* The rail marks its active page with the sliding pill (the active tab's own border is cancelled
+     while the pill is there), and the pill is faint by default, so the preset gives it an edge. */
+  body.high-contrast #settings-modal .modal-tabs > .sliding-indicator {
+    background: rgba(var(--accent-rgb), 0.3);
+    box-shadow: inset 0 0 0 2px var(--accent);
+  }
+
+  /* A range input's background is its track: give it one that stands out from the #141414 panels,
+     filled in the accent up to the thumb so the value shows without relying on the thumb alone.
+     The colour temperature gradient already stands out, the pin light slider is a transparent
+     overlay above its own track, and the other pin sliders draw their track below. */
+  body.high-contrast
+    input[type='range']:not(
+      .light-color-temp-slider,
+      .desktop-pin-light-slider,
+      .tile-adjust,
+      .desktop-pin-panel-slider
+    ) {
+    background: linear-gradient(
+      var(--slider-dir),
+      var(--accent) var(--range-progress, 0%),
+      #8a8a8a var(--range-progress, 0%)
+    ) !important;
+  }
+
+  body.high-contrast .tile-adjust::-webkit-slider-runnable-track,
+  body.high-contrast .desktop-pin-panel-slider::-webkit-slider-runnable-track {
+    background: linear-gradient(
+      var(--slider-dir),
+      var(--accent) var(--range-progress, 0%),
+      #8a8a8a var(--range-progress, 0%)
+    );
+    box-shadow: none;
+  }
+}
+
+body.high-contrast :focus-visible {
+  outline: 3px solid #fff !important;
+  outline-offset: 2px;
+}
+
+/* Except a pop-up's heading, which takes focus when the pop-up opens so a screen reader starts there.
+   It is not a control and draws no ring (see the dialog header), and the preset's ring above is
+   !important, so it boxed the title of every pop-up like a field. */
+body.high-contrast .modal-header :is(h1, h2, h3)[tabindex='-1']:focus-visible {
+  outline: none !important;
+}
+
+/* Leave room under the last line even at compact density. The hit area is taller
+   than the painted track and sits above the tile's primary button. */
+#quick-controls .control-item:has(> .tile-adjust) {
+  padding-block-end: 20px;
+}
+
+.tile-adjust {
+  position: absolute;
+  inset-inline: 10%;
+  inset-block-end: 0;
+  z-index: 2;
+  width: 80%;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  appearance: none;
+  background: transparent;
+  cursor: ew-resize;
+  touch-action: pan-y;
+  -webkit-app-region: no-drag;
+}
+
+.tile-adjust::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(
+    var(--slider-dir),
+    var(--accent) var(--range-progress, 0%),
+    var(--text-faint) var(--range-progress, 0%)
+  );
+}
+
+.tile-adjust::-webkit-slider-thumb {
+  appearance: none;
+  width: 10px;
+  height: 10px;
+  margin-block-start: -3px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 1px var(--bg-primary);
+}
+
+.tile-adjust:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.tile-adjust-value {
+  position: absolute;
+  inset-block-end: 20px;
+  align-self: center;
+  z-index: 2;
+  padding: 2px 6px;
+  border-radius: var(--radius-md);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-size: var(--font-size-sm);
+  pointer-events: none;
+}
+
+@media (forced-colors: active) {
+  .tile-adjust,
+  .tile-adjust::-webkit-slider-thumb {
+    appearance: auto;
+  }
+}
+
+/* The always-visible Controls action: a small sliders button tucked into the tile's
+   corner, so it stays discoverable without adding a row to every tile. */
+.tile-details-button {
+  position: absolute;
+  top: 5px;
+  inset-inline-end: 5px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-faint);
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast),
+    border-color var(--transition-fast);
+  -webkit-app-region: no-drag;
+}
+
+/* A few invisible pixels around the small button so it is easier to hit. */
+.tile-details-button::before {
+  content: '';
+  position: absolute;
+  inset: -5px;
+}
+
+.tile-details-button:hover,
+.tile-details-button:focus-visible {
+  color: var(--text-primary);
+  background: var(--tile-bg-hover);
+  border-color: var(--tile-border-hover);
+}
+
+.tile-details-button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+body.large-interface .tile-details-button {
+  width: 28px;
+  height: 28px;
+}
+
+/* The height cap is the one on .modal-content, the same at every text size. Settings fills the
+   window at any text size: with a margin it was framed at 115% and more by a band of scrim and the
+   dashboard's ghost around a panel with square corners. */
+body.large-interface .modal-content,
+body.large-interface #settings-modal .modal-content {
+  max-width: calc(100vw - 16px);
+  min-width: 0;
+  min-height: 0;
+}
+
+body.large-interface #settings-modal .modal-content {
+  max-width: 100vw;
+  max-height: 100vh;
+}
+
+body.large-interface .modal-body {
+  min-height: 0;
+  overflow: auto;
+}
+
+body.large-interface .modal-footer {
+  flex-wrap: wrap;
+}
+
+/* The device action and its Reorganize replacement both cover the face of the tile. */
+body.high-contrast :is(.tile-primary-button, .tile-reorder-button),
+.tile-primary-button,
+.tile-reorder-button {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: 0;
+  border-radius: inherit;
+  background: transparent !important;
+  cursor: inherit;
+  -webkit-app-region: no-drag;
+}
+
+/* The tile clips anything outside it, so the ring sits inside the button. Scoped to the tile so it
+   outranks the global [tabindex]:not([tabindex='-1']):focus-visible rule, which pushes it outside. */
+.control-item .tile-primary-button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -3px;
+}
+
+/* A dashed focus ring marks the move target, distinct from the picked tile's solid edge. */
+.control-item .tile-reorder-button:focus-visible {
+  outline: 2px dashed var(--focus-ring);
+  outline-offset: -3px;
+}
+
+/* The Controls button's display: grid otherwise wins over the browser's hidden rule. */
+.control-item :is(.tile-primary-button, .tile-details-button)[hidden] {
+  display: none;
+}
+
+body.high-contrast :is(.tile-primary-button, .tile-reorder-button):focus-visible {
+  outline-offset: -3px !important;
+}

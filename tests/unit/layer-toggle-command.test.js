@@ -504,11 +504,13 @@ describe('an APPIMAGE inherited from another AppImage', () => {
     const main = fs.readFileSync(path.resolve(__dirname, '../../main.js'), 'utf8');
     const drop = main.indexOf('\nconst inheritedAppImage = forgetInheritedAppImage();\n');
     expect(drop).toBeGreaterThan(-1);
+    const tray = fs.readFileSync(require.resolve('../../src/main/tray.cjs'), 'utf8');
+    expect(tray).toContain('process.env.APPIMAGE');
     // The desktop-layer handoff runs while main.js loads; the rest run later, but are listed so
     // that none of them moves above the drop.
     for (const reader of [
       'spawnLayerShellHelper()',
-      'process.env.APPIMAGE',
+      "require('./src/main/tray.cjs')",
       'ensureAppImageDesktopEntry(',
       'ensureAppImageCommandLink(',
       'repairStaleAppImageLaunchers(',
@@ -526,7 +528,7 @@ describe('an APPIMAGE inherited from another AppImage', () => {
 });
 
 describe('the note under the popup hotkey in a desktop layer', () => {
-  const source = fs.readFileSync(path.resolve(__dirname, '../../src/settings.js'), 'utf8');
+  const source = fs.readFileSync(path.resolve(__dirname, '../../src/settings/hotkeys.js'), 'utf8');
   const functionSource = (signature) => {
     const start = source.indexOf(signature);
     return source.slice(start, source.indexOf('\n}\n', start) + 3);

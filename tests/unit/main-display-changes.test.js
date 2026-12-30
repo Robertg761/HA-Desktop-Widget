@@ -3,8 +3,6 @@
  */
 
 const { EventEmitter } = require('events');
-const fs = require('fs');
-const path = require('path');
 const vm = require('vm');
 const {
   clampDesktopPinBounds,
@@ -19,7 +17,7 @@ const {
 const { onWindowBoundsChanged } = require('../../src/window-bounds-events.cjs');
 const { createMainConfigStore } = require('../helpers/main-config-store.js');
 
-const mainSource = fs.readFileSync(path.resolve(__dirname, '../../main.js'), 'utf8');
+const mainSource = require('../helpers/main-source');
 const {
   resolveWindowDisplayPosition,
   findPreferredWindowDisplay,

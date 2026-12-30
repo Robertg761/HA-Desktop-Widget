@@ -58,14 +58,17 @@ const FORCED_COLORS_LIGHT = [...FORCED_COLORS, { name: 'prefers-color-scheme', v
 const COARSE_QUERY = '(pointer: coarse)';
 const SWITCH_COARSE_POINTER_BLOCK_ON = `(() => {
   window.coarsePointerRules = [];
-  for (const sheet of document.styleSheets) {
+  // Electron keeps @imports as child sheets. A bundled stylesheet has the rules directly.
+  function visit(sheet) {
     for (const rule of sheet.cssRules) {
-      if (rule.media?.mediaText === ${JSON.stringify(COARSE_QUERY)}) {
+      if (rule.styleSheet) visit(rule.styleSheet);
+      else if (rule.media?.mediaText === ${JSON.stringify(COARSE_QUERY)}) {
         window.coarsePointerRules.push(rule);
         rule.media.mediaText = 'all';
       }
     }
   }
+  for (const sheet of document.styleSheets) visit(sheet);
   return window.coarsePointerRules.length;
 })()`;
 const SWITCH_COARSE_POINTER_BLOCK_OFF = `(() => {

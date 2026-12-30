@@ -1586,7 +1586,7 @@ describe('findShippedPackages', () => {
         expect(shipped.get(name)).toMatch(/^imported by (src|preview)\//);
       }
       expect(shipped.get('hls.js')).toBe('imported by src/camera.js');
-      expect(shipped.get('sortablejs')).toBe('imported by src/ui.js');
+      expect(shipped.get('sortablejs')).toBe('imported by src/ui/pages.js');
     });
 
     it('finds Electron and the runtime dependencies', () => {

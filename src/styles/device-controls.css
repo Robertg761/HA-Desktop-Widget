@@ -1,0 +1,1059 @@
+/* Brightness Slider Modal Styles */
+.brightness-modal .modal-content {
+  width: var(--dialog-width);
+  max-width: var(--dialog-width);
+  padding: 0;
+}
+
+.brightness-modal-content {
+  background: var(--surface-3);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.brightness-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.2rem;
+  padding: 1.5rem 1.5rem;
+}
+
+.brightness-icon-wrapper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  background: var(--surface-2);
+  border-radius: 50%;
+  border: 2px solid var(--border-color);
+  transition: all var(--transition-slow);
+}
+
+.brightness-icon {
+  font-size: var(--font-size-4xl);
+  transition: all var(--transition-slow);
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.1));
+}
+
+.brightness-icon.brightness-off {
+  opacity: 0.4;
+  filter: grayscale(1) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.1));
+}
+
+.brightness-icon.brightness-low {
+  opacity: 0.6;
+  filter: drop-shadow(0 2px 6px rgba(var(--accent-rgb), 0.3));
+}
+
+.brightness-icon.brightness-mid {
+  opacity: 0.8;
+  filter: drop-shadow(0 3px 8px rgba(var(--accent-rgb), 0.4));
+}
+
+.brightness-icon.brightness-high {
+  opacity: 0.95;
+  filter: drop-shadow(0 4px 10px rgba(255, 193, 7, 0.5));
+}
+
+.brightness-icon.brightness-max {
+  opacity: 1;
+  filter: drop-shadow(0 4px 12px rgba(255, 193, 7, 0.7));
+}
+
+.brightness-value-large {
+  font-size: var(--font-size-5xl);
+  font-weight: 700;
+  color: var(--accent-text);
+  text-align: center;
+  min-width: 100px;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  transition: color var(--transition-slow);
+  font-variant-numeric: tabular-nums;
+}
+
+.brightness-label {
+  font-size: var(--font-size-base);
+  color: var(--muted-text);
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  font-weight: 500;
+}
+
+.brightness-slider-wrapper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 0.75rem 0;
+}
+
+.brightness-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 8px;
+  background: linear-gradient(to right, var(--surface-1) 0%, var(--accent) 50%, #ffd700 100%);
+  border-radius: var(--radius-sm);
+  outline: none;
+  cursor: pointer;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.2);
+  transition: box-shadow var(--transition-base);
+}
+
+.brightness-slider:hover {
+  box-shadow:
+    inset 0 1px 3px rgba(0, 0, 0, 0.3),
+    0 0 0 4px rgba(var(--accent-rgb), 0.1);
+}
+
+.brightness-slider:focus {
+  box-shadow:
+    inset 0 1px 3px rgba(0, 0, 0, 0.2),
+    0 0 0 4px rgba(var(--accent-rgb), 0.2);
+}
+
+.brightness-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  background: linear-gradient(135deg, #ffffff, #f0f0f0);
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  cursor: grab;
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.2),
+    0 0 0 4px rgba(var(--accent-rgb), 0.1);
+  transition: all var(--transition-base);
+}
+
+.brightness-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+  box-shadow:
+    0 3px 12px rgba(0, 0, 0, 0.3),
+    0 0 0 6px rgba(var(--accent-rgb), 0.2);
+}
+
+.brightness-slider::-webkit-slider-thumb:active {
+  cursor: grabbing;
+  transform: scale(1.05);
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.3),
+    0 0 0 8px rgba(var(--accent-rgb), 0.3);
+}
+
+.brightness-presets {
+  display: flex;
+  gap: 0.5rem;
+  width: 100%;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.brightness-preset-btn {
+  min-width: 52px;
+  height: 36px;
+  padding: 0 0.75rem;
+  border: 1px solid var(--border-color);
+  background: var(--surface-2);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  color: var(--text-color);
+  transition: all var(--transition-base);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+}
+
+.brightness-preset-btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, transparent, rgba(var(--accent-rgb), 0.1));
+  opacity: 0;
+  transition: opacity var(--transition-base);
+}
+
+.brightness-preset-btn:hover {
+  background: var(--surface-3);
+  border-color: var(--accent);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.brightness-preset-btn:hover::before {
+  opacity: 1;
+}
+
+.brightness-preset-btn:active {
+  transform: translateY(0);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+}
+
+.brightness-color-temp,
+.brightness-color-picker {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding-top: 0.25rem;
+}
+
+.brightness-control-heading,
+.brightness-slider-labels {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: var(--font-size-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+/* The value beside a heading ('4250K' after 'Color temperature'). The 'Color' heading has a single
+   span, which :last-child matched too, and drew the label itself in the accent. */
+.brightness-control-heading span + span {
+  color: var(--accent-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.light-color-temp-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  outline: none;
+  cursor: pointer;
+}
+
+.brightness-color-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  /* The swatches beside the picker change their layout with the room this row has. */
+  container-type: inline-size;
+}
+
+.light-color-picker {
+  /* A 32px well for the custom colour, a little larger than the 28px swatches beside it: its
+     border and padding take 4px a side, which leaves a 24px colour, the size of the smallest
+     swatch. It keeps its size, so a narrow dialog shrinks the swatches instead of squeezing it to
+     a sliver. */
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  cursor: pointer;
+  padding: 3px;
+}
+
+/* Chromium draws the colour as a square with a grey bevel and its own inset inside the well. The
+   colour fills the well instead, rounded to its corners, as in the Settings colour picker. */
+.light-color-picker::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.light-color-picker::-webkit-color-swatch {
+  border: 0;
+  border-radius: calc(var(--radius-md) - 4px);
+}
+
+/* Six in a row, which shrink (to 24px) before any of them wraps: an auto-fit grid left the last
+   swatch alone on a second row in a narrow dialog. */
+.light-color-swatches {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(24px, 1fr));
+  gap: 0.4rem;
+  flex: 1;
+  min-width: 0;
+}
+
+/* Too narrow for six even at 24px (a narrow window with large text): two rows of three. The
+   threshold is the picker, the gap and six 24px swatches with their gaps. */
+@container (width < 220px) {
+  .light-color-swatches {
+    grid-template-columns: repeat(3, minmax(24px, 1fr));
+  }
+}
+
+.light-color-swatch {
+  /* A circle as wide as its column allows, up to 28px: a grid cell stretched the swatch to the
+     column's width, which made it an oval. */
+  width: min(28px, 100%);
+  height: auto;
+  aspect-ratio: 1;
+  justify-self: center;
+  border: 2px solid var(--border-color);
+  border-radius: 50%;
+  background: var(--swatch-color);
+  cursor: pointer;
+  transition: var(--transition-base);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+}
+
+/* The colour that is on now: a ring in the accent, which the hover and focus rings add to. */
+.light-color-swatch.active {
+  border-color: var(--accent);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.45),
+    0 0 0 2px rgba(var(--accent-rgb), 0.35);
+}
+
+.light-color-swatch:hover,
+.light-color-swatch:focus-visible {
+  border-color: var(--focus-ring);
+  transform: translateY(-1px) scale(1.06);
+  outline: none;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.45),
+    0 0 0 3px rgba(var(--accent-rgb), 0.2);
+}
+
+/* Modal animations */
+.brightness-modal {
+  opacity: 0;
+  transition: opacity var(--transition-base);
+}
+
+.brightness-modal.modal-open {
+  opacity: 1;
+}
+
+.brightness-modal.modal-open .modal-content {
+  animation: modalSlideIn var(--duration-slow) var(--ease-emphasized);
+}
+
+.brightness-modal.modal-closing {
+  opacity: 0;
+}
+
+.brightness-modal.modal-closing .modal-content {
+  animation: modalSlideOut var(--duration-base) var(--ease-emphasized);
+}
+
+/* Climate Control Modal */
+.climate-modal .modal-content {
+  width: var(--dialog-width);
+  max-width: var(--dialog-width);
+  padding: 0;
+}
+
+.climate-modal-content {
+  background: var(--surface-3);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.climate-content {
+  padding: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.climate-temp-display {
+  display: grid;
+  /* minmax(0, ...) because 1fr alone cannot go below its content: a wide reading pushed its
+     column past the card's edge. */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  padding: var(--space-4);
+  background: var(--surface-2);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-color);
+}
+
+.climate-extra-stats {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--surface-2);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-color);
+}
+
+.climate-stat {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.climate-current-temp,
+.climate-target-temp {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* A heat/cool thermostat shows a range ('19.5–24.5°C'), about twice as wide as one target. The
+   short current reading keeps what it needs and the range takes the rest; where the range would
+   not get 11rem beside it, as in a narrow window or at enlarged text, it drops under the current
+   reading and keeps the width of the card, so the target stays the biggest figure of the dialog. */
+.climate-temp-display.is-range {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.is-range .climate-current-temp {
+  flex: 1 1 auto;
+}
+
+.is-range .climate-target-temp {
+  flex: 3 1 11rem;
+}
+
+/* The target is sized to its column, one figure for a single target and a smaller one for a range,
+   and never wraps. It used to break after the dash as soon as a bound had a decimal or the window
+   was narrow, which grew the card by a line and shifted the dialog while a thumb was dragged. */
+.climate-target-temp {
+  container-type: inline-size;
+}
+
+.climate-temp-label {
+  font-size: var(--font-size-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.climate-temp-value {
+  font-size: var(--font-size-2xl);
+  font-weight: 600;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.climate-temp-value-large {
+  font-size: var(--font-size-4xl);
+  font-weight: 700;
+  color: var(--accent-text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.climate-target-temp .climate-temp-value-large {
+  font-size: clamp(var(--font-size-lg), 28cqi, var(--font-size-4xl));
+}
+
+.is-range .climate-target-temp .climate-temp-value-large {
+  font-size: clamp(var(--font-size-md), 15cqi, var(--font-size-4xl));
+}
+
+.climate-slider-wrapper {
+  display: flex;
+  flex-direction: column;
+  /* The 24px thumb hangs 8px below its 8px track; the end labels have to start below that. */
+  gap: var(--space-4);
+  padding: var(--space-4);
+}
+
+.climate-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 8px;
+  background: linear-gradient(
+    to right,
+    rgba(33, 150, 243, 0.3) 0%,
+    var(--accent) 50%,
+    rgba(255, 152, 0, 0.8) 100%
+  );
+  border-radius: var(--radius-sm);
+  outline: none;
+  transition: var(--transition-base);
+}
+
+.climate-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  background: var(--accent);
+  border: 3px solid var(--surface-1);
+  border-radius: 50%;
+  cursor: pointer;
+  transition: var(--transition-base);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+
+.climate-slider-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.climate-modes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.climate-modes-label {
+  font-size: var(--font-size-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+/* The HVAC modes and the fan and preset options lay out alike: a grid, where a short last row
+   leaves empty cells. The options were a wrapping flex row, which stretched a lone last chip across
+   the whole width. */
+.climate-mode-buttons,
+.climate-option-buttons {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+  gap: var(--space-2);
+}
+
+/* Four chips make two rows of two, not three and a lone one. */
+:is(.climate-mode-buttons, .climate-option-buttons):has(> :nth-child(4):last-child) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* Five chips make three and two, six two rows of three and nine three of three. The dialog is wide
+   enough for four 80px chips a row, which left a heat pump's fan-only mode alone under Off, and
+   two chips under four, or one under eight. */
+:is(.climate-mode-buttons, .climate-option-buttons):has(> :nth-child(5):last-child),
+:is(.climate-mode-buttons, .climate-option-buttons):has(> :nth-child(6):last-child),
+:is(.climate-mode-buttons, .climate-option-buttons):has(> :nth-child(9):last-child) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.climate-mode-btn,
+.climate-fan-mode-btn,
+.climate-preset-mode-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  /* Three chips a row in a narrow window are about 72px wide. A centred label looks the same with
+     4px at its sides as with 8px; the 4px only lets "Heat/Cool" stay on one line where a longer
+     combined mode wraps after its slash. */
+  padding: var(--space-3) var(--space-2);
+  background: var(--surface-2);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: var(--transition-base);
+  color: var(--text-primary);
+}
+
+.climate-mode-btn {
+  flex-direction: column;
+  /* The dialog opens scrolled to the mode that is on where that is under the fold. Without a
+     margin the chip ended on the footer's rule. */
+  scroll-margin-block: var(--space-2);
+}
+
+.climate-fan-mode-btn,
+.climate-preset-mode-btn {
+  min-height: 36px;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.climate-mode-btn:hover,
+.climate-fan-mode-btn:hover,
+.climate-preset-mode-btn:hover {
+  background: var(--surface-hover);
+  border-color: var(--border-hover);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+.climate-mode-btn.active,
+.climate-fan-mode-btn.active,
+.climate-preset-mode-btn.active {
+  background: var(--accent-bg);
+  border-color: var(--accent);
+  color: var(--accent-text);
+  box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.2);
+}
+
+.climate-mode-btn.active:hover,
+.climate-fan-mode-btn.active:hover,
+.climate-preset-mode-btn.active:hover {
+  background: var(--accent-bg);
+  transform: translateY(-2px);
+}
+
+.climate-mode-icon {
+  font-size: var(--font-size-2xl);
+  line-height: 1;
+}
+
+.climate-mode-label {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.climate-modal {
+  opacity: 0;
+  transition: opacity var(--transition-base);
+}
+
+.climate-modal.modal-open {
+  opacity: 1;
+}
+
+.climate-modal.modal-open .modal-content {
+  animation: modalSlideIn var(--duration-slow) var(--ease-emphasized);
+}
+
+.climate-modal.modal-closing {
+  opacity: 0;
+}
+
+.climate-modal.modal-closing .modal-content {
+  animation: modalSlideOut var(--duration-base) var(--ease-emphasized);
+}
+
+/* Fan Control Modal */
+.fan-modal .modal-content {
+  width: var(--dialog-width);
+  max-width: var(--dialog-width);
+  padding: 0;
+}
+
+.fan-modal-content {
+  background: var(--surface-3);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.fan-content {
+  padding: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.fan-icon-wrapper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 120px;
+  height: 120px;
+  margin-bottom: var(--space-2);
+}
+
+.fan-icon {
+  font-size: var(--font-size-8xl);
+  line-height: 1;
+  transition: var(--transition-base);
+}
+
+.fan-icon.spinning {
+  animation: fanSpin 2s linear infinite;
+}
+
+@keyframes fanSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.fan-speed-value {
+  font-size: var(--font-size-6xl);
+  font-weight: 700;
+  color: var(--accent-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.fan-speed-label {
+  font-size: var(--font-size-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.fan-slider-wrapper {
+  width: 100%;
+  padding: var(--space-4);
+}
+
+.fan-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 8px;
+  background: linear-gradient(
+    to right,
+    var(--surface-3) 0%,
+    rgba(var(--accent-rgb), 0.3) 30%,
+    var(--accent) 100%
+  );
+  border-radius: var(--radius-sm);
+  outline: none;
+  transition: var(--transition-base);
+}
+
+.fan-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  background: var(--accent);
+  border: 3px solid var(--surface-1);
+  border-radius: 50%;
+  cursor: pointer;
+  transition: var(--transition-base);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+
+.fan-presets {
+  display: flex;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+.fan-preset-btn {
+  flex: 1;
+  padding: 0 var(--space-4);
+  background: var(--surface-2);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: var(--transition-base);
+  color: var(--text-primary);
+  font-weight: 500;
+  font-size: var(--font-size-base);
+}
+
+.fan-preset-btn:hover {
+  background: var(--surface-hover);
+  border-color: var(--border-hover);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+.fan-preset-btn:active {
+  transform: translateY(0);
+}
+
+.fan-modal {
+  opacity: 0;
+  transition: opacity var(--transition-base);
+}
+
+.fan-modal.modal-open {
+  opacity: 1;
+}
+
+.fan-modal.modal-open .modal-content {
+  animation: modalSlideIn var(--duration-slow) var(--ease-emphasized);
+}
+
+.fan-modal.modal-closing {
+  opacity: 0;
+}
+
+.fan-modal.modal-closing .modal-content {
+  animation: modalSlideOut var(--duration-base) var(--ease-emphasized);
+}
+
+/* Cover Control Modal */
+.cover-modal .modal-content {
+  width: var(--dialog-width);
+  max-width: var(--dialog-width);
+  padding: 0;
+}
+
+.cover-modal-content {
+  background: var(--surface-3);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.cover-content {
+  padding: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.cover-visual {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: var(--space-2);
+}
+
+.cover-icon-container {
+  position: relative;
+  width: 120px;
+  height: 150px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
+  border: 2px solid var(--border-color);
+}
+
+.cover-icon {
+  font-size: var(--font-size-7xl);
+  line-height: 1;
+  z-index: 2;
+  position: relative;
+}
+
+.cover-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0.5));
+  transition: height var(--transition-slow);
+  z-index: 1;
+}
+
+.cover-position-value {
+  font-size: var(--font-size-6xl);
+  font-weight: 700;
+  color: var(--accent-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.cover-position-label {
+  font-size: var(--font-size-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.cover-slider-wrapper {
+  width: 100%;
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  /* The thumb hangs 8px below the track, and "Closed" and "Open" sit under its two ends. */
+  gap: var(--space-4);
+}
+
+.cover-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 8px;
+  background: linear-gradient(
+    to right,
+    rgba(158, 158, 158, 0.3) 0%,
+    rgba(var(--accent-rgb), 0.3) 50%,
+    var(--accent) 100%
+  );
+  border-radius: var(--radius-sm);
+  outline: none;
+  transition: var(--transition-base);
+}
+
+.cover-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  background: var(--accent);
+  border: 3px solid var(--surface-1);
+  border-radius: 50%;
+  cursor: pointer;
+  transition: var(--transition-base);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+
+.cover-slider-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+}
+
+.cover-actions {
+  display: flex;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+.cover-action-btn {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  background: var(--surface-2);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: var(--transition-base);
+  color: var(--text-primary);
+}
+
+.cover-action-btn:hover {
+  background: var(--surface-hover);
+  border-color: var(--border-hover);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+.cover-action-btn:active {
+  transform: translateY(0);
+}
+
+.cover-action-icon {
+  font-size: var(--font-size-2xl);
+  line-height: 1;
+}
+
+.cover-action-label {
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+}
+
+.cover-tilt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  margin-block-start: var(--space-4);
+}
+
+.light-group-members {
+  width: 100%;
+  margin-block-start: var(--space-4);
+}
+
+.light-group-members summary {
+  cursor: pointer;
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.light-group-list {
+  list-style: none;
+  margin: 0;
+  margin-block-start: var(--space-2);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.light-group-member {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.light-group-name {
+  flex: 0 1 40%;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.light-group-slider {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.light-group-toggle {
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+}
+
+.media-group-control {
+  margin: 0;
+  margin-block-start: var(--space-4);
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+.media-group-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-block: var(--space-2);
+}
+
+.media-group-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.media-group-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.helper-datetime-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.helper-datetime-group .form-control {
+  flex: 1 1 8rem;
+}
+
+.script-field-boolean {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.cover-modal {
+  opacity: 0;
+  transition: opacity var(--transition-base);
+}
+
+.cover-modal.modal-open {
+  opacity: 1;
+}
+
+.cover-modal.modal-open .modal-content {
+  animation: modalSlideIn var(--duration-slow) var(--ease-emphasized);
+}
+
+.cover-modal.modal-closing {
+  opacity: 0;
+}
+
+.cover-modal.modal-closing .modal-content {
+  animation: modalSlideOut var(--duration-base) var(--ease-emphasized);
+}

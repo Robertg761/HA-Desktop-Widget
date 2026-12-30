@@ -1,8 +1,7 @@
 /** @jest-environment node */
-const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
-const source = fs.readFileSync(path.join(__dirname, '../../main.js'), 'utf8');
+const source = require('../helpers/main-source');
 
 function fixture(overrides = {}) {
   const context = {

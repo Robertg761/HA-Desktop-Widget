@@ -1,0 +1,729 @@
+/* Timer entity styles: the plain pane, with a green (running) or amber (paused)
+   tint and matching icon. */
+.timer-entity {
+  --timer-rgb: 129, 199, 132;
+}
+
+.timer-entity .timer-layout {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  width: 100%;
+  height: auto;
+  box-sizing: border-box;
+}
+
+.timer-entity .timer-icon {
+  margin-bottom: 2px;
+}
+
+.timer-entity .control-name {
+  margin-bottom: 2px;
+}
+
+.timer-entity .timer-countdown {
+  font-family: var(--font-display);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+}
+
+/* Timer states */
+.timer-entity[data-state='active'],
+.timer-entity[data-state='paused'] {
+  background-color: rgba(var(--timer-rgb), 0.12);
+  border-color: rgba(var(--timer-rgb), 0.38);
+}
+
+.timer-entity[data-state='paused'] {
+  --timer-rgb: 255, 183, 77;
+}
+
+/* Under the Emerald accent every lit tile is green, and under Amber they are amber, so a running or
+   paused timer would only match them. It takes a neighbouring hue and keeps to its own state. */
+body[data-accent='emerald'] .timer-entity:not([data-state='paused']) {
+  --timer-rgb: 77, 208, 225;
+}
+
+body[data-accent='amber'] .timer-entity[data-state='paused'] {
+  --timer-rgb: 176, 190, 197;
+}
+
+.timer-entity[data-state='active'] .control-icon,
+.timer-entity[data-state='paused'] .control-icon {
+  color: rgb(var(--timer-rgb));
+  filter: drop-shadow(0 0 8px rgba(var(--timer-rgb), 0.5));
+}
+
+.timer-entity[data-state='active'] .control-icon {
+  animation: timerPulse 2s ease-in-out infinite;
+}
+
+body.theme-light .timer-entity[data-state='active'] .control-icon,
+body.theme-light .timer-entity[data-state='paused'] .control-icon {
+  color: color-mix(in srgb, rgb(var(--timer-rgb)) 62%, #000);
+}
+
+@keyframes timerPulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.6;
+  }
+}
+
+/* Timer sensor specific states */
+.timer-entity[data-state='unavailable'] {
+  border-style: dashed;
+}
+
+/* Enhanced timer countdown styling for sensors */
+.timer-entity .timer-countdown {
+  font-variant-numeric: tabular-nums; /* Better number alignment */
+  text-align: center;
+  min-height: 1.2em; /* Prevent layout shift */
+}
+
+/* Media Player Entity Styles */
+.media-player-entity {
+  /* Center-aligned vertical layout */
+  display: flex !important;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  min-height: 80px;
+  overflow: hidden;
+  min-width: 0;
+}
+
+.media-player-entity .control-icon {
+  margin: 0;
+  font-size: var(--font-size-4xl);
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+/* Album art in media player tiles */
+.media-player-entity .control-icon.has-artwork {
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  font-size: inherit;
+}
+
+.media-player-entity .control-icon.has-artwork img.media-player-artwork {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.media-player-entity .control-info {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* Media control title (entity name within tile) */
+.media-player-entity .control-name {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--text-color);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  width: 100%;
+  flex-shrink: 0;
+}
+
+/* Media Info Display - Info Pill Design */
+.media-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-2) var(--space-3);
+  background: rgba(0, 0, 0, 0.15);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  border-radius: var(--radius-md);
+  align-items: center;
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* Media text lines. A line that does not fit ends in an ellipsis; the full text is its tooltip. */
+.media-title {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--text-color);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.3;
+  width: 100%;
+  text-align: center;
+}
+
+.media-artist {
+  font-size: var(--font-size-xs-plus);
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.2;
+  width: 100%;
+  text-align: center;
+}
+
+.media-album {
+  font-size: var(--font-size-xs-plus);
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.2;
+  width: 100%;
+  text-align: center;
+}
+
+/* The pill is a black wash in the dark theme, which on the light tile is a dull taupe slab with the
+   secondary text at 2.9 to 3.3:1 on it. In the light theme it is a faint tint with an edge, and
+   the artist and album lines take the shared dim tone. */
+body.theme-light:not(.high-contrast) .media-info {
+  background: color-mix(in srgb, var(--text-primary) 5%, transparent);
+  border: 1px solid var(--tile-border);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+body.theme-light:not(.high-contrast) :is(.media-artist, .media-album) {
+  color: var(--text-dim);
+}
+
+/* Media Controls */
+
+.play-pause-btn {
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  color: var(--accent-text);
+}
+
+.play-pause-btn svg {
+  width: 30px;
+  height: 30px;
+}
+
+.play-pause-btn:hover {
+  color: var(--accent-text-hover);
+  transform: scale(1.25);
+  filter: drop-shadow(0 4px 12px rgba(var(--accent-rgb), 0.6));
+}
+
+.play-pause-btn:active {
+  transform: scale(1.1);
+}
+
+/* Add subtle glow when playing */
+.play-pause-btn.playing {
+  color: var(--accent-text);
+  animation: iconGlow 2s ease-in-out infinite;
+}
+
+.play-pause-btn.playing svg {
+  width: 30px;
+  height: 30px;
+}
+
+.media-player-entity[data-media-playing='true'] .play-pause-btn {
+  color: var(--accent-text);
+  animation: iconGlow 2s ease-in-out infinite;
+}
+
+.media-player-entity[data-media-playing='true'] .play-pause-btn:hover {
+  color: var(--accent-text-hover);
+  transform: scale(1.25);
+  filter: drop-shadow(0 4px 12px rgba(var(--accent-rgb), 0.6));
+}
+
+/* Media Player State Indicators. Only with the accent glow on: that setting is the one opt-out for
+   a lit tile, and a player Home Assistant calls 'on' no longer glows on its own either. */
+body.active-tile-glow .media-player-entity[data-state='playing'] {
+  background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.1), rgba(var(--accent-rgb), 0.05));
+  border-color: rgba(var(--accent-rgb), 0.3);
+}
+
+/* Only a playing player takes the accent tint. A paused one is the plain tile, with the warning
+   tone on its play button (an amber wash looked like the playing tint under the warm accents), and
+   an idle or off one is the plain tile too instead of a grey slab. */
+.media-player-entity[data-state='paused'] .play-pause-btn {
+  color: var(--warning-text);
+}
+
+/* Condensed state for idle/off media players */
+.media-player-entity[data-state='idle'] .media-info,
+.media-player-entity[data-state='off'] .media-info {
+  display: none;
+}
+
+.media-player-entity[data-state='idle'],
+.media-player-entity[data-state='off'] {
+  min-height: 48px;
+}
+
+.media-player-entity[data-state='idle'] .control-info,
+.media-player-entity[data-state='off'] .control-info {
+  justify-content: center;
+}
+
+/* Responsive adjustments for media player */
+@media (max-width: 200px) {
+  .media-player-entity {
+    min-height: 70px;
+  }
+
+  .play-pause-btn {
+    width: 34px;
+    height: 30px;
+  }
+
+  .media-title {
+    font-size: var(--font-size-xs-plus);
+  }
+
+  .media-artist,
+  .media-album {
+    font-size: var(--font-size-xs);
+  }
+
+  .media-player-entity .control-name {
+    font-size: var(--font-size-xs-plus);
+  }
+}
+
+.controls-grid .media-player-entity {
+  grid-column: span 2;
+  min-width: 0;
+}
+
+@media (max-width: 420px) {
+  .controls-grid .media-player-entity {
+    grid-column: span 1;
+  }
+}
+
+/* A light in colour mode reports no colour temperature: the slider is dimmed until it is moved. */
+.light-color-temp-slider.is-unset {
+  opacity: 0.55;
+}
+
+/* Camera Modal */
+
+.camera-content {
+  max-width: 800px;
+}
+
+/* Media Detail Modal */
+.media-modal .modal-content {
+  width: var(--dialog-width);
+  max-width: var(--dialog-width);
+}
+
+.media-detail-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.media-detail-artwork {
+  width: 64px;
+  height: 64px;
+  flex-shrink: 0;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--tile-bg);
+  border: 1px solid var(--tile-border);
+}
+
+.media-detail-artwork[hidden] {
+  display: none;
+}
+
+.media-detail-artwork img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.media-detail-text {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The dialog is where the whole title is read, so it wraps (the tooltip carries it all) instead of
+   stopping at the first line the way the tile does. A track named "Artist - Song (Remastered
+   2011) [Official Video]" took more than the 45 characters a line held. */
+.media-detail-title {
+  font-size: var(--font-size-md);
+  font-weight: 600;
+  color: var(--text-color);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.media-detail-artist {
+  font-size: var(--font-size-base);
+  color: var(--muted-text);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.media-detail-artist[hidden] {
+  display: none;
+}
+
+.media-detail-caption {
+  margin-top: 2px;
+  font-size: var(--font-size-sm);
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.media-detail-caption:empty {
+  display: none;
+}
+
+.media-progress {
+  margin: 12px 0;
+}
+
+.media-time-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--font-size-sm);
+  color: var(--muted-text);
+  margin-bottom: 6px;
+}
+
+.media-progress-track {
+  width: 100%;
+  height: 6px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+/* The solved accent, as on the media tile's seek bar: the raw accent of the default blue, Aqua or
+   Amber is about 2.2:1 on the light dialog's near-white track. */
+.media-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--accent-text);
+  transition: width var(--duration-base) linear;
+}
+
+.media-volume-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 14px 0 4px;
+  padding: 12px;
+  background: var(--tile-bg);
+  border: 1px solid var(--tile-border);
+  border-radius: var(--radius-tile);
+}
+
+.media-volume-row {
+  display: grid;
+  grid-template-columns: auto 1fr 42px;
+  align-items: center;
+  gap: 10px;
+}
+
+.media-volume-label,
+.media-volume-value {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.media-volume-value {
+  text-align: end;
+  color: var(--accent-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.media-volume-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  outline: none;
+  cursor: pointer;
+}
+
+.media-mute-toggle {
+  min-height: 34px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--tile-border-hover);
+  background: var(--tile-bg);
+  color: var(--text-primary);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  transition: var(--transition-base);
+}
+
+.media-mute-toggle:hover {
+  border-color: var(--border-hover);
+  background: var(--tile-bg-hover);
+}
+
+/* Pressed says it all: the label stays "Mute", and the state is aria-pressed plus this tint. */
+.media-mute-toggle.active {
+  color: var(--accent-text);
+  border-color: rgba(var(--accent-rgb), 0.45);
+  background: var(--accent-bg);
+}
+
+/* Gaps and buttons shrink before the row overflows a narrow dialog (e.g. at 150% interface
+   scale); at normal sizes they keep their full width. */
+.media-detail-controls {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: min(12px, 3vw);
+  margin-top: 16px;
+}
+
+.media-detail-controls .btn {
+  flex: 0 1 auto;
+  width: 44px;
+  height: 44px;
+  min-width: 40px;
+  min-height: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Round chips like the other dialogs' presets: fill, edge and hover come from .btn. */
+  border-radius: var(--radius-full);
+  color: var(--text-primary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+/* The seek chips carry their unit ("+10s", "−10 Sek."), so they grow into pills where the
+   language's unit is longer than a letter. */
+.media-detail-controls .media-detail-seek-btn {
+  width: auto;
+  min-width: 44px;
+  padding: 0 var(--space-3);
+}
+
+.media-detail-controls .btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.38;
+}
+
+/* Play and pause is the one action that matters here: a filled accent circle. */
+.media-detail-controls .play-pause-btn {
+  width: 56px;
+  height: 56px;
+  min-width: 44px;
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* The tile's play button grows and glows on hover and while playing; here the circle just
+   changes shade, like the dialogs' other buttons. */
+.media-detail-controls .play-pause-btn:hover {
+  border-color: transparent;
+  background: var(--accent-hover);
+  color: var(--on-accent);
+  transform: none;
+  filter: none;
+}
+
+.media-detail-controls .play-pause-btn:active {
+  transform: scale(0.97);
+}
+
+.media-detail-controls .play-pause-btn.playing {
+  color: var(--on-accent);
+  animation: none;
+}
+
+.media-detail-controls .play-pause-btn svg {
+  width: 28px;
+  height: 28px;
+}
+
+.camera-stream {
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-md);
+  background: #000;
+}
+
+.camera-img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.camera-loading {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.7);
+  color: #fff;
+  z-index: 10;
+  border-radius: var(--radius-md);
+}
+
+/* Class-based visibility for the camera modal's own inline spinner, so the
+   camera never has to raise the full-window connection overlay to say it is
+   busy. `display: flex` (not block) — the rule above lays the spinner and its
+   caption out as a centred column. */
+.camera-loading.show {
+  display: flex;
+}
+
+.camera-loading .spinner {
+  width: 50px;
+  height: 50px;
+  border: 4px solid rgba(255, 255, 255, 0.2);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  margin-bottom: 12px;
+}
+
+.camera-info {
+  margin-top: 16px;
+  padding: 12px;
+  background: var(--card-bg);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-base);
+}
+
+.camera-info p {
+  margin: 4px 0;
+}
+
+/* Settings Tabs */
+.modal-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border-color);
+  padding: 0 16px;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.tab-link {
+  padding: 12px 16px;
+  cursor: pointer;
+  border: none;
+  background: none;
+  color: var(--muted-text);
+  font-size: var(--font-size-base);
+  border-bottom: 2px solid transparent;
+  transition: all var(--transition-base);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 0;
+}
+
+.tab-link.active,
+.tab-link:hover {
+  color: var(--text-color);
+  border-bottom-color: var(--accent);
+}
+
+#settings-modal .tab-link {
+  width: 100%;
+  min-height: 30px;
+  display: flex;
+  align-items: center;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  text-align: start;
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+#settings-modal .tab-link:hover {
+  border-color: transparent;
+  background: var(--tile-bg-hover);
+  color: var(--text-primary);
+}
+
+/* Same accent-tinted pane as an active Quick Access view. */
+#settings-modal .tab-link.active {
+  border-color: transparent;
+  background: rgba(var(--accent-rgb), 0.14);
+  color: var(--text-primary);
+  box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.28);
+}
+
+#settings-modal .tab-link:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.tab-content {
+  display: none;
+}
+
+.tab-content.active {
+  display: block;
+}
+
+/* Hotkeys Tab */

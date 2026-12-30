@@ -3,7 +3,6 @@ const {
   BrowserWindow,
   ipcMain,
   Menu,
-  Tray,
   screen: nativeElectronScreen,
   shell,
   protocol,
@@ -15,8 +14,6 @@ const {
   powerMonitor,
   session,
   nativeTheme,
-  clipboard,
-  // Named apart from the browser's Notification, which the renderer-facing globals also declare.
   Notification: ElectronNotification,
   systemPreferences,
 } = require('electron');
@@ -33,21 +30,14 @@ const PRELOAD_SCRIPT_PATH = path.join(__dirname, 'dist-preload', 'preload.cjs');
 const log = require('electron-log');
 const pkg = require('./package.json');
 const {
-  createSettingsFileController,
-  settingsFileFailure,
-} = require('./src/settings-file-controller.cjs');
-const {
   forgetInheritedAppImage,
   getLaunchAction,
   getToggleCommand,
   hasIsolatedProfile,
   isGnome,
   isHyprland,
-  isPortalBindingRegistered,
   hyprlandBinding,
   APP_ID,
-  LEGACY_PORTAL_APP_IDS,
-  legacyPortalBindingNotice,
 } = require('./src/linux-desktop.cjs');
 // Started from inside another AppImage, such as a terminal packaged as one, this process inherits
 // that app's APPIMAGE and APPDIR. Dropped before anything reads them, so the updater, a restart, the
@@ -66,24 +56,10 @@ const { createMobileApp, createRegistrationStore } = require('./src/ha-mobile-ap
 const { createPcPresenceMonitor } = require('./src/pc-presence.cjs');
 const { createHyprlandBlurController } = require('./src/hyprland-blur.cjs');
 const hyprlandBlur = createHyprlandBlurController();
-const { watchForStatusNotifierWatcher } = require('./src/linux-tray-host.cjs');
 const {
-  OMARCHY_BAR_PLUGIN_ID,
-  buildOmarchyBarStatus,
-  buildOmarchyBarStrings,
-  createOmarchyBarPublisher,
   cleanLineIconSvg,
   cleanOmarchyBarTile,
-  createOmarchyBarCommandServer,
   getOmarchyBarActionRequest,
-  getOmarchyBarPaths,
-  installOmarchyBarPluginFiles,
-  isAllowedOmarchyBarAction,
-  isOmarchyShellInstalled,
-  readOmarchyBarEntry,
-  rememberOmarchyBarLaunch,
-  resolveOmarchyBarEntities,
-  updateInstalledOmarchyBarPlugin,
 } = require('./src/omarchy-bar.cjs');
 const {
   ensureAppImageCommandLink,
@@ -105,16 +81,12 @@ const LAYER_STARTUP_RAISE_FALLBACK_MS = 1500;
 let layerBlurReleasedAt = null;
 // Omarchy 4 bar plugin support; see src/omarchy-bar.cjs. Null unless the Omarchy shell exists.
 let omarchyBarPublisher = null;
-// Listens for the bar's clicks and control changes; null while the integration is off.
-let omarchyBarCommandServer = null;
-let omarchyBarEntry = { present: false, entities: null, barEntities: null };
 // The renderer's descriptions of the Quick Access tiles the bar shows, and their line icons.
 const omarchyBarTiles = new Map();
 const omarchyBarIcons = new Map();
 // A bar click can start a fresh widget with `--entity-action` when the status file outlived a
 // crashed one. That request waits here until the renderer has described the entity's tile.
 let pendingOmarchyBarAction = null;
-const OMARCHY_BAR_PENDING_ACTION_MS = 60000;
 const {
   readHyprlandMonitors,
   chooseLayerMonitor,
@@ -155,11 +127,7 @@ const {
   shouldRelaunchIntoLayerShell,
   waitForLayerShellHelperReady,
 } = require('./src/layer-shell.cjs');
-const {
-  PORTAL_SHORTCUTS_BACKEND,
-  createPortalGlobalShortcutsController,
-  isWaylandSession,
-} = require('./src/portal-global-shortcuts.cjs');
+const { isWaylandSession } = require('./src/portal-global-shortcuts.cjs');
 
 configureMainLogging(log, { isPackaged: app.isPackaged });
 
@@ -367,11 +335,8 @@ if (
 
 const { createLocalizationService, detectSystemLocale } = require('./src/i18n-main.cjs');
 const { createLocalePackRefresher } = require('./src/locale-pack-refresh.cjs');
-const { revealFile } = require('./src/reveal-file.cjs');
 const { toStoredPages } = require('./src/page-names.cjs');
-const { fetchChecked } = require('./src/net-fetch.cjs');
 const { createUsagePinger, isUsagePingDisabledByEnv } = require('./src/usage-ping.cjs');
-const { createCardDonationFlow } = require('./src/card-donation.cjs');
 const {
   normalizeEntityId,
   getDesktopPinBaseBounds,
@@ -379,7 +344,6 @@ const {
   normalizeDesktopPinContentMinBounds,
   normalizeDesktopPinScale,
   clampDesktopPinBounds: clampDesktopPinBoundsWithWorkArea,
-  resizeDesktopPinBounds: resizeDesktopPinBoundsInWorkArea,
   findFreeDesktopPinOrigin,
   findDesktopPinOriginBeside,
   getDesktopPinWindowBounds: getDesktopPinWindowBoundsInWorkArea,
@@ -399,10 +363,8 @@ const {
 } = require('./src/desktop-strips.cjs');
 const { describeEntity } = require('./src/entity-actions.cjs');
 const { snapDesktopPinPosition } = require('./src/desktop-pin-snap.cjs');
-const { DESKTOP_PIN_NUDGE_LIMIT } = require('./src/desktop-pin-resize.cjs');
 const {
   getTrayIconSizeForPlatform,
-  normalizeEntityId: normalizeTrayEntityId,
   normalizeTrayEntitiesConfig,
   sanitizeTrayEntityIconPayload,
 } = require('./src/tray-entities.cjs');
@@ -413,13 +375,8 @@ const {
   normalizeDesktopPinActionRequest,
   normalizeHaUnitSystem,
 } = require('./src/desktop-pin-ipc.cjs');
-const { createAlertPopupManager } = require('./src/alert-popup-windows.cjs');
 const { createLoginItem } = require('./src/login-item.cjs');
 const { createTrayQuickActions } = require('./src/tray-quick-actions.cjs');
-const {
-  buildTrayQuickAccessMenuItems,
-  sanitizeTrayQuickAccessItems,
-} = require('./src/tray-quick-access.cjs');
 const { isAllowedHlsProxyPath, normalizeEntityIdForObjectKey } = require('./src/main-security.cjs');
 const {
   createElectronNetBinaryFetcher,
@@ -433,10 +390,8 @@ const {
 } = require('./src/ha-endpoints.cjs');
 const {
   buildDesktopPinContextMenuTemplate,
-  buildEntityHomeAssistantMenuItems,
   buildHomeAssistantEntityUrl,
 } = require('./src/ha-deep-links.cjs');
-const { discoverHomeAssistantServers } = require('./src/ha-discovery.cjs');
 const {
   LINUX_PASSWORD_STORE_ENV_OVERRIDE,
   NATIVE_WAYLAND_ENV_OVERRIDE,
@@ -470,7 +425,6 @@ const {
   resolveWindowDisplayPosition,
   prepareWindowDisplayChoice,
   rememberWindowDisplayPosition,
-  formatWindowDisplayLabel,
 } = require('./src/window-display.cjs');
 const { loadWindowsDisplayIdentities } = require('./src/windows-display-identity.cjs');
 const { loadMacOSDisplayIdentities } = require('./src/macos-display-identity.cjs');
@@ -535,16 +489,7 @@ const {
   createLinuxPopupHotkeyController,
   isLinuxPopupHotkeyPlatform,
 } = require('./src/linux-popup-hotkey.cjs');
-const {
-  acceleratorToUiohookParts,
-  acceleratorsConflict,
-  validateAccelerator,
-} = require('./src/accelerators.cjs');
-const {
-  liveEntityHotkeys,
-  resolveEntityHotkeyAction,
-  supportsEntityHotkey,
-} = require('./src/entity-hotkeys.cjs');
+const { liveEntityHotkeys } = require('./src/entity-hotkeys.cjs');
 const { isAccessibilityGranted } = require('./src/macos-accessibility.cjs');
 const { createPopupWindowPresenter } = require('./src/popup-window-presenter.cjs');
 const {
@@ -590,14 +535,6 @@ const {
 } = require('./src/unprotected-sign-in.cjs');
 const { CloudSyncClient, resolveCloudSyncServiceUrl } = require('./src/cloud-sync-client.cjs');
 
-const {
-  UpdateCheckScheduler,
-  createUpdateAnnouncer,
-  summarizeUpdateCheck,
-} = require('./src/update-flow.cjs');
-const { verifyDownloadedUpdate, hashFile: hashUpdateFile } = require('./src/update-signature.cjs');
-const { createReleaseChecker } = require('./src/release-check.cjs');
-
 // package.json names the app "home-assistant-widget", and app.getName() is that, not what the
 // person knows it as, so text names the app with this instead. app.getName() itself stays: it is
 // more than a label. Before the app is ready Electron names the keyring entry that holds the key to
@@ -620,7 +557,6 @@ function getAutoUpdater() {
 const DESKTOP_PIN_WINDOW_CORNER_RADIUS = 24;
 const LOCALE_PACK_MANIFEST_URL =
   'https://raw.githubusercontent.com/Robertg761/HA-Desktop-Widget/main/locale-packs/manifest.json';
-const DESKTOP_PIN_ACTION_RESPONSE_TIMEOUT_MS = 30000;
 const EXTERNAL_LINK_PROTOCOLS = new Set(['http:', 'https:']);
 
 function getLocalePackManifestSource() {
@@ -1030,17 +966,6 @@ const HOME_ASSISTANT_OAUTH_RETRY_MS = 60 * 1000;
 
 // Popup hotkey state
 let popupHotkeyPressed = false;
-let popupHotkeyConfig = null; // Stores { keycode, alt, ctrl, shift, meta }
-let popupHotkeyKeydownHandler = null; // Reference to keydown handler for cleanup
-let popupHotkeyKeyupHandler = null; // Reference to keyup handler for cleanup
-let uIOhookRunning = false; // Track whether uIOhook is currently running
-let _popupHotkeyWindowVisible = false; // Toggle mode: track whether window is currently shown via hotkey
-let popupHotkeyLastShownTime = null;
-const registeredEntityHotkeyAccelerators = new Set();
-// True while a hotkey recorder in the renderer is listening (see setHotkeyRecording). Global
-// shortcuts grab their chord before Chromium sees it, so while it is set the entity and popup
-// shortcuts are released, and any that still fire are ignored.
-let hotkeyRecording = false;
 // On native Wayland none of the client-side raise calls (moveTop, setAlwaysOnTop,
 // focus) can lift an already-mapped window, so the presenter asks KWin to activate it
 // by its stable title instead — in place, keeping its position, where a hide()/show()
@@ -1350,19 +1275,7 @@ function setSavedPinBounds(id, bounds) {
   }
 }
 
-// A pin being resized from a corner handle: the work area the drag began on, and the timer that
-// writes the final size if the renderer never reports the drag as finished.
-const desktopPinResizeSessions = new Map();
-const DESKTOP_PIN_RESIZE_IDLE_SAVE_MS = 1500;
-const DESKTOP_PIN_RESIZE_CORNERS = new Set([
-  'top-left',
-  'top-right',
-  'bottom-left',
-  'bottom-right',
-]);
 const desktopPinContentMinBounds = new Map();
-const pendingDesktopPinActionRequests = new Map();
-let nextDesktopPinActionRequestId = 1;
 const latestEntityStates = new Map();
 // Pin windows never open a websocket, so Home Assistant's unit system (the only thing that says a
 // climate entity is in degrees Fahrenheit) reaches them from the main renderer through here.
@@ -1390,7 +1303,7 @@ const trayQuickActions = createTrayQuickActions({
     syncDesktopPinWindowsWithConfig();
   },
   applyHotkeysPaused: () => {
-    if (portalShortcutsActive) {
+    if (hotkeysController.portalShortcutsActive) {
       void syncPortalShortcuts({ immediate: true });
       return;
     }
@@ -1448,14 +1361,7 @@ const localePackRefresher = createLocalePackRefresher({
   },
   log,
 });
-const DEV_RENDERER_BUNDLE_PATH = path.join(__dirname, 'dist-renderer', 'renderer.bundle.js');
-const DEV_RELOAD_DEBOUNCE_MS = 220;
-const DEV_RELOAD_RETRY_MS = 160;
-const DEV_RELOAD_MAX_RETRIES = 20;
 const OPAQUE_WINDOW_BACKGROUND_COLOR = '#12161e';
-let devReloadTimer = null;
-let devReloadWatchersStarted = false;
-const devReloadWatchers = [];
 
 function isTrustedAppWebContents(candidate) {
   if (!candidate) return false;
@@ -1476,7 +1382,6 @@ let deferredPlaintextTokenMigrationPending = false;
 let deferredSecureConfigResolutionInProgress = false;
 let homeAssistantOAuthClient = null;
 let cloudSyncClient = null;
-let cardDonationFlow = null;
 let homeAssistantOAuthRefreshTimer = null;
 
 // The OS build cannot change while the app runs. Windows before 11 22H2 cannot blur behind the
@@ -1702,100 +1607,18 @@ function startSmokeTestTimeout() {
   }, 20000);
 }
 
-function closeDevReloadWatchers() {
-  if (devReloadTimer) {
-    clearTimeout(devReloadTimer);
-    devReloadTimer = null;
-  }
-
-  while (devReloadWatchers.length) {
-    const watcher = devReloadWatchers.pop();
-    try {
-      watcher?.close?.();
-    } catch (error) {
-      log.warn('Failed to close dev reload watcher:', error.message);
-    }
-  }
-
-  devReloadWatchersStarted = false;
-}
-
-function reloadOpenWindowsIgnoringCache() {
-  const windows = [];
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    windows.push(mainWindow);
-  }
-  desktopPinWindows.forEach((window) => {
-    if (window && !window.isDestroyed()) {
-      windows.push(window);
-    }
-  });
-
-  windows.forEach((window) => {
-    try {
-      window.webContents.reloadIgnoringCache();
-    } catch (error) {
-      log.warn('Failed to reload dev window:', error.message);
-    }
-  });
-}
-
-function attemptDevWindowReload(triggerLabel = 'unknown', attempt = 0) {
-  if (!IS_DEV_MODE || isQuitting) return;
-
-  if (!fs.existsSync(DEV_RENDERER_BUNDLE_PATH) && attempt < DEV_RELOAD_MAX_RETRIES) {
-    devReloadTimer = setTimeout(() => {
-      attemptDevWindowReload(triggerLabel, attempt + 1);
-    }, DEV_RELOAD_RETRY_MS);
-    return;
-  }
-
-  devReloadTimer = null;
-  log.info(`Dev live reload triggered by ${triggerLabel}`);
-  reloadOpenWindowsIgnoringCache();
-}
-
-function scheduleDevWindowReload(triggerPath = '') {
-  if (!IS_DEV_MODE || isQuitting) return;
-  if (devReloadTimer) {
-    clearTimeout(devReloadTimer);
-  }
-
-  const triggerLabel = triggerPath ? path.relative(__dirname, triggerPath) : 'file watcher';
-
-  devReloadTimer = setTimeout(() => {
-    attemptDevWindowReload(triggerLabel);
-  }, DEV_RELOAD_DEBOUNCE_MS);
-}
-
-function watchDevReloadTarget(targetPath, options = {}) {
-  if (!IS_DEV_MODE || !targetPath || !fs.existsSync(targetPath)) return;
-
-  try {
-    const watcher = fs.watch(targetPath, options, (_eventType, fileName) => {
-      const changedPath = fileName ? path.join(targetPath, String(fileName)) : targetPath;
-      scheduleDevWindowReload(changedPath);
-    });
-    watcher.on('error', (error) => {
-      log.warn(`Dev reload watcher error for ${targetPath}:`, error.message);
-    });
-    devReloadWatchers.push(watcher);
-  } catch (error) {
-    log.warn(`Unable to watch ${targetPath} for dev reload:`, error.message);
-  }
-}
-
-function startDevLiveReloadWatchers() {
-  if (!IS_DEV_MODE || devReloadWatchersStarted) return;
-  devReloadWatchersStarted = true;
-
-  watchDevReloadTarget(path.join(__dirname, 'index.html'));
-  watchDevReloadTarget(path.join(__dirname, 'styles.css'));
-  watchDevReloadTarget(path.join(__dirname, 'dashboard-workflows.css'));
-  watchDevReloadTarget(path.join(__dirname, 'dist-renderer'), { recursive: true });
-
-  log.info('Dev live reload watchers enabled');
-}
+const { createDevReloadController } = require('./src/main/dev-reload.cjs');
+const { closeDevReloadWatchers, startDevLiveReloadWatchers } = createDevReloadController({
+  IS_DEV_MODE,
+  get mainWindow() {
+    return mainWindow;
+  },
+  get isQuitting() {
+    return isQuitting;
+  },
+  desktopPinWindows,
+  appRoot: __dirname,
+});
 
 function isPortableBuild() {
   if (!app.isPackaged) return false;
@@ -1957,94 +1780,19 @@ function normalizeIpcEntityIdForKey(entityId) {
   return normalizeEntityIdForObjectKey(entityId, normalizeEntityId);
 }
 
-function normalizeDesktopPinActionError(error) {
-  if (isPlainObject(error)) {
-    return {
-      ...error,
-      message:
-        typeof error.message === 'string' && error.message.trim()
-          ? error.message
-          : mainT('Desktop pin action failed'),
-    };
-  }
-  if (typeof error === 'string' && error.trim()) {
-    return { message: error };
-  }
-  return { message: mainT('Desktop pin action failed') };
-}
-
-function normalizeDesktopPinActionResponse(response) {
-  if (!isPlainObject(response)) {
-    return { success: true, result: response };
-  }
-
-  if (response.success === false) {
-    return {
-      success: false,
-      error: normalizeDesktopPinActionError(response.error),
-    };
-  }
-
-  return { success: true, ...response };
-}
-
-function createDesktopPinActionRequestId() {
-  const requestId = `desktop-pin-action-${Date.now()}-${nextDesktopPinActionRequestId}`;
-  nextDesktopPinActionRequestId += 1;
-  return requestId;
-}
-
-function settleDesktopPinActionRequest(requestId, settle, value) {
-  const pending = pendingDesktopPinActionRequests.get(requestId);
-  if (!pending) return false;
-
-  pendingDesktopPinActionRequests.delete(requestId);
-  clearTimeout(pending.timeoutId);
-  pending[settle](value);
-  return true;
-}
-
-function forwardDesktopPinActionToMainWindow(entityId, action, payload = {}, options = {}) {
-  if (!mainWindow || mainWindow.isDestroyed()) {
-    return Promise.resolve({ success: false, error: 'Main window is not available' });
-  }
-
-  const requestPayload = {
-    entityId,
-    action,
-    payload: isPlainObject(payload) ? payload : {},
-  };
-
-  if (!options.awaitResponse) {
-    mainWindow.webContents.send('desktop-pin-action-requested', requestPayload);
-    return Promise.resolve({ success: true, forwarded: true });
-  }
-
-  const requestId = createDesktopPinActionRequestId();
-  requestPayload.requestId = requestId;
-
-  return new Promise((resolve, reject) => {
-    const timeoutId = setTimeout(() => {
-      settleDesktopPinActionRequest(
-        requestId,
-        'reject',
-        new Error(`Timed out waiting for desktop pin action response: ${action}`)
-      );
-    }, DESKTOP_PIN_ACTION_RESPONSE_TIMEOUT_MS);
-
-    pendingDesktopPinActionRequests.set(requestId, {
-      resolve: (response) => resolve(normalizeDesktopPinActionResponse(response)),
-      reject,
-      timeoutId,
-    });
-
-    try {
-      mainWindow.webContents.send('desktop-pin-action-requested', requestPayload);
-    } catch (error) {
-      settleDesktopPinActionRequest(requestId, 'reject', error);
-    }
-  });
-}
+const { createPinActionsController } = require('./src/main/pin-actions.cjs');
+const {
+  normalizeDesktopPinActionError,
+  normalizeDesktopPinActionResponse,
+  settleDesktopPinActionRequest,
+  forwardDesktopPinActionToMainWindow,
+} = createPinActionsController({
+  get mainWindow() {
+    return mainWindow;
+  },
+  mainT,
+  isPlainObject,
+});
 
 function getDesktopPinCascadeOrigin(index = 0) {
   const primaryDisplay = electronScreen.getPrimaryDisplay();
@@ -2892,734 +2640,91 @@ function applyAlwaysOnTopPreference() {
   return true;
 }
 
-function focusDesktopPinWindow(entityId) {
-  const window = desktopPinWindows.get(entityId);
-  if (!window || window.isDestroyed()) {
-    return { focused: false, exists: false };
-  }
-
-  if (window.isMinimized()) {
-    window.restore();
-  }
-  window.show();
-  window.focus();
-  window.moveTop();
-  return { focused: window.isFocused(), exists: true };
-}
-
-function closeDesktopPinWindow(entityId, options = {}) {
-  const window = desktopPinWindows.get(entityId);
-  if (!window || window.isDestroyed()) return;
-  window.__desktopPinProgrammaticClose = true;
-  if (options.destroyConfig && config?.desktopPins?.[entityId]) {
-    delete config.desktopPins[entityId];
-  }
-  window.close();
-}
-
-function applyDesktopPinEditModeToWindow(targetWindow) {
-  if (!targetWindow || targetWindow.isDestroyed()) return;
-
-  if (typeof targetWindow.setMovable === 'function') {
-    try {
-      targetWindow.setMovable(!!desktopPinEditMode);
-    } catch (error) {
-      log.warn('Failed to update desktop pin movable state:', error.message);
-    }
-  }
-}
-
-function setDesktopPinEditMode(enabled) {
-  // Reorganizing moves the pins, so hidden pins come back for it.
-  if (enabled) trayQuickActions.setPinsHidden(false, 'reorganizing pins');
-  desktopPinEditMode = !!enabled;
-  if (!desktopPinEditMode && desktopPinResizeSessions.size > 0) {
-    // A drag the renderer never finished: keep the size it reached.
-    desktopPinResizeSessions.forEach((_session, entityId) => settleDesktopPinResize(entityId));
-  }
-  desktopPinWindows.forEach((window, entityId) => {
-    applyDesktopPinEditModeToWindow(window);
-    sendDesktopPinUpdate(entityId, { type: 'edit-mode' });
-  });
-
-  return { success: true, enabled: desktopPinEditMode };
-}
-
-/**
- * Ends pin edit mode from the main process, because the window that holds its exit controls (the
- * Reorganize button, Escape) is going away. Pin edit mode follows the main renderer's Reorganize
- * mode, so the renderer is told too: left alone it would come back on show still reorganizing, with
- * pins that are no longer editable, and the first press of the button would seem to do nothing.
- */
-function endDesktopPinEditModeFromMainProcess() {
-  if (!desktopPinEditMode) return;
-  setDesktopPinEditMode(false);
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.webContents.send('desktop-pin-edit-mode-ended');
-  }
-}
-
-// A corner drag reports itself in the bounds it sends: { width, height, resize: { corner, final } }.
-function normalizeDesktopPinResizeRequest(resize) {
-  if (!isPlainObject(resize) || !DESKTOP_PIN_RESIZE_CORNERS.has(resize.corner)) return null;
-  return { corner: resize.corner, final: resize.final === true };
-}
-
-function endDesktopPinResizeSession(entityId) {
-  const session = desktopPinResizeSessions.get(entityId);
-  if (!session) return;
-  clearTimeout(session.idleTimer);
-  desktopPinResizeSessions.delete(entityId);
-}
-
-// Where a layer surface sits. It is placed from layerPositions, in its monitor's own coordinates,
-// not from the x and y the pin saved. Null wherever the app does not place the surface itself.
-function getDesktopPinLayerPlacement(entityId) {
-  if (!isLayerShellChildProcess) return null;
-  const monitor = getLayerPlacementMonitor();
-  const origin = layerPositions.get(entityId);
-  if (!monitor?.name || !origin) return null;
-  const { workArea } = monitor;
-  return {
-    monitor,
-    origin,
-    workArea: {
-      x: monitor.x + workArea.x,
-      y: monitor.y + workArea.y,
-      width: workArea.width,
-      height: workArea.height,
-    },
-  };
-}
-
-// Sets or, with a null position, removes the saved spot of a layer surface on one monitor. The
-// config is replaced rather than edited so an earlier reference to it stays what it was.
-function setDesktopPinLayerPosition(entityId, monitorName, position) {
-  const next = { ...config.layerPositions };
-  const outputs = { ...next[entityId] };
-  if (position) outputs[monitorName] = position;
-  else delete outputs[monitorName];
-  if (Object.keys(outputs).length > 0) next[entityId] = outputs;
-  else delete next[entityId];
-  config.layerPositions = next;
-}
-
-// The work area a drag began on. Re-picking the display for every step would hand a pin that
-// straddles two monitors to whichever holds more of it, and it would jump between them.
-//
-// The session also keeps what config.json held when the drag began. Every step of a drag changes
-// the config and the window in memory and the file is written once at the end, so a final save
-// that fails has to go back to this, not to the step before it. That is the file as it was when
-// the drag began: an unrelated save that runs mid-drag (a Settings change, another pin's move)
-// writes the size in memory out with the rest of the config, and a failed final save then puts
-// the pin back to a size the file no longer holds. The in-memory design cannot avoid that.
-//
-// `drawn` is where the surface was drawn, which a pin that has no saved layer position goes back
-// to, since placing it afresh could pick another spot.
-function getDesktopPinResizeSession(entityId, startBounds, layerPlacement = null) {
-  let session = desktopPinResizeSessions.get(entityId);
-  if (!session) {
-    const monitorName = layerPlacement?.monitor.name;
-    session = {
-      workArea:
-        layerPlacement?.workArea ||
-        getDesktopPinWorkArea(getDesktopPinWindowBounds(entityId, startBounds)),
-      persisted: {
-        bounds: startBounds,
-        layer: layerPlacement
-          ? {
-              monitorName,
-              position: config.layerPositions?.[entityId]?.[monitorName] || null,
-              drawn: { ...layerPlacement.origin },
-            }
-          : null,
-      },
-      idleTimer: null,
-      revision: 0,
-    };
-    desktopPinResizeSessions.set(entityId, session);
-  }
-  clearTimeout(session.idleTimer);
-  session.revision += 1;
-  session.idleTimer = setTimeout(
-    () => settleDesktopPinResize(entityId),
-    DESKTOP_PIN_RESIZE_IDLE_SAVE_MS
-  );
-  return session;
-}
-
-// Ends a drag the renderer went quiet on (or never finished) by writing the size it reached. The
-// write is durable and the session is kept until it has finished: if it fails the pin goes back to
-// what config.json holds, so a drag that resumes does not take an unsaved size for its starting
-// point, and a later failed save does not "restore" one. Runs in the config queue, behind any
-// step already waiting there; a step that got in first has carried the drag on, and the new idle
-// timer owns the session.
-function settleDesktopPinResize(entityId) {
-  const session = desktopPinResizeSessions.get(entityId);
-  if (!session) return;
-  clearTimeout(session.idleTimer);
-  const { revision } = session;
-  runBackgroundConfigMutation(async () => {
-    if (desktopPinResizeSessions.get(entityId) !== session || session.revision !== revision) return;
-    // The drag already put the size in the config; this writes it.
-    const persistence = await configStore.apply(null, { origin: 'desktop-pin-bounds' });
-    endDesktopPinResizeSession(entityId);
-    if (!persistence.success) {
-      log.warn('Failed to save the desktop pin size:', persistence.error);
-      restoreDesktopPinPersistedBounds(entityId, session.persisted, session.workArea);
-    }
-  }, 'desktop pin resize save');
-}
-
-// Puts a pin back to what config.json holds after a drag whose save failed: the saved bounds and
-// layer position, in the config and on screen. A surface with no saved position goes back to where
-// it was drawn. A pin unpinned while its save was running stays gone: unpinning does not end a
-// resize session, and restoring would put the removed pin back for the next save to write out.
-function restoreDesktopPinPersistedBounds(entityId, persisted, workArea) {
-  if (!savedPinBounds(entityId)) return;
-  setSavedPinBounds(entityId, persisted.bounds);
-  if (persisted.layer) {
-    setDesktopPinLayerPosition(entityId, persisted.layer.monitorName, persisted.layer.position);
-  }
-  const window = desktopPinWindows.get(entityId);
-  if (window && !window.isDestroyed()) {
-    applyDesktopPinBoundsToWindow(window, persisted.bounds, workArea, persisted.layer?.drawn);
-  }
-  sendDesktopPinUpdate(entityId, { type: 'bounds' });
-}
-
-async function updateDesktopPinBounds(entityId, nextBounds = {}) {
-  const normalizedEntityId = normalizeEntityId(entityId);
-  if (!normalizedEntityId) {
-    return { success: false, error: 'Invalid entity ID' };
-  }
-
-  const { resize, ...requestedBounds } = isPlainObject(nextBounds) ? nextBounds : {};
-  const resizeRequest = normalizeDesktopPinResizeRequest(resize);
-  if (!desktopPinEditMode && !(normalizedEntityId.startsWith('camera.') && resizeRequest)) {
-    return { success: false, error: 'Desktop pin edit mode is not active' };
-  }
-
-  if (!savedPinBounds(normalizedEntityId)) {
-    return { success: false, error: 'Desktop pin does not exist' };
-  }
-
-  const previousBounds = savedPinBounds(normalizedEntityId);
-  if (
-    isStripId(normalizedEntityId) &&
-    (resize || 'width' in requestedBounds || 'height' in requestedBounds)
-  ) {
-    return { success: false, error: 'Strip size follows its layout' };
-  }
-  const layerPlacement = resizeRequest ? getDesktopPinLayerPlacement(normalizedEntityId) : null;
-  const resizeSession = resizeRequest
-    ? getDesktopPinResizeSession(normalizedEntityId, previousBounds, layerPlacement)
-    : null;
-  // What a failed save goes back to; a drag still open when a plain update arrives keeps its own.
-  const persisted = (resizeSession || desktopPinResizeSessions.get(normalizedEntityId))
-    ?.persisted || { bounds: previousBounds, layer: null };
-
-  const clampedBounds = resizeRequest
-    ? resizeDesktopPinBoundsInWorkArea(
-        layerPlacement
-          ? {
-              ...previousBounds,
-              x: layerPlacement.monitor.x + layerPlacement.origin.x,
-              y: layerPlacement.monitor.y + layerPlacement.origin.y,
-            }
-          : previousBounds,
-        {
-          ...requestedBounds,
-          corner: resizeRequest.corner,
-          dragStart: resizeSession.persisted.bounds,
-        },
-        {
-          entityId: normalizedEntityId,
-          contentMinBounds: desktopPinContentMinBounds.get(normalizedEntityId) || null,
-          workArea: resizeSession.workArea,
-          scale: config?.ui?.scale,
-        }
-      )
-    : clampDesktopPinBounds(
-        {
-          ...previousBounds,
-          ...requestedBounds,
-        },
-        normalizedEntityId,
-        0,
-        previousBounds,
-        { clampPosition: true }
-      );
-  // A handle on the top or left edge moves the window's origin so the opposite edge stays put.
-  // Where the app places windows that is the saved x and y. A layer surface is placed from its
-  // layer position, so that carries the move; on any other native Wayland session the compositor
-  // keeps the origin, the window grows from it, and the saved x and y stay as they were.
-  //
-  // The layer position is written on every step, even for a handle that leaves the origin where
-  // it was. A pin the app placed itself (to clear its neighbours) has no saved position, and
-  // without one its surface would be placed afresh from the pin's saved x and y as soon as its
-  // size changed, which can be another spot. Resizing a pin pins it where it is drawn.
-  if (layerPlacement) {
-    setDesktopPinLayerPosition(normalizedEntityId, layerPlacement.monitor.name, {
-      x: clampedBounds.x - layerPlacement.monitor.x,
-      y: clampedBounds.y - layerPlacement.monitor.y,
-    });
-  }
-  if (usesCompositorOwnedPlacement) {
-    clampedBounds.x = previousBounds.x;
-    clampedBounds.y = previousBounds.y;
-  }
-
-  setSavedPinBounds(normalizedEntityId, clampedBounds);
-
-  // A drag reports a new size every frame. Apply it to the window now and write the file when the
-  // drag ends, instead of rewriting config.json and redrawing every window a hundred times.
-  if (resizeRequest && !resizeRequest.final) {
-    const window = desktopPinWindows.get(normalizedEntityId);
-    if (window && !window.isDestroyed()) {
-      applyDesktopPinBoundsToWindow(window, clampedBounds, resizeSession.workArea);
-    }
-    sendDesktopPinUpdate(normalizedEntityId, { type: 'bounds' });
-    return { success: true, pinBounds: clampedBounds };
-  }
-
-  const workArea = resizeSession?.workArea || null;
-  endDesktopPinResizeSession(normalizedEntityId);
-  const persistence = await configStore.apply(null, { origin: 'desktop-pin-bounds' });
-  if (!persistence.success) {
-    restoreDesktopPinPersistedBounds(normalizedEntityId, persisted, workArea);
-    return {
-      success: false,
-      error: mainT('Failed to save desktop pin position: {{error}}', { error: persistence.error }),
-      pinBounds: persisted.bounds,
-    };
-  }
-
-  const { runtimeWarnings } = persistence;
-  await runPostSaveSideEffect(runtimeWarnings, 'desktop pin bounds', () => {
-    const window = desktopPinWindows.get(normalizedEntityId);
-    if (window && !window.isDestroyed()) {
-      applyDesktopPinBoundsToWindow(window, clampedBounds, workArea);
-    }
-  });
-  await runPostSaveSideEffect(runtimeWarnings, 'desktop pin bounds update', () =>
-    sendDesktopPinUpdate(normalizedEntityId, { type: 'bounds' })
-  );
-  return {
-    success: true,
-    pinBounds: clampedBounds,
-    ...(runtimeWarnings.length ? { runtimeWarnings } : {}),
-  };
-}
-
-function normalizeDesktopPinNudge(delta) {
-  const read = (value) =>
-    Number.isInteger(value) && Math.abs(value) <= DESKTOP_PIN_NUDGE_LIMIT ? value : null;
-  const dx = read(delta?.dx ?? 0);
-  const dy = read(delta?.dy ?? 0);
-  return dx === null || dy === null ? null : { dx, dy };
-}
-
-/**
- * Move a pin by a few pixels from the arrow keys in Reorganize mode. A nudge is the fine control
- * for spacing snapping would undo, so it never snaps: it only stays on the work area.
- */
-async function nudgeDesktopPin(entityId, delta) {
-  const normalizedEntityId = normalizeEntityId(entityId);
-  const step = normalizeDesktopPinNudge(delta);
-  if (!normalizedEntityId || !step) return { success: false, error: 'Invalid nudge' };
-  if (!desktopPinEditMode) {
-    return { success: false, error: 'Desktop pin edit mode is not active' };
-  }
-  const pin = savedPinBounds(normalizedEntityId);
-  if (!pin) return { success: false, error: 'Desktop pin does not exist' };
-  if (step.dx === 0 && step.dy === 0) return { success: true, pinBounds: pin };
-
-  // A layer surface sits at its layer position, in its monitor's coordinates, like a drag leaves it.
-  // It is on native Wayland, but placed by the app, so it is moved before the check below. Every
-  // placed surface has a position in layerPositions, also a pin the app placed itself that has no
-  // saved one in config.layerPositions yet.
-  const layerPlacement = getDesktopPinLayerPlacement(normalizedEntityId);
-  const pinWindow = desktopPinWindows.get(normalizedEntityId);
-  if (layerPlacement && pinWindow && !pinWindow.isDestroyed()) {
-    if (layerDrag?.id === normalizedEntityId) return { success: false, error: 'Pin is dragged' };
-    const { monitor, origin } = layerPlacement;
-    const position = clampLayerPosition(
-      { x: origin.x + step.dx, y: origin.y + step.dy },
-      pinWindow.getBounds(),
-      monitor
-    );
-    // Held against the work area's edge: nothing moves, so there is nothing to save.
-    if (position.x === origin.x && position.y === origin.y)
-      return { success: true, pinBounds: pin };
-    const savedPosition = config.layerPositions?.[normalizedEntityId]?.[monitor.name] || null;
-    layerPositions.set(normalizedEntityId, position);
-    layerShellRaiser?.place(pinWindow.getTitle(), position);
-    setDesktopPinLayerPosition(normalizedEntityId, monitor.name, position);
-    const persistence = await configStore.apply(null, { origin: 'local' });
-    if (!persistence.success) {
-      setDesktopPinLayerPosition(normalizedEntityId, monitor.name, savedPosition);
-      // Unless a drag of the pin began during the save: the pin is the drag's now.
-      if (layerDrag?.id !== normalizedEntityId) {
-        layerPositions.set(normalizedEntityId, origin);
-        layerShellRaiser?.place(pinWindow.getTitle(), origin);
-      }
-      return {
-        success: false,
-        error: mainT('Failed to save desktop pin position: {{error}}', {
-          error: persistence.error,
-        }),
-      };
-    }
-    return { success: true, pinBounds: pin };
-  }
-  if (usesCompositorOwnedPlacement) return { success: false, error: 'unsupported' };
-
-  // The keys move the pin from where it is drawn, as a drag does. That is its saved spot, unless the
-  // saved spot is off every screen (its monitor is unplugged) and it is drawn on one that is left.
-  //
-  // A drop still waiting out its save would land after this and put the pin back where it was
-  // dropped. It is settled here instead, snapped as its own save would have snapped it (only the
-  // arrow keys never snap), and the keys move the pin on from there. It is kept in the config as the
-  // drop's save would have kept it, so a nudge that cannot be saved leaves the pin where it was
-  // dropped, not back where it was before the drag.
-  const drawn = pinWindow && !pinWindow.isDestroyed();
-  let start = drawn ? getDesktopPinBoundsFromWindow(normalizedEntityId, pinWindow) : pin;
-  let dropSettled = false;
-  if (drawn && pinWindow.__desktopPinSaveTimer) {
-    clearTimeout(pinWindow.__desktopPinSaveTimer);
-    pinWindow.__desktopPinSaveTimer = null;
-    const droppedBounds =
-      pinWindow.__desktopPinPendingBounds ||
-      getDesktopPinBoundsFromWindow(normalizedEntityId, pinWindow);
-    pinWindow.__desktopPinPendingBounds = null;
-    start = snapDesktopPinBounds(normalizedEntityId, pinWindow, droppedBounds);
-    setSavedPinBounds(normalizedEntityId, start);
-    dropSettled = true;
-  }
-  const next = clampDesktopPinBounds(
-    { ...start, x: start.x + step.dx, y: start.y + step.dy },
-    normalizedEntityId,
-    0,
-    start,
-    { clampPosition: true }
-  );
-  // Held against the work area's edge, with no drop to save either: nothing to do. Judged by where
-  // the pin would be drawn, since above 100% text size a pin drawn against the edge can be saved
-  // further along, and steps it would not show are not worth saving.
-  const unmoved = drawn
-    ? desktopPinWindowIsPlaced(pinWindow, normalizedEntityId, next)
-    : next.x === pin.x && next.y === pin.y;
-  if (!dropSettled && unmoved) return { success: true, pinBounds: pin };
-  return updateDesktopPinBounds(normalizedEntityId, { x: next.x, y: next.y });
-}
-
-function createDesktopPinWindow(entityId, options = {}) {
-  const normalizedEntityId = normalizeEntityId(entityId);
-  if (!normalizedEntityId) return null;
-
-  const existingWindow = desktopPinWindows.get(normalizedEntityId);
-  if (existingWindow && !existingWindow.isDestroyed()) {
-    if (options.focus) {
-      focusDesktopPinWindow(normalizedEntityId);
-    }
-    sendDesktopPinUpdate(normalizedEntityId, { type: 'bootstrap' });
-    return existingWindow;
-  }
-
-  const pinBounds = getDesktopPinBounds(normalizedEntityId, savedPinBounds(normalizedEntityId));
-
-  setSavedPinBounds(normalizedEntityId, pinBounds);
-  const windowBounds = getDesktopPinWindowBounds(normalizedEntityId, pinBounds);
-
-  const iconPath = getAppIconPath(__dirname);
-  const transparencyOptions = getWindowTransparencyOptions(config);
-  const pinPositionOptions = usesCompositorOwnedPlacement
-    ? {}
-    : { x: windowBounds.x, y: windowBounds.y };
-  const isCameraPin = getDesktopPinDomain(normalizedEntityId) === 'camera';
-  const windowOptions = {
-    ...pinPositionOptions,
-    width: windowBounds.width,
-    height: windowBounds.height,
-    transparent: transparencyOptions.transparent,
-    backgroundColor: transparencyOptions.backgroundColor,
-    frame: false,
-    // A stable per-entity title, so a compositor window rule can target a single pin
-    // (see docs/linux-wayland-notes.md for the KWin rule that keeps a position on Wayland).
-    title: getDesktopPinWindowTitle(normalizedEntityId),
-    hasShadow: false,
-    alwaysOnTop: isCameraPin || isStripId(normalizedEntityId),
-    skipTaskbar: true,
-    // Frameless pins resize through the four custom handles, including outside edit mode for PiP.
-    resizable: false,
-    maximizable: false,
-    minimizable: isCameraPin,
-    fullscreenable: false,
-    movable: desktopPinEditMode,
-    icon: iconPath,
-    show: false,
-    webPreferences: {
-      preload: PRELOAD_SCRIPT_PATH,
-      nodeIntegration: false,
-      contextIsolation: true,
-      webSecurity: true,
-      // Off on purpose, as in every window: see src/spell-checker.cjs.
-      spellcheck: false,
-    },
-  };
-
-  if (process.platform === 'linux') {
-    windowOptions.roundedCorners = false;
-  }
-
-  // Desktop pin windows render their own rounded glass surface in CSS, so they never get native
-  // acrylic or vibrancy: it would leave a rectangular backdrop behind the rounded widget.
-  // applyDesktopPinWindowEffects turns both off for the same reason.
-
-  const pinWindow = new BrowserWindow(windowOptions);
-  keepOutOfTaskbarWhenShown(pinWindow);
-  pinWindow.__desktopPinTransparent = transparencyOptions.transparent;
-  hardenRendererNavigation(pinWindow);
-  pinWindow.setMenuBarVisibility(false);
-  pinWindow.__desktopPinEntityId = normalizedEntityId;
-  desktopPinWindows.set(normalizedEntityId, pinWindow);
-  if (isLayerShellChildProcess) {
-    placeLayerWindow(pinWindow);
-    pinWindow.webContents.on('did-finish-load', () => placeLayerWindow(pinWindow));
-  }
-
-  // index.html would rename the window to its <title> as it loads, which would fold every
-  // pin back into one name and leave window rules nothing per-pin to match.
-  pinWindow.on('page-title-updated', (event) => {
-    event.preventDefault();
-  });
-
-  try {
-    applyWindowOpacity(pinWindow, config.opacity, config);
-  } catch (error) {
-    log.warn('Failed to set desktop pin opacity:', error.message);
-  }
-  applyDesktopPinWindowShape(pinWindow, windowBounds);
-  applyDesktopPinWindowEffects(pinWindow, config);
-  wireWindowEffectsRefresh(pinWindow, () => config, false);
-  applyDesktopPinEditModeToWindow(pinWindow);
-
-  const persistBounds = () => {
-    if (
-      usesCompositorOwnedPlacement ||
-      isLayerShellChildProcess ||
-      pinWindow.__desktopPinApplyingBounds
-    ) {
-      return;
-    }
-    if (!desktopPinEditMode) {
-      // A window manager gesture (Meta+drag on KWin) can still move a pin that is not movable
-      // here. Moves outside Reorganize are not saved, so put the pin back where it is saved once
-      // the gesture settles, instead of leaving it somewhere the next config push will undo.
-      scheduleDesktopPinSnapBack(pinWindow);
-      return;
-    }
-    if (pinWindow.__desktopPinSaveTimer) {
-      clearTimeout(pinWindow.__desktopPinSaveTimer);
-    }
-    // Linux also reports moves the app made (creation, a scale change, keeping the pin on
-    // screen). A pin that sits where its saved bounds put it has not been moved.
-    const { x, y, width, height } = pinWindow.getBounds();
-    const placedBounds = getDesktopPinWindowBounds(
-      normalizedEntityId,
-      savedPinBounds(normalizedEntityId) || {}
-    );
-    if (
-      x === placedBounds.x &&
-      y === placedBounds.y &&
-      width === placedBounds.width &&
-      height === placedBounds.height
-    ) {
-      pinWindow.__desktopPinSaveTimer = null;
-      pinWindow.__desktopPinPendingBounds = null;
-      return;
-    }
-    pinWindow.__desktopPinPendingBounds = getDesktopPinBoundsFromWindow(
-      normalizedEntityId,
-      pinWindow
-    );
-    pinWindow.__desktopPinSaveTimer = setTimeout(() => {
-      pinWindow.__desktopPinSaveTimer = null;
-      if (!pinWindow || pinWindow.isDestroyed()) return;
-      if (!desktopPinEditMode) return;
-      const droppedBounds =
-        pinWindow.__desktopPinPendingBounds ||
-        getDesktopPinBoundsFromWindow(normalizedEntityId, pinWindow);
-      pinWindow.__desktopPinPendingBounds = null;
-      const nextBounds = snapDesktopPinBounds(normalizedEntityId, pinWindow, droppedBounds);
-      runBackgroundConfigMutation(() => {
-        setSavedPinBounds(normalizedEntityId, nextBounds);
-        configStore.save({ origin: 'local' });
-        // The saved bounds are held to one work area; a pin dropped across a monitor edge or past
-        // the screen snaps to them now, not at the next unrelated config push.
-        applyDesktopPinBoundsToWindow(pinWindow, nextBounds);
-        pushConfigToRenderer();
-        sendDesktopPinUpdate(normalizedEntityId, { type: 'bounds' });
-      }, 'desktop pin bounds save');
-    }, 180);
-  };
-
-  onWindowBoundsChanged(pinWindow, { platform: process.platform, onMove: persistBounds });
-
-  pinWindow.on('close', (event) => {
-    if (isQuitting || pinWindow.__desktopPinProgrammaticClose) return;
-    if (event && typeof event.preventDefault === 'function') {
-      event.preventDefault();
-    }
-  });
-
-  if (isCameraPin) {
-    // A crashed renderer cannot run its beforeunload hook.
-    const stopSignaling = () => {
-      if (!isQuitting && desktopPinWindows.get(normalizedEntityId) === pinWindow) {
-        void forwardDesktopPinActionToMainWindow(normalizedEntityId, 'camera-signal', {
-          type: 'stop',
-        });
-      }
-    };
-    pinWindow.webContents.on('render-process-gone', stopSignaling);
-    pinWindow.on('closed', stopSignaling);
-  }
-  rendererRecovery.watchDesktopPin(normalizedEntityId, pinWindow);
-
-  pinWindow.on('closed', () => {
-    desktopPinWindows.delete(normalizedEntityId);
-    clearTimeout(pinWindow.__desktopPinSnapBackTimer);
-    if (pinWindow.__desktopPinSaveTimer) {
-      clearTimeout(pinWindow.__desktopPinSaveTimer);
-      pinWindow.__desktopPinSaveTimer = null;
-    }
-  });
-
-  pinWindow.loadFile('index.html', {
-    query: { mode: 'desktop-pin', entityId: normalizedEntityId },
-  });
-  pinWindow.webContents.on('did-finish-load', () => {
-    // A pin made just now is told so, once: a reload after a crash is not a new pin.
-    const highlight = desktopPinsToHighlight.delete(normalizedEntityId);
-    sendDesktopPinUpdate(normalizedEntityId, {
-      type: 'bootstrap',
-      ...(highlight && { highlight }),
-    });
-    applyDesktopPinDesktopBehavior(pinWindow);
-    applyDesktopPinEditModeToWindow(pinWindow);
-    if (options.focus) {
-      pinWindow.show();
-      pinWindow.focus();
-      pinWindow.moveTop();
-    } else if (typeof pinWindow.showInactive === 'function') {
-      pinWindow.showInactive();
-    } else {
-      pinWindow.show();
-    }
-  });
-
-  return pinWindow;
-}
-
-// Snapping is on until it is turned off in Settings > Appearance.
-function desktopPinSnapEnabled() {
-  return settingsFields.settingValue(config, 'ui.desktopPinSnap');
-}
-
-/**
- * The saved bounds of a pin dropped in Reorganize mode, lined up with the other pins and the
- * screen edges when the drop was close to one, so a column of pins forms a straight line.
- */
-function snapDesktopPinBounds(entityId, pinWindow, droppedBounds) {
-  if (!desktopPinSnapEnabled()) return droppedBounds;
-  const { width, height } = pinWindow.getBounds();
-  const rect = { x: droppedBounds.x, y: droppedBounds.y, width, height };
-  const others = [...desktopPinWindows.entries()]
-    .filter(([otherId, other]) => otherId !== entityId && !other.isDestroyed() && other.isVisible())
-    .map(([, other]) => other.getBounds());
-  const { x, y } = snapDesktopPinPosition(rect, {
-    others,
-    workArea: getDesktopPinWorkArea(rect),
-  });
-  if (x === droppedBounds.x && y === droppedBounds.y) return droppedBounds;
-  return getDesktopPinBounds(entityId, { ...droppedBounds, x, y }, { clampPosition: true });
-}
-
-const DESKTOP_PIN_SNAP_BACK_DELAY_MS = 250;
-// A window manager that will not leave a pin on its saved spot (it adds a frame, or tiles it) would
-// otherwise be fought forever: every correction is itself a move.
-const DESKTOP_PIN_SNAP_BACK_LIMIT = 3;
-
-/**
- * Put a pin back on its saved bounds after something other than the app moved it. Debounced, so a
- * window manager's drag has ended before the pin jumps back.
- */
-function scheduleDesktopPinSnapBack(pinWindow) {
-  clearTimeout(pinWindow.__desktopPinSnapBackTimer);
-  pinWindow.__desktopPinSnapBackTimer = setTimeout(() => {
-    pinWindow.__desktopPinSnapBackTimer = null;
-    if (!pinWindow || pinWindow.isDestroyed() || desktopPinEditMode) return;
-    const entityId = pinWindow.__desktopPinEntityId;
-    const saved = savedPinBounds(entityId);
-    if (!saved) return;
-    if (desktopPinWindowIsPlaced(pinWindow, entityId, saved)) {
-      pinWindow.__desktopPinSnapBacks = 0;
-      return;
-    }
-    pinWindow.__desktopPinSnapBacks = (pinWindow.__desktopPinSnapBacks || 0) + 1;
-    if (pinWindow.__desktopPinSnapBacks > DESKTOP_PIN_SNAP_BACK_LIMIT) return;
-    applyDesktopPinBoundsToWindow(pinWindow, saved);
-  }, DESKTOP_PIN_SNAP_BACK_DELAY_MS);
-}
-
-function syncDesktopPinWindowsWithConfig(options = {}) {
-  const configuredPins = pinWindowIds();
-  // Pins hidden from the tray keep their saved place but have no windows until shown again.
-  const desiredPins = trayQuickActions.arePinsHidden() ? [] : configuredPins;
-
-  // Pin windows are the only consumer of the published entity states, and the renderer
-  // stops publishing while no pins are configured, so drop the cached map rather than
-  // holding a full stale copy of the HA state. hasPublishedHaSnapshot resets with it,
-  // keeping the bootstrap's hasSnapshot truthful for the next pin created later.
-  if (configuredPins.length === 0) {
-    latestEntityStates.clear();
-    hasPublishedHaSnapshot = false;
-    desktopPinSnapshotRequestedAt = Number.NEGATIVE_INFINITY;
-  }
-
-  desktopPinWindows.forEach((_window, entityId) => {
-    if (!desiredPins.includes(entityId)) {
-      closeDesktopPinWindow(entityId);
-    }
-  });
-
-  desiredPins.forEach((entityId) => {
-    const bounds = getDesktopPinBounds(entityId, savedPinBounds(entityId));
-    setSavedPinBounds(entityId, bounds);
-    const window = desktopPinWindows.get(entityId);
-    if (!window || window.isDestroyed()) {
-      createDesktopPinWindow(entityId, {
-        focus: !!options.focusEntityId && options.focusEntityId === entityId,
-      });
-      return;
-    }
-
-    // A "Text and control size" change arrives here too: the saved bounds stay the same and the
-    // window is resized to the new scale.
-    applyDesktopPinBoundsToWindowIfMoved(window, entityId, bounds);
-
-    try {
-      applyWindowOpacity(window, config.opacity, config);
-    } catch (error) {
-      log.warn('Failed to refresh desktop pin window state:', error.message);
-    }
-    applyDesktopPinEditModeToWindow(window);
-    applyDesktopPinWindowEffects(window, config);
-    sendDesktopPinUpdate(entityId, { type: 'config' });
-  });
-}
+const { createPinWindowsController } = require('./src/main/pin-windows.cjs');
+const {
+  closeDesktopPinWindow,
+  setDesktopPinEditMode,
+  endDesktopPinEditModeFromMainProcess,
+  updateDesktopPinBounds,
+  nudgeDesktopPin,
+  desktopPinSnapEnabled,
+  syncDesktopPinWindowsWithConfig,
+} = createPinWindowsController({
+  PRELOAD_SCRIPT_PATH,
+  isLayerShellChildProcess,
+  hardenRendererNavigation,
+  getDesktopPinWindowTitle,
+  usesCompositorOwnedPlacement,
+  get mainWindow() {
+    return mainWindow;
+  },
+  get config() {
+    return config;
+  },
+  get isQuitting() {
+    return isQuitting;
+  },
+  configStore,
+  runBackgroundConfigMutation,
+  layerShellRaiser,
+  layerPositions,
+  get layerDrag() {
+    return layerDrag;
+  },
+  getLayerPlacementMonitor,
+  placeLayerWindow,
+  desktopPinWindows,
+  pinWindowIds,
+  savedPinBounds,
+  setSavedPinBounds,
+  desktopPinContentMinBounds,
+  latestEntityStates,
+  get hasPublishedHaSnapshot() {
+    return hasPublishedHaSnapshot;
+  },
+  set hasPublishedHaSnapshot(value) {
+    hasPublishedHaSnapshot = value;
+  },
+  get desktopPinSnapshotRequestedAt() {
+    return desktopPinSnapshotRequestedAt;
+  },
+  set desktopPinSnapshotRequestedAt(value) {
+    desktopPinSnapshotRequestedAt = value;
+  },
+  get desktopPinEditMode() {
+    return desktopPinEditMode;
+  },
+  set desktopPinEditMode(value) {
+    desktopPinEditMode = value;
+  },
+  trayQuickActions,
+  getWindowTransparencyOptions,
+  applyWindowOpacity,
+  mainT,
+  isPlainObject,
+  forwardDesktopPinActionToMainWindow,
+  clampDesktopPinBounds,
+  getDesktopPinWorkArea,
+  getDesktopPinWindowBounds,
+  getDesktopPinBoundsFromWindow,
+  applyDesktopPinBoundsToWindow,
+  desktopPinWindowIsPlaced,
+  applyDesktopPinBoundsToWindowIfMoved,
+  desktopPinsToHighlight,
+  wireWindowEffectsRefresh,
+  applyDesktopPinWindowEffects,
+  getDesktopPinBounds,
+  applyDesktopPinDesktopBehavior,
+  applyDesktopPinWindowShape,
+  sendDesktopPinUpdate,
+  keepOutOfTaskbarWhenShown,
+  pushConfigToRenderer,
+  runPostSaveSideEffect,
+  get rendererRecovery() {
+    return rendererRecovery;
+  },
+  appRoot: __dirname,
+});
 
 function applyMainWindowSettingSideEffects(previousConfig, nextConfig, displayChoiceState) {
   if (JSON.stringify(previousConfig?.windowDisplay) !== JSON.stringify(nextConfig?.windowDisplay)) {
@@ -3704,7 +2809,7 @@ async function applyRuntimeConfigSideEffects(previousConfig, nextConfig, source 
     if (usesPortalGlobalShortcuts && (entityHotkeysChanged || popupHotkeyChanged)) {
       await ensurePortalShortcutsBackendInitialized();
     }
-    if (portalShortcutsActive && (entityHotkeysChanged || popupHotkeyChanged)) {
+    if (hotkeysController.portalShortcutsActive && (entityHotkeysChanged || popupHotkeyChanged)) {
       const result = await syncPortalShortcuts({ immediate: true });
       if (!result.success) {
         failures.push(`portal shortcuts: ${result.error || 'activation failed'}`);
@@ -4535,161 +3640,19 @@ function resolveDeferredSecureConfig(options = {}) {
   }
 }
 
-function getSafeConfigBackupLabel(reason) {
-  const label = typeof reason === 'string' && reason.trim() ? reason.trim() : 'backup';
-  return (
-    label
-      .replace(/[^a-zA-Z0-9._-]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .slice(0, 48) || 'backup'
-  );
-}
-
-// Backup configuration before migration or first write in a process.
-function backupConfig(reason = 'migration') {
-  const userDataDir = serverDirectory;
-  const configPath = path.join(userDataDir, CONFIG_FILE_NAME);
-  const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const backupLabel = getSafeConfigBackupLabel(reason);
-  const backupPath = path.join(userDataDir, 'config.backup.json');
-  const timestampedBackupPath = path.join(userDataDir, `config.${backupLabel}.${timestamp}.json`);
-  try {
-    if (fs.existsSync(configPath)) {
-      // A config from before token encryption holds the token in plaintext. The
-      // backup outlives the migration, so it never carries that token.
-      const configContent = redactPlaintextTokenFromConfigText(fs.readFileSync(configPath, 'utf8'));
-      writePrivateConfigBackup(timestampedBackupPath, configContent);
-      writePrivateConfigBackup(backupPath, configContent);
-      log.info('Config backup created at', timestampedBackupPath);
-      scrubPlaintextTokensFromConfigBackups(userDataDir);
-      return true;
-    }
-  } catch (error) {
-    log.warn('Failed to create config backup:', error);
-  }
-  return false;
-}
-
-function ensureConfigBackupBeforeFirstWrite(reason = 'pre-save') {
-  if (configBackupSettledThisRun) return;
-  configBackupSettledThisRun = backupConfig(reason);
-}
-
-// Returns the config text with a plaintext Home Assistant token blanked. Text
-// that is not a config object, or holds no plaintext token, comes back as is.
-function redactPlaintextTokenFromConfigText(content) {
-  if (typeof content !== 'string' || !content.includes('"token"')) return content;
-  let parsed;
-  try {
-    parsed = JSON.parse(content);
-  } catch {
-    return content;
-  }
-  const homeAssistant = parsed?.homeAssistant;
-  if (
-    !homeAssistant ||
-    typeof homeAssistant !== 'object' ||
-    typeof homeAssistant.token !== 'string' ||
-    !homeAssistant.token ||
-    homeAssistant.token === HOME_ASSISTANT_TOKEN_PLACEHOLDER ||
-    homeAssistant.tokenEncrypted === true
-  ) {
-    return content;
-  }
-  homeAssistant.token = '';
-  return JSON.stringify(parsed, null, 2);
-}
-
-function writePrivateConfigBackup(filePath, content) {
-  fs.writeFileSync(filePath, content, { mode: 0o600 });
-  // The mode option only applies to a file this call creates.
-  try {
-    fs.chmodSync(filePath, 0o600);
-  } catch {
-    // Windows and some network filesystems have no POSIX modes.
-  }
-}
-
-// Backups written by earlier versions kept the plaintext token and default
-// permissions. Runs once per process, after the first backup of the run.
-let configBackupsScrubbedThisRun = false;
-function scrubPlaintextTokensFromConfigBackups(userDataDir) {
-  if (configBackupsScrubbedThisRun) return;
-  configBackupsScrubbedThisRun = true;
-  for (const { name, filePath } of listConfigBackupFiles(userDataDir)) {
-    try {
-      const content = fs.readFileSync(filePath, 'utf8');
-      const redacted = redactPlaintextTokenFromConfigText(content);
-      if (redacted !== content) {
-        writePrivateConfigBackup(filePath, redacted);
-        log.info('Removed a plaintext token from an old config backup:', name);
-      } else {
-        fs.chmodSync(filePath, 0o600);
-      }
-    } catch (error) {
-      log.warn('Could not check an old config backup:', name, error?.message || error);
-    }
-  }
-}
-
-/**
- * The config.*.json files beside config.json: config.backup.json, the timestamped backups
- * (config.pre-save.*, config.migration.*) and damaged files moved aside (config.corrupt.*). Only
- * regular files; a link or folder with such a name is left alone.
- *
- * @param {string} userDataDir
- * @returns {{name: string, filePath: string, modified: number}[]} Empty when the folder cannot be
- *   read.
- */
-function listConfigBackupFiles(userDataDir) {
-  let names;
-  try {
-    names = fs.readdirSync(userDataDir);
-  } catch {
-    return [];
-  }
-  const files = [];
-  for (const name of names) {
-    if (name === CONFIG_FILE_NAME || !/^config\..+\.json$/.test(name)) continue;
-    const filePath = path.join(userDataDir, name);
-    try {
-      const stat = fs.lstatSync(filePath);
-      if (stat.isFile()) files.push({ name, filePath, modified: stat.mtimeMs });
-    } catch {
-      // Gone or unreadable: nothing to list.
-    }
-  }
-  return files;
-}
-
-/**
- * The config to start from when config.json is damaged: config.backup.json, else the newest
- * timestamped backup (config.pre-save.*, config.migration.*), whichever parses first. A backup is
- * the user's last good config, so restoring it beats starting over from the first-run wizard.
- * Damaged files moved aside (config.corrupt.*) are not backups.
- *
- * @param {string} userDataDir
- * @returns {{path: string, config: Object}|null} null when none parses.
- */
-function findRestorableConfigBackup(userDataDir) {
-  const candidates = listConfigBackupFiles(userDataDir).filter(
-    ({ name }) => !name.startsWith('config.corrupt.')
-  );
-  candidates.sort((a, b) => {
-    if (a.name === 'config.backup.json') return -1;
-    if (b.name === 'config.backup.json') return 1;
-    return b.modified - a.modified;
+const { createConfigBackupsController } = require('./src/main/config-backups.cjs');
+const { backupConfig, ensureConfigBackupBeforeFirstWrite, findRestorableConfigBackup } =
+  createConfigBackupsController({
+    serverDirectory,
+    get configBackupSettledThisRun() {
+      return configBackupSettledThisRun;
+    },
+    set configBackupSettledThisRun(value) {
+      configBackupSettledThisRun = value;
+    },
+    HOME_ASSISTANT_TOKEN_PLACEHOLDER,
+    isPlainObject,
   });
-  for (const { filePath } of candidates) {
-    try {
-      const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-      if (isPlainObject(parsed)) return { path: filePath, config: parsed };
-    } catch (error) {
-      log.warn('Config backup could not be used:', filePath, error?.message || error);
-    }
-  }
-  return null;
-}
 
 /**
  * Turn the config into the text the config store writes to config.json, securing the Home Assistant token.
@@ -5885,759 +4848,132 @@ function applyLayerShellMonitorChoice(outputName) {
     });
 }
 
-function getTrayEntityDisplayName(entityId) {
-  const customName =
-    config?.trayEntities?.[entityId]?.label || config?.customEntityNames?.[entityId];
-  return typeof customName === 'string' && customName.trim() ? customName.trim() : entityId;
-}
-
-// Windows reports a double-click on a tray icon as click, double-click, click, so a toggle on every
-// click would show the widget and hide it again a moment later. Windows' own double-click time is
-// 500 ms unless the user changed it.
-const TRAY_DOUBLE_CLICK_GUARD_MS = 500;
-let lastTrayToggleAt = Number.NEGATIVE_INFINITY;
-
-function isTrayDoubleClickEcho(now = Date.now()) {
-  if (process.platform !== 'win32') return false;
-  const echo = now - lastTrayToggleAt < TRAY_DOUBLE_CLICK_GUARD_MS;
-  if (!echo) lastTrayToggleAt = now;
-  return echo;
-}
-
-function toggleMainWindowFromTrayEntity({ fromTrayClick = false, trayBounds } = {}) {
-  if (fromTrayClick && isTrayDoubleClickEcho()) return;
-  // A tray click may arrive after its focus transfer has already hidden us.
-  // Explicit menu commands always act on the current visibility.
-  const recentlyHidden = windowAutoHide.consumeTrayDismissal(
-    fromTrayClick ? trayBounds : undefined
-  );
-  if (fromTrayClick && recentlyHidden) return;
-  if (fromTrayClick && isLayerShellChildProcess) {
-    toggleRaisedLayerWidget();
-    return;
-  }
-  if (mainWindow?.isVisible()) {
-    hideMainWindowToTray();
-  } else {
-    showMainWindowFromTray();
-  }
-}
-
-function buildTrayEntityContextMenu(entityId) {
-  const menu = Menu.buildFromTemplate([
-    { label: getTrayEntityDisplayName(entityId), enabled: false },
-    { type: 'separator' },
-    { label: mainT('Show/Hide'), click: () => toggleMainWindowFromTrayEntity() },
-    {
-      label: mainT('Remove from Tray'),
-      click: () => {
-        void runSerializedConfigMutation(() => setTrayEntityInternal(entityId, false))
-          .then((result) => {
-            if (result?.success === false) {
-              log.warn(`Tray entity removal failed: ${result.error}`);
-            }
-          })
-          .catch((error) => {
-            log.warn('Tray entity removal failed:', error.message);
-          });
-      },
-    },
-  ]);
-  return protectAutoHideDuringMenu(menu);
-}
-
-// Each tray entity is its own Tray. The renderer draws the value label (it has the canvas and
-// the live state map) and main only swaps the image, so the icon starts as the app icon and
-// becomes a value once the renderer answers `tray-entities-refresh-needed`.
-function createTrayEntityIcon(entityId) {
-  const usesTitle = process.platform === 'darwin';
-  const trayIcon = new Tray(usesTitle ? nativeImage.createEmpty() : resolveTrayIcon());
-  trayIcon.setToolTip(getTrayEntityDisplayName(entityId));
-  if (usesTitle) trayIcon.setTitle('…');
-  if (!usesTitle) {
-    trayIcon.on('click', (_event, trayBounds) =>
-      toggleMainWindowFromTrayEntity({ fromTrayClick: true, trayBounds })
-    );
-  }
-  trayIcon.setContextMenu(buildTrayEntityContextMenu(entityId));
-  return trayIcon;
-}
-
-function invalidateHaConnectionState(status) {
-  latestHaConnectionState = status;
-  invalidateTrayEntityIcons();
-  if (status !== 'connected' && trayQuickAccessItems.length) {
-    trayQuickAccessItems = [];
-    trayQuickAccessSignature = '';
-    refreshTrayMenu();
-  }
-  omarchyBarPublisher?.update();
-  pinWindowIds().forEach((entityId) => {
-    sendDesktopPinUpdate(entityId, { type: 'connection' });
-  });
-}
-
-function invalidateTrayEntityIcons() {
-  trayEntityTicker.clear();
-  trayEntityIcons.forEach((trayIcon, entityId) => {
-    if (trayIcon.isDestroyed?.()) return;
-    try {
-      trayIcon.setToolTip(`${getTrayEntityDisplayName(entityId)}: ${mainT('Offline')}`);
-      if (process.platform === 'darwin') {
-        const label = config?.trayEntities?.[entityId]?.label;
-        trayIcon.setTitle(`${label ? `${label}: ` : ''}${mainT('Offline')}`);
-      } else {
-        trayIcon.setImage(resolveTrayIcon());
-      }
-    } catch (error) {
-      log.debug('Could not clear stale tray value:', error.message);
-    }
-  });
-}
-
-function requestTrayEntityIconRefresh(reconnect = false) {
-  if (!mainWindow || mainWindow.isDestroyed()) return;
-  mainWindow.webContents.send('tray-entities-refresh-needed', { reconnect });
-}
-
-function destroyTrayEntityIcon(trayIcon) {
-  try {
-    if (trayIcon && !trayIcon.isDestroyed?.()) trayIcon.destroy();
-  } catch (error) {
-    log.debug('Failed to destroy tray entity icon:', error.message);
-  }
-}
-
-function destroyTrayEntityIcons() {
-  trayEntityTicker.clear();
-  trayEntityIcons.forEach((trayIcon) => destroyTrayEntityIcon(trayIcon));
-  trayEntityIcons.clear();
-}
-
-function syncTrayEntitiesWithConfig() {
-  if (isQuitting || !app.isReady()) return;
-  const desired = LIVE_TRAY_VALUES_ENABLED ? normalizeTrayEntitiesConfig(config?.trayEntities) : {};
-  trayEntityTicker.reconcile(Object.keys(desired));
-  let created = false;
-
-  Array.from(trayEntityIcons.keys()).forEach((entityId) => {
-    if (desired[entityId]) return;
-    destroyTrayEntityIcon(trayEntityIcons.get(entityId));
-    trayEntityIcons.delete(entityId);
-  });
-
-  Object.keys(desired).forEach((entityId) => {
-    const existing = trayEntityIcons.get(entityId);
-    if (existing && !existing.isDestroyed?.()) {
-      // The context menu shows the display name, which may have been renamed.
-      existing.setContextMenu(buildTrayEntityContextMenu(entityId));
-      return;
-    }
-    try {
-      trayEntityIcons.set(entityId, createTrayEntityIcon(entityId));
-      created = true;
-    } catch (error) {
-      log.warn(`Failed to create tray icon for ${entityId}:`, error.message);
-    }
-  });
-
-  if (created) requestTrayEntityIconRefresh();
-}
-
-function applyTrayEntityIconPayload(trayIcon, payload) {
-  if (payload.tooltip) trayIcon.setToolTip(payload.tooltip);
-  if (process.platform === 'darwin') {
-    trayIcon.setTitle(payload.label || '', { fontType: 'monospacedDigit' });
-    return;
-  }
-  if (!payload.representations.length) return;
-  const image = nativeImage.createEmpty();
-  payload.representations.forEach(({ scaleFactor, dataURL }) => {
-    image.addRepresentation({ scaleFactor, dataURL });
-  });
-  if (image.isEmpty()) return;
-  trayIcon.setImage(image);
-}
-
-async function setTrayEntityInternal(entityId, enabled) {
-  if (enabled && !LIVE_TRAY_VALUES_ENABLED) {
-    return { success: false, error: 'Live tray values are turned off in this build.' };
-  }
-  const normalizedEntityId = normalizeTrayEntityId(entityId);
-  if (!normalizedEntityId) {
-    return { success: false, error: 'Invalid entity ID' };
-  }
-
-  const nextTrayEntities = normalizeTrayEntitiesConfig(config.trayEntities);
-  const existed = !!nextTrayEntities[normalizedEntityId];
-  if (!!enabled === existed) {
-    return { success: true, shown: existed, changed: false };
-  }
-  if (enabled) {
-    nextTrayEntities[normalizedEntityId] = {};
-  } else {
-    delete nextTrayEntities[normalizedEntityId];
-  }
-
-  const persistence = await configStore.apply(
-    (current) => {
-      current.trayEntities = nextTrayEntities;
-    },
-    { origin: 'tray-entities' }
-  );
-  if (!persistence.success) {
-    return { success: false, error: `Failed to save tray entity: ${persistence.error}` };
-  }
-
-  const { runtimeWarnings } = persistence;
-  return {
-    success: true,
-    shown: !!enabled,
-    changed: true,
-    ...(runtimeWarnings.length ? { runtimeWarnings } : {}),
-  };
-}
-
-function protectAutoHideDuringMenu(menu) {
-  menu.items?.forEach((item) => {
-    if (item.submenu) protectAutoHideDuringMenu(item.submenu);
-  });
-  let resume = null;
-  menu.on('menu-will-show', () => {
-    if (!resume) resume = windowAutoHide.suspend();
-  });
-  menu.on('menu-will-close', () => {
-    resume?.();
-    resume = null;
-  });
-  return menu;
-}
-
-let trayQuickAccessItems = [];
-let trayQuickAccessSignature = '';
-
-function serverMenuItems() {
-  const { activeId, servers } = serverRegistry.snapshot();
-  if (servers.length < 2) return [];
-  return [
-    {
-      label: mainT('Servers'),
-      submenu: servers.map(({ id, name }) => ({
-        label: name.replaceAll('&', '&&'),
-        type: 'radio',
-        checked: activeId === id,
-        click: () => void manageServer({ action: 'switch', id }),
-      })),
-    },
-  ];
-}
-
-function buildTrayContextMenu() {
-  const quickAccessItems =
-    typeof buildTrayQuickAccessMenuItems === 'function'
-      ? buildTrayQuickAccessMenuItems(trayQuickAccessItems, {
-          t: mainT,
-          onTrigger: (entityId) => {
-            if (mainWindow && !mainWindow.isDestroyed()) {
-              mainWindow.webContents.send('tray-quick-access-action', { entityId });
-            }
-            // Electron ticks a checkbox item itself when it is clicked. Build the menu again from
-            // what the renderer last published, so a toggle that fails does not stay ticked.
-            refreshTrayMenu();
-          },
-        })
-      : [];
-  const menu = Menu.buildFromTemplate([
-    {
-      label: mainT('Show/Hide'),
-      click: () => toggleMainWindowFromTrayEntity(),
-    },
-    ...serverMenuItems(),
-    ...(quickAccessItems.length ? [...quickAccessItems, { type: 'separator' }] : []),
-    {
-      label: mainT('Always on Top'),
-      type: 'checkbox',
-      // A desktop layer cannot be kept on top; Settings disables the same option there.
-      enabled: !isLayerShellChildProcess,
-      checked: !isLayerShellChildProcess && config.alwaysOnTop,
-      click: (menuItem) => {
-        // The menu is built once, so the check mark can be stale (Settings changed the option since)
-        // and the click would then ask for what is already set. A click flips the current setting.
-        const requestedValue = !config.alwaysOnTop;
-        void runSerializedConfigMutation(async () => {
-          const previousValue = !!config.alwaysOnTop;
-          config.alwaysOnTop = requestedValue;
-          previewAlwaysOnTop = null;
-          applyAlwaysOnTopPreference();
-          const persistence = await configStore.apply(null, { origin: 'local' });
-          if (!persistence.success) {
-            config.alwaysOnTop = previousValue;
-            applyAlwaysOnTopPreference();
-            log.warn(`Failed to save tray always-on-top setting: ${persistence.error}`);
-          }
-          // Electron flips the clicked item by the mark it displayed, which a stale menu had wrong,
-          // so after a save or a failed one the item and the next menu show what the setting is.
-          menuItem.checked = !!config.alwaysOnTop;
-          refreshTrayMenu();
-        }).catch((error) => {
-          log.warn('Failed to apply tray always-on-top setting:', error.message);
-        });
-      },
-    },
-    {
-      label: mainT('Reset Position'),
-      // In layer-shell mode the position is the helper's saved margins (written
-      // when the widget is dragged); resetting means deleting that file and
-      // relaunching so the helper starts from the configured defaults.
-      enabled: !usesCompositorOwnedPlacement || isLayerShellChildProcess,
-      click: () => {
-        if (isLayerShellChildProcess) {
-          if (isHyprland()) {
-            void runSerializedConfigMutation(async () => {
-              const previous = config.layerPositions;
-              config.layerPositions = { ...previous, main: {} };
-              const persistence = await configStore.apply(null, { origin: 'local' });
-              if (!persistence.success) {
-                config.layerPositions = previous;
-                return;
-              }
-              placeLayerWindow(mainWindow);
-            }).catch((error) => log.warn('Failed to reset desktop position:', error.message));
-            return;
-          }
-          try {
-            fs.rmSync(layerShellPositionFilePath, { force: true });
-          } catch (error) {
-            log.warn('Failed to remove the saved layer-shell position:', error.message);
-            return;
-          }
-          restartApplication().catch((error) => {
-            log.warn('Failed to restart after resetting the position:', error.message);
-          });
-          return;
-        }
-        if (usesCompositorOwnedPlacement) return;
-        void runSerializedConfigMutation(async () => {
-          const previousPosition = config.windowPosition;
-          const previousSize = config.windowSize;
-          const previousDisplay = config.windowDisplay;
-          const defaultBounds = getDefaultMainWindowBounds();
-          const position = { x: defaultBounds.x, y: defaultBounds.y };
-          config.windowPosition = position;
-          config.windowSize = clampToMinimumWindowSize(defaultBounds);
-          if (config.windowDisplay) {
-            config.windowDisplay = { ...config.windowDisplay, offset: { x: 100, y: 100 } };
-          }
-          const persistence = await configStore.apply(null, { origin: 'local' });
-          if (!persistence.success) {
-            config.windowPosition = previousPosition;
-            config.windowSize = previousSize;
-            config.windowDisplay = previousDisplay;
-            log.warn(`Failed to save reset window position: ${persistence.error}`);
-            return;
-          }
-          if (mainWindow && !mainWindow.isDestroyed()) {
-            mainWindow.setBounds({ ...position, ...config.windowSize });
-          }
-        }).catch((error) => {
-          log.warn('Failed to reset window position:', error.message);
-        });
-      },
-    },
-    // A layer surface cannot be dragged between monitors, so moving it is a
-    // config choice plus a relaunch. Shown only when the helper answered the
-    // monitor query — an old or wedged helper degrades to no menu item.
-    ...(!usesCompositorOwnedPlacement
-      ? [
-          {
-            label: mainT('Move to Monitor'),
-            submenu: [
-              {
-                label: mainT('Automatic'),
-                type: 'radio',
-                checked: !config.windowDisplay,
-                click: () => applyWindowDisplayChoice(''),
-              },
-              ...getWindowDisplaySettings().displays.map((display) => ({
-                label: formatWindowDisplayLabel(display, mainT),
-                type: 'radio',
-                checked: getWindowDisplaySettings().selectedId === display.id,
-                enabled: display.available,
-                click: () => applyWindowDisplayChoice(display.id),
-              })),
-            ],
-          },
-        ]
-      : []),
-    ...(layerShellRaiser && layerShellMonitors.length
-      ? [
-          {
-            label: mainT('Move to Monitor'),
-            submenu: [
-              {
-                label: mainT('Automatic'),
-                type: 'radio',
-                checked: !String(config.layerShellOutputName || '').trim(),
-                click: () => applyLayerShellMonitorChoice(''),
-              },
-              ...layerShellMonitors.map((monitor) => ({
-                label: monitor.description || monitor.name,
-                type: 'radio',
-                checked: String(config.layerShellOutputName || '').trim() === monitor.name,
-                click: () => applyLayerShellMonitorChoice(monitor.name),
-              })),
-            ],
-          },
-        ]
-      : []),
-    ...(omarchyBarPublisher && !omarchyBarEntry.present
-      ? [{ label: mainT('Add to Omarchy Bar'), click: () => void addOmarchyBarPlugin() }]
-      : []),
-    { type: 'separator' },
-    // For a screen share or a game: until unticked or the widget restarts, never saved.
-    ...trayQuickActions.menuItems({
-      t: mainT,
-      hasPins: hasConfiguredDesktopPins(),
-      hasHotkeys: hasConfiguredGlobalHotkeys(),
-    }),
-    { type: 'separator' },
-    // Debugging commands for people running from source; a release menu has no use for them, and
-    // Reload would leave the widget disconnected until the next start.
-    ...(!app.isPackaged || IS_DEV_MODE
-      ? [
-          {
-            label: mainT('DevTools'),
-            click: () => {
-              if (mainWindow && !mainWindow.isDestroyed()) {
-                mainWindow.webContents.openDevTools({ mode: 'detach' });
-              }
-            },
-          },
-          {
-            label: mainT('Reload'),
-            click: () => {
-              if (mainWindow && !mainWindow.isDestroyed()) mainWindow.reload();
-            },
-          },
-          { type: 'separator' },
-        ]
-      : []),
-    {
-      label: mainT('Open Settings'),
-      click: () => {
-        showMainWindowFromTray();
-        if (mainWindow && !mainWindow.isDestroyed()) {
-          mainWindow.webContents.send('open-settings');
-        }
-      },
-    },
-    {
-      label: mainT('Check for Updates'),
-      click: () => {
-        void runTrayUpdateCheck();
-      },
-    },
-    {
-      label: mainT('Report Issue'),
-      click: () => {
-        const url =
-          (pkg && pkg.bugs && pkg.bugs.url) || (pkg && pkg.homepage) || 'https://github.com/';
-        shell.openExternal(url);
-      },
-    },
-    {
-      // The heart is outside the translation so every language keeps it.
-      label: mainT('Support Development') + ' \u2665',
-      click: () => {
-        showMainWindowFromTray();
-        if (mainWindow && !mainWindow.isDestroyed()) {
-          mainWindow.webContents.send('open-support-development');
-        }
-      },
-    },
-    { type: 'separator' },
-    {
-      // The way out when the widget is stuck. Keeps the widget shown or hidden as it was, and
-      // brings back pins and hotkeys switched off above.
-      label: mainT('Restart Widget'),
-      click: () => {
-        restartApplication().catch((error) => {
-          log.warn('Failed to restart from the tray:', error.message);
-        });
-      },
-    },
-    {
-      label: mainT('Quit'),
-      click: () => {
-        isQuitting = true;
-        app.quit();
-      },
-    },
-  ]);
-  return protectAutoHideDuringMenu(menu);
-}
-
-function getOmarchyBarEntities() {
-  if (!omarchyBarPublisher || !omarchyBarEntry.present) return { panel: [], bar: [], all: [] };
-  return resolveOmarchyBarEntities(omarchyBarEntry, config, mainT);
-}
-
-/** What the bar should tell the user to fix, when the widget cannot fix it by itself. */
-function getOmarchyBarIssue() {
-  const keyringLocked =
-    config?.homeAssistant?.oauthLastErrorCode === 'OAUTH_KEYRING_UNAVAILABLE' ||
-    config?.tokenResetReason === 'encryption_unavailable';
-  return keyringLocked ? 'keyring' : '';
-}
-
-/** The command the bar plugin runs to reach this widget, or null to use its default. */
-function getOmarchyBarLaunchArgv() {
-  if (process.env.APPIMAGE) return [process.env.APPIMAGE];
-  return app.isPackaged ? [process.execPath] : null;
-}
-
-function readOmarchyBarShellEntry() {
-  try {
-    return readOmarchyBarEntry(fs.readFileSync(getOmarchyBarPaths().shellConfig, 'utf8'));
-  } catch {
-    return { present: false, entities: null, barEntities: null };
-  }
-}
-
-function refreshOmarchyBarEntry() {
-  const next = readOmarchyBarShellEntry();
-  if (JSON.stringify(next) === JSON.stringify(omarchyBarEntry)) return;
-  const wasPresent = omarchyBarEntry.present;
-  omarchyBarEntry = next;
-  // The renderer publishes the states of whatever the bar now asks for.
-  pushConfigToRenderer();
-  omarchyBarPublisher?.update();
-  if (wasPresent !== next.present && tray && !tray.isDestroyed?.()) createTray();
-}
-
-/**
- * Publish status for the Omarchy 4 bar plugin while the Omarchy shell is installed. An isolated
- * profile or a run from source stays out of it: it would take over the bar's socket and overwrite
- * the status of the user's real widget, and delete both when it exits.
- */
-function startOmarchyBarIntegration() {
-  if (
-    process.platform !== 'linux' ||
-    IS_SMOKE_TEST_MODE ||
-    IS_ISOLATED_PROFILE ||
-    IS_SOURCE_DEV_RUN
-  )
-    return;
-  if (!isOmarchyShellInstalled()) return;
-  const paths = getOmarchyBarPaths();
-  try {
-    if (
-      updateInstalledOmarchyBarPlugin({
-        sourceDir: getBundledOmarchyBarPluginDir(),
-        pluginDir: paths.pluginDir,
-      })
-    ) {
-      log.info('Updated the Omarchy bar plugin to the version bundled with this widget');
-    }
-  } catch (error) {
-    log.warn('Could not update the Omarchy bar plugin:', error.message);
-  }
-  try {
-    rememberOmarchyBarLaunch({ launchFile: paths.launchFile, launch: getOmarchyBarLaunchArgv() });
-  } catch (error) {
-    log.warn('Could not save the Omarchy bar launch command:', error.message);
-  }
-  omarchyBarEntry = readOmarchyBarShellEntry();
-  // Listening before the first status write, so a bar that sees the widget running can connect.
-  omarchyBarCommandServer = createOmarchyBarCommandServer({
-    socketPath: paths.socket,
-    log,
-    onRequest: handleOmarchyBarEntityAction,
-  });
-  omarchyBarPublisher = createOmarchyBarPublisher({
-    statusFile: paths.statusFile,
-    log,
-    getStatus: () =>
-      buildOmarchyBarStatus({
-        connection: latestHaConnectionState,
-        tiles: omarchyBarTiles,
-        icons: omarchyBarIcons,
-        entities: getOmarchyBarEntities(),
-        launch: getOmarchyBarLaunchArgv(),
-        issue: getOmarchyBarIssue(),
-        strings: buildOmarchyBarStrings(mainT),
-        customNames: config?.customEntityNames,
-      }),
-  });
-  if (!omarchyBarPublisher) {
-    omarchyBarCommandServer?.stop();
-    omarchyBarCommandServer = null;
-    return;
-  }
-  fs.watchFile(paths.shellConfig, { interval: 2000, persistent: false }, refreshOmarchyBarEntry);
-}
-
-function stopOmarchyBarIntegration() {
-  if (!omarchyBarPublisher) return;
-  fs.unwatchFile(getOmarchyBarPaths().shellConfig, refreshOmarchyBarEntry);
-  omarchyBarCommandServer?.stop();
-  omarchyBarCommandServer = null;
-  omarchyBarPublisher.stop();
-  omarchyBarPublisher = null;
-}
-
-/**
- * Deliver a bar request this process was started with, once connected and holding the entity's
- * tile. Dropped after a minute so a slow start never acts on something unexpectedly.
- */
-function deliverPendingOmarchyBarAction(now = Date.now()) {
-  const pending = pendingOmarchyBarAction;
-  if (!pending) return;
-  if (now - pending.requestedAt > OMARCHY_BAR_PENDING_ACTION_MS) {
-    pendingOmarchyBarAction = null;
-    return;
-  }
-  if (latestHaConnectionState !== 'connected' || !omarchyBarTiles.has(pending.entityId)) return;
-  pendingOmarchyBarAction = null;
-  handleOmarchyBarEntityAction(pending);
-}
-
-/**
- * A request from the Omarchy bar's panel, through its socket or the command line: a click on a
- * tile (primary), the widget's controls dialog for it (controls), or a change made in the panel's
- * own controls popup (set). Each does what the same thing does on the widget's own tile. A request
- * that opens one of the widget's dialogs brings the widget up first, so the dialog is in view.
- */
-function handleOmarchyBarEntityAction(request) {
-  const tile = omarchyBarTiles.get(request?.entityId);
-  if (!isAllowedOmarchyBarAction(request, getOmarchyBarEntities(), tile)) {
-    log.warn(`Ignoring an Omarchy bar request for ${request?.entityId}, which its tile cannot do`);
-    return;
-  }
-  if (!mainWindow || mainWindow.isDestroyed()) return;
-  if (request.kind === 'set') {
-    mainWindow.webContents.send('omarchy-bar-entity-action', {
-      entityId: request.entityId,
-      kind: 'set',
-      command: request.command,
-      value: request.value,
-    });
-    return;
-  }
-  if (request.kind === 'controls' || tile.action === 'dialog') showMainWindowFromTray();
-  mainWindow.webContents.send('omarchy-bar-entity-action', {
-    entityId: request.entityId,
-    kind: request.kind,
-  });
-}
-
-function getBundledOmarchyBarPluginDir() {
-  return app.isPackaged
-    ? path.join(process.resourcesPath, 'omarchy-plugin')
-    : path.join(__dirname, 'omarchy-plugin');
-}
-
-/** Tray action: copy the bundled plugin into Omarchy and place it in the bar. */
-async function addOmarchyBarPlugin() {
-  const omarchyBin = path.join(process.env.OMARCHY_PATH || '/usr/share/omarchy', 'bin');
-  const env = { ...process.env, PATH: `${omarchyBin}:${process.env.PATH || ''}` };
-  const run = (command, args) =>
-    new Promise((resolve, reject) => {
-      require('child_process').execFile(
-        path.join(omarchyBin, command),
-        args,
-        { env, timeout: 15000 },
-        (error, _stdout, stderr) =>
-          error ? reject(new Error(String(stderr || error.message).trim())) : resolve()
-      );
-    });
-  try {
-    installOmarchyBarPluginFiles({
-      sourceDir: getBundledOmarchyBarPluginDir(),
-      pluginDir: getOmarchyBarPaths().pluginDir,
-    });
-    await run('omarchy-shell', ['shell', 'rescanPlugins']);
-    await run('omarchy-plugin-enable', [OMARCHY_BAR_PLUGIN_ID]);
-    log.info('Added the Home Assistant widget to the Omarchy bar');
-    refreshOmarchyBarEntry();
-  } catch (error) {
-    log.warn('Could not add the Omarchy bar plugin:', error.message);
-    dialog.showErrorBox(mainT('Could not add Home Assistant to the Omarchy bar'), error.message);
-  }
-}
-
-/**
- * A Wayland bar that starts after the widget at login never sees its tray icon, because
- * Electron falls back to an XEmbed icon that no Wayland bar shows. Recreate the icons once a
- * StatusNotifier host turns up; see src/linux-tray-host.cjs.
- */
-function startTrayHostWatch() {
-  trayHostWatch?.stop();
-  const watch = watchForStatusNotifierWatcher({
-    log,
-    getExpectedItemCount: () =>
-      1 + Array.from(trayEntityIcons.values()).filter((icon) => !icon.isDestroyed?.()).length,
-    onAppeared: () => {
-      trayHostWatch = null;
-      trayHostMissing = false;
-      // The bar claims the watcher name before its host registers; give it a moment.
-      setTimeout(() => {
-        if (isQuitting || !tray) return;
-        log.info('StatusNotifier host appeared; recreating tray icons');
-        if (!tray.isDestroyed?.()) tray.destroy();
-        tray = null;
-        destroyTrayEntityIcons();
-        createTray();
-        syncTrayEntitiesWithConfig();
-      }, 1000);
-    },
-  });
-  trayHostWatch = watch;
-  // `ready` resolves true when no host owns the watcher name yet; onAppeared clears that again.
-  watch.ready.then((watcherMissing) => {
-    if (watcherMissing) trayHostMissing = true;
-  });
-}
-
-/**
- * The notification-area icon is drawn at exactly the size Windows shows it for the display's
- * scaling, so it is drawn again when that scaling changes (a new monitor, a DPI setting).
- */
-function refreshTrayIconForDisplayScale() {
-  if (process.platform !== 'win32' || isQuitting || !tray || tray.isDestroyed?.()) return;
-  try {
-    tray.setImage(resolveTrayIcon());
-  } catch (error) {
-    log.debug('Could not refresh the tray icon after a display change:', error.message);
-  }
-}
-
-/** Rebuild the tray menu so its check marks and labels follow the current settings. */
-function refreshTrayMenu() {
-  if (tray && !tray.isDestroyed?.() && !isQuitting) createTray();
-}
-
-function createTray() {
-  log.info('Creating system tray icon');
-  if (!tray || tray.isDestroyed?.()) {
-    tray = new Tray(resolveTrayIcon());
-    tray.on('click', (_event, trayBounds) =>
-      toggleMainWindowFromTrayEntity({ fromTrayClick: true, trayBounds })
-    );
-  }
-
-  const contextMenu = buildTrayContextMenu();
-  tray.setToolTip(APP_DISPLAY_NAME);
-  tray.setContextMenu(contextMenu);
-  // Rebuilds this menu with the monitor submenu once the helper answers (and
-  // again after hotplug, next time the tray is rebuilt). Self-terminating: the
-  // rebuild only happens when the monitor list actually changed.
-  refreshLayerShellMonitors();
-  if (IS_SMOKE_TEST_MODE) {
-    smokeTestTrayReady = true;
-    maybeFinishSmokeTest();
-  }
-}
+const { createTrayController } = require('./src/main/tray.cjs');
+const trayController = createTrayController({
+  IS_ISOLATED_PROFILE,
+  get trayHostWatch() {
+    return trayHostWatch;
+  },
+  set trayHostWatch(value) {
+    trayHostWatch = value;
+  },
+  get trayHostMissing() {
+    return trayHostMissing;
+  },
+  set trayHostMissing(value) {
+    trayHostMissing = value;
+  },
+  get omarchyBarPublisher() {
+    return omarchyBarPublisher;
+  },
+  set omarchyBarPublisher(value) {
+    omarchyBarPublisher = value;
+  },
+  omarchyBarTiles,
+  omarchyBarIcons,
+  get pendingOmarchyBarAction() {
+    return pendingOmarchyBarAction;
+  },
+  set pendingOmarchyBarAction(value) {
+    pendingOmarchyBarAction = value;
+  },
+  LIVE_TRAY_VALUES_ENABLED,
+  IS_DEV_MODE,
+  IS_SMOKE_TEST_MODE,
+  IS_SOURCE_DEV_RUN,
+  serverRegistry,
+  isLayerShellChildProcess,
+  layerShellPositionFilePath,
+  APP_DISPLAY_NAME,
+  usesCompositorOwnedPlacement,
+  get mainWindow() {
+    return mainWindow;
+  },
+  get tray() {
+    return tray;
+  },
+  set tray(value) {
+    tray = value;
+  },
+  trayEntityIcons,
+  trayEntityTicker,
+  get config() {
+    return config;
+  },
+  get isQuitting() {
+    return isQuitting;
+  },
+  set isQuitting(value) {
+    isQuitting = value;
+  },
+  get smokeTestTrayReady() {
+    return smokeTestTrayReady;
+  },
+  set smokeTestTrayReady(value) {
+    smokeTestTrayReady = value;
+  },
+  configStore,
+  runSerializedConfigMutation,
+  layerShellRaiser,
+  placeLayerWindow,
+  get layerShellMonitors() {
+    return layerShellMonitors;
+  },
+  refreshLayerShellMonitors,
+  windowAutoHide,
+  pinWindowIds,
+  hasConfiguredDesktopPins,
+  trayQuickActions,
+  hasConfiguredGlobalHotkeys,
+  mainT,
+  maybeFinishSmokeTest,
+  get latestHaConnectionState() {
+    return latestHaConnectionState;
+  },
+  set latestHaConnectionState(value) {
+    latestHaConnectionState = value;
+  },
+  sendDesktopPinUpdate,
+  showMainWindowFromTray,
+  toggleRaisedLayerWidget,
+  hideMainWindowToTray,
+  get previewAlwaysOnTop() {
+    return previewAlwaysOnTop;
+  },
+  set previewAlwaysOnTop(value) {
+    previewAlwaysOnTop = value;
+  },
+  applyAlwaysOnTopPreference,
+  pushConfigToRenderer,
+  resolveTrayIcon,
+  clampToMinimumWindowSize,
+  getDefaultMainWindowBounds,
+  getWindowDisplaySettings,
+  applyWindowDisplayChoice,
+  applyLayerShellMonitorChoice,
+  manageServer,
+  restartApplication,
+  runTrayUpdateCheck: () => runTrayUpdateCheck(),
+  appRoot: __dirname,
+});
+const {
+  getTrayEntityDisplayName,
+  invalidateHaConnectionState,
+  requestTrayEntityIconRefresh,
+  destroyTrayEntityIcons,
+  syncTrayEntitiesWithConfig,
+  applyTrayEntityIconPayload,
+  setTrayEntityInternal,
+  protectAutoHideDuringMenu,
+  getOmarchyBarEntities,
+  startOmarchyBarIntegration,
+  stopOmarchyBarIntegration,
+  deliverPendingOmarchyBarAction,
+  startTrayHostWatch,
+  refreshTrayIconForDisplayScale,
+  refreshTrayMenu,
+  createTray,
+} = trayController;
 
 function schedulePostWindowStartupTasks() {
   if (postWindowStartupTasksScheduled) return;
@@ -7568,96 +5904,20 @@ ipcRoutes.handle('apply-desktop-companion-command', async (_sender, action) => {
   return { success: true, state: getDesktopCompanionState() };
 });
 
-function testHomeAssistantApiRoot(baseUrl, token, timeoutMs = 8000) {
-  return new Promise((resolve) => {
-    const normalizedBaseUrl = normalizeHomeAssistantBaseUrlForIpc(baseUrl);
-    const normalizedToken = typeof token === 'string' ? token.trim() : '';
-    if (!normalizedBaseUrl || isPlaceholderOrEmptyToken(normalizedToken)) {
-      resolve({ success: false, code: 'invalid-url' });
-      return;
-    }
-
-    let completed = false;
-    const request = net.request({
-      method: 'GET',
-      url: `${normalizedBaseUrl}/api/`,
-      redirect: 'follow',
-    });
-
-    const finish = (result) => {
-      if (completed) return;
-      completed = true;
-      clearTimeout(timeoutId);
-      try {
-        request.abort();
-      } catch {
-        /* noop */
-      }
-      resolve(result);
-    };
-
-    const timeoutId = setTimeout(() => {
-      finish({ success: false, code: 'unreachable', error: 'Request timed out' });
-    }, timeoutMs);
-
-    request.setHeader('Authorization', `Bearer ${normalizedToken}`);
-    request.setHeader('Accept', 'application/json');
-
-    request.on('response', (response) => {
-      const statusCode = Number(response.statusCode || 0);
-      response.on('data', () => {});
-      response.on('end', () => {
-        if (statusCode >= 200 && statusCode < 300) {
-          finish({ success: true, code: 'ok', status: statusCode, url: normalizedBaseUrl });
-          return;
-        }
-        if (statusCode === 401 || statusCode === 403) {
-          finish({ success: false, code: 'auth-failed', status: statusCode });
-          return;
-        }
-        finish({ success: false, code: 'unreachable', status: statusCode });
-      });
-    });
-
-    request.on('error', (error) => {
-      finish({ success: false, code: 'unreachable', error: error?.message || String(error) });
-    });
-
-    try {
-      request.end();
-    } catch (error) {
-      finish({ success: false, code: 'unreachable', error: error?.message || String(error) });
-    }
-  });
-}
-
-ipcRoutes.handle('set-active-ha-url', async (_sender, rawUrl) => {
-  activeHomeAssistantUrl = resolveActiveHomeAssistantUrl(config, rawUrl);
-  return { success: true, url: activeHomeAssistantUrl };
-});
-
-ipcRoutes.handle('discover-home-assistant', async () => {
-  const fetchText = async (url, { timeoutMs = 2500 } = {}) => {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-    timer.unref?.();
-    try {
-      const response = await net.fetch(url, {
-        method: 'GET',
-        redirect: 'follow',
-        signal: controller.signal,
-      });
-      const body = await response.text();
-      return { status: response.status, body };
-    } finally {
-      clearTimeout(timer);
-    }
-  };
-  return discoverHomeAssistantServers({ fetchText });
-});
-
-ipcRoutes.handle('test-ha-connection', async (_sender, url, token) => {
-  return testHomeAssistantApiRoot(url, token);
+const { registerConnectionRoutes } = require('./src/main/connection-routes.cjs');
+registerConnectionRoutes({
+  get config() {
+    return config;
+  },
+  ipcRoutes,
+  isPlaceholderOrEmptyToken,
+  normalizeHomeAssistantBaseUrlForIpc,
+  get activeHomeAssistantUrl() {
+    return activeHomeAssistantUrl;
+  },
+  set activeHomeAssistantUrl(value) {
+    activeHomeAssistantUrl = value;
+  },
 });
 
 ipcRoutes.handle('pin-entity-to-desktop', async (_sender, entityId, supportInfo = null) => {
@@ -7698,137 +5958,28 @@ ipcRoutes.handle('unpin-entity-from-desktop', async (_sender, entityId) => {
   return unpinEntityFromDesktopInternal(entityId);
 });
 
-/**
- * A pop-up alert card's window: the page in alert-popup mode, frameless, above other windows and
- * out of the taskbar. It shows without taking the focus, so a card that appears while the user
- * types does not take their keystrokes. Where it goes is up to alertPopupManager.
- */
-function createAlertPopupWindow({ id, bounds }) {
-  const transparencyOptions = getWindowTransparencyOptions(config);
-  const windowOptions = {
-    ...(usesCompositorOwnedPlacement ? {} : { x: bounds.x, y: bounds.y }),
-    width: bounds.width,
-    height: bounds.height,
-    transparent: transparencyOptions.transparent,
-    backgroundColor: transparencyOptions.backgroundColor,
-    frame: false,
-    // Stable and per card, like a pin's, so a compositor window rule can target the cards.
-    title: getAlertPopupWindowTitle(id),
-    hasShadow: false,
-    alwaysOnTop: true,
-    skipTaskbar: true,
-    resizable: false,
-    maximizable: false,
-    minimizable: false,
-    fullscreenable: false,
-    movable: false,
-    icon: getAppIconPath(__dirname),
-    show: false,
-    webPreferences: {
-      preload: PRELOAD_SCRIPT_PATH,
-      nodeIntegration: false,
-      contextIsolation: true,
-      webSecurity: true,
-      spellcheck: false,
-    },
-  };
-  if (process.platform === 'linux') windowOptions.roundedCorners = false;
-
-  const popupWindow = new BrowserWindow(windowOptions);
-  keepOutOfTaskbarWhenShown(popupWindow);
-  hardenRendererNavigation(popupWindow);
-  popupWindow.setMenuBarVisibility(false);
-  // Above full-screen video and games too, like the popup hotkey's raise. On macOS another app's
-  // full-screen window is its own Space, which the card must be allowed onto; skipping the
-  // process-type transform keeps that from bringing back the Dock icon app.dock.hide() removed.
-  try {
-    popupWindow.setAlwaysOnTop(true, 'screen-saver');
-    popupWindow.setVisibleOnAllWorkspaces?.(true, {
-      visibleOnFullScreen: true,
-      skipTransformProcessType: true,
-    });
-  } catch (error) {
-    log.warn('Failed to raise the alert pop-up above other windows:', error.message);
-  }
-  popupWindow.on('page-title-updated', (event) => event.preventDefault());
-  // A card whose page cannot load or has crashed would sit there empty for good.
-  popupWindow.webContents.on('did-fail-load', () => alertPopupManager.close(id));
-  popupWindow.webContents.on('render-process-gone', () => alertPopupManager.close(id));
-  popupWindow.webContents.once('did-finish-load', () => {
-    if (popupWindow.isDestroyed()) return;
-    if (typeof popupWindow.showInactive === 'function') popupWindow.showInactive();
-    else popupWindow.show();
-  });
-  popupWindow.loadFile('index.html', { query: { mode: 'alert-popup', popupId: id } });
-  return popupWindow;
-}
-
-const alertPopupManager = createAlertPopupManager({
-  createWindow: createAlertPopupWindow,
-  // The screen the user is looking at, which is where the mouse is.
-  getWorkArea: () => {
-    try {
-      return electronScreen.getDisplayNearestPoint(electronScreen.getCursorScreenPoint()).workArea;
-    } catch {
-      return electronScreen.getPrimaryDisplay()?.workArea;
-    }
+const { createAlertPopupsController } = require('./src/main/alert-popups.cjs');
+const { alertPopupManager, watchAlertPopupDisplays } = createAlertPopupsController({
+  PRELOAD_SCRIPT_PATH,
+  get omarchyThemeWatcher() {
+    return omarchyThemeWatcher;
   },
-  forwardAction: (entityId, action, payload, options) =>
-    forwardDesktopPinActionToMainWindow(entityId, action, payload, options).catch((error) => ({
-      success: false,
-      error: normalizeDesktopPinActionError(error?.message || error),
-    })),
-  focusMain: () => focusMainWindow(),
-  log,
-});
-
-// Cards on a screen that went away, or under a taskbar that moved, are put back on the screen in use.
-function watchAlertPopupDisplays() {
-  let timer = null;
-  ['display-added', 'display-removed', 'display-metrics-changed'].forEach((eventName) => {
-    electronScreen.on(eventName, () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => alertPopupManager.refreshWorkArea(), 250);
-    });
-  });
-}
-
-// Pop-up alert cards. The main window opens one when an alert rule asks for it; the card asks for
-// what it shows and tells what was pressed.
-ipcRoutes.handle('show-alert-popup', (_sender, request) => {
-  // Under the layer-shell helper every window of the app becomes a layer surface on the bottom
-  // layer, and only the main widget is ever raised: a card would open underneath every window,
-  // on top of the widget, where nobody sees it. Saying no makes the alert fall back to the
-  // system notification, which the compositor does show.
-  if (isLayerShellChildProcess) {
-    return { success: false, error: 'Pop-up cards cannot be shown above other windows here.' };
-  }
-  return alertPopupManager.show(request);
-});
-
-ipcRoutes.handle('get-alert-popup-bootstrap', (sender) => {
-  return {
-    id: sender.popup.id,
-    popup: sender.popup.request,
-    config: {
-      ...createDesktopPinRendererConfig(config),
-      desktopAppearance: omarchyThemeWatcher?.get() || null,
-      // What the card's window effects need to draw opacity and glass as a desktop pin does.
-      desktopCapabilities: {
-        layerMode: isLayerShellChildProcess,
-        canDrag: false,
-        nativeGlassSupported: NATIVE_GLASS_SUPPORTED,
-      },
-    },
-  };
-});
-
-ipcRoutes.handle('alert-popup-action', (sender, action, target) => {
-  return alertPopupManager.handleAction(
-    sender.popup,
-    typeof action === 'number' ? action : String(action || ''),
-    typeof target === 'string' ? target : ''
-  );
+  isLayerShellChildProcess,
+  electronScreen,
+  hardenRendererNavigation,
+  getAlertPopupWindowTitle,
+  usesCompositorOwnedPlacement,
+  get config() {
+    return config;
+  },
+  NATIVE_GLASS_SUPPORTED,
+  getWindowTransparencyOptions,
+  ipcRoutes,
+  normalizeDesktopPinActionError,
+  forwardDesktopPinActionToMainWindow,
+  keepOutOfTaskbarWhenShown,
+  focusMainWindow,
+  appRoot: __dirname,
 });
 
 ipcRoutes.handle('get-desktop-pin-bootstrap', (sender, entityId) => {
@@ -8223,15 +6374,7 @@ ipcRoutes.handle('desktop-pin-action-response', (sender, requestId, response = {
 });
 
 ipcRoutes.handle('publish-tray-quick-access', (_sender, rawItems) => {
-  const sanitized = sanitizeTrayQuickAccessItems(rawItems);
-  const nextSignature = JSON.stringify(sanitized);
-  if (nextSignature === trayQuickAccessSignature) {
-    return { success: true, count: trayQuickAccessItems.length };
-  }
-  trayQuickAccessItems = sanitized;
-  trayQuickAccessSignature = nextSignature;
-  refreshTrayMenu();
-  return { success: true, count: trayQuickAccessItems.length };
+  return trayController.publishQuickAccess(rawItems);
 });
 
 ipcRoutes.handle('update-tray-entity-icon', (_sender, payload) => {
@@ -8256,235 +6399,30 @@ ipcRoutes.handle('update-tray-entity-icon', (_sender, payload) => {
   return { success: true };
 });
 
-// The hotkey items of a tile's menu: Add or Edit only where a hotkey has an action to run, and
-// Remove wherever one is set, which also clears one an earlier version let a sensor or a camera
-// save. `requestHotkey(remove)` hands the request to the renderer.
-function entityTileHotkeyMenuItems(entityId, hasHotkey, requestHotkey) {
-  const items = [];
-  if (supportsEntityHotkey(entityId)) {
-    items.push({
-      label: hasHotkey ? mainT('Edit Hotkey') : mainT('Add Hotkey'),
-      click: () => requestHotkey(false),
-    });
-  }
-  if (hasHotkey) {
-    items.push({ label: mainT('Remove Hotkey'), click: () => requestHotkey(true) });
-  }
-  return items;
-}
-
-// The first items of a tile's menu: its settings (name, icon, size, colour) and Reorganize mode,
-// which a right-click is where people look for them. Reorganize mode and the pins' edit mode go
-// together, so `reorganizing` offers the way out instead. `requestTileAction(action)` hands the
-// request to the renderer.
-function entityTileEditMenuItems(reorganizing, requestTileAction) {
-  return [
-    {
-      label: mainT('Edit Tile Settings...'),
-      click: () => requestTileAction('edit-settings'),
-    },
-    reorganizing
-      ? { label: mainT('Finish Reorganizing'), click: () => requestTileAction('finish-reorganize') }
-      : { label: mainT('Reorganize Quick Access'), click: () => requestTileAction('reorganize') },
-  ];
-}
-
-// Move to Page, listing the pages the renderer offers (every page of the person's own but the one
-// the tile is on). Only pages the config has are listed, by the names the renderer shows; an `&`
-// in a name is doubled so the menu shows it rather than reading it as a mnemonic.
-const MAX_TILE_MOVE_PAGES = 100;
-function entityTileMoveMenuItems(movePages, knownPageIds, requestMove) {
-  if (!Array.isArray(movePages)) return [];
-  const seen = new Set();
-  const pages = movePages
-    .filter(
-      (page) =>
-        typeof page?.id === 'string' &&
-        typeof page?.name === 'string' &&
-        page.name.trim() &&
-        knownPageIds.has(page.id) &&
-        !seen.has(page.id) &&
-        seen.add(page.id)
-    )
-    .slice(0, MAX_TILE_MOVE_PAGES);
-  if (!pages.length) return [];
-  return [
-    {
-      label: mainT('Move to Page'),
-      submenu: pages.map((page) => ({
-        label: page.name.trim().slice(0, 80).replace(/&/g, '&&'),
-        click: () => requestMove(page.id),
-      })),
-    },
-  ];
-}
-
-ipcRoutes.handle('show-entity-tile-menu', (sender, entityId, supportInfo = null, pages = null) => {
-  const normalizedEntityId = normalizeEntityId(entityId);
-  if (!normalizedEntityId) {
-    return { success: false, error: 'Invalid entity ID' };
-  }
-
-  const senderWindow = sender.window;
-
-  const isPinned = !!config?.desktopPins?.[normalizedEntityId];
-  const isInTray = !!config?.trayEntities?.[normalizedEntityId];
-  const supportProfile = resolveDesktopPinSupportDecision(normalizedEntityId, supportInfo);
-  const canPinToDesktop = supportProfile.supported;
-  const existingHotkeyConfig = config?.globalHotkeys?.hotkeys?.[normalizedEntityId];
-  const existingHotkey =
-    typeof existingHotkeyConfig === 'object' && existingHotkeyConfig?.hotkey
-      ? existingHotkeyConfig.hotkey
-      : existingHotkeyConfig;
-  const hasHotkey = typeof existingHotkey === 'string' && existingHotkey.trim().length > 0;
-  const hotkeyItems = entityTileHotkeyMenuItems(normalizedEntityId, hasHotkey, (remove) => {
-    senderWindow.focus();
-    senderWindow.webContents.send('entity-tile-hotkey-requested', {
-      entityId: normalizedEntityId,
-      remove,
-    });
-  });
-  const editItems = entityTileEditMenuItems(desktopPinEditMode, (action) => {
-    senderWindow.focus();
-    senderWindow.webContents.send('entity-tile-action-requested', {
-      entityId: normalizedEntityId,
-      action,
-    });
-  });
-  const moveItems = entityTileMoveMenuItems(
-    pages,
-    new Set((Array.isArray(config?.customTabs) ? config.customTabs : []).map((tab) => tab?.id)),
-    (pageId) => {
-      senderWindow.focus();
-      senderWindow.webContents.send('entity-tile-action-requested', {
-        entityId: normalizedEntityId,
-        action: 'move-to-page',
-        pageId,
-      });
-    }
-  );
-  const rightNowItems =
-    supportInfo?.onRightNowPage && !supportInfo?.isAlarm
-      ? [
-          {
-            label: mainT('Hide from Right now'),
-            click: () => {
-              senderWindow.focus();
-              senderWindow.webContents.send('entity-tile-action-requested', {
-                entityId: normalizedEntityId,
-                action: 'hide-from-right-now',
-              });
-            },
-          },
-        ]
-      : [];
-  const activityItems = [
-    {
-      label: mainT('View activity history'),
-      click: () => {
-        senderWindow.focus();
-        senderWindow.webContents.send('entity-tile-action-requested', {
-          entityId: normalizedEntityId,
-          action: 'view-activity',
-        });
-      },
-    },
-  ];
-  const cachedHaEntity = latestEntityStates.get(normalizedEntityId);
-  const rawHaEditId =
-    cachedHaEntity?.attributes?.id ??
-    (typeof supportInfo?.haEditId === 'string' || typeof supportInfo?.haEditId === 'number'
-      ? supportInfo.haEditId
-      : null);
-  const haEntityForLink = {
-    entity_id: normalizedEntityId,
-    ...(rawHaEditId !== null && rawHaEditId !== undefined && String(rawHaEditId).trim()
-      ? { attributes: { id: String(rawHaEditId).trim() } }
-      : {}),
-  };
-  const haItems = buildEntityHomeAssistantMenuItems({
-    baseUrl: getActiveHomeAssistantUrl(),
-    entity: haEntityForLink,
-    t: mainT,
-    openUrl: (url) => routeExternalHttpLink(url),
-  });
-  const menu = Menu.buildFromTemplate([
-    ...editItems,
-    ...activityItems,
-    ...moveItems,
-    ...(canPinToDesktop
-      ? desktopStripMenuItems(normalizedEntityId, supportInfo?.stripCandidates)
-      : []),
-    ...rightNowItems,
-    ...(haItems.length ? [{ type: 'separator' }, ...haItems] : []),
-    { type: 'separator' },
-    ...hotkeyItems,
-    ...(hotkeyItems.length ? [{ type: 'separator' }] : []),
-    {
-      label: isPinned
-        ? mainT('Unpin from Desktop')
-        : canPinToDesktop
-          ? mainT('Pin to Desktop')
-          : mainT('Desktop Pin Not Supported Yet'),
-      enabled: isPinned || canPinToDesktop,
-      click: () => {
-        void runSerializedConfigMutation(() =>
-          isPinned
-            ? unpinEntityFromDesktopInternal(normalizedEntityId)
-            : pinEntityToDesktopInternal(normalizedEntityId, supportProfile)
-        )
-          .then((result) => {
-            if (result?.success === false) {
-              log.warn(`Desktop pin menu action failed: ${result.error}`);
-              return;
-            }
-            // The pin button's own path gets this as its answer; the menu has nobody to answer,
-            // so the widget is told and says where the new pin opened.
-            if (result?.placement && mainWindow && !mainWindow.isDestroyed()) {
-              mainWindow.webContents.send('desktop-pin-opened', {
-                entityId: normalizedEntityId,
-                placement: result.placement,
-              });
-            }
-          })
-          .catch((error) => {
-            log.warn('Desktop pin menu action failed:', error.message);
-          });
-      },
-    },
-    ...(LIVE_TRAY_VALUES_ENABLED
-      ? [
-          { type: 'separator' },
-          {
-            label: isInTray
-              ? mainT('Remove from Tray')
-              : `${mainT('Show in Tray')} (${mainT('Beta')})`,
-            click: () => {
-              void runSerializedConfigMutation(() =>
-                setTrayEntityInternal(normalizedEntityId, !isInTray)
-              )
-                .then((result) => {
-                  if (result?.success === false) {
-                    log.warn(`Tray entity menu action failed: ${result.error}`);
-                  }
-                })
-                .catch((error) => {
-                  log.warn('Tray entity menu action failed:', error.message);
-                });
-            },
-          },
-        ]
-      : []),
-  ]);
-
-  const resumeAutoHide = windowAutoHide.suspend();
-  try {
-    menu.popup({ window: senderWindow, callback: resumeAutoHide });
-  } catch (error) {
-    resumeAutoHide();
-    throw error;
-  }
-  return { success: true, pinned: isPinned, supportProfile };
+const { registerTileMenu } = require('./src/main/tile-menu.cjs');
+registerTileMenu({
+  LIVE_TRAY_VALUES_ENABLED,
+  routeExternalHttpLink,
+  get mainWindow() {
+    return mainWindow;
+  },
+  get config() {
+    return config;
+  },
+  runSerializedConfigMutation,
+  windowAutoHide,
+  latestEntityStates,
+  get desktopPinEditMode() {
+    return desktopPinEditMode;
+  },
+  mainT,
+  ipcRoutes,
+  resolveDesktopPinSupportDecision,
+  pinEntityToDesktopInternal,
+  unpinEntityFromDesktopInternal,
+  setTrayEntityInternal,
+  getActiveHomeAssistantUrl,
+  desktopStripMenuItems,
 });
 
 ipcRoutes.handle('set-opacity', async (_sender, opacity) => {
@@ -8718,8 +6656,8 @@ ipcRoutes.handle('get-desktop-integration', () => {
           legacyBinding: hyprlandBinding(shortcut.accelerator, shortcut.id, APP_ID, 'hyprlang'),
         }))
       : [],
-    lastActivation: lastDesktopShortcutActivation,
-    legacyActivation: lastLegacyDesktopShortcutActivation,
+    lastActivation: hotkeysController.lastDesktopShortcutActivation,
+    legacyActivation: hotkeysController.lastLegacyDesktopShortcutActivation,
     themeAvailable: !!omarchyThemeWatcher?.get(),
     secureStorageBackend:
       process.platform === 'linux'
@@ -8739,122 +6677,17 @@ ipcRoutes.handle('get-window-state', () => {
   return { alwaysOnTop: !!(mainWindow && mainWindow.isAlwaysOnTop && mainWindow.isAlwaysOnTop()) };
 });
 
-ipcRoutes.handle('choose-profile-sync-folder', async (sender, provider, currentFolder = '') => {
-  return profileSyncEngine.chooseFolder(provider, currentFolder, sender.window);
-});
-
-ipcRoutes.handle('copy-profile-sync-file', async (_sender, fromPath, toPath) => {
-  return profileSyncEngine.copySyncFile(fromPath, toPath);
-});
-
-const settingsFileController = createSettingsFileController({
-  fs,
-  dialog,
-  suspendAutoHide: () => windowAutoHide.suspend(),
-  getConfig: () => config,
-  translate: (key) => mainT(key),
-  applySections: async (sections) => {
-    await profileSyncEngine.importSections(sections);
-    return { config: sanitizeConfigForRenderer(config) };
+const { registerSettingsRoutes } = require('./src/main/settings-routes.cjs');
+registerSettingsRoutes({
+  get config() {
+    return config;
   },
-});
-
-ipcRoutes.handle('export-settings-file', async (sender) => {
-  try {
-    return { success: true, ...(await settingsFileController.exportSettings(sender.window)) };
-  } catch (error) {
-    return settingsFileFailure(error, 'export_failed');
-  }
-});
-
-ipcRoutes.handle('preview-settings-import', async (sender) => {
-  try {
-    return {
-      success: true,
-      ...(await settingsFileController.previewImport(sender.window, sender.webContents.id)),
-    };
-  } catch (error) {
-    return settingsFileFailure(error, 'import_failed');
-  }
-});
-
-ipcRoutes.handle('apply-settings-import', async (sender, id) => {
-  try {
-    return {
-      success: true,
-      ...(await settingsFileController.applyImport(sender.webContents.id, id)),
-    };
-  } catch (error) {
-    return settingsFileFailure(error, 'import_failed');
-  }
-});
-
-ipcRoutes.handle('get-profile-sync-status', () => {
-  return profileSyncEngine.status();
-});
-
-ipcRoutes.handle('run-profile-sync', async (_sender, direction = 'auto') => {
-  return profileSyncEngine.syncNow(direction);
-});
-
-ipcRoutes.handle('get-cloud-sync-account', async () => {
-  return profileSyncEngine.cloudAccount();
-});
-
-ipcRoutes.handle('cloud-sync-sign-in', async (_sender, provider) => {
-  return profileSyncEngine.cloudSignIn(provider);
-});
-
-ipcRoutes.handle('cloud-sync-cancel-sign-in', () => {
-  getCloudSyncClient().cancelSignIn();
-  return { success: true };
-});
-
-ipcRoutes.handle('cloud-sync-sign-out', async () => {
-  return profileSyncEngine.cloudSignOut();
-});
-
-ipcRoutes.handle('cloud-sync-open-billing', async () => {
-  return profileSyncEngine.cloudOpenBilling();
-});
-
-ipcRoutes.handle('cloud-sync-delete-account', async () => {
-  return profileSyncEngine.cloudDeleteAccount();
-});
-
-ipcRoutes.handle('cloud-sync-list-devices', async () => {
-  return profileSyncEngine.cloudDevices();
-});
-
-ipcRoutes.handle('cloud-sync-sign-out-device', async (_sender, deviceId) => {
-  return profileSyncEngine.cloudSignOutDevice(typeof deviceId === 'string' ? deviceId : '');
-});
-
-ipcRoutes.handle('cloud-sync-sign-out-other-devices', async () => {
-  return profileSyncEngine.cloudSignOutOtherDevices();
-});
-
-ipcRoutes.handle('list-profile-sync-backups', async () => {
-  return profileSyncEngine.listBackups();
-});
-
-ipcRoutes.handle('restore-profile-sync-backup', async (_sender, id) => {
-  return profileSyncEngine.restoreBackup(id);
-});
-
-ipcRoutes.handle(
-  'set-profile-sync-passphrase',
-  async (_sender, passphrase, remember = false, desiredEncryptionEnabled = null) => {
-    return profileSyncEngine.setPassphrase(passphrase, remember, desiredEncryptionEnabled);
-  }
-);
-
-ipcRoutes.handle('clear-profile-sync-passphrase', async () => {
-  return profileSyncEngine.clearPassphrase();
-});
-
-ipcRoutes.handle('resolve-profile-sync-first-enable', async (_sender, choice) => {
-  return profileSyncEngine.resolveFirstEnable(choice);
+  profileSyncEngine,
+  windowAutoHide,
+  mainT,
+  sanitizeConfigForRenderer,
+  ipcRoutes,
+  getCloudSyncClient,
 });
 
 // Start at login IPC handlers
@@ -9122,91 +6955,33 @@ ipcRoutes.handle('focus-window', () => {
   return focusMainWindow();
 });
 
-// Updates IPC
-ipcRoutes.handle('check-for-updates', async (_sender, options) => {
-  // The window asks about the channel as its switch shows it, which Save may not have stored yet.
-  const allowPrerelease =
-    typeof options?.allowPrerelease === 'boolean' ? options.allowPrerelease : undefined;
-  return checkForUpdatesForCurrentPackage({ allowPrerelease });
-});
-
-/**
- * Checks for an update the way this package can be updated.
- *
- * Every answer is plain data, because it crosses to the window: a self-updating build answers that
- * the check began ({ status: 'checking' }) and reports what it found through the updater's events;
- * the others answer with the outcome ('none', 'manual', 'portable' or 'error'). A build that is not
- * packaged says 'dev'.
- *
- * @param {{allowPrerelease?: boolean}} [options] - The release channel to look in; the saved
- *   setting when absent.
- */
-async function checkForUpdatesForCurrentPackage({ allowPrerelease } = {}) {
-  if (!app.isPackaged) return { status: 'dev' };
-  if (isPortableBuild()) {
-    return checkPortableUpdate({ allowPrerelease });
-  }
-  if (!supportsAutoUpdater(process.platform, process.env)) {
-    return checkManualReleaseUpdate({ allowPrerelease });
-  }
-  try {
-    const autoUpdater = getAutoUpdater();
-    configureAutoUpdaterChannel(autoUpdater, allowPrerelease);
-    notifyWhenUpdateConfirmed = false;
-    // Someone is waiting for this one, even when a scheduled check was already running and the
-    // updater hands this call that same check: its events are theirs to see.
-    manualUpdateCheckRunning = true;
-    backgroundUpdateCheckRunning = false;
-    const result = await autoUpdater.checkForUpdates();
-    // The updater answers null when it is switched off for this installation, and then sends no
-    // events either; "checking" would be a promise nothing keeps.
-    if (!result) {
-      return {
-        status: 'error',
-        error: mainT('Update information is not available for this version yet. Try again later.'),
-      };
-    }
-    return summarizeUpdateCheck(result);
-  } catch (e) {
-    return { status: 'error', error: describeUpdateError(e) };
-  } finally {
-    manualUpdateCheckRunning = false;
-  }
-}
-
-// The updater reports a check the app started on its own schedule exactly as it reports one a
-// person asked for. Nobody is waiting for the first, so its "checking", "error" and "none" are
-// marked `background` and the window leaves them out of the Updates row; otherwise a laptop that
-// woke without a network would show "Could not reach GitHub" there until someone next looked, and
-// every six-hourly check would put "You are up to date!" there and announce it to a screen reader.
-let backgroundUpdateCheckRunning = false;
-let manualUpdateCheckRunning = false;
-
-function sendAutoUpdateToWindow(payload) {
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.webContents.send('auto-update', payload);
-  }
-}
-
-// The updater events that only mean something to a person who asked for the check.
-function sendUpdaterCheckEvent(payload) {
-  sendAutoUpdateToWindow(backgroundUpdateCheckRunning ? { ...payload, background: true } : payload);
-}
-
-// "Check for Updates" in the tray: the window comes up on the Updates row, which says that a check
-// is running and then what it found. A tray item that answered nowhere read as a dead menu entry.
-async function runTrayUpdateCheck() {
-  showMainWindowFromTray();
-  sendAutoUpdateToWindow({ status: 'checking', reveal: true });
-  try {
-    const result = await checkForUpdatesForCurrentPackage();
-    // A self-updating build sends its own final event (available, none or error) before the check
-    // resolves; saying "checking" again here would overwrite it.
-    if (result.status !== 'checking') sendAutoUpdateToWindow(result);
-  } catch (error) {
-    sendAutoUpdateToWindow({ status: 'error', error: describeUpdateError(error) });
-  }
-}
+const { createUpdatesController } = require('./src/main/updates.cjs');
+const { getUpdatesConfig, configureAutoUpdaterChannel, runTrayUpdateCheck, setupAutoUpdates } =
+  createUpdatesController({
+    userDataPath,
+    APP_DISPLAY_NAME,
+    getAutoUpdater,
+    get config() {
+      return config;
+    },
+    get isQuitting() {
+      return isQuitting;
+    },
+    get autoUpdateDownloaded() {
+      return autoUpdateDownloaded;
+    },
+    set autoUpdateDownloaded(value) {
+      autoUpdateDownloaded = value;
+    },
+    mainT,
+    isPortableBuild,
+    ensureUpdateConfigDefaults,
+    showMainWindowFromTray,
+    get mainWindow() {
+      return mainWindow;
+    },
+    ipcRoutes,
+  });
 
 ipcRoutes.handle('quit-and-install', async () => {
   if (!app.isPackaged) {
@@ -9264,1627 +7039,71 @@ ipcRoutes.handle('quit-and-install', async () => {
   }
 });
 
-ipcRoutes.handle('get-app-version', () => {
-  return app.getVersion();
+const { registerDiagnostics } = require('./src/main/diagnostics.cjs');
+registerDiagnostics({
+  get mainWindow() {
+    return mainWindow;
+  },
+  windowAutoHide,
+  mainT,
+  mainLocale,
+  ipcRoutes,
+  showMainWindowFromTray,
+  appRoot: __dirname,
 });
 
-// For the diagnostics report: the system and its version, never the computer or user name.
-function describeOperatingSystem() {
-  const info = { platform: os.platform(), release: os.release() };
-  // The kernel release alone ("darwin 25.0.0", "win32 10.0.26100") does not say which product
-  // version a person is running, which is what a support report needs.
-  if (info.platform === 'darwin') {
-    const version =
-      typeof process.getSystemVersion === 'function' ? process.getSystemVersion() : '';
-    if (version) info.distro = `macOS ${version}`.slice(0, 128);
-  } else if (info.platform === 'win32') {
-    // Windows 11 still reports 10.0; its builds start at 22000.
-    const build = Number(String(info.release).split('.')[2]);
-    if (Number.isFinite(build)) info.distro = build >= 22000 ? 'Windows 11' : 'Windows 10';
-  } else if (info.platform === 'linux') {
-    try {
-      const prettyName = /^PRETTY_NAME=(.*)$/m
-        .exec(fs.readFileSync('/etc/os-release', 'utf8'))?.[1]
-        ?.trim()
-        .replace(/^(["'])(.*)\1$/, '$2');
-      if (prettyName) info.distro = prettyName.slice(0, 128);
-    } catch {
-      // Not every distribution ships /etc/os-release; the kernel release still identifies it.
-    }
-  }
-  return info;
-}
-
-ipcRoutes.handle('get-os-info', () => {
-  return describeOperatingSystem();
+const { createHotkeysController } = require('./src/main/hotkeys.cjs');
+const hotkeysController = createHotkeysController({
+  IS_ISOLATED_PROFILE,
+  IS_SMOKE_TEST_MODE,
+  usesLinuxPopupHotkeyBackend,
+  get uIOhook() {
+    return uIOhook;
+  },
+  get UiohookKey() {
+    return UiohookKey;
+  },
+  get uiohookAvailable() {
+    return uiohookAvailable;
+  },
+  usesPortalGlobalShortcuts,
+  hasLegacyGlobalShortcutFallback,
+  get mainWindow() {
+    return mainWindow;
+  },
+  get config() {
+    return config;
+  },
+  get isQuitting() {
+    return isQuitting;
+  },
+  configStore,
+  get popupHotkeyPressed() {
+    return popupHotkeyPressed;
+  },
+  set popupHotkeyPressed(value) {
+    popupHotkeyPressed = value;
+  },
+  windowAutoHide,
+  popupWindowPresenter,
+  linuxPopupHotkeyController,
+  trayQuickActions,
+  resumePausedHotkeysForEdit,
+  mainT,
+  withRollbackWarning,
+  sanitizeConfigForRenderer,
+  ipcRoutes,
+  normalizeIpcEntityIdForKey,
+  setupEntityAlerts,
 });
-
-// Log file viewer functionality
-ipcRoutes.handle('open-logs', async () => {
-  try {
-    let logFilePath = null;
-    try {
-      if (
-        log?.transports?.file?.resolvePath &&
-        typeof log.transports.file.resolvePath === 'function'
-      ) {
-        logFilePath = log.transports.file.resolvePath();
-      }
-    } catch (error) {
-      log.debug('Could not resolve log file path via resolvePath:', error.message);
-    }
-
-    if (!logFilePath) {
-      try {
-        const fileInfo = log?.transports?.file?.getFile && log.transports.file.getFile();
-        if (fileInfo && fileInfo.path) {
-          logFilePath = fileInfo.path;
-        }
-      } catch (error) {
-        log.debug('Could not get log file info via getFile:', error.message);
-      }
-    }
-
-    if (!logFilePath) {
-      throw new Error('Could not resolve log file path from electron-log');
-    }
-
-    log.info(`Opening log file at: ${logFilePath}`);
-    // The path comes back either way, so the renderer can offer it when no file manager opened.
-    return await revealFile(shell, logFilePath);
-  } catch (error) {
-    log.error('Failed to open log file:', error);
-    return { success: false, error: error?.message || String(error) };
-  }
-});
-
-ipcRoutes.handle('open-external', async (_sender, url) => {
-  try {
-    if (!url || typeof url !== 'string') {
-      return { success: false, error: 'Invalid URL' };
-    }
-    const parsed = new URL(url);
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-      return { success: false, error: 'Only http/https URLs are allowed' };
-    }
-    await shell.openExternal(parsed.toString());
-    return { success: true };
-  } catch (error) {
-    return { success: false, error: error?.message || String(error) };
-  }
-});
-
-function getCardDonationFlow() {
-  if (!cardDonationFlow) {
-    cardDonationFlow = createCardDonationFlow({
-      BrowserWindow,
-      fetchImpl: (url, init) => net.fetch(url, init),
-      openExternal: (url) => shell.openExternal(url),
-      log,
-    });
-  }
-  return cardDonationFlow;
-}
-
-// Card donations for people without a GitHub account: Stripe's checkout opens in a window of the
-// app's own (see src/card-donation.cjs) and this resolves once it is paid, cancelled or closed.
-ipcRoutes.handle('start-card-donation', async (_sender, request) => {
-  const flow = getCardDonationFlow();
-  if (flow.isBusy()) {
-    flow.focus();
-    return { status: 'already-open' };
-  }
-  // The checkout window takes focus from the widget, which would otherwise hide with "hide when
-  // focus is lost" on and take the dialog waiting for the result with it.
-  const resumeAutoHide = windowAutoHide.suspend();
-  try {
-    return await flow.start({
-      amount: request?.amount,
-      locale: mainLocale(),
-      windowOptions: {
-        title: mainT('Donate to HA Desktop Widget'),
-        icon: getAppIconPath(__dirname),
-        // Above the widget when the widget stays above everything else.
-        alwaysOnTop: !!mainWindow?.isAlwaysOnTop?.(),
-      },
-    });
-  } finally {
-    // As after Home Assistant sign-in: raise first, since resuming rechecks the blur.
-    try {
-      showMainWindowFromTray();
-    } catch (error) {
-      log.warn('Failed to raise the widget after card checkout:', error.message);
-    } finally {
-      resumeAutoHide();
-    }
-  }
-});
-
-// Never expose arbitrary clipboard contents to the renderer.
-ipcRoutes.handle('read-theme-code', async () => {
-  const { decodeThemeCode } = require('./src/theme-code.cjs');
-  return decodeThemeCode(await clipboard.readText());
-});
-
-// The renderer's own clipboard permission stays denied (see session-permissions.cjs); copy
-// buttons go through this narrow, main-window-only channel instead.
-const MAX_CLIPBOARD_TEXT_LENGTH = 256 * 1024;
-ipcRoutes.handle('write-clipboard-text', async (_sender, text) => {
-  if (typeof text !== 'string' || text.length > MAX_CLIPBOARD_TEXT_LENGTH) {
-    return { success: false, error: 'Invalid clipboard text' };
-  }
-  try {
-    // A promise since Electron 44, which rejects when the write fails.
-    await clipboard.writeText(text);
-    return { success: true };
-  } catch (error) {
-    return { success: false, error: error?.message || String(error) };
-  }
-});
-
-ipcRoutes.handle('debug-log', (_sender, payload) => {
-  try {
-    // Renderer text goes on one line of its own, so it cannot forge other log entries.
-    const singleLine = (value, maxLength) =>
-      String(value)
-        // eslint-disable-next-line no-control-regex
-        .replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ')
-        .slice(0, maxLength);
-    if (typeof payload === 'string') {
-      log.info(`[RendererDebug] ${singleLine(payload, 6000)}`);
-      return { success: true };
-    }
-
-    if (payload && typeof payload === 'object') {
-      const scope = singleLine(payload.scope || 'renderer', 64);
-      const eventName = singleLine(payload.event || 'log', 128);
-      const details = payload.details && typeof payload.details === 'object' ? payload.details : {};
-      let serializedDetails = '';
-
-      try {
-        serializedDetails = JSON.stringify(details);
-      } catch (error) {
-        serializedDetails = `{"serializationError":"${error.message}"}`;
-      }
-
-      const maxLength = 6000;
-      const safeDetails =
-        serializedDetails.length > maxLength
-          ? `${serializedDetails.slice(0, maxLength)}...[truncated]`
-          : serializedDetails;
-
-      log.info(`[RendererDebug][${scope}] ${eventName} ${safeDetails}`);
-      return { success: true };
-    }
-
-    log.info(`[RendererDebug] ${singleLine(payload, 6000)}`);
-    return { success: true };
-  } catch (error) {
-    log.error('Failed to persist renderer debug log:', error);
-    return { success: false, error: error?.message || String(error) };
-  }
-});
-
-// Global Hotkey IPC Handlers
-ipcRoutes.handle('register-hotkey', async (_sender, entityId, hotkey, action) => {
-  resumePausedHotkeysForEdit();
-  const normalizedEntityId = normalizeIpcEntityIdForKey(entityId);
-  if (!normalizedEntityId) {
-    return { success: false, error: 'Invalid entity ID' };
-  }
-  // A hotkey on any other domain would be a shortcut that does nothing.
-  if (!supportsEntityHotkey(normalizedEntityId)) {
-    return { success: false, error: mainT('Hotkeys cannot control this kind of entity') };
-  }
-
-  if (!validateHotkey(hotkey)) {
-    return {
-      success: false,
-      error: mainT('Invalid hotkey format or conflicts with common system shortcuts'),
-    };
-  }
-
-  if (acceleratorsConflict(config.popupHotkey, hotkey, process.platform)) {
-    return { success: false, error: mainT('Hotkey already assigned to the popup trigger') };
-  }
-
-  // Check for conflicts with existing hotkeys first
-  // Handle both string (legacy) and object (new) formats
-  const existingEntity = findConfiguredEntityHotkey(hotkey, normalizedEntityId);
-
-  if (existingEntity) {
-    return hotkeyConflictResult(existingEntity[0]);
-  }
-
-  if (config.globalHotkeys.enabled && usesPortalGlobalShortcuts) {
-    await ensurePortalShortcutsBackendInitialized();
-  }
-
-  const previousHotkey = config.globalHotkeys.hotkeys[normalizedEntityId];
-  config.globalHotkeys.hotkeys[normalizedEntityId] = { hotkey, action };
-  // On Hyprland the portal only registers a shortcut target; the key itself is a bind the user
-  // copies into their Hyprland config, so the renderer must not say the hotkey is set.
-  let requiresCompositorBinding = false;
-
-  // Only register if hotkeys are enabled
-  if (config.globalHotkeys.enabled) {
-    const registrationResult = portalShortcutsActive
-      ? await syncPortalShortcuts({ immediate: true })
-      : registerGlobalHotkeys();
-    const portalBinding = registrationResult?.bound?.find(
-      (entry) => entry.id === PORTAL_ENTITY_SHORTCUT_PREFIX + normalizedEntityId
-    );
-    requiresCompositorBinding = portalBinding?.requiresCompositorBinding === true;
-    let registered = portalShortcutsActive
-      ? registrationResult.success && isPortalBindingRegistered(portalBinding)
-      : hasLegacyGlobalShortcutFallback && globalShortcut.isRegistered(hotkey);
-
-    // A trigger-less portal bind at runtime (first hotkey ever, or a dismissed
-    // approval) must not hard-fail where X grabs would work: engage the session
-    // fallback, which re-registers every configured hotkey including the
-    // candidate this handler already wrote into config.
-    if (
-      !registered &&
-      portalShortcutsActive &&
-      deactivatePortalShortcutsForLegacyFallback(
-        `The desktop portal did not assign a trigger for hotkey ${hotkey}.`
-      )
-    ) {
-      registered = globalShortcut.isRegistered(hotkey);
-    }
-
-    if (!registered) {
-      log.warn(
-        `Failed to register hotkey: ${hotkey}. It might be in use or unapproved by the desktop.`
-      );
-      if (previousHotkey === undefined) {
-        delete config.globalHotkeys.hotkeys[normalizedEntityId];
-      } else {
-        config.globalHotkeys.hotkeys[normalizedEntityId] = previousHotkey;
-      }
-      const rollbackResult = await Promise.resolve(
-        portalShortcutsActive ? syncPortalShortcuts({ immediate: true }) : registerGlobalHotkeys()
-      );
-      const rollbackWarning =
-        rollbackResult?.success === false
-          ? rollbackResult.error || mainT('Previous hotkey bindings could not be restored')
-          : '';
-      return {
-        success: false,
-        error: withRollbackWarning(
-          registrationResult?.error ||
-            mainT('Hotkey is in use, unsupported, or was not approved by the desktop'),
-          rollbackWarning
-        ),
-        rollbackWarning,
-      };
-    }
-  }
-
-  const persistence = await configStore.apply(null, { origin: 'local' });
-  if (!persistence.success) {
-    if (previousHotkey === undefined) {
-      delete config.globalHotkeys.hotkeys[normalizedEntityId];
-    } else {
-      config.globalHotkeys.hotkeys[normalizedEntityId] = previousHotkey;
-    }
-    const rollbackResult = await Promise.resolve(
-      portalShortcutsActive ? syncPortalShortcuts({ immediate: true }) : registerGlobalHotkeys()
-    );
-    const rollbackWarning =
-      rollbackResult?.success === false
-        ? rollbackResult.error || mainT('Previous hotkey bindings could not be restored')
-        : '';
-    return {
-      success: false,
-      error: withRollbackWarning(
-        mainT('Failed to save hotkey: {{error}}', { error: persistence.error }),
-        rollbackWarning
-      ),
-      rollbackWarning,
-    };
-  }
-
-  return {
-    success: true,
-    backend: portalShortcutsActive ? PORTAL_SHORTCUTS_BACKEND : 'globalShortcut',
-    requiresCompositorBinding,
-  };
-});
-
-ipcRoutes.handle('unregister-hotkey', async (_sender, entityId) => {
-  resumePausedHotkeysForEdit();
-  const normalizedEntityId = normalizeIpcEntityIdForKey(entityId);
-  if (!normalizedEntityId) {
-    return { success: false, error: 'Invalid entity ID' };
-  }
-  const previousHotkey = config.globalHotkeys.hotkeys[normalizedEntityId];
-  delete config.globalHotkeys.hotkeys[normalizedEntityId];
-  let registrationResult;
-  if (portalShortcutsActive && portalShortcutsController) {
-    // Close the prior portal session first so this target is removed even if an
-    // unrelated remaining accelerator cannot be rebound afterwards.
-    await portalShortcutsController.syncShortcuts([]);
-    registrationResult = await syncPortalShortcuts({ immediate: true });
-  } else {
-    registrationResult = await Promise.resolve(registerGlobalHotkeys());
-  }
-  const persistence = await configStore.apply(null, { origin: 'local' });
-  if (!persistence.success) {
-    if (previousHotkey !== undefined) {
-      config.globalHotkeys.hotkeys[normalizedEntityId] = previousHotkey;
-      const rollbackResult = await Promise.resolve(
-        portalShortcutsActive ? syncPortalShortcuts({ immediate: true }) : registerGlobalHotkeys()
-      );
-      const rollbackWarning =
-        rollbackResult?.success === false
-          ? rollbackResult.error || mainT('Previous hotkey bindings could not be restored')
-          : '';
-      return {
-        success: false,
-        error: withRollbackWarning(
-          mainT('Failed to save hotkey removal: {{error}}', { error: persistence.error }),
-          rollbackWarning
-        ),
-        rollbackWarning,
-      };
-    }
-    return {
-      success: false,
-      error: mainT('Failed to save hotkey removal: {{error}}', { error: persistence.error }),
-    };
-  }
-  return {
-    success: true,
-    warning:
-      registrationResult?.success === false
-        ? registrationResult.error ||
-          mainT('The hotkey was removed, but another shortcut could not be activated')
-        : '',
-  };
-});
-
-ipcRoutes.handle('register-hotkeys', async () => {
-  resumePausedHotkeysForEdit();
-  if (usesPortalGlobalShortcuts) {
-    await ensurePortalShortcutsBackendInitialized();
-  }
-  // Re-register all hotkeys (useful after config changes)
-  const result = await Promise.resolve(
-    portalShortcutsActive ? syncPortalShortcuts({ immediate: true }) : registerGlobalHotkeys()
-  );
-  return result || { success: true };
-});
-
-// DEPRECATED: Use 'update-config' instead for safer config merging
-// Whole-config replacement cannot preserve main-owned sync gates or encrypted
-// secrets from a sanitized renderer snapshot, so it is intentionally rejected.
-ipcRoutes.handle('save-config', () => {
-  return {
-    success: false,
-    error: 'save-config is no longer supported; use update-config',
-    config: sanitizeConfigForRenderer(config),
-  };
-});
-
-ipcRoutes.handle('toggle-hotkeys', async (_sender, enabled) => {
-  resumePausedHotkeysForEdit();
-  if (enabled && usesPortalGlobalShortcuts) {
-    await ensurePortalShortcutsBackendInitialized();
-  }
-  const previousEnabled = !!config.globalHotkeys.enabled;
-  config.globalHotkeys.enabled = !!enabled;
-
-  let registrationResult;
-  if (config.globalHotkeys.enabled) {
-    registrationResult = await Promise.resolve(
-      portalShortcutsActive ? syncPortalShortcuts({ immediate: true }) : registerGlobalHotkeys()
-    );
-  } else {
-    unregisterGlobalHotkeys();
-    if (portalShortcutsActive && portalShortcutsController) {
-      await portalShortcutsController.syncShortcuts([]);
-      registrationResult = await syncPortalShortcuts({ immediate: true });
-    } else {
-      registrationResult = { success: true };
-    }
-  }
-
-  if (registrationResult?.success === false && config.globalHotkeys.enabled) {
-    config.globalHotkeys.enabled = previousEnabled;
-    const rollbackResult = await Promise.resolve(
-      portalShortcutsActive ? syncPortalShortcuts({ immediate: true }) : registerGlobalHotkeys()
-    );
-    const rollbackWarning =
-      rollbackResult?.success === false
-        ? rollbackResult.error || mainT('Previous hotkey bindings could not be restored')
-        : '';
-    return {
-      ...registrationResult,
-      error: withRollbackWarning(
-        registrationResult.error || mainT('Failed to activate global hotkeys'),
-        rollbackWarning
-      ),
-      rollbackWarning,
-    };
-  }
-  const persistence = await configStore.apply(null, { origin: 'local' });
-  if (!persistence.success) {
-    config.globalHotkeys.enabled = previousEnabled;
-    const rollbackResult = await Promise.resolve(
-      portalShortcutsActive ? syncPortalShortcuts({ immediate: true }) : registerGlobalHotkeys()
-    );
-    const rollbackWarning =
-      rollbackResult?.success === false
-        ? rollbackResult.error || mainT('Previous hotkey bindings could not be restored')
-        : '';
-    return {
-      success: false,
-      error: withRollbackWarning(
-        mainT('Failed to save hotkey setting: {{error}}', { error: persistence.error }),
-        rollbackWarning
-      ),
-      rollbackWarning,
-    };
-  }
-  return {
-    success: true,
-    warning:
-      registrationResult?.success === false
-        ? registrationResult.error ||
-          mainT('Global hotkeys were disabled, but another shortcut could not be activated')
-        : '',
-  };
-});
-
-ipcRoutes.handle('validate-hotkey', (_sender, hotkey) => {
-  return { valid: validateHotkey(hotkey) };
-});
-
-// Entity Alert IPC Handlers
-ipcRoutes.handle('toggle-alerts', async (_sender, enabled) => {
-  const persistence = await configStore.apply(
-    (current) => {
-      current.entityAlerts.enabled = !!enabled;
-    },
-    { origin: 'local' }
-  );
-  if (!persistence.success) {
-    return {
-      success: false,
-      error: mainT('Failed to save alert setting: {{error}}', { error: persistence.error }),
-    };
-  }
-  setupEntityAlerts();
-  return { success: true };
-});
-
-// Whether Home Assistant's own notifications also show as desktop notifications. They are not entity
-// alerts, so this has its own switch, which works with entity alerts off.
-ipcRoutes.handle('set-persistent-notification-toasts', async (_sender, enabled) => {
-  const persistence = await configStore.apply(
-    (current) => {
-      current.entityAlerts.persistentNotifications = !!enabled;
-    },
-    { origin: 'renderer-setting' }
-  );
-  if (!persistence.success) {
-    return {
-      success: false,
-      error: mainT('Failed to save alert setting: {{error}}', { error: persistence.error }),
-    };
-  }
-  return { success: true };
-});
-
-// Popup Hotkey IPC Handlers
-ipcRoutes.handle('register-popup-hotkey', async (_sender, hotkey) => {
-  resumePausedHotkeysForEdit();
-  if (usesPortalGlobalShortcuts) {
-    await ensurePortalShortcutsBackendInitialized();
-  }
-  if (!hasLegacyGlobalShortcutFallback && !portalShortcutsActive) {
-    return {
-      success: false,
-      error: mainT('The desktop does not provide the Global Shortcuts portal required on Wayland'),
-    };
-  }
-  if (!usesLinuxPopupHotkeyBackend && !uiohookAvailable) {
-    return {
-      success: false,
-      error: mainT('Popup hotkey feature is not available on this platform'),
-    };
-  }
-
-  // Validate the hotkey
-  if (!validateHotkey(hotkey)) {
-    return {
-      success: false,
-      error: mainT('Invalid hotkey format or conflicts with common system shortcuts'),
-    };
-  }
-
-  const conflictingEntity = findConfiguredEntityHotkey(hotkey);
-  if (conflictingEntity) {
-    return hotkeyConflictResult(conflictingEntity[0]);
-  }
-
-  // Setting a hotkey is the one moment macOS may show its Accessibility prompt; registering at
-  // launch only checks, so a denied app is not asked again every time it starts.
-  if (!usesLinuxPopupHotkeyBackend) {
-    isAccessibilityGranted({ systemPreferences, prompt: true });
-  }
-
-  const previousHotkey = config.popupHotkey || '';
-  if (!portalShortcutsActive) {
-    unregisterPopupHotkey();
-  }
-  config.popupHotkey = hotkey;
-  let registrationResult = await Promise.resolve(
-    portalShortcutsActive
-      ? syncPortalShortcuts({ immediate: true }).then((result) => {
-          if (!result.success) return result;
-          const binding = result.bound.find((entry) => entry.id === PORTAL_POPUP_SHORTCUT_ID);
-          return isPortalBindingRegistered(binding)
-            ? { success: true, backend: PORTAL_SHORTCUTS_BACKEND, binding }
-            : {
-                success: false,
-                backend: PORTAL_SHORTCUTS_BACKEND,
-                error: mainT(
-                  "The desktop portal did not assign the popup hotkey. Assign it in your system's shortcut settings."
-                ),
-              };
-        })
-      : registerPopupHotkey()
-  );
-
-  // Same runtime fallback as entity hotkeys: a portal that will not assign a popup
-  // trigger must not hard-fail while X grabs can serve it.
-  if (
-    !registrationResult.success &&
-    registrationResult.backend === PORTAL_SHORTCUTS_BACKEND &&
-    deactivatePortalShortcutsForLegacyFallback(
-      'The desktop portal did not assign the popup hotkey.'
-    )
-  ) {
-    registrationResult = await Promise.resolve(registerPopupHotkey());
-  }
-
-  if (!registrationResult.success) {
-    if (!portalShortcutsActive) {
-      // A native backend can fail after partially attaching listeners. Always
-      // tear down the candidate before restoring (or clearing) the preference.
-      await Promise.resolve(unregisterPopupHotkey());
-    }
-    config.popupHotkey = previousHotkey;
-    let rollbackWarning = '';
-    if (previousHotkey) {
-      const rollbackResult = await Promise.resolve(
-        portalShortcutsActive ? syncPortalShortcuts({ immediate: true }) : registerPopupHotkey()
-      );
-      if (!rollbackResult.success) {
-        log.error('Failed to restore the previous popup hotkey:', rollbackResult.error);
-        rollbackWarning =
-          rollbackResult.error || mainT('The previous popup hotkey could not be restored');
-      }
-    }
-    return {
-      ...registrationResult,
-      error: withRollbackWarning(
-        registrationResult.error || mainT('Failed to register popup hotkey'),
-        rollbackWarning
-      ),
-      rollbackWarning,
-    };
-  }
-
-  const persistence = await configStore.apply(null, { origin: 'local' });
-  if (!persistence.success) {
-    config.popupHotkey = previousHotkey;
-    const rollbackResult = await Promise.resolve(
-      portalShortcutsActive ? syncPortalShortcuts({ immediate: true }) : registerPopupHotkey()
-    );
-    const rollbackWarning =
-      rollbackResult?.success === false
-        ? rollbackResult.error || mainT('The previous popup hotkey could not be restored')
-        : '';
-    return {
-      success: false,
-      error: withRollbackWarning(
-        mainT('Failed to save popup hotkey: {{error}}', { error: persistence.error }),
-        rollbackWarning
-      ),
-      rollbackWarning,
-    };
-  }
-  return registrationResult;
-});
-
-ipcRoutes.handle('unregister-popup-hotkey', async () => {
-  resumePausedHotkeysForEdit();
-  const previousHotkey = config.popupHotkey || '';
-  config.popupHotkey = '';
-  let unregisterResult;
-  if (portalShortcutsActive && portalShortcutsController) {
-    // Close the old session first so the removed popup target cannot survive an
-    // unrelated failure while rebinding entity shortcuts.
-    await portalShortcutsController.syncShortcuts([]);
-    unregisterResult = await syncPortalShortcuts({ immediate: true });
-  } else {
-    unregisterResult = await Promise.resolve(unregisterPopupHotkey());
-  }
-  const persistence = await configStore.apply(null, { origin: 'local' });
-  if (!persistence.success) {
-    config.popupHotkey = previousHotkey;
-    const rollbackResult = await Promise.resolve(
-      portalShortcutsActive ? syncPortalShortcuts({ immediate: true }) : registerPopupHotkey()
-    );
-    const rollbackWarning =
-      rollbackResult?.success === false
-        ? rollbackResult.error || mainT('The previous popup hotkey could not be restored')
-        : '';
-    return {
-      success: false,
-      error: withRollbackWarning(
-        mainT('Failed to save popup hotkey removal: {{error}}', { error: persistence.error }),
-        rollbackWarning
-      ),
-      rollbackWarning,
-    };
-  }
-  return {
-    success: true,
-    backend: unregisterResult?.backend,
-    warning:
-      unregisterResult?.success === false
-        ? unregisterResult.error ||
-          mainT('The popup hotkey was removed, but another shortcut could not be activated')
-        : '',
-  };
-});
-
-/**
- * Starts or ends a hotkey recording. Electron's globalShortcut (and the Linux popup hotkey, which
- * uses it) grabs a chord at the OS level, so while a recorder listens those shortcuts are
- * unregistered: pressing a chord that is already assigned then reaches the recorder, which says
- * so, instead of running that entity's action. Ending the recording registers them again from
- * config. The desktop portal and the keyboard hook do not release keys this way, so their
- * activations are only ignored while a recording runs.
- * @param {boolean} active True when a recorder starts listening, false when it stops.
- * @returns {{success: boolean, active: boolean, error?: string}} success is false when the
- *   shortcuts could not be released or registered again; the renderer tells the user.
- */
-function setHotkeyRecording(active) {
-  if (active === hotkeyRecording) return { success: true, active };
-  hotkeyRecording = active;
-  if (portalShortcutsActive) return { success: true, active };
-  const results = [];
-  try {
-    if (active) {
-      unregisterGlobalHotkeys();
-      if (usesLinuxPopupHotkeyBackend) results.push(linuxPopupHotkeyController.unregister());
-    } else {
-      results.push(registerGlobalHotkeys());
-      if (
-        usesLinuxPopupHotkeyBackend &&
-        String(config?.popupHotkey || '').trim() &&
-        !trayQuickActions.areHotkeysPaused()
-      ) {
-        results.push(linuxPopupHotkeyController.register(config.popupHotkey));
-      }
-    }
-  } catch (error) {
-    results.push({ success: false, error: error?.message || String(error) });
-  }
-  const failed = results.find((result) => result?.success === false);
-  if (!failed) return { success: true, active };
-  log.warn(
-    `Could not ${active ? 'release' : 'restore'} global hotkeys for recording:`,
-    failed.error
-  );
-  return { success: false, active, error: failed.error || '' };
-}
-
-ipcRoutes.handle('set-hotkey-recording', (_sender, active) => setHotkeyRecording(active === true));
-
-ipcRoutes.handle('get-popup-hotkey', () => {
-  return { hotkey: config.popupHotkey || '' };
-});
-
-ipcRoutes.handle('is-popup-hotkey-available', async () => {
-  if (usesPortalGlobalShortcuts) {
-    await ensurePortalShortcutsBackendInitialized();
-    if (portalShortcutsActive) return true;
-    // Without the portal, native Wayland has no popup hotkey at all, while the forced-XWayland
-    // default keeps the partial globalShortcut fallback below.
-    if (!hasLegacyGlobalShortcutFallback) return false;
-  }
-  return usesLinuxPopupHotkeyBackend || uiohookAvailable;
-});
-
-// Global Hotkey Management
-//
-// Coverage across Linux desktops (no native input hook — uiohook crashed Linux, see 3.7.2):
-//   - X11 sessions: Electron globalShortcut (works, invisible to the compositor's settings).
-//   - Wayland sessions: KWin/Mutter own global shortcuts whichever Ozone backend renders —
-//     globalShortcut is a silent no-op on native Wayland, and under the forced-XWayland
-//     default its XGrabKey grabs only fire while another X11 client has focus — so entity +
-//     popup hotkeys are routed through the XDG GlobalShortcuts portal instead. Bound
-//     shortcuts then show up in the compositor's shortcut settings.
-//   - Wayland without a GlobalShortcuts portal (some wlroots compositors): native Wayland
-//     gets no global hotkeys but degrades gracefully; forced XWayland keeps the partial
-//     globalShortcut grabs.
-// Windows/macOS are unaffected and keep globalShortcut.
-const PORTAL_ENTITY_SHORTCUT_PREFIX = 'entity.';
-const PORTAL_POPUP_SHORTCUT_ID = 'popup-toggle';
-const PORTAL_SYNC_DEBOUNCE_MS = 25;
-const PORTAL_RECONNECT_DELAY_MS = 5000;
-let portalShortcutsController = null;
-let portalShortcutsActive = false;
-let portalShortcutsInitPromise = null;
-let portalSyncTimer = null;
-let portalReconnectTimer = null;
-let portalReconnectAttempts = 0;
-let portalSyncWaiters = [];
-
-let lastDesktopShortcutActivation = null;
-function handlePortalShortcutActivated(shortcutId) {
-  lastDesktopShortcutActivation = { id: shortcutId, at: new Date().toISOString() };
-  log.info(`Portal shortcut activated: ${shortcutId}`);
-  // A Hyprland bind lives in the compositor's config, so it can still fire while paused.
-  if (trayQuickActions.areHotkeysPaused()) return;
-  // The portal keeps its binds while a recorder listens; their activations are dropped instead.
-  if (hotkeyRecording) return;
-  if (shortcutId === PORTAL_POPUP_SHORTCUT_ID) {
-    // A stale portal session can emit briefly after an unregister/rebind
-    // failure. Persisted config is authoritative, so a removed shortcut is
-    // inert even if that old session still exists.
-    if (!String(config?.popupHotkey || '').trim()) return;
-    linuxPopupHotkeyController.handleShortcut();
-    return;
-  }
-  if (!shortcutId.startsWith(PORTAL_ENTITY_SHORTCUT_PREFIX)) return;
-  if (!config?.globalHotkeys?.enabled) return;
-
-  const entityId = shortcutId.slice(PORTAL_ENTITY_SHORTCUT_PREFIX.length);
-  // Config decides here too: a removed hotkey, or one that cannot act, is inert.
-  const live = liveEntityHotkeys(config.globalHotkeys.hotkeys).find(([id]) => id === entityId);
-  if (!live) return;
-  const { hotkey, action } = live[1];
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.webContents.send('hotkey-triggered', { entityId, hotkey, action });
-  }
-}
-
-// Hyprland binds name the portal app id verbatim, so the 3.11 rename would have
-// silently orphaned every bind written for the old id. Extra sessions under the
-// retired ids keep those binds working; the first activation through one logs
-// the exact replacement and the shortcuts panel repeats it.
-let legacyPortalShortcutsControllers = [];
-let lastLegacyDesktopShortcutActivation = null;
-const legacyPortalNoticesLogged = new Set();
-
-function handleLegacyPortalShortcutActivated(legacyAppId, shortcutId) {
-  const shortcut = collectPortalShortcuts().find((candidate) => candidate.id === shortcutId);
-  const notice = legacyPortalBindingNotice({
-    legacyAppId,
-    id: shortcutId,
-    accelerator: shortcut?.accelerator || '',
-  });
-  lastLegacyDesktopShortcutActivation = {
-    legacyAppId,
-    id: shortcutId,
-    at: new Date().toISOString(),
-    binding: shortcut ? hyprlandBinding(shortcut.accelerator, shortcutId) : '',
-    notice,
-  };
-  if (!legacyPortalNoticesLogged.has(shortcutId)) {
-    legacyPortalNoticesLogged.add(shortcutId);
-    log.warn(notice);
-  }
-  handlePortalShortcutActivated(shortcutId);
-}
-
-function closeLegacyPortalShortcutsControllers() {
-  legacyPortalShortcutsControllers.splice(0).forEach(({ controller }) => {
-    void controller.close();
-  });
-}
-
-function initLegacyPortalShortcutsControllers() {
-  closeLegacyPortalShortcutsControllers();
-  if (!isHyprland() || IS_ISOLATED_PROFILE || IS_SMOKE_TEST_MODE) return;
-  LEGACY_PORTAL_APP_IDS.forEach((legacyAppId) => {
-    // The primary controller already narrates availability and binding; a
-    // second copy of those lines would read as a second app.
-    const quietLog = {
-      info: (message) => log.debug(`[legacy ${legacyAppId}] ${message}`),
-      debug: (message) => log.debug(`[legacy ${legacyAppId}] ${message}`),
-      warn: (message) => log.debug(`[legacy ${legacyAppId}] ${message}`),
-      error: (...args) => log.warn(`[legacy ${legacyAppId}]`, ...args),
-    };
-    try {
-      const controller = createPortalGlobalShortcutsController({
-        log: quietLog,
-        appId: legacyAppId,
-        // Without a launcher for the retired id the registry rejects it; the
-        // session must then not be created at all, or the portal would derive
-        // the current id from our scope and Hyprland would fire twice.
-        requireRegistry: true,
-        onConnectionLost: schedulePortalConnectionRecovery,
-        onActivated: (shortcutId) => handleLegacyPortalShortcutActivated(legacyAppId, shortcutId),
-      });
-      legacyPortalShortcutsControllers.push({ appId: legacyAppId, controller });
-    } catch (error) {
-      log.debug(`Legacy portal app id ${legacyAppId} unavailable: ${error?.message || error}`);
-    }
-  });
-}
-
-function syncLegacyPortalShortcuts(shortcuts) {
-  legacyPortalShortcutsControllers.forEach(({ appId, controller }) => {
-    controller
-      .syncShortcuts(shortcuts)
-      .then((result) => {
-        if (!result.success) {
-          log.debug(`Legacy portal app id ${appId} not bound: ${result.error}`);
-        }
-      })
-      .catch((error) => {
-        log.debug(`Legacy portal app id ${appId} sync failed: ${error?.message || error}`);
-      });
-  });
-}
-
-function collectPortalShortcuts() {
-  const shortcuts = [];
-  // Paused from the tray: binding nothing closes the portal session, which frees every key.
-  if (trayQuickActions.areHotkeysPaused()) return shortcuts;
-  if (config?.globalHotkeys?.enabled) {
-    liveEntityHotkeys(config.globalHotkeys.hotkeys).forEach(([entityId, { hotkey, action }]) => {
-      shortcuts.push({
-        id: PORTAL_ENTITY_SHORTCUT_PREFIX + entityId,
-        // Shown in the desktop's shortcut settings. Sent with every bind, so a
-        // language change applies the next time the shortcuts are rebound.
-        description: describeEntityShortcut(entityId, action),
-        accelerator: hotkey,
-      });
-    });
-  }
-  const popupHotkey = typeof config?.popupHotkey === 'string' ? config.popupHotkey.trim() : '';
-  if (popupHotkey) {
-    shortcuts.push({
-      id: PORTAL_POPUP_SHORTCUT_ID,
-      description: mainT('Show or hide the widget window'),
-      accelerator: popupHotkey,
-    });
-  }
-  return shortcuts;
-}
-
-// What an entity hotkey does, as the desktop's shortcut settings list it: the action it runs, which
-// for a lock saved as a toggle by an older version is Lock. Every action but turning on and off was
-// called Toggle there, so an Unlock hotkey read "Toggle lock.back_door".
-function describeEntityShortcut(entityId, action) {
-  const vars = { entity: entityId };
-  switch (resolveEntityHotkeyAction(entityId, action)) {
-    case 'turn_on':
-      return mainT('Turn on {{entity}}', vars);
-    case 'turn_off':
-      return mainT('Turn off {{entity}}', vars);
-    case 'lock':
-      return mainT('Lock {{entity}}', vars);
-    case 'unlock':
-      return mainT('Unlock {{entity}}', vars);
-    case 'open':
-      return mainT('Open {{entity}}', vars);
-    case 'close':
-      return mainT('Close {{entity}}', vars);
-    case 'press':
-      return mainT('Press {{entity}}', vars);
-    case 'trigger':
-      return mainT('Trigger {{entity}}', vars);
-    case 'brightness_up':
-      return mainT('Brighten {{entity}}', vars);
-    case 'brightness_down':
-      return mainT('Dim {{entity}}', vars);
-    case 'increase_speed':
-      return mainT('Speed up {{entity}}', vars);
-    case 'decrease_speed':
-      return mainT('Slow down {{entity}}', vars);
-    default:
-      return mainT('Toggle {{entity}}', vars);
-  }
-}
-
-function reportPortalShortcutSyncResult(result, shortcuts) {
-  if (result.success) {
-    if (result.bound.length) {
-      const summary = result.bound
-        .map((entry) => `${entry.id} -> ${entry.trigger || 'unset'}`)
-        .join(', ');
-      log.info(`Portal shortcuts bound: ${summary}`);
-    }
-    // A bind the user once dismissed stays approved with no active trigger; the
-    // desktop reuses that saved state on every rebind without showing its dialog
-    // again, so the only fix is assigning keys in the system shortcut settings.
-    const unset = result.bound.filter((entry) => !isPortalBindingRegistered(entry));
-    if (unset.length) {
-      log.warn(
-        `Portal shortcuts have no active trigger: ${unset.map((entry) => entry.id).join(', ')}. ` +
-          'Assign them in your desktop\'s shortcut settings (e.g. KDE System Settings -> Shortcuts -> "HA Desktop Widget").'
-      );
-      if (mainWindow && !mainWindow.isDestroyed()) {
-        unset.forEach((entry) => {
-          if (entry.id.startsWith(PORTAL_ENTITY_SHORTCUT_PREFIX)) {
-            const entityId = entry.id.slice(PORTAL_ENTITY_SHORTCUT_PREFIX.length);
-            const shortcut = shortcuts.find((candidate) => candidate.id === entry.id);
-            mainWindow.webContents.send('hotkey-registration-failed', {
-              entityId,
-              hotkey: shortcut?.accelerator || '',
-            });
-          }
-        });
-      }
-    }
-    return result;
-  }
-
-  log.warn(`Portal shortcut binding failed: ${result.error}`);
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    shortcuts.forEach((shortcut) => {
-      if (shortcut.id.startsWith(PORTAL_ENTITY_SHORTCUT_PREFIX)) {
-        mainWindow.webContents.send('hotkey-registration-failed', {
-          entityId: shortcut.id.slice(PORTAL_ENTITY_SHORTCUT_PREFIX.length),
-          hotkey: shortcut.accelerator,
-        });
-      }
-    });
-  }
-  return result;
-}
-
-async function flushPortalShortcutSync() {
-  if (portalSyncTimer) {
-    clearTimeout(portalSyncTimer);
-    portalSyncTimer = null;
-  }
-  const waiters = portalSyncWaiters;
-  portalSyncWaiters = [];
-  const shortcuts = collectPortalShortcuts();
-  let result;
-
-  try {
-    result = await portalShortcutsController.syncShortcuts(shortcuts);
-  } catch (error) {
-    result = {
-      success: false,
-      backend: PORTAL_SHORTCUTS_BACKEND,
-      bound: [],
-      error: error?.message || String(error),
-    };
-  }
-  // How many shortcuts this flush actually submitted; consumers must not re-derive
-  // it from config, which can change during the bind round trip.
-  result.requested = shortcuts.length;
-  // Best effort and off the critical path: the primary result is what callers await.
-  syncLegacyPortalShortcuts(shortcuts);
-
-  // Reporting must never leave the waiters unresolved: a throw here (e.g. a renderer
-  // destroyed between the isDestroyed check and the send) would otherwise deadlock
-  // every caller awaiting this flush.
-  try {
-    reportPortalShortcutSyncResult(result, shortcuts);
-  } catch (error) {
-    log.warn('Portal shortcut sync reporting failed:', error?.message || error);
-  }
-  waiters.forEach((resolve) => resolve(result));
-  return result;
-}
-
-// Debounced so back-to-back register/unregister calls collapse into one portal
-// rebind. Callers that need transactional registration can request an immediate
-// flush and await the portal's actual bind result.
-function syncPortalShortcuts({ immediate = false } = {}) {
-  if (!portalShortcutsActive || !portalShortcutsController) {
-    return Promise.resolve({
-      success: false,
-      backend: PORTAL_SHORTCUTS_BACKEND,
-      bound: [],
-      error: mainT('Global shortcuts portal is unavailable'),
-    });
-  }
-
-  const completion = new Promise((resolve) => {
-    portalSyncWaiters.push(resolve);
-  });
-  if (portalSyncTimer) clearTimeout(portalSyncTimer);
-  if (immediate) {
-    void flushPortalShortcutSync();
-  } else {
-    portalSyncTimer = setTimeout(() => {
-      void flushPortalShortcutSync();
-    }, PORTAL_SYNC_DEBOUNCE_MS);
-  }
-  return completion;
-}
-
-function schedulePortalConnectionRecovery() {
-  if (
-    isQuitting ||
-    !usesPortalGlobalShortcuts ||
-    portalShortcutsFallbackLatched ||
-    portalReconnectTimer
-  )
-    return;
-  const delay = Math.min(
-    PORTAL_RECONNECT_DELAY_MS * 2 ** Math.min(portalReconnectAttempts++, 5),
-    30000
-  );
-  portalReconnectTimer = setTimeout(async () => {
-    portalReconnectTimer = null;
-    if (isQuitting || portalShortcutsFallbackLatched) return;
-    if (portalShortcutsActive && portalShortcutsController) {
-      const result = await syncPortalShortcuts({ immediate: true });
-      if (result.success) portalReconnectAttempts = 0;
-      else if (result.retryable !== false) schedulePortalConnectionRecovery();
-    } else {
-      await ensurePortalShortcutsBackendInitialized();
-    }
-  }, delay);
-  portalReconnectTimer.unref?.();
-}
-
-// Once the portal has demonstrated it will not assign triggers, re-running init on a
-// later hotkey IPC would tear the working X grabs down again for the length of a
-// BindShortcuts round trip (minutes, if the compositor shows an approval dialog), so
-// the fallback is sticky for the rest of the session; the portal gets a fresh chance
-// on the next launch.
-let portalShortcutsFallbackLatched = false;
-
-// A bind the user once dismissed stays approved with no trigger, and rebinding never
-// re-prompts, so a portal that assigns nothing would leave every hotkey inert. Under
-// forced XWayland the partial X-grab fallback beats that; native Wayland has no
-// fallback, so there the portal always stays active for its recovery paths. Returns
-// whether the fallback was (already) engaged.
-function deactivatePortalShortcutsForLegacyFallback(reason) {
-  if (!hasLegacyGlobalShortcutFallback || isHyprland()) return false;
-  if (portalShortcutsFallbackLatched) return true;
-  portalShortcutsFallbackLatched = true;
-  portalShortcutsActive = false;
-  log.warn(
-    `${reason} Falling back to X11 grabs for this session. Assign the shortcuts in ` +
-      "your desktop's shortcut settings and restart the app to use the portal instead."
-  );
-  if (portalSyncTimer) {
-    clearTimeout(portalSyncTimer);
-    portalSyncTimer = null;
-  }
-  if (portalReconnectTimer) {
-    clearTimeout(portalReconnectTimer);
-    portalReconnectTimer = null;
-  }
-  portalSyncWaiters.splice(0).forEach((resolve) =>
-    resolve({
-      success: false,
-      backend: PORTAL_SHORTCUTS_BACKEND,
-      bound: [],
-      error: mainT('The desktop portal did not assign active shortcut triggers'),
-    })
-  );
-  if (portalShortcutsController) {
-    void portalShortcutsController.close();
-    portalShortcutsController = null;
-  }
-  closeLegacyPortalShortcutsControllers();
-  registerGlobalHotkeys();
-  void registerPopupHotkey();
-  return true;
-}
-
-// On a Wayland session, switch entity + popup hotkeys onto the portal. No-op (keeping the
-// globalShortcut path) on X11, non-Linux, or when the compositor lacks the portal.
-async function initPortalShortcutsBackend() {
-  if (!usesPortalGlobalShortcuts || portalShortcutsFallbackLatched) return;
-  try {
-    portalShortcutsController = createPortalGlobalShortcutsController({
-      log,
-      onActivated: handlePortalShortcutActivated,
-      onConnectionLost: schedulePortalConnectionRecovery,
-    });
-    if (!(await portalShortcutsController.isAvailable())) {
-      log.info(
-        'GlobalShortcuts portal unavailable on this Wayland compositor; global hotkeys may not work here'
-      );
-      void portalShortcutsController.close();
-      portalShortcutsController = null;
-      schedulePortalConnectionRecovery();
-      return;
-    }
-    portalShortcutsActive = true;
-    log.info('Using XDG GlobalShortcuts portal for global hotkeys (Wayland session)');
-    initLegacyPortalShortcutsControllers();
-    // Drop the no-op globalShortcut registrations and rebind through the portal.
-    unregisterGlobalHotkeys();
-    linuxPopupHotkeyController.unregister();
-    const syncResult = await syncPortalShortcuts({ immediate: true });
-    // syncResult.requested counts the shortcuts the flush actually submitted (config
-    // can change during the bind round trip). One assigned trigger keeps the portal:
-    // it is demonstrably approved and usable, the remaining triggers stay assignable
-    // in system settings, and the X grabs it would trade for are equally partial.
-    if (!syncResult.success && syncResult.retryable !== false) schedulePortalConnectionRecovery();
-    if (syncResult.success) portalReconnectAttempts = 0;
-    const portalBoundNoTriggers =
-      (syncResult.requested || 0) > 0 &&
-      (!syncResult.success || !(syncResult.bound || []).some(isPortalBindingRegistered));
-    if (portalBoundNoTriggers) {
-      deactivatePortalShortcutsForLegacyFallback(
-        'The GlobalShortcuts portal assigned no active triggers.'
-      );
-    }
-  } catch (error) {
-    portalShortcutsActive = false;
-    schedulePortalConnectionRecovery();
-    closeLegacyPortalShortcutsControllers();
-    if (portalShortcutsController) {
-      try {
-        void portalShortcutsController.close();
-      } catch {
-        // best-effort teardown
-      }
-      portalShortcutsController = null;
-    }
-    // The try block may already have dropped the X grabs; put them back where the
-    // platform has them.
-    if (hasLegacyGlobalShortcutFallback) {
-      try {
-        registerGlobalHotkeys();
-        void registerPopupHotkey();
-      } catch (restoreError) {
-        log.warn(
-          'Failed to restore legacy hotkeys after portal init error:',
-          restoreError?.message || restoreError
-        );
-      }
-      log.warn(
-        'GlobalShortcuts portal init failed; falling back to globalShortcut:',
-        error?.message || error
-      );
-    } else {
-      log.warn('GlobalShortcuts portal init failed:', error?.message || error);
-    }
-  }
-}
-
-function ensurePortalShortcutsBackendInitialized() {
-  if (!usesPortalGlobalShortcuts || portalShortcutsFallbackLatched) {
-    return Promise.resolve(false);
-  }
-  if (portalShortcutsInitPromise) {
-    // While an init is still binding, callers must await its trigger-check decision
-    // rather than trusting the transient portalShortcutsActive flag.
-    return portalShortcutsInitPromise;
-  }
-  if (portalShortcutsActive && portalShortcutsController) {
-    return Promise.resolve(true);
-  }
-  if (!portalShortcutsInitPromise) {
-    portalShortcutsInitPromise = initPortalShortcutsBackend()
-      .then(
-        () => portalShortcutsActive,
-        (error) => {
-          log.warn('Portal shortcut startup initialization failed:', error?.message || error);
-          schedulePortalConnectionRecovery();
-          return false;
-        }
-      )
-      .finally(() => {
-        // Coalesce concurrent initialization, but never cache a stale result.
-        portalShortcutsInitPromise = null;
-      });
-  }
-  return portalShortcutsInitPromise;
-}
-
-function registerGlobalHotkeys() {
-  if (portalShortcutsActive) {
-    return syncPortalShortcuts();
-  }
-  unregisterGlobalHotkeys();
-  if (!config.globalHotkeys.enabled || trayQuickActions.areHotkeysPaused()) {
-    return { success: true, backend: 'globalShortcut' };
-  }
-  // A recorder is listening: the chords stay free for it, and ending the recording registers them.
-  if (hotkeyRecording) {
-    return { success: true, backend: 'globalShortcut' };
-  }
-  if (!hasLegacyGlobalShortcutFallback) {
-    return {
-      success: false,
-      backend: PORTAL_SHORTCUTS_BACKEND,
-      error: mainT('The desktop does not provide the Global Shortcuts portal required on Wayland'),
-    };
-  }
-
-  // Register each configured hotkey
-  let allRegistered = true;
-  liveEntityHotkeys(config.globalHotkeys.hotkeys).forEach(([entityId, { hotkey, action }]) => {
-    try {
-      const success = globalShortcut.register(hotkey, () => {
-        if (hotkeyRecording) return;
-        // Send hotkey event to renderer process
-        if (mainWindow && !mainWindow.isDestroyed()) {
-          mainWindow.webContents.send('hotkey-triggered', { entityId, hotkey, action });
-        }
-      });
-
-      if (!success) {
-        allRegistered = false;
-        log.warn(`Failed to register hotkey: ${hotkey} for entity: ${entityId}`);
-        if (mainWindow && !mainWindow.isDestroyed()) {
-          mainWindow.webContents.send('hotkey-registration-failed', { entityId, hotkey });
-        }
-      } else {
-        registeredEntityHotkeyAccelerators.add(hotkey);
-        log.info(`Registered hotkey: ${hotkey} for entity: ${entityId}`);
-      }
-    } catch (error) {
-      allRegistered = false;
-      log.error(`Error registering hotkey ${hotkey} for entity ${entityId}:`, error);
-    }
-  });
-  return {
-    success: allRegistered,
-    backend: 'globalShortcut',
-    error: allRegistered ? '' : mainT('One or more entity hotkeys could not be registered'),
-  };
-}
-
-function unregisterGlobalHotkeys() {
-  if (portalShortcutsActive) {
-    // Portal binds follow the current config; a sync after the caller updates config
-    // drops whatever is no longer configured or enabled.
-    syncPortalShortcuts();
-  }
-  registeredEntityHotkeyAccelerators.forEach((accelerator) => {
-    try {
-      globalShortcut.unregister(accelerator);
-    } catch (error) {
-      log.warn(`Failed to unregister entity hotkey ${accelerator}:`, error.message);
-    }
-  });
-  registeredEntityHotkeyAccelerators.clear();
-}
-
-// Whether an accelerator may become a global hotkey on this platform; src/accelerators.cjs holds
-// the rules (one key plus Ctrl, Alt or Meta, not a system shortcut) so the recorders agree.
-function validateHotkey(hotkey) {
-  return validateAccelerator(hotkey, process.platform).valid;
-}
-
-// The failure for a hotkey another entity already holds. Main only knows the entity id (the names
-// live in the renderer), so the text names the custom name when there is one and the result carries
-// the id, which lets the renderer say the friendly name and point at the row.
-function hotkeyConflictResult(entityId) {
-  return {
-    success: false,
-    error: entityId
-      ? mainT('Hotkey already assigned to {{entity}}', {
-          entity: config?.customEntityNames?.[entityId] || entityId,
-        })
-      : mainT('Hotkey already assigned to another action'),
-    conflictEntityId: entityId || '',
-  };
-}
-
-// Command+K, Super+K and Win+K are one chord, so the comparison goes through the shared model
-// instead of lower-casing the text. A saved hotkey that cannot act (one an earlier version let a
-// sensor take) holds no chord.
-function findConfiguredEntityHotkey(hotkey, excludedEntityId = '') {
-  if (!hotkey || typeof hotkey !== 'string') return null;
-
-  return (
-    liveEntityHotkeys(config?.globalHotkeys?.hotkeys).find(
-      ([entityId, { hotkey: configuredHotkey }]) =>
-        entityId !== excludedEntityId &&
-        acceleratorsConflict(configuredHotkey, hotkey, process.platform)
-    ) || null
-  );
-}
-
-// Popup Hotkey Management
-function acceleratorToUIOhookKey(accelerator) {
-  if (!uiohookAvailable) return null;
-  const parts = acceleratorToUiohookParts(accelerator, process.platform);
-  if (!parts) return null;
-
-  // uiohook names the number-row digits '0'..'9' and the arrows ArrowUp..ArrowRight, so a name the
-  // library does not have is looked up rather than assumed.
-  const keycode = UiohookKey[parts.keyName];
-  if (!keycode) {
-    log.warn(`Unknown key in accelerator: ${accelerator}`);
-    return null;
-  }
-
-  const { ctrl, alt, shift, meta } = parts;
-  return { keycode, ctrl, alt, shift, meta };
-}
-
-/**
- * Register and enable the configured popup hotkey, replacing any previous handlers.
- *
- * Linux uses Electron globalShortcut with press and toggle behavior. Other platforms use uiohook
- * for hold/release detection.
- */
-function cleanupUiohookPopupHotkeyRuntime() {
-  let cleanupError = null;
-  const removeHandler = (eventName, handler) => {
-    if (!handler || !uiohookAvailable) return;
-    try {
-      uIOhook.off(eventName, handler);
-    } catch (error) {
-      cleanupError ||= error;
-      log.warn(`Failed to remove popup ${eventName} handler:`, error.message);
-    }
-  };
-
-  removeHandler('keydown', popupHotkeyKeydownHandler);
-  removeHandler('keyup', popupHotkeyKeyupHandler);
-  popupHotkeyKeydownHandler = null;
-  popupHotkeyKeyupHandler = null;
-
-  if (uIOhookRunning && uiohookAvailable) {
-    try {
-      uIOhook.stop();
-      log.info('uIOhook stopped, popup hotkey unregistered');
-    } catch (error) {
-      cleanupError ||= error;
-      log.warn('Failed to stop uIOhook while cleaning up popup hotkey:', error.message);
-    } finally {
-      uIOhookRunning = false;
-    }
-  }
-
-  popupHotkeyConfig = null;
-  popupHotkeyPressed = false;
-  _popupHotkeyWindowVisible = false;
-  return cleanupError
-    ? { success: false, backend: 'uiohook', error: cleanupError?.message || String(cleanupError) }
-    : { success: true, backend: 'uiohook' };
-}
-
-function registerPopupHotkey() {
-  if (!config.popupHotkey || config.popupHotkey.trim() === '') {
-    log.debug('No popup hotkey configured, cleaning up');
-    return unregisterPopupHotkey();
-  }
-  if (trayQuickActions.areHotkeysPaused()) {
-    log.debug('Hotkeys are paused from the tray; the popup hotkey stays free');
-    return unregisterPopupHotkey();
-  }
-
-  if (portalShortcutsActive) {
-    return syncPortalShortcuts().then((result) => {
-      if (!result.success) return result;
-      const popupBinding = result.bound.find((entry) => entry.id === PORTAL_POPUP_SHORTCUT_ID);
-      if (!isPortalBindingRegistered(popupBinding)) {
-        return {
-          success: false,
-          backend: PORTAL_SHORTCUTS_BACKEND,
-          error: mainT(
-            "The desktop portal did not assign the popup hotkey. Assign it in your system's shortcut settings."
-          ),
-        };
-      }
-      return { success: true, backend: PORTAL_SHORTCUTS_BACKEND, binding: popupBinding };
-    });
-  }
-
-  if (!hasLegacyGlobalShortcutFallback) {
-    return {
-      success: false,
-      backend: PORTAL_SHORTCUTS_BACKEND,
-      error: mainT('The desktop does not provide the Global Shortcuts portal required on Wayland'),
-    };
-  }
-
-  if (usesLinuxPopupHotkeyBackend) {
-    return linuxPopupHotkeyController.register(config.popupHotkey);
-  }
-
-  if (!uiohookAvailable) {
-    log.warn('Cannot register popup hotkey: uiohook-napi not available on this platform');
-    return {
-      success: false,
-      backend: 'uiohook',
-      error: mainT('Popup hotkey feature is not available on this platform'),
-    };
-  }
-
-  if (!isAccessibilityGranted({ systemPreferences })) {
-    log.warn('The popup hotkey needs the macOS Accessibility permission, which is not granted');
-    return {
-      success: false,
-      backend: 'uiohook',
-      error: mainT(
-        'Allow HA Desktop Widget in System Settings > Privacy & Security > Accessibility, then set the hotkey again'
-      ),
-    };
-  }
-
-  const hotkeyConfig = acceleratorToUIOhookKey(config.popupHotkey);
-  if (!hotkeyConfig) {
-    log.warn(`Failed to parse popup hotkey: ${config.popupHotkey}`);
-    return { success: false, backend: 'uiohook', error: mainT('Unsupported popup hotkey') };
-  }
-
-  try {
-    // Remove old event handlers before registering new ones
-    if (popupHotkeyKeydownHandler) {
-      uIOhook.off('keydown', popupHotkeyKeydownHandler);
-      log.debug('Removed old keydown handler');
-    }
-    if (popupHotkeyKeyupHandler) {
-      uIOhook.off('keyup', popupHotkeyKeyupHandler);
-      log.debug('Removed old keyup handler');
-    }
-
-    popupHotkeyConfig = hotkeyConfig;
-
-    // Create new event handlers
-    popupHotkeyKeydownHandler = (event) => {
-      if (!popupHotkeyConfig) return;
-      // The keyboard hook does not take the key away, so the recorder sees it; it just must not act.
-      if (hotkeyRecording) return;
-
-      const { keycode, ctrl, alt, shift, meta } = popupHotkeyConfig;
-
-      // Debug logging
-      log.debug(
-        `Popup hotkey event: keycode=${event.keycode}, ctrl=${event.ctrlKey}, alt=${event.altKey}, shift=${event.shiftKey}, meta=${event.metaKey}`
-      );
-      log.debug(
-        `Expected config: keycode=${keycode}, ctrl=${ctrl}, alt=${alt}, shift=${shift}, meta=${meta}`
-      );
-
-      // Check if this is our hotkey - use Boolean coercion to handle undefined values
-      if (
-        event.keycode === keycode &&
-        Boolean(event.ctrlKey) === ctrl &&
-        Boolean(event.altKey) === alt &&
-        Boolean(event.shiftKey) === shift &&
-        Boolean(event.metaKey) === meta
-      ) {
-        if (config.popupHotkeyToggleMode) {
-          // Smart toggle mode: only hide if window is visible AND focused, otherwise bring to top
-          if (mainWindow && !mainWindow.isDestroyed()) {
-            const isVisible = mainWindow.isVisible();
-            const isFocused = mainWindow.isFocused();
-            const now = Date.now();
-
-            // Use timestamp to prevent hiding immediately after showing (debounce 300ms)
-            // This handles edge cases where focus detection is unreliable
-            const recentlyShown = popupHotkeyLastShownTime && now - popupHotkeyLastShownTime < 300;
-
-            log.debug(
-              `Popup hotkey: visible=${isVisible}, focused=${isFocused}, recentlyShown=${recentlyShown}`
-            );
-
-            if (isVisible && isFocused && !recentlyShown) {
-              // Window is already visible and focused (and not recently shown) - hide it
-              log.info('Popup hotkey toggle: window is focused, hiding...');
-              popupWindowPresenter.hidePopup(mainWindow);
-              _popupHotkeyWindowVisible = false;
-              popupHotkeyLastShownTime = null;
-              log.debug('Popup hotkey toggle - window hidden');
-            } else {
-              // Window is hidden, minimized, not focused, or was just shown - bring to top
-              log.info('Popup hotkey toggle: bringing window to top...');
-
-              // The raise is held until the next toggle hides the window, otherwise a
-              // full-screen video takes the z-order back and the popup disappears.
-              popupWindowPresenter.showAboveFullScreen(mainWindow);
-
-              _popupHotkeyWindowVisible = true;
-              popupHotkeyLastShownTime = now;
-              log.debug('Popup hotkey toggle - window shown above full-screen windows');
-            }
-          }
-        } else {
-          // Hold mode (existing behavior): only process if not already pressed
-          if (popupHotkeyPressed) return;
-
-          popupHotkeyPressed = true;
-          log.info('Popup hotkey matched! Bringing window to front...');
-
-          if (mainWindow && !mainWindow.isDestroyed()) {
-            popupWindowPresenter.showAboveFullScreen(mainWindow);
-            log.debug('Popup hotkey pressed - window brought to front');
-          }
-        }
-      }
-    };
-
-    popupHotkeyKeyupHandler = (event) => {
-      if (!popupHotkeyConfig) return;
-
-      // In toggle mode, keyup is ignored
-      if (config.popupHotkeyToggleMode) return;
-
-      // Hold mode: only process if hotkey was pressed
-      if (!popupHotkeyPressed) return;
-
-      const { keycode } = popupHotkeyConfig;
-
-      // Debug logging
-      log.debug(`Popup hotkey keyup: keycode=${event.keycode}, expected=${keycode}`);
-
-      // Check if this is our hotkey being released
-      if (event.keycode === keycode) {
-        popupHotkeyPressed = false;
-        log.info('Popup hotkey released! Restoring window state...');
-
-        if (mainWindow && !mainWindow.isDestroyed()) {
-          // Hide window if setting is enabled (Issue #21)
-          if (config.popupHotkeyHideOnRelease) {
-            popupWindowPresenter.hidePopup(mainWindow);
-            log.debug('Popup hotkey released - window hidden');
-          } else {
-            // Hold mode ends the raise on release, dropping back to the user's
-            // always-on-top preference rather than a stale snapshot of it.
-            popupWindowPresenter.releaseElevation(mainWindow);
-            log.debug('Popup hotkey released - window state restored');
-            windowAutoHide.handleBlur();
-          }
-        }
-      }
-    };
-
-    // Start uIOhook if not already started
-    if (!uIOhookRunning) {
-      uIOhook.start();
-      uIOhookRunning = true;
-      log.info('uIOhook started for popup hotkey');
-    }
-
-    // Register the new event handlers
-    uIOhook.on('keydown', popupHotkeyKeydownHandler);
-    uIOhook.on('keyup', popupHotkeyKeyupHandler);
-
-    log.info(`Popup hotkey registered: ${config.popupHotkey}`);
-    return { success: true, backend: 'uiohook' };
-  } catch (error) {
-    log.error('Failed to register popup hotkey:', error);
-    cleanupUiohookPopupHotkeyRuntime();
-    return { success: false, backend: 'uiohook', error: error?.message || String(error) };
-  }
-}
-
-/**
- * Unregisters the configured popup hotkey and clears its runtime state.
- *
- * Removes any registered keydown/keyup handlers, stops the uIOhook listener if it is running, and resets related popup-hotkey state flags.
- *
- * Does nothing when the native uiohook integration is unavailable.
- */
-function unregisterPopupHotkey() {
-  if (portalShortcutsActive) {
-    return syncPortalShortcuts();
-  }
-
-  if (usesLinuxPopupHotkeyBackend) {
-    return linuxPopupHotkeyController.unregister();
-  }
-
-  if (!uiohookAvailable) {
-    popupHotkeyConfig = null;
-    popupHotkeyPressed = false;
-    _popupHotkeyWindowVisible = false;
-    return { success: true, backend: 'uiohook' };
-  }
-
-  return cleanupUiohookPopupHotkeyRuntime();
-}
+const {
+  setHotkeyRecording,
+  collectPortalShortcuts,
+  syncPortalShortcuts,
+  ensurePortalShortcutsBackendInitialized,
+  registerGlobalHotkeys,
+  registerPopupHotkey,
+} = hotkeysController;
 
 // Entity Alert Management
 function setupEntityAlerts() {
@@ -10893,265 +7112,6 @@ function setupEntityAlerts() {
   // This will be called when entity states change
   // The actual alert logic will be in the renderer process
   log.info('Entity alerts enabled');
-}
-
-function getUpdatesConfig() {
-  ensureUpdateConfigDefaults(config);
-  return config.updates;
-}
-
-// The channel to look in: the one asked for, or the saved setting.
-function resolveAllowPrerelease(allowPrerelease) {
-  return typeof allowPrerelease === 'boolean'
-    ? allowPrerelease
-    : !!getUpdatesConfig().allowPrerelease;
-}
-
-function configureAutoUpdaterChannel(autoUpdater = getAutoUpdater(), allowPrerelease) {
-  autoUpdater.allowPrerelease = resolveAllowPrerelease(allowPrerelease);
-  return autoUpdater;
-}
-
-// Finding a newer release for builds that cannot update themselves lives in src/release-check.cjs.
-const releaseChecker = createReleaseChecker({
-  fetchJson: async (url) => {
-    const response = await fetchChecked((target, init) => net.fetch(target, init), url, {
-      timeoutMs: 10000,
-      headers: {
-        'User-Agent': 'HA-Desktop-Widget',
-        Accept: 'application/vnd.github+json',
-      },
-      errorPrefix: 'GitHub release request failed',
-    });
-    return response.json();
-  },
-  getCurrentVersion: () => app.getVersion(),
-  resolveAllowPrerelease,
-  t: (key, vars) => mainT(key, vars),
-  log,
-  homepage: pkg.homepage,
-  getArch: () => process.arch,
-});
-
-function describeUpdateError(error) {
-  return releaseChecker.describeUpdateError(error);
-}
-
-function checkManualReleaseUpdate(options) {
-  return releaseChecker.checkManualReleaseUpdate(options);
-}
-
-function checkPortableUpdate(options) {
-  return releaseChecker.checkPortableUpdate(options);
-}
-
-// Tells the person, once per version, about a release this package cannot install itself.
-const updateAnnouncementFile = () => path.join(userDataPath, 'update-announcement.json');
-const updateAnnouncer = createUpdateAnnouncer({
-  Notification: ElectronNotification,
-  translate: (key, vars) => mainT(key, vars),
-  log,
-  // Kept on this computer only, beside the config: another computer has its own notice to show.
-  store: {
-    // No file yet is the normal first run, not something to warn about.
-    read: () =>
-      fs.existsSync(updateAnnouncementFile())
-        ? JSON.parse(fs.readFileSync(updateAnnouncementFile(), 'utf8'))?.version || null
-        : null,
-    write: (version) =>
-      fs.writeFileSync(updateAnnouncementFile(), JSON.stringify({ version }), { mode: 0o600 }),
-  },
-  // The notification says to open Settings > Advanced; clicking it does.
-  onClick: () => {
-    showMainWindowFromTray();
-    sendAutoUpdateToWindow({ ...getLastManualUpdateResult(), reveal: true });
-  },
-});
-let lastManualUpdateResult = null;
-function getLastManualUpdateResult() {
-  return lastManualUpdateResult || { status: 'checking' };
-}
-
-/**
- * One check made on the app's own schedule. It never reports "up to date" or a failure to the
- * window, since nobody asked: a build that updates itself gets the updater's events and its
- * download notification, any other build is told of a newer release by a notification.
- */
-async function runScheduledUpdateCheck() {
-  if (!app.isPackaged || isQuitting) return;
-  const selfUpdating = !isPortableBuild() && supportsAutoUpdater(process.platform, process.env);
-  if (selfUpdating) {
-    // The update that is already downloaded installs on exit; checking again would only fetch it
-    // a second time and announce it a second time.
-    if (autoUpdateDownloaded) return;
-    // Someone has pressed Check and is watching for the answer; theirs is the check.
-    if (manualUpdateCheckRunning) return;
-    const autoUpdater = getAutoUpdater();
-    configureAutoUpdaterChannel(autoUpdater);
-    backgroundUpdateCheckRunning = true;
-    try {
-      // Not checkForUpdatesAndNotify: its notification would promise an install before the
-      // download is verified. confirmDownloadedUpdate shows it once that has passed.
-      notifyWhenUpdateConfirmed = true;
-      await autoUpdater.checkForUpdates();
-    } finally {
-      backgroundUpdateCheckRunning = false;
-    }
-    return;
-  }
-  const result = isPortableBuild() ? await checkPortableUpdate() : await checkManualReleaseUpdate();
-  if (result.status !== 'manual' && result.status !== 'portable') return;
-  lastManualUpdateResult = result;
-  sendAutoUpdateToWindow(result);
-  updateAnnouncer.announce(result);
-}
-
-let updateCheckScheduler = null;
-// Set by a scheduled check: the person did not ask for it, so a verified download is announced.
-let notifyWhenUpdateConfirmed = false;
-// The last download that passed the check: { version, filePath, hash }. A later check hands the
-// same cached file over again, and it needs no second trip to GitHub while its bytes are unchanged.
-let confirmedUpdateDownload = null;
-
-async function isConfirmedUpdateDownload(version, filePath) {
-  const confirmed = confirmedUpdateDownload;
-  if (!confirmed || confirmed.version !== version || confirmed.filePath !== filePath) return false;
-  try {
-    return (await hashUpdateFile(filePath)) === confirmed.hash;
-  } catch {
-    return false;
-  }
-}
-
-// The installers are not code-signed, so a download counts as an update only once its hash is
-// in the checksum list this project signed for that release (src/update-signature.cjs).
-async function confirmDownloadedUpdate(autoUpdater, info) {
-  autoUpdateDownloaded = false;
-  autoUpdater.autoInstallOnAppQuit = false;
-  const version = info?.version;
-  const filePath = info?.downloadedFile;
-  // The download finishes after a scheduled check has returned, so backgroundUpdateCheckRunning
-  // alone no longer says that nobody asked for it.
-  const background = backgroundUpdateCheckRunning || notifyWhenUpdateConfirmed;
-  if (await isConfirmedUpdateDownload(version, filePath)) {
-    log.info(`Update ${version} is the download already verified`);
-  } else {
-    confirmedUpdateDownload = null;
-    try {
-      const hash = await verifyDownloadedUpdate({
-        filePath,
-        version,
-        fetchImpl: (url, init) => net.fetch(url, init),
-      });
-      if (typeof hash === 'string') confirmedUpdateDownload = { version, filePath, hash };
-    } catch (error) {
-      log.error(`Update ${version} was not verified and will not be installed:`, error?.message);
-      const unavailable = error?.kind === 'unavailable';
-      // A download that failed the check is not offered again from the updater's cache. One whose
-      // signed list could not be fetched is kept: the next check verifies it again.
-      if (!unavailable && typeof filePath === 'string' && filePath) {
-        await fs.promises.rm(filePath, { force: true }).catch(() => {});
-      }
-      // A list that could not be fetched on a check nobody asked for, often a laptop that lost
-      // its network, stays out of the Updates row like the check's other network errors. A
-      // download that failed the check is always shown.
-      sendAutoUpdateToWindow({
-        status: 'error',
-        error: mainT('The update could not be verified and was not installed.'),
-        ...(background && unavailable ? { background: true } : {}),
-      });
-      return false;
-    }
-    log.info(`Update ${version} matches its signed release checksums`);
-  }
-  autoUpdateDownloaded = true;
-  autoUpdater.autoInstallOnAppQuit = true;
-  // electron-updater only arms install-on-quit when a download finishes, and it was off then.
-  try {
-    autoUpdater.addQuitHandler?.();
-  } catch (error) {
-    // The Install button still works; only install-on-quit is lost.
-    log.warn('Could not arm install-on-quit for the update:', error?.message || error);
-  }
-  sendAutoUpdateToWindow({ status: 'downloaded', info: { version } });
-  if (notifyWhenUpdateConfirmed) {
-    notifyWhenUpdateConfirmed = false;
-    try {
-      if (ElectronNotification.isSupported()) {
-        new ElectronNotification({
-          title: mainT('A new update is ready to install'),
-          body: mainT(
-            '{{appName}} version {{version}} has been downloaded and will be automatically installed on exit',
-            { appName: APP_DISPLAY_NAME, version }
-          ),
-        }).show();
-      }
-    } catch (error) {
-      log.warn('Could not show the update notification:', error?.message || error);
-    }
-  }
-  return true;
-}
-
-// App event handlers
-function setupAutoUpdates() {
-  if (!app.isPackaged) return;
-  const selfUpdating = !isPortableBuild() && supportsAutoUpdater(process.platform, process.env);
-  if (selfUpdating) {
-    try {
-      const autoUpdater = getAutoUpdater();
-      autoUpdater.logger = log;
-      autoUpdater.logger.transports.file.level = 'info';
-      autoUpdater.autoDownload = true;
-      // Nothing is installed, on quit or on request, until confirmDownloadedUpdate has checked
-      // the download against the release's signed checksum list.
-      autoUpdater.autoInstallOnAppQuit = false;
-      configureAutoUpdaterChannel(autoUpdater);
-
-      autoUpdater.on('checking-for-update', () => {
-        autoUpdateDownloaded = false;
-        sendUpdaterCheckEvent({ status: 'checking' });
-      });
-      autoUpdater.on('update-available', (info) => {
-        autoUpdateDownloaded = false;
-        sendAutoUpdateToWindow({ status: 'available', info: { version: info?.version } });
-      });
-      autoUpdater.on('update-not-available', () => {
-        autoUpdateDownloaded = false;
-        sendUpdaterCheckEvent({ status: 'none' });
-      });
-      autoUpdater.on('download-progress', (progress) => {
-        sendAutoUpdateToWindow({ status: 'downloading', progress: { percent: progress?.percent } });
-      });
-      autoUpdater.on('update-downloaded', (info) => {
-        void confirmDownloadedUpdate(autoUpdater, info);
-      });
-      autoUpdater.on('error', (err) => {
-        autoUpdateDownloaded = false;
-        sendUpdaterCheckEvent({ status: 'error', error: describeUpdateError(err) });
-      });
-    } catch (error) {
-      log.error('Auto-update setup failed:', error);
-      return;
-    }
-  } else if (isPortableBuild()) {
-    log.info('Portable build detected; it is checked for new releases but cannot update itself.');
-  } else {
-    log.info(`${process.platform} package does not support in-app auto-updates.`);
-  }
-
-  updateCheckScheduler = new UpdateCheckScheduler({
-    check: runScheduledUpdateCheck,
-    logger: log,
-  });
-  // Keep the first packaged-launch window responsive before doing network/update work: the first
-  // check waits, then repeats, and a machine waking from suspend checks if one is due.
-  updateCheckScheduler.start();
-  try {
-    powerMonitor.on('resume', () => void updateCheckScheduler?.handleResume());
-  } catch (error) {
-    log.warn('Could not subscribe to power resume for update checks:', error?.message || error);
-  }
 }
 
 // Anonymous install count (see src/usage-ping.cjs). Off unless the user turns it
@@ -11301,31 +7261,7 @@ function shutDownRuntimeAfterConfigFlush() {
   closeDevReloadWatchers();
   profileSyncEngine.pause();
   clearHomeAssistantOAuthRefreshTimer();
-  clearTimeout(portalReconnectTimer);
-  portalReconnectTimer = null;
-  if (portalShortcutsController) {
-    portalShortcutsActive = false;
-    if (portalSyncTimer) {
-      clearTimeout(portalSyncTimer);
-      portalSyncTimer = null;
-    }
-    if (portalReconnectTimer) {
-      clearTimeout(portalReconnectTimer);
-      portalReconnectTimer = null;
-    }
-    const shutdownPortalResult = {
-      success: false,
-      backend: PORTAL_SHORTCUTS_BACKEND,
-      bound: [],
-      error: 'Application is shutting down',
-    };
-    portalSyncWaiters.splice(0).forEach((resolve) => resolve(shutdownPortalResult));
-    void portalShortcutsController.close();
-    portalShortcutsController = null;
-  }
-  closeLegacyPortalShortcutsControllers();
-  unregisterGlobalHotkeys();
-  unregisterPopupHotkey();
+  hotkeysController.stop();
   trayHostWatch?.stop();
   trayHostWatch = null;
   stopOmarchyBarIntegration();

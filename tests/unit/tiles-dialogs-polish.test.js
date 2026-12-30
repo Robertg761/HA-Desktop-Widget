@@ -94,10 +94,7 @@ const i18n = require('../../src/i18n.js');
 const Sortable = require('sortablejs');
 const { mountSensorHistoryDetail } = require('../../src/sensor-history-detail.js');
 
-const styles = require('fs').readFileSync(
-  require('path').resolve(__dirname, '../../styles.css'),
-  'utf8'
-);
+const styles = require('../helpers/read-styles').readStyles();
 const entity = (entity_id, value, attributes = {}) => ({ entity_id, state: value, attributes });
 const inputValue = (selector, value, root = document) => {
   const input = root.querySelector(selector);

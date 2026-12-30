@@ -1,0 +1,688 @@
+/* Confirmation Modal - Compact Style */
+.confirm-modal-content {
+  /* No minimum width: a window narrower than that would push the buttons off both sides. */
+  width: min(400px, calc(100vw - 24px));
+  max-width: none;
+}
+
+.confirm-modal-content .modal-body {
+  /* The header and footer pad by --space-5, so the message starts where the title does. */
+  --modal-body-inset: var(--space-5);
+}
+
+#confirm-message {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+/* A confirmation with facts to scan (the settings import): the one thing to heed first, then label and
+   value rows. Plain-text confirmations above are unaffected. */
+.confirm-callout {
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3);
+  border-inline-start: 3px solid var(--warning-text);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--warning-text) 12%, transparent);
+  color: var(--text-primary);
+  font-weight: var(--font-weight-medium);
+  white-space: normal;
+}
+
+.confirm-facts {
+  display: grid;
+  /* The labels share the width with the values and wrap, rather than one long label ("Missing from
+     this connection") taking the room a file name needs. */
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  white-space: normal;
+}
+
+.confirm-facts dt {
+  color: var(--text-dim);
+}
+
+.confirm-facts dd {
+  margin: 0;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.confirm-modal-content .modal-footer {
+  display: flex;
+  /* Three buttons (Save, Discard, Keep editing) do not fit in a 400px dialog, let alone a 340px
+     window or a wordier language: the row wraps, still lined up on the end, rather than cutting
+     the labels off. */
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  justify-content: flex-end;
+  padding: var(--space-3) var(--space-5);
+}
+
+/* Size, corners and fill come from the dialog buttons; this only sets how wide they are. A label
+   longer than the dialog wraps inside its button, which is the shared button's single line with the
+   end clipped otherwise. */
+.confirm-modal-content .btn {
+  min-width: 88px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.confirm-modal-content .btn-danger {
+  background: rgba(211, 47, 47, 0.95);
+  color: white;
+  border-color: rgba(211, 47, 47, 0.5);
+}
+
+.confirm-modal-content .btn-danger:hover {
+  background: rgba(183, 28, 28, 1);
+  border-color: rgba(183, 28, 28, 0.8);
+}
+
+/* Rename button in reorganize mode - with glassmorphism */
+.reorganize-mode .control-item .rename-btn {
+  position: absolute;
+  top: 8px;
+  inset-inline-end: 38px;
+  width: 24px;
+  height: 24px;
+  background: rgba(25, 118, 210, 0.95);
+  color: white;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 50%;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10;
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  transition: all var(--transition-base);
+  pointer-events: auto;
+  -webkit-user-drag: none;
+}
+
+.reorganize-mode .control-item .rename-btn:hover {
+  background: rgba(21, 101, 192, 1);
+  transform: scale(1.15);
+  box-shadow:
+    0 4px 12px rgba(25, 118, 210, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.reorganize-mode .control-item .rename-btn:active {
+  transform: scale(1.05);
+}
+
+.reorganize-mode .control-item .rename-btn svg {
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.3));
+}
+
+.reorganize-mode .control-item .desktop-pin-quick-toggle {
+  position: absolute;
+  top: 8px;
+  inset-inline-start: 8px;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  min-width: 0;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: var(--radius-full);
+  background: rgba(12, 18, 32, 0.92);
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+  transition: all var(--transition-base);
+  box-shadow:
+    0 6px 14px rgba(0, 0, 0, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.reorganize-mode .control-item .desktop-pin-quick-toggle:hover,
+.reorganize-mode .control-item .desktop-pin-quick-toggle:focus-visible {
+  color: #f5f5f5;
+  border-color: rgba(var(--accent-rgb), 0.42);
+  background: rgba(14, 22, 40, 0.98);
+  transform: scale(1.06);
+  box-shadow:
+    0 10px 20px rgba(0, 0, 0, 0.36),
+    0 0 0 2px rgba(var(--accent-rgb), 0.16);
+}
+
+.reorganize-mode .control-item .desktop-pin-quick-toggle:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.reorganize-mode .control-item .desktop-pin-quick-toggle[data-active='true'] .entity-line-icon {
+  fill: currentColor;
+}
+
+.reorganize-mode .control-item .desktop-pin-quick-toggle[data-active='true'] {
+  color: var(--accent-text);
+  border-color: rgba(var(--accent-rgb), 0.38);
+  background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.24), rgba(var(--accent-rgb), 0.08));
+}
+
+.reorganize-mode .control-item .desktop-pin-quick-toggle:disabled,
+.reorganize-mode .control-item .desktop-pin-quick-toggle[aria-disabled='true'] {
+  cursor: not-allowed;
+  color: rgba(255, 255, 255, 0.56);
+  border-color: rgba(255, 255, 255, 0.08);
+  background: rgba(10, 14, 24, 0.9);
+  box-shadow:
+    0 6px 14px rgba(0, 0, 0, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  transform: none;
+}
+
+.reorganize-mode .control-item .desktop-pin-quick-toggle:disabled:hover,
+.reorganize-mode .control-item .desktop-pin-quick-toggle[aria-disabled='true']:hover {
+  color: rgba(255, 255, 255, 0.56);
+  border-color: rgba(255, 255, 255, 0.08);
+  background: rgba(10, 14, 24, 0.9);
+  box-shadow:
+    0 6px 14px rgba(0, 0, 0, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  transform: none;
+}
+
+/* The buttons run to 32px down the tile; the content starts a little clear of them. */
+.reorganize-mode .control-item {
+  position: relative;
+  overflow: hidden;
+  padding-top: calc(var(--space-3) + 28px);
+}
+
+/* Tile Settings (the only dialog with this class, built in ui.js) takes the shared dialog recipe;
+   what is left here is its width and a footer that wraps. The panel, fields, switch and buttons
+   all come from the dialogs section. */
+.rename-modal .modal-content {
+  width: min(480px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+}
+
+/* Three buttons, one of them a long "Reset to Default", wrap rather than overflow. */
+.rename-modal .modal-footer {
+  flex-wrap: wrap;
+}
+
+/* Reset drops the tile's saved settings, so it is not another Cancel: it keeps to the start of the
+   footer, apart from Cancel and Save, in the error text with no fill until it is pointed at. */
+.rename-modal .modal-footer #reset-rename-btn {
+  margin-inline-end: auto;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--error-text);
+}
+
+.rename-modal .modal-footer #reset-rename-btn:hover {
+  background: rgba(239, 83, 80, 0.14);
+  border-color: rgba(239, 83, 80, 0.45);
+  color: var(--error-text);
+}
+
+/* The last field needs no margin of its own: the body's padding already closes the dialog. */
+.rename-modal .modal-body > .form-group:last-child {
+  margin-bottom: 0;
+}
+
+/* Tile color: a row of round swatches (radio buttons underneath, so arrow keys move the choice),
+   the accent's own first, then the colour picker for any other colour. */
+.rename-modal .tile-color-setting {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.rename-modal .tile-color-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.rename-modal .tile-color-setting .tile-color-option {
+  position: relative;
+  display: inline-flex;
+  margin: 0;
+  cursor: pointer;
+}
+
+.rename-modal .tile-color-option input[type='radio'] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.rename-modal .tile-color-swatch {
+  display: block;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--swatch, var(--accent));
+  border: 2px solid var(--control-border);
+  box-sizing: border-box;
+  transition: var(--transition-base);
+}
+
+/* The accent's choice is a chip with its name beside the swatch, since the accent may be one of
+   the presets after it and the two would otherwise look the same. */
+.rename-modal .tile-color-setting .tile-color-option-accent {
+  align-items: center;
+  gap: var(--space-2);
+  padding: 2px var(--space-3) 2px 2px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--control-border);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--text-primary);
+}
+
+.rename-modal .tile-color-option-accent .tile-color-swatch {
+  width: 22px;
+  height: 22px;
+}
+
+.rename-modal .tile-color-option-accent:has(input:checked) {
+  border-color: var(--text-primary);
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+.rename-modal .tile-color-option-accent input:checked + .tile-color-swatch {
+  border-color: var(--control-border);
+  box-shadow: none;
+}
+
+.rename-modal .tile-color-option-accent:has(input:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.rename-modal .tile-color-option-accent input:focus-visible + .tile-color-swatch {
+  outline: 0;
+}
+
+.rename-modal .tile-color-option:hover .tile-color-swatch {
+  border-color: var(--control-border-hover);
+}
+
+.rename-modal .tile-color-option input:checked + .tile-color-swatch,
+.rename-modal .tile-color-setting input[type='color'][data-selected='true'] {
+  border-color: var(--text-primary);
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+.rename-modal .tile-color-option input:focus-visible + .tile-color-swatch {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.rename-modal .tile-color-setting input[type='color'] {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 2px solid var(--control-border);
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.rename-modal .tile-color-setting input[type='color']::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.rename-modal .tile-color-setting input[type='color']::-webkit-color-swatch {
+  border: 0;
+  border-radius: 50%;
+}
+
+/* Responsive adjustments */
+@media (max-width: 420px) {
+  .widget-content {
+    padding: 10px;
+    padding-inline-end: max(0px, calc(10px - var(--content-gutter)));
+  }
+
+  .status-grid {
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+
+  .media-tile {
+    grid-template-columns: 48px minmax(0, 1fr);
+    margin-bottom: 6px;
+  }
+
+  .media-tile-artwork {
+    width: 48px;
+    height: 48px;
+  }
+
+  .media-tile-content {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 6px;
+  }
+
+  .media-tile-info {
+    grid-column: 1 / -1;
+  }
+
+  .media-tile-seek {
+    grid-column: 1;
+    max-width: none;
+  }
+
+  .media-tile-controls {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .controls-grid {
+    grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  }
+}
+
+@media (max-width: 360px) {
+  .widget-content {
+    padding: 8px;
+    padding-inline-end: max(0px, calc(8px - var(--content-gutter)));
+  }
+
+  .media-tile {
+    grid-template-columns: 40px minmax(0, 1fr);
+    gap: var(--space-3);
+    align-items: start;
+  }
+
+  .media-tile-artwork {
+    width: 40px;
+    height: 40px;
+  }
+
+  .media-tile-artwork-placeholder {
+    font-size: var(--font-size-xl);
+  }
+
+  .media-tile-content {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+  }
+
+  .media-tile-info,
+  .media-tile-seek,
+  .media-tile-controls {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  .media-tile-controls {
+    justify-content: center;
+  }
+
+  .media-tile-btn {
+    width: 26px;
+    height: 26px;
+    min-width: 26px;
+    font-size: var(--font-size-xl);
+  }
+
+  .media-tile-btn-play {
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+  }
+
+  .media-tile-btn-play svg,
+  .media-tile-btn-play.playing svg {
+    width: 28px;
+    height: 28px;
+  }
+
+  .controls-grid {
+    grid-template-columns: repeat(auto-fit, minmax(82px, 1fr));
+    gap: 5px;
+  }
+
+  .control-item {
+    min-height: 56px;
+    padding: var(--space-2);
+    gap: 8px;
+  }
+
+  .control-icon {
+    font-size: var(--font-size-2xl);
+    width: 28px;
+  }
+
+  #quick-controls .control-item.sensor-numeric-entity {
+    min-height: 68px;
+  }
+
+  #quick-controls .control-item.sensor-numeric-entity .control-sensor-unit {
+    font-size: var(--font-size-xs);
+  }
+
+  /* Narrow windows keep the value ladder but cap Extra Large at 20, so the
+     top rung does not crowd a tile only ~80px wide. Still strictly increasing
+     (14/16/18/20), so the setting keeps working. */
+  #quick-controls
+    .control-item.sensor-numeric-entity[data-value-size='extra-large']
+    .control-sensor-value {
+    font-size: var(--font-size-xl);
+  }
+}
+
+@media (max-height: 420px) and (min-width: 421px) {
+  .widget-content {
+    padding: 8px;
+    padding-inline-end: max(0px, calc(8px - var(--content-gutter)));
+  }
+
+  .status-grid {
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+
+  .status-card {
+    padding: var(--space-3);
+  }
+
+  .status-card.primary-entity-card .control-item {
+    min-height: 88px;
+    padding: var(--space-3);
+  }
+
+  .status-grid.single-card .status-card,
+  .status-grid.single-card .status-card.primary-entity-card .control-item {
+    min-height: 104px;
+  }
+
+  .media-tile {
+    grid-template-columns: 44px minmax(0, 1fr);
+    gap: var(--space-3);
+    min-height: 52px;
+    padding: var(--space-3);
+    margin-bottom: 6px;
+  }
+
+  .media-tile-artwork {
+    width: 44px;
+    height: 44px;
+  }
+
+  .media-tile-btn {
+    width: 26px;
+    height: 26px;
+    min-width: 26px;
+    font-size: var(--font-size-xl);
+  }
+
+  .media-tile-btn-play {
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+  }
+
+  .media-tile-btn-play svg,
+  .media-tile-btn-play.playing svg {
+    width: 28px;
+    height: 28px;
+  }
+
+  .controls-grid {
+    grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+    gap: 5px;
+  }
+
+  .control-item {
+    min-height: 54px;
+    padding: 8px 10px;
+    gap: 8px;
+  }
+}
+
+/* Stack the cards only where there is height to spare. Enlarged text already keeps them
+   side by side in a narrow window. Below 301px neither size has room for two columns. */
+@media (max-width: 420px) and (height > 460px) {
+  body:not(.large-interface) .status-grid {
+    grid-template-columns: 1fr;
+    --card-divider-inline: 0px;
+    --card-divider-block: 1px;
+  }
+}
+
+@media (max-width: 300px) {
+  .status-grid {
+    grid-template-columns: 1fr;
+    --card-divider-inline: 0px;
+    --card-divider-block: 1px;
+  }
+}
+
+/* At 320 x 360 the two primary cards and the player left the first tile below the window.
+   Give that row room without reducing the text, tile height or size of the player buttons. */
+@media (max-width: 420px) and (max-height: 460px) {
+  .status-grid.single-card {
+    margin-bottom: 6px;
+  }
+
+  .status-card:not(.primary-entity-card),
+  .status-grid.single-card .status-card:not(.primary-entity-card) {
+    padding: 6px var(--space-3);
+  }
+
+  .weather-card,
+  .status-card.time-card,
+  .status-card.energy-card,
+  .status-grid.single-card .status-card {
+    min-height: 0;
+  }
+
+  .status-card.primary-entity-card .control-item,
+  .status-grid.single-card .status-card.primary-entity-card .control-item {
+    min-height: 72px;
+    padding: var(--space-3);
+  }
+
+  /* Let humidity and wind use the width under the icon as well as the temperature.
+     They can still wrap as whole readings, and a long condition or date can grow the row. */
+  .status-card.weather-card {
+    display: grid;
+    grid-template-columns: auto minmax(0, auto);
+    align-content: center;
+    gap: var(--space-2) var(--space-3);
+  }
+
+  .weather-card .weather-content {
+    display: contents;
+  }
+
+  .weather-card .weather-icon:empty + .weather-content .weather-main,
+  .weather-card .weather-details {
+    grid-column: 1 / -1;
+    margin-top: 0;
+  }
+
+  .status-card.time-card .time-content {
+    height: auto;
+    gap: var(--space-2);
+    max-width: 100%;
+    margin-inline: 0;
+  }
+
+  /* Artwork and track still open the full player, including seeking. Put the transport
+     beside the track so the elapsed time and full timeline fit just beneath them. */
+  .media-tile {
+    align-items: center;
+    gap: var(--space-3);
+    padding: 6px var(--space-3);
+    min-height: 0;
+  }
+
+  .media-tile-content {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-2) var(--space-3);
+  }
+
+  .media-tile-info {
+    grid-column: 1;
+    min-height: 24px;
+    justify-content: center;
+  }
+
+  .media-tile-controls {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .media-tile-seek {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .media-tile-seek[data-empty='true'] {
+    display: none;
+  }
+
+  /* An empty page takes the place of the first row. The page name in the explanation
+     can run to several lines, so put the actions immediately under the heading. */
+  .controls-section:has(+ .widget-state-empty) {
+    margin-bottom: 0;
+  }
+
+  .widget-state-empty {
+    display: grid;
+    padding: var(--space-3);
+  }
+
+  .widget-state-empty .widget-state-actions {
+    grid-row: 2;
+    flex-wrap: nowrap;
+    margin-top: var(--space-2);
+  }
+
+  .widget-state-empty .widget-state-actions .btn {
+    padding-inline: var(--space-3);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .widget-state-empty .widget-state-copy {
+    margin-top: var(--space-3);
+    overflow-wrap: anywhere;
+  }
+}

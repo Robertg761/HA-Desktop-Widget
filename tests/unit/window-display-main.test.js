@@ -1,10 +1,9 @@
 /** @jest-environment node */
-const fs = require('fs');
 const vm = require('vm');
 const { EventEmitter } = require('events');
 const displayHelpers = require('../../src/window-display.cjs');
 const { createMainConfigStore } = require('../helpers/main-config-store.js');
-const source = fs.readFileSync(require.resolve('../../main.js'), 'utf8');
+const source = require('../helpers/main-source');
 const primary = { id: 1, label: 'Laptop', workArea: { x: 0, y: 0, width: 1920, height: 1080 } };
 const secondary = { id: 2, label: 'Desk', workArea: { x: 1920, y: 0, width: 1920, height: 1080 } };
 function load({ supported = true, saved = true } = {}) {

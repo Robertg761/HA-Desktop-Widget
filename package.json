@@ -27,7 +27,7 @@
     "postinstall": "electron-builder install-app-deps",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
-    "lint:css": "stylelint styles.css dashboard-workflows.css",
+    "lint:css": "stylelint styles.css \"src/styles/**/*.css\" dashboard-workflows.css",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "repo:check": "node scripts/check-repo-hygiene.cjs",

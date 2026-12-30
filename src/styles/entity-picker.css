@@ -1,0 +1,196 @@
+/* Entity Selector List */
+.entity-selector-list {
+  max-height: 400px;
+  overflow-y: auto;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+
+/* A row's actions wrap under the name when the name would be left with less than 9rem, as in
+   German, where 'Als Karte 1 festlegen' alone takes most of a 500px window, or at 150% text size.
+   Squeezing the name instead left only its first letter. */
+.entity-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 12px;
+  border-bottom: 1px solid var(--border-color);
+  transition: background-color var(--transition-base);
+  min-height: 60px;
+}
+
+.entity-item:last-child {
+  border-bottom: none;
+}
+
+.entity-item:hover {
+  background: var(--surface-hover);
+}
+
+.entity-item.selected {
+  background: var(--accent-bg);
+  border-inline-start: 3px solid var(--accent);
+}
+
+.selected-badge {
+  color: var(--accent-text);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  padding: 4px 8px;
+  background: var(--accent-bg);
+  border-radius: var(--radius-sm);
+}
+
+.entity-item .entity-icon {
+  font-size: var(--font-size-xl);
+  width: 28px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+/* A weather picker entry borrows the weather card's icon colours, at list size. */
+.entity-item .entity-icon.weather-icon {
+  width: 28px;
+  height: 28px;
+}
+
+.entity-item .entity-name {
+  font-weight: 600;
+  color: var(--text-primary);
+  font-size: var(--font-size-base);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: block;
+  margin-bottom: 2px;
+}
+
+.entity-item .entity-id {
+  font-size: var(--font-size-xs-plus);
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: block;
+}
+
+.entity-item-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1 1 9rem;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.entity-item-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.quick-access-entity-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.quick-access-entity-actions {
+  flex-shrink: 0;
+}
+
+.entity-selector-btn {
+  padding: 6px 12px;
+  border: none;
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+  transition: all var(--transition-base);
+  white-space: nowrap;
+  flex-shrink: 0;
+  min-width: fit-content;
+}
+
+.entity-selector-btn.add {
+  background: var(--success);
+  color: white;
+}
+
+.entity-selector-btn.add:hover {
+  background: var(--success-hover);
+}
+
+.entity-selector-btn.remove {
+  background: var(--danger);
+  color: white;
+}
+
+.entity-selector-btn.remove:hover {
+  background: var(--danger-hover);
+}
+
+/* Shared empty state for entity lists and pickers. Rendered from several places
+   in src/settings.js and src/ui.js; until now the class carried no styling at
+   all and the message rendered as unpadded, full-contrast body text. */
+.no-entities-message {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-6) var(--space-5);
+  text-align: center;
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+  border: 1px dashed var(--border-color);
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.theme-light .no-entities-message {
+  background: rgba(0, 0, 0, 0.02);
+}
+
+/* Camera Modal Styles */
+.camera-modal .modal-content {
+  max-width: 500px;
+  width: 90vw;
+  max-height: 70vh;
+}
+
+.camera-content {
+  background: var(--surface-2);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  position: relative;
+}
+
+.camera-stream {
+  width: 100%;
+  height: auto;
+  max-height: 300px;
+  object-fit: contain;
+  background: var(--surface-1);
+}
+
+.camera-video {
+  width: 100%;
+  height: auto;
+  max-height: 300px;
+  object-fit: contain;
+  background: var(--surface-1);
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

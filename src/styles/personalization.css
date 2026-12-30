@@ -1,0 +1,298 @@
+/* Primary Cards Settings */
+
+/* The subtitle under a primary card's name ("Weather (default)"). It is also a .form-help, which sets
+   its size and colour; this had set bold on top of that, the only bold help line in Settings. */
+.primary-card-value {
+  font-weight: var(--font-weight-normal);
+  overflow-wrap: break-word;
+}
+
+.primary-card-row {
+  margin-bottom: var(--space-3);
+}
+
+.primary-card-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.primary-card-actions .btn {
+  min-height: 28px;
+  padding: 6px 10px;
+  font-size: var(--font-size-sm);
+}
+
+.primary-card-actions .btn[disabled] {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.primary-cards-list-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  margin-inline-start: auto;
+}
+
+.primary-cards-list-actions .btn {
+  min-height: 28px;
+  padding: 6px 10px;
+  font-size: var(--font-size-sm);
+}
+
+.primary-cards-list-actions .btn[disabled],
+.primary-cards-list-actions .btn[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.7;
+}
+
+/* The picked card's button is inert too, but it shows a selection, not an unavailable action. */
+.primary-cards-list-actions .btn-primary[aria-disabled='true'] {
+  opacity: 1;
+}
+
+/* Rows scroll under the sticky pager, so it is painted opaque: the list tint (--tile-bg, see the
+   entity list rules) layered over the solid settings panel colour, which matches the list look in
+   every theme (the tint alone is translucent). */
+.primary-cards-pagination {
+  position: sticky;
+  bottom: 0;
+  justify-content: flex-end;
+  padding: var(--space-2) 12px;
+  background: linear-gradient(var(--tile-bg), var(--tile-bg)), rgb(var(--settings-modal-panel-rgb));
+  border-top: 1px solid var(--border-color);
+  font-size: var(--font-size-sm);
+}
+
+/* Previous and Next can wrap onto separate lines. Keep the full height measured by list-pager
+   clear, with room for the focus ring at either edge as Tab and Shift+Tab scroll the rows. */
+:is(#primary-cards-list, #custom-entity-icons-list, #hotkeys-list):has(
+  > .primary-cards-pagination
+) {
+  scroll-padding-block-start: var(--space-3);
+  scroll-padding-block-end: calc(var(--list-pager-height, 0px) + var(--space-3));
+}
+
+/* Shift+Tab can also scroll the Settings page itself, clipping the ring at the page's top. */
+#primary-cards-list:has(> .primary-cards-pagination) [data-primary-assign] {
+  scroll-margin-block-start: var(--space-3);
+}
+
+.primary-cards-pagination [role='status'] {
+  margin-inline-end: auto;
+  color: var(--muted-text);
+}
+
+/* Custom Entity Icons Settings */
+.custom-entity-icons-toolbar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.custom-entity-icons-toolbar .form-group {
+  flex: 1;
+  min-width: min(220px, 100%);
+  margin-bottom: 0;
+}
+
+.custom-entity-icon-item {
+  align-items: flex-start;
+}
+
+/* The Settings entity lists keep a scroller of their own, as a page of 50 rows would make Settings
+   very long. Its 400px cap is relative to the window as well: at 150% text the window is 400px tall,
+   and a 400px list inside the scrolling page showed one row with two scrollbars, the page's and
+   the list's, to take turns with. Capped at 55% of the window, the whole box fits in the page. */
+:is(#primary-cards-list, #custom-entity-icons-list) {
+  max-height: min(400px, 55vh);
+}
+
+.custom-entity-icon-preview {
+  font-size: var(--font-size-2xl);
+}
+
+.custom-entity-icon-badge {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  color: var(--accent-text);
+  background: rgba(var(--accent-rgb), 0.14);
+  border: 1px solid rgba(var(--accent-rgb), 0.28);
+  border-radius: var(--radius-full);
+  padding: 2px 8px;
+  margin-top: 3px;
+}
+
+.custom-entity-icon-action-badge {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  color: var(--text-primary);
+  background: var(--surface-2);
+  border: 1px dashed var(--border-color);
+  border-radius: var(--radius-full);
+  padding: 2px 8px;
+  margin-top: 3px;
+}
+
+.custom-entity-icon-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.custom-entity-icon-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+
+.custom-entity-icon-input {
+  width: 170px;
+  min-height: 30px;
+  padding: 6px 8px;
+  text-align: start;
+  font-size: var(--font-size-base);
+  line-height: 1.2;
+}
+
+.custom-entity-icon-actions .btn {
+  min-height: 28px;
+  padding: 6px 10px;
+  font-size: var(--font-size-sm);
+}
+
+/* Only the open row is an anchor. Use the roomier side of its controls, including when the
+   window is scaled up or the row is at the end of the list. The popover is outside both scrollers. */
+.custom-entity-icon-actions:has(+ .custom-entity-icon-picker) {
+  anchor-name: --custom-icon-actions;
+}
+
+.custom-entity-icon-picker {
+  position: fixed;
+  position-anchor: --custom-icon-actions;
+  inset: auto;
+  position-area: block-end span-all;
+  position-try-fallbacks: flip-block;
+  position-try-order: most-block-size;
+  position-visibility: anchors-visible;
+  justify-self: anchor-center;
+  margin: 6px;
+  width: clamp(288px, anchor-size(width), 620px);
+  max-width: calc(100vw - 12px);
+  max-height: min(380px, 100% - 12px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  padding: 8px;
+  border-radius: var(--radius-tile);
+  border: 1px solid rgba(var(--accent-rgb), 0.35);
+  background: var(--dialog-bg-solid);
+  box-shadow: var(--dialog-shadow);
+  color: var(--text-primary);
+}
+
+.custom-entity-icon-picker-results {
+  display: contents;
+}
+
+.custom-entity-icon-picker .close-btn {
+  grid-row: 1;
+  grid-column: 2;
+}
+
+.custom-entity-icon-picker-meta,
+.custom-entity-icon-picker-empty {
+  align-self: center;
+  overflow-wrap: anywhere;
+  font-size: var(--font-size-sm);
+  color: var(--text-dim);
+}
+
+.custom-entity-icon-picker-grid {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(36px, 1fr));
+  gap: 8px;
+  min-height: 44px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+}
+
+.custom-entity-icon-choice {
+  min-height: 36px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+  background: var(--surface-1);
+  color: var(--text-primary);
+  font-size: var(--font-size-xl);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.custom-entity-icon-choice:hover,
+.custom-entity-icon-choice:focus-visible {
+  border-color: var(--focus-ring);
+  background: rgba(var(--accent-rgb), 0.14);
+}
+
+@media (width <= 640px) {
+  .custom-entity-icon-item {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+  }
+
+  /* In a column the 9rem basis of a list row's name would be a height. */
+  .custom-entity-icon-item > .entity-item-main {
+    flex: none;
+  }
+
+  .custom-entity-icon-controls {
+    width: 100%;
+    align-items: stretch;
+  }
+
+  .custom-entity-icon-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .custom-entity-icon-input {
+    width: 100%;
+  }
+}
+
+.camera-info {
+  padding: 16px;
+  background: var(--surface-1);
+  border-top: 1px solid var(--border-color);
+}
+
+.camera-info p {
+  margin: 4px 0;
+  font-size: var(--font-size-base);
+  color: var(--text-secondary);
+}

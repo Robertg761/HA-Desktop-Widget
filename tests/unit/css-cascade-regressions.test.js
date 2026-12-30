@@ -829,10 +829,7 @@ describe('stylesheet cascade regressions', () => {
     });
 
     it('has no marquee animation left in the stylesheets', () => {
-      const css = require('fs').readFileSync(
-        require('path').resolve(__dirname, '../../styles.css'),
-        'utf8'
-      );
+      const css = require('../helpers/read-styles').readStyles();
 
       expect(css).not.toContain('marquee-scroll');
     });

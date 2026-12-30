@@ -1,5 +1,4 @@
 /** @jest-environment node */
-const fs = require('fs');
 const path = require('path');
 
 const STYLESHEETS = ['styles.css', 'dashboard-workflows.css'];
@@ -10,7 +9,9 @@ describe('colour functions in the stylesheets', () => {
   // computed-value time and is dropped without a fallback: a pill with no fill, a border that is
   // never drawn. rgba(var(--x), 0.14) is the form that works.
   it.each(STYLESHEETS)('%s never gives a comma triplet to rgb() with a slash alpha', (file) => {
-    const css = fs.readFileSync(path.resolve(__dirname, '../..', file), 'utf8');
+    const css = require('../helpers/read-styles').readStyles(
+      path.resolve(__dirname, '../..', file)
+    );
     const offenders = [...css.matchAll(/rgba?\(\s*var\(--[\w-]*rgb[\w-]*\)\s*\//g)].map(
       (match) => css.slice(0, match.index).split('\n').length
     );

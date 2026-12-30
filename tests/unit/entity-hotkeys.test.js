@@ -13,7 +13,7 @@ const {
   supportsEntityHotkey,
 } = require('../../src/entity-hotkeys.cjs');
 
-const mainSource = fs.readFileSync(path.resolve(__dirname, '../../main.js'), 'utf8');
+const mainSource = require('../helpers/main-source');
 
 describe('the entities a hotkey can act on', () => {
   it.each([
@@ -89,7 +89,7 @@ describe('the action a hotkey runs', () => {
 
 describe("a tile menu's edit items", () => {
   const start = mainSource.indexOf('function entityTileEditMenuItems(');
-  const end = mainSource.indexOf("ipcRoutes.handle('show-entity-tile-menu'", start);
+  const end = mainSource.indexOf('ipcRoutes.handle(', start);
 
   const itemsFor = (reorganizing) => {
     const requestTileAction = jest.fn();
@@ -124,7 +124,7 @@ describe("a tile menu's edit items", () => {
 
 describe("a tile menu's Move to Page item", () => {
   const start = mainSource.indexOf('const MAX_TILE_MOVE_PAGES');
-  const end = mainSource.indexOf("ipcRoutes.handle('show-entity-tile-menu'", start);
+  const end = mainSource.indexOf('ipcRoutes.handle(', start);
 
   const itemsFor = (movePages, known = ['a', 'b', 'c']) => {
     const requestMove = jest.fn();
@@ -167,7 +167,7 @@ describe("a tile menu's Move to Page item", () => {
 
 describe("a tile menu's hotkey items", () => {
   const start = mainSource.indexOf('function entityTileHotkeyMenuItems(');
-  const end = mainSource.indexOf("ipcRoutes.handle('show-entity-tile-menu'", start);
+  const end = mainSource.indexOf('ipcRoutes.handle(', start);
 
   const itemsFor = (entityId, hasHotkey) => {
     const requestHotkey = jest.fn();

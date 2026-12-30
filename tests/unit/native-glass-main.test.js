@@ -1,8 +1,6 @@
-const fs = require('fs');
-const path = require('path');
 const vm = require('vm');
 
-const source = fs.readFileSync(path.join(__dirname, '../../main.js'), 'utf8');
+const source = require('../helpers/main-source');
 
 // The source from a function or handler's opening line to its closing brace at column 0.
 function section(startMarker) {

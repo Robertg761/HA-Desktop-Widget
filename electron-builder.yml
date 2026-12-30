@@ -29,7 +29,7 @@ afterPack: scripts/after-pack-mac-adhoc-sign.cjs
 files:
   - index.html
   # Self-hosted Inter / Plus Jakarta Sans woff2 subsets referenced by the
-  # @font-face block at the top of styles.css. Without these the packaged app
+  # @font-face rules in src/styles/fonts.css. Without these the packaged app
   # falls back to system sans, because the CSP no longer allows fonts.gstatic.com.
   - fonts/**/*
   - locales/**/*

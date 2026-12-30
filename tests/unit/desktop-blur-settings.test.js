@@ -22,7 +22,7 @@ describe('desktop blur retry control', () => {
       widgetRuleFailed: false,
     };
     const change = jest.fn().mockResolvedValue({ success: true, status: ready });
-    const source = fs.readFileSync(path.join(__dirname, '../../src/settings.js'), 'utf8');
+    const source = fs.readFileSync(path.join(__dirname, '../../src/settings/hotkeys.js'), 'utf8');
     const render = source.slice(
       source.indexOf('function renderDesktopBlur('),
       source.indexOf('async function refreshDesktopIntegration(')

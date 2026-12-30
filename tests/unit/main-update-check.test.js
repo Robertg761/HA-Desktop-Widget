@@ -17,7 +17,7 @@ const {
 } = require('../../src/update-flow.cjs');
 const { createReleaseChecker } = require('../../src/release-check.cjs');
 
-const mainSource = fs.readFileSync(path.resolve(__dirname, '../../main.js'), 'utf8');
+const mainSource = require('../helpers/main-source');
 
 function sliceBetween(startMarker, endMarker) {
   const start = mainSource.indexOf(startMarker);
@@ -31,10 +31,10 @@ const CHANNEL_AND_RELEASES = sliceBetween(
   'function getUpdatesConfig()',
   '// Tells the person, once per version'
 );
-const UPDATE_IPC = sliceBetween('// Updates IPC', "ipcRoutes.handle('quit-and-install'");
+const UPDATE_IPC = sliceBetween('// Updates IPC', 'function getUpdatesConfig()');
 const SCHEDULE = sliceBetween(
   '// Tells the person, once per version',
-  'function freezePendingWindowBoundsForShutdown('
+  "ipcRoutes.handle('quit-and-install'"
 );
 
 const GITHUB_RELEASE = (tag, extra = {}) => ({

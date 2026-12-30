@@ -109,7 +109,7 @@ function scanScript(source, file, scan) {
 function scanCustomProperties(root = ROOT) {
   const scan = { definitions: new Set(), definedIn: new Map(), prefixes: new Set(), reads: [] };
   for (const file of STYLE_FILES) {
-    const text = fs.readFileSync(path.join(root, file), 'utf8');
+    const text = require('./read-styles').readStyles(path.join(root, file));
     // Comments often name the very property they explain; they define nothing.
     scanText(text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?-->/g, ''), file, scan);
   }

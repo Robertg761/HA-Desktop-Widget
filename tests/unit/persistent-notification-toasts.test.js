@@ -1,10 +1,8 @@
 /** @jest-environment node */
-const fs = require('fs');
-const path = require('path');
 const vm = require('vm');
 const { createMainConfigStore } = require('../helpers/main-config-store');
 
-const mainSource = fs.readFileSync(path.resolve(__dirname, '../../main.js'), 'utf8');
+const mainSource = require('../helpers/main-source');
 
 function registerHandler({ config, persistence = { success: true } }) {
   let handler;

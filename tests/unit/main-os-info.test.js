@@ -1,8 +1,6 @@
-const fs = require('fs');
-const path = require('path');
 const vm = require('vm');
 
-const mainSource = fs.readFileSync(path.resolve(__dirname, '../../main.js'), 'utf8');
+const mainSource = require('../helpers/main-source');
 const start = mainSource.indexOf('function describeOperatingSystem');
 const describeSource = mainSource.slice(start, mainSource.indexOf('\n}\n', start) + 3);
 

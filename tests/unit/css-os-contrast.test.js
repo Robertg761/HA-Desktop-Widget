@@ -1,8 +1,6 @@
-const fs = require('fs');
-const path = require('path');
 const { contrastRatio, loadAppStylesheets, resolvedValue } = require('../helpers/css-cascade.js');
 
-const STYLES = fs.readFileSync(path.resolve(__dirname, '../../styles.css'), 'utf8');
+const STYLES = require('../helpers/read-styles').readStyles();
 
 function render(bodyClass, html) {
   document.body.className = bodyClass;

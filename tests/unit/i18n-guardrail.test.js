@@ -8,7 +8,7 @@ const allowlist = require('../fixtures/i18n-guardrail-allowlist.json');
 function collectTranslateKeys() {
   const listSources = (dir) =>
     fs
-      .readdirSync(path.resolve(__dirname, '../../', dir))
+      .readdirSync(path.resolve(__dirname, '../../', dir), { recursive: true })
       .filter((file) => /\.c?js$/.test(file))
       .map((file) => `${dir}/${file}`);
   const files = [
@@ -76,9 +76,12 @@ function collectGuardrailViolations() {
     'main.js',
     'renderer.js',
     ...fs
-      .readdirSync(path.resolve(__dirname, '../../src'))
-      .filter((file) => file.endsWith('.js'))
-      .map((file) => `src/${file}`),
+      .readdirSync(path.resolve(__dirname, '../../src'), { recursive: true })
+      .filter(
+        (file) =>
+          file.endsWith('.js') || (file.startsWith('main' + path.sep) && file.endsWith('.cjs'))
+      )
+      .map((file) => `src/${file.split(path.sep).join('/')}`),
   ];
   const violations = [];
 
@@ -157,7 +160,7 @@ function collectGuardrailViolations() {
       ) {
         violations.push(`${file}|notification|${getNodeSource(text, node.arguments[0])}`);
       }
-      if (file === 'main.js' && node.type === 'ObjectProperty') {
+      if ((file === 'main.js' || file.startsWith('src/main/')) && node.type === 'ObjectProperty') {
         const propertyName = getPropertyName(node);
         if (['label', 'title'].includes(propertyName) && isLiteralMessageNode(node.value)) {
           const category = propertyName === 'label' ? 'menu' : 'dialog';

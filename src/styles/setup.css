@@ -1,0 +1,452 @@
+/* A dialog opened over the wizard (the warning before staying signed in without a keyring) goes
+   above it: the wizard is a full-window overlay, higher than any dialog otherwise is. */
+body.first-run-active .modal {
+  z-index: calc(var(--z-overlay) + var(--dialog-depth, 0));
+}
+
+.first-run-onboarding {
+  position: fixed;
+  /* Below the header, so the window's own buttons and drag area keep working while the wizard is
+     up. renderer.js measures the header, whose height follows the text size. */
+  inset: var(--header-height, 40px) 0 0;
+  z-index: var(--z-overlay);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(8, 10, 14, 0.62);
+  backdrop-filter: blur(42px) saturate(160%);
+  -webkit-backdrop-filter: blur(42px) saturate(160%);
+}
+
+.theme-light .first-run-onboarding {
+  background: rgba(244, 246, 250, 0.72);
+}
+
+.first-run-panel {
+  max-height: 100%;
+  overflow-y: auto;
+  width: min(100%, 460px);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-xl);
+  padding: 24px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02)),
+    rgba(var(--settings-modal-panel-rgb), 0.86);
+  box-shadow: var(--shadow-xl);
+}
+
+.first-run-step-label {
+  margin-bottom: 10px;
+  color: var(--accent-text);
+  font-size: var(--font-size-xs-plus);
+  font-weight: var(--font-weight-semibold);
+  text-transform: uppercase;
+}
+
+.first-run-title {
+  margin: 0 0 10px;
+  font-size: var(--font-size-xl);
+  line-height: 1.2;
+  color: var(--text-primary);
+}
+
+.first-run-copy {
+  margin: 0 0 18px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+/* Each step moves focus to its heading so screen readers start there. It is not a control, so
+   it draws no ring: the browser's default one wraps the glyphs and looks like a field. */
+.first-run-title:focus,
+.first-run-title:focus-visible {
+  outline: none;
+}
+
+/* The address step 3 is about to open, between the lead paragraph and the note. */
+.first-run-url {
+  margin: 0 0 var(--space-2);
+  color: var(--text-primary);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+/* The reassurance under the instruction: quieter than it, not louder. The access-token route
+   follows it, so the gap under it is the smaller one between two notes. */
+.first-run-security-note {
+  margin: 0 0 var(--space-3);
+  color: var(--text-dim);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+}
+
+/* The other way in, under the reassurance: a long-lived access token. The line names the page of
+   this Home Assistant where one is made, an address that wraps anywhere rather than widening the
+   card, and its button sits beside it or under it in a narrow window. */
+.first-run-token-route {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: 0 0 18px;
+}
+
+.first-run-token-route > p {
+  flex: 1 1 14em;
+  margin: 0;
+  color: var(--text-dim);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.first-run-token-route a {
+  color: var(--accent-text);
+}
+
+/* No keyring on Linux: said before Connect, in the warning colour, with Restart beside it. */
+.first-run-keyring-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: 0 0 18px;
+}
+
+/* Under the address field, where it is the step's last line. */
+.first-run-keyring-notice:last-child {
+  margin: var(--space-5) 0 0;
+}
+
+.first-run-keyring-notice > p {
+  flex: 1 1 14em;
+  margin: 0;
+  color: var(--warning-text);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+}
+
+/* Restart widget, and the offer to stay signed in without a keyring: kept together, under the text
+   when the two do not fit beside it. */
+.first-run-keyring-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* Open again and Copy link, once the browser should have opened: a row under the note that wraps
+   in a narrow window rather than squeezing its labels. */
+.first-run-browser-help {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+}
+
+/* A short window: the smallest is 360px tall, and large text makes the default one as short.
+   The card's own padding and the space around it left the welcome step scrolling inside the card,
+   its buttons cut off at the bottom, and step 3 has more to say than fits even without them. When
+   the whole card scrolled, step 3's Back and Connect sat below its fold. So here only the step's
+   text scrolls, and the status line and the buttons stay in view under it. An 8px rhythm between
+   the lines, and 12px above the buttons, lets the URL step fit whole, field and all. */
+@media (max-height: 480px) {
+  .first-run-onboarding {
+    padding: var(--space-3);
+  }
+
+  .first-run-panel {
+    display: flex;
+    flex-direction: column;
+    padding: var(--space-4);
+  }
+
+  /* Leave room for the focus ring (5px in high contrast) and rounding at fractional zoom.
+     Scrolling the field into view must keep that room too, even with discovery results below it.
+     The negative margin leaves the card's layout as it was. */
+  .first-run-content {
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    margin: -6px;
+    padding: 6px;
+    scroll-padding-block: 6px;
+  }
+
+  .first-run-status,
+  .first-run-actions {
+    flex: none;
+  }
+
+  /* Reduced motion otherwise transitions the empty line's flex sizing for 0.01ms. The first
+     frame that scrolls the rejected address into view would still see the old, taller step. */
+  .first-run-status {
+    transition: none;
+  }
+
+  .first-run-step-label,
+  .first-run-title,
+  .first-run-copy {
+    margin-bottom: var(--space-3);
+  }
+
+  .first-run-security-note,
+  .first-run-keyring-notice {
+    margin-bottom: var(--space-3);
+  }
+
+  /* The last thing on step 3. Its margin no longer merges with the status line's below it, as it
+     does outside the scroller, so the status line's 8px is the gap. */
+  .first-run-token-route {
+    margin-bottom: 0;
+  }
+
+  .first-run-actions {
+    margin-top: var(--space-4);
+  }
+}
+
+/* The welcome step's offer of the system's language: one line and its Download button. */
+#first-run-language-offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+#first-run-language-offer[hidden] {
+  display: none;
+}
+
+#first-run-language-offer > p {
+  flex: 1 1 12em;
+  margin: 0;
+}
+
+/* On Hyprland the wizard adds shortcut help: two paragraphs, two buttons and a result line. */
+#first-run-desktop-help {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+#first-run-desktop-help > p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+#first-run-desktop-help > p:empty {
+  display: none;
+}
+
+.first-run-label {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--text-primary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+.alarm-panel-status {
+  margin-bottom: 12px;
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.alarm-panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.light-effect-control,
+.media-source-control {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  margin-top: 12px;
+}
+
+.media-playback-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  margin-top: 10px;
+}
+
+.media-mode-btn.active {
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.right-now-hidden-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.right-now-hidden-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.right-now-hidden-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle, rgb(255 255 255 / 4%));
+}
+
+.right-now-hidden-name {
+  min-width: 0;
+  color: var(--text-primary);
+  font-size: var(--font-size-sm);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.first-run-content .ha-discovery,
+#ha-discovery:has([role='status']:not(:empty)) {
+  margin-top: var(--space-2);
+}
+
+#ha-connection-heading {
+  flex-wrap: wrap;
+  row-gap: var(--space-1);
+}
+
+.ha-discovery-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: 1.4;
+}
+
+.ha-discovery-header > span:not(:empty) {
+  flex: 1 1 12em;
+  overflow-wrap: anywhere;
+}
+
+.ha-discovery-header .btn,
+#ha-connection-heading .btn {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.ha-discovery-list:not(:empty) {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.ha-discovery-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle, rgb(255 255 255 / 5%));
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.ha-discovery-item:hover,
+.ha-discovery-item:focus-visible {
+  border-color: var(--accent);
+}
+
+.ha-discovery-url {
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+/* The URL and Authorize steps can say something under their text (a rejected address, the pairing's
+   progress). The card is centred, so a line that appeared made it taller and moved the buttons by
+   half its height under the pointer. These two steps keep room for one line whether or not there is
+   one to show; a message of one line, which is nearly every one, moves nothing. */
+.first-run-content:has(.first-run-label, .first-run-security-note) + .first-run-status {
+  min-height: 1.4em;
+}
+
+.first-run-content:has(.first-run-label, .first-run-security-note)
+  + .first-run-status.connection-status-empty {
+  position: static;
+  width: auto;
+  height: auto;
+  margin-top: var(--space-3);
+  overflow: visible;
+  clip-path: none;
+}
+
+/* In a short window a step too tall for the card gives the empty line's room, gap and all, to its
+   text before the text gives up any of its own. The card fills the window then and its buttons sit
+   at its foot, so the reserved line held nothing in place and only cut the text short: the minimum
+   window showed a blank band above Back and Connect while step 3's note was cut off. Where the card
+   still fits, the line keeps its room. */
+@media (max-height: 480px) {
+  .first-run-content:has(.first-run-label, .first-run-security-note)
+    + .first-run-status.connection-status-empty {
+    flex: 0 1000 auto;
+    height: calc(1.4em + var(--space-3));
+    min-height: 0;
+    margin-top: 0;
+  }
+}
+
+.first-run-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: 22px;
+  flex-wrap: wrap;
+}
+
+.first-run-actions > .btn:first-child {
+  margin-inline-end: auto;
+}
+
+/* Back and Next keep to one row at the end, and take the next row together when the three buttons
+   do not fit one. */
+.first-run-step-actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+
+/* Back is hidden on the first and last steps; a button's own display would otherwise win. */
+.first-run-actions .btn[hidden] {
+  display: none;
+}
+
+.widget-state-panel {
+  margin: 0;
+  padding: var(--space-6) var(--space-4);
+  border: 1px dashed var(--tile-border-hover);
+  border-radius: var(--radius-tile);
+  text-align: center;
+}

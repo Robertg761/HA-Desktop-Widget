@@ -1,0 +1,500 @@
+/* A connection panel sits above Quick Access and needs its own gap. The empty-page panel ends
+   the page after the controls section's bottom margin, so it takes none. */
+.widget-state-panel:not(:last-child) {
+  margin-bottom: var(--space-4);
+}
+
+.widget-state-error {
+  border-style: solid;
+  border-color: rgba(239, 83, 80, 0.45);
+  background: rgba(239, 83, 80, 0.08);
+}
+
+.widget-state-empty {
+  border-color: rgba(var(--accent-rgb), 0.35);
+}
+
+.widget-state-title {
+  margin: 0 0 var(--space-2);
+  color: var(--text-primary);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+}
+
+.widget-state-copy {
+  margin: 0 auto;
+  max-width: 34ch;
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+  text-wrap: balance;
+}
+
+/* The Next card: under a newcomer's first page, what else the app does, until it is dismissed.
+   It reads as a note beside the tiles, not as one of them: no fill, a quiet border. */
+.next-steps-card {
+  margin: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--tile-border);
+  border-radius: var(--radius-tile);
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+}
+
+.next-steps-title {
+  margin: 0 0 var(--space-3);
+  color: var(--text-primary);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+}
+
+.next-steps-tips {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-4);
+  padding-inline-start: 1.2em;
+}
+
+.next-steps-tip p {
+  margin: 0;
+}
+
+.next-steps-tip p + p,
+.next-steps-tip .next-steps-actions {
+  margin-top: var(--space-1);
+}
+
+/* The line that takes the keyboard once its button is gone is not a control: no ring around it. */
+.next-steps-hotkey:focus {
+  outline: none;
+}
+
+.next-steps-note {
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs-plus);
+}
+
+.next-steps-note:empty {
+  display: none;
+}
+
+.next-steps-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.next-steps-card .next-steps-switch {
+  margin: 0 0 var(--space-3);
+}
+
+/* A switch here is a line of the note, not a row of Settings: the note's own size, so a long label
+   does not outweigh the title above it in a narrow window. */
+.next-steps-card .next-steps-switch label:has(input[type='checkbox']) {
+  font-size: var(--font-size-sm);
+}
+
+.next-steps-footer {
+  justify-content: flex-end;
+}
+
+/* The Right now page: its tab carries an icon, as it is not a page the person made. Above its
+   tiles a line counts what is on it; with nothing on it, that line says so in their place. */
+.quick-access-tabs .right-now-tab-link {
+  gap: var(--space-1);
+}
+
+.right-now-tab-icon {
+  display: inline-flex;
+  flex: none;
+  font-size: 1.15em;
+}
+
+/* The alarm count on the page strip and its shortcut in the fixed header use the same red.
+   White on it is past 4.5:1 in both themes. */
+.right-now-alarm-dot,
+#right-now-alarm-btn {
+  border-radius: var(--radius-full);
+  background: #c62828;
+  color: #fff;
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+#right-now-alarm-btn {
+  width: auto;
+  padding-inline: var(--space-2);
+  gap: var(--space-1);
+  opacity: 1;
+}
+
+#right-now-alarm-btn .entity-line-icon {
+  font-size: var(--font-size-md);
+}
+
+#right-now-alarm-btn:hover {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+
+.right-now-alarm-dot {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5em;
+  height: 1.5em;
+  padding: 0 0.4em;
+  font-size: 0.75em;
+}
+
+/* The page is in an order of its own making, so a wide player's tile need not leave a hole. */
+#quick-controls.right-now-page {
+  /* Holds the tiles that fade out where they stood while the others slide into their places. */
+  position: relative;
+  grid-auto-flow: row dense;
+}
+
+.right-now-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+}
+
+.right-now-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.right-now-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border: 1px solid var(--tile-border);
+  border-radius: var(--radius-full);
+  background: var(--tile-bg);
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs-plus);
+  white-space: nowrap;
+}
+
+.right-now-chip-icon {
+  display: inline-flex;
+  color: var(--accent-text);
+}
+
+.right-now-chip-count {
+  color: var(--text-primary);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+/* What needs a hand rather than a switch-off reads in the warning colour. */
+.right-now-chip:is(
+    [data-group='battery'],
+    [data-group='offline'],
+    [data-group='unlocked'],
+    [data-group='problems'],
+    [data-group='updates']
+  )
+  .right-now-chip-icon {
+  color: var(--warning-text);
+}
+
+/* An alarm going off reads in the error colour. */
+.right-now-chip[data-group='alarms'] :is(.right-now-chip-icon, .right-now-chip-count) {
+  color: var(--error-text);
+}
+
+.right-now-all-off {
+  margin-inline-start: auto;
+  max-width: 100%;
+  white-space: normal;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.right-now-summary.is-empty {
+  display: block;
+  padding: var(--space-6) var(--space-4);
+  border: 1px dashed rgba(var(--accent-rgb), 0.35);
+  border-radius: var(--radius-tile);
+  text-align: center;
+}
+
+.right-now-empty-icon {
+  display: inline-flex;
+  margin-bottom: var(--space-2);
+  color: var(--accent-text);
+  font-size: var(--font-size-icon);
+}
+
+.right-now-empty-title {
+  margin: 0 0 var(--space-2);
+  color: var(--text-primary);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+}
+
+.right-now-empty-message {
+  margin: 0 auto;
+  max-width: 34ch;
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+  text-wrap: balance;
+}
+
+/* Dynamic pages synced to a Home Assistant area, floor, or label. */
+.quick-access-tab-sync-icon {
+  display: inline-flex;
+  flex: none;
+  margin-inline-end: var(--space-1);
+  color: var(--accent-text);
+  font-size: 0.9em;
+}
+
+.dynamic-page-banner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-block: 0 var(--space-3);
+}
+
+.dynamic-page-banner-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.dynamic-page-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding-block: 3px;
+  padding-inline: 10px;
+  border: 1px solid var(--tile-border);
+  border-radius: var(--radius-full);
+  background: var(--tile-bg);
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs-plus);
+}
+
+.dynamic-page-badge-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--accent-text);
+}
+
+.dynamic-page-badge-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dynamic-page-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+
+.dynamic-page-empty {
+  margin: 0;
+  padding-block: var(--space-5);
+  padding-inline: var(--space-4);
+  border: 1px dashed rgba(var(--accent-rgb), 0.35);
+  border-radius: var(--radius-tile);
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+  text-align: center;
+}
+
+/* The server being reached, how the last Retry went, and the waiting bar sit under the copy. */
+.widget-state-host,
+.widget-state-note {
+  margin: var(--space-2) auto 0;
+  max-width: 34ch;
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs-plus);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.widget-state-details .connection-progress {
+  max-width: 10rem;
+  margin-inline: auto;
+}
+
+.widget-state-actions {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-2);
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+
+/* The accent tint of .btn-secondary washes out on the red error panel and reads as disabled, so
+   the panel's second action is the neutral button the dialogs use for Cancel. It stays solid when
+   the button is marked .btn-neutral (the Cancel shown while browser authorization waits): the
+   dialogs' transparent neutral reads as disabled on the red panel just the same. */
+.widget-state-actions .btn-secondary,
+.widget-state-actions .btn-secondary.btn-neutral {
+  background: var(--tile-bg);
+  border-color: var(--tile-border-hover);
+  color: var(--text-primary);
+}
+
+.widget-state-actions .btn-secondary:hover,
+.widget-state-actions .btn-secondary.btn-neutral:hover {
+  background: var(--tile-bg-hover);
+  border-color: var(--border-hover);
+  color: var(--text-primary);
+}
+
+/* The connection panel is the one explanation of a missing connection; the setup prompt
+   in the tile area would contradict it during credential recovery. */
+body.widget-state-active #quick-controls .status-message {
+  display: none;
+}
+
+/* While Home Assistant cannot be reached the tiles still show what it last said. Dimmed, they no
+   longer pass for live: a lamp that has been switched off since, or a timer that has stopped. The
+   weather and media cards are Home Assistant's too; the clock is the computer's and stays lit. */
+body.ha-offline :is(#quick-controls .control-item, .weather-card, .media-tile) {
+  opacity: 0.55;
+  filter: saturate(0.6);
+}
+
+/* The notice and Retry stay beside the heading, even when the controls or results scroll. */
+.device-offline-note {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--tile-border);
+  background: color-mix(in srgb, var(--warning-text) 9%, transparent);
+  color: var(--text-primary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.device-offline-note > [aria-hidden] {
+  color: var(--warning-text);
+  font-size: var(--font-size-lg);
+}
+
+.device-offline-retry {
+  flex: none;
+  margin-inline-start: auto;
+}
+
+.modal-content:has(> .device-offline-note) .fan-icon {
+  animation-play-state: paused;
+}
+
+.language-packs-list {
+  display: grid;
+  gap: 10px;
+}
+
+.language-pack-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  padding: 10px 12px;
+}
+
+.language-pack-info {
+  min-width: 0;
+}
+
+/* An explicit line height: "normal" takes it from the font, and the Arabic, Hindi and Chinese
+   names fall back to fonts with different metrics, so the rows were three different heights. */
+.language-pack-name {
+  /* A pack's name sits under the 14px disclosure that lists it; it inherited the dialog's 16px. */
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.language-pack-meta {
+  font-size: var(--font-size-sm);
+  line-height: 1.3;
+  color: var(--muted-text);
+}
+
+.language-pack-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.update-status {
+  font-size: var(--font-size-sm);
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border-color);
+}
+
+.update-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.update-actions .btn {
+  min-width: 100px;
+}
+
+.update-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.progress-bar {
+  width: 100%;
+  height: 6px;
+  background: var(--surface-2);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+}
+
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(var(--slider-dir), var(--success), var(--accent));
+  width: 0%;
+  transition: width var(--transition-slow);
+}
+
+.progress-text {
+  font-size: var(--font-size-xs-plus);
+  color: var(--muted-text);
+  text-align: center;
+}

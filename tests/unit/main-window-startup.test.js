@@ -284,7 +284,7 @@ describe('main window creation', () => {
 
   // loadConfig is not run here: this holds in place which of its branches counts as a first run.
   it('counts as the first run only when there was no config to read, not even an older one to bring over', () => {
-    const load = sliceMain('function loadConfig(', '\nfunction backupConfig(');
+    const load = sliceMain('function loadConfig(', '\nfunction enableDevelopmentClimateDemo(');
 
     expect(load.match(/firstRunPlacementPending = true;/g)).toHaveLength(1);
     expect(load).toMatch(
@@ -787,7 +787,8 @@ describe('keeping windows out of the taskbar on X11', () => {
     expect(mainSource).toMatch(
       /mainWindow = new BrowserWindow\(windowOptions\);\s*keepOutOfTaskbarWhenShown\(mainWindow\);/
     );
-    expect(mainSource).toMatch(
+    const pinSource = fs.readFileSync(require.resolve('../../src/main/pin-windows.cjs'), 'utf8');
+    expect(pinSource).toMatch(
       /const pinWindow = new BrowserWindow\(windowOptions\);\s*keepOutOfTaskbarWhenShown\(pinWindow\);/
     );
   });

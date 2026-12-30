@@ -1,8 +1,8 @@
 const fs = require('fs');
 const path = require('path');
 
-const mainSource = fs.readFileSync(path.resolve(__dirname, '../../main.js'), 'utf8');
-const stylesSource = fs.readFileSync(path.resolve(__dirname, '../../styles.css'), 'utf8');
+const mainSource = require('../helpers/main-source');
+const stylesSource = require('../helpers/read-styles').readStyles();
 // Profile sync lives in its own module; main.js only wires it.
 const engineSource = fs.readFileSync(
   path.resolve(__dirname, '../../src/profile-sync-engine.cjs'),
@@ -288,7 +288,8 @@ describe('main-process wiring safeguards', () => {
     expect(registerSource).toContain('if (!hasLegacyGlobalShortcutFallback) {');
     // Popup hotkeys are parsed by the shared accelerator model, whose key names are checked
     // against uiohook's own list in accelerators.test.js (Alt+1 is its '1', not an absent DigitN).
-    expect(mainSource).toContain("require('./src/accelerators.cjs')");
+    const hotkeys = fs.readFileSync(require.resolve('../../src/main/hotkeys.cjs'), 'utf8');
+    expect(hotkeys).toContain("require('../accelerators.cjs')");
     expect(mainSource).not.toMatch(/UiohookKey\.Digit\d/);
 
     const activationStart = mainSource.indexOf('function handlePortalShortcutActivated');

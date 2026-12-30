@@ -7,7 +7,11 @@ const {
   resolvedValue,
 } = require('../helpers/css-cascade.js');
 
-const read = (file) => fs.readFileSync(path.resolve(__dirname, '../..', file), 'utf8');
+const read = (file) => {
+  const target = path.resolve(__dirname, '../..', file);
+  if (file.endsWith('.css')) return require('../helpers/read-styles').readStyles(target);
+  return fs.readFileSync(target, 'utf8');
+};
 
 function render(bodyClass, html) {
   document.body.className = bodyClass;
@@ -154,12 +158,19 @@ describe('the control recipe', () => {
     });
 
     it('has one name for the compact button', () => {
+      const controllers = ['src/ui', 'src/settings'].flatMap((dir) =>
+        fs
+          .readdirSync(path.resolve(__dirname, '../..', dir))
+          .filter((name) => name.endsWith('.js'))
+          .map((name) => dir + '/' + name)
+      );
       for (const file of [
         'index.html',
         'src/settings-content.html',
         'styles.css',
         'src/settings.js',
         'src/ui.js',
+        ...controllers,
       ]) {
         expect({ file, uses: /btn-small/.test(read(file)) }).toEqual({ file, uses: false });
       }
