@@ -1,5 +1,6 @@
 import themeCode from './theme-code.cjs';
 import { themePresets } from './theme-presets.js';
+import { createPageRuleEditor } from './page-rule-editor.js';
 import { applyDesktopAppearance } from './desktop-appearance.js';
 import { getAlertStateSuggestions, normalizeAlertState } from './alert-rules.js';
 import { clearAlertRuleSnooze, previewAlertRule } from './alerts.js';
@@ -1344,6 +1345,7 @@ function setPendingCustomEntityIcons(customEntityIcons) {
 function refreshRestoredDashboardSettings() {
   const modal = document.getElementById('settings-modal');
   if (!modal || modal.classList.contains('hidden') || modal.style.display === 'none') return;
+  resetPageRuleEditor();
   setPendingCustomEntityIcons(getSavedCustomEntityIcons());
   customEntityIconPickerQueryByEntityId = {};
   lastCustomEntityIconAction = null;
@@ -5938,6 +5940,17 @@ async function persistLanguageSelection(nextLanguage) {
   return configStore.update({ ui: { ...state.CONFIG.ui, language: normalizedLanguage } });
 }
 
+let pageRuleEditor;
+function resetPageRuleEditor() {
+  pageRuleEditor?.dispose();
+  pageRuleEditor = createPageRuleEditor(
+    document.getElementById('page-rule-editor'),
+    state.CONFIG,
+    state.STATES,
+    () => markSettingsTouched('pageRules')
+  );
+}
+
 let draftRightNowHiddenEntities = null;
 
 function renderRightNowHiddenEntitiesSettings({ resetFromConfig = true } = {}) {
@@ -6729,6 +6742,7 @@ async function openSettings(uiHooks) {
     bindLanguageSettingsUi();
     bindAppearanceSettingsUi();
     syncLanguageSelectOptions();
+    resetPageRuleEditor();
     renderRightNowHiddenEntitiesSettings();
     renderLanguagePackList();
     updateLanguageSummaryText();
@@ -7444,6 +7458,17 @@ async function persistSettings() {
   try {
     const currentConfig = state.CONFIG || {};
     const nextConfig = JSON.parse(JSON.stringify(currentConfig));
+    if (pageRuleEditor && !pageRuleEditor.save(nextConfig)) {
+      document.getElementById('settings-tab-dashboard')?.click();
+      document.getElementById('page-rule-editor')?.scrollIntoView?.({ block: 'nearest' });
+      showToast(
+        t(
+          'Check the page rules in Dashboard. Choose a page and either an entity and state or a time range with at least one day.'
+        ),
+        'error'
+      );
+      return;
+    }
     nextConfig.homeAssistant = { ...(nextConfig.homeAssistant || {}) };
     const prevAlwaysOnTop = currentConfig.alwaysOnTop;
     const prevOpacity = typeof currentConfig.opacity === 'number' ? currentConfig.opacity : 1;

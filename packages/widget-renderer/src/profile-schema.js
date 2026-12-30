@@ -89,6 +89,13 @@ function normalizeProfileDocument(document, currentConfig = {}) {
     normalized[key] = entityId.startsWith(`${domain}.`) ? entityId : null;
   }
 
+  if (Array.isArray(document.pageRules)) {
+    normalized.pageRules = settingsFields.projectPortableSettings(
+      { pageRules: document.pageRules },
+      { fromConfig: true }
+    ).pageRules;
+  }
+
   // Right now's place names a page; a page id, '' for first, or null for last.
   if ('rightNowPageAfter' in document) {
     normalized.rightNowPageAfter =

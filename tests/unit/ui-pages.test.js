@@ -93,6 +93,51 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
       ui.leaveRightNowPage();
     });
 
+    it('defers page rules during dialogs, reorganizing and a manual tab override', async () => {
+      state.setConfig({
+        ...state.CONFIG,
+        customTabs: [...state.CONFIG.customTabs, { id: 'desk', name: 'Desk', entityIds: [] }],
+        pageRules: [
+          {
+            kind: 'entity',
+            enabled: true,
+            entityId: 'light.desk',
+            state: 'on',
+            pageId: 'desk',
+          },
+        ],
+      });
+      ui.renderActiveTab();
+      const modal = document.createElement('div');
+      modal.id = 'settings-modal';
+      document.body.append(modal);
+      dialogs.openDialog(modal);
+      ui.applyPageRules();
+      expect(state.CONFIG.activeTabId).toBe('default');
+      dialogs.closeDialog(modal);
+      modal.remove();
+      ui.toggleReorganizeMode();
+      ui.applyPageRules();
+      expect(state.CONFIG.activeTabId).toBe('default');
+      ui.toggleReorganizeMode();
+      await flush();
+      ui.applyPageRules();
+      expect(state.CONFIG.activeTabId).toBe('desk');
+      await flush();
+      tabBar.querySelector('.quick-access-tab-link[data-tab="default"]').click();
+      ui.applyPageRules();
+      expect(state.CONFIG.activeTabId).toBe('default');
+      await flush();
+      const clock = jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 300001);
+      try {
+        ui.applyPageRules();
+        expect(state.CONFIG.activeTabId).toBe('desk');
+      } finally {
+        clock.mockRestore();
+        await flush();
+      }
+    });
+
     it('adds a Right now tab after the pages, beside a single page too', () => {
       ui.renderActiveTab();
       expect(tabBar.classList.contains('hidden')).toBe(false);
