@@ -18,6 +18,17 @@ describe('the visual snapshot workflow', () => {
     return index;
   };
 
+  it('runs on manual dispatch and on PRs labeled visual-snapshots without running on unlabeled PRs', () => {
+    expect(workflow.on).toHaveProperty('workflow_dispatch');
+    expect(workflow.on.pull_request.types).toEqual(
+      expect.arrayContaining(['opened', 'synchronize', 'reopened', 'labeled'])
+    );
+    expect(workflow.jobs.snapshots.if).toContain("github.event_name == 'workflow_dispatch'");
+    expect(workflow.jobs.snapshots.if).toContain(
+      "contains(github.event.pull_request.labels.*.name, 'visual-snapshots')"
+    );
+  });
+
   // The image has no Devanagari font and the app bundles none, so every Hindi string was boxes.
   it('installs a Devanagari font on Linux before the snapshots', () => {
     const install = steps.find(
@@ -173,8 +184,14 @@ describe('the visual snapshot workflow', () => {
 
     it("merges each OS's shards, and only those, into visual-snapshots-<OS>", () => {
       expect(merge.needs).toBe('snapshots');
-      // Also when a shard failed or ran out of time, so its captures still arrive.
-      expect(merge.if).toBe('always()');
+      // Also when a shard failed or ran out of time, so its captures still arrive — while staying
+      // skipped on unlabeled PRs where snapshots itself was skipped.
+      expect(merge.if).toContain('always()');
+      expect(merge.if).toContain("needs.snapshots.result != 'skipped'");
+      expect(merge.if).toContain("github.event_name == 'workflow_dispatch'");
+      expect(merge.if).toContain(
+        "contains(github.event.pull_request.labels.*.name, 'visual-snapshots')"
+      );
       expect([...merge.strategy.matrix.artifact].sort()).toEqual(Object.values(labels).sort());
       const [download, merged] = merge.steps;
       expect(download.uses).toMatch(/^actions\/download-artifact@/);
