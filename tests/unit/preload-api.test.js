@@ -233,6 +233,7 @@ describe('preload Electron API', () => {
     const api = createElectronApi(ipcRenderer, 'test-platform');
     const listeners = [
       ['onHotkeyTriggered', 'hotkey-triggered'],
+      ['onExternalControl', 'external-control'],
       ['onOmarchyBarEntityAction', 'omarchy-bar-entity-action'],
       ['onHotkeyRegistrationFailed', 'hotkey-registration-failed'],
       ['onAutoUpdate', 'auto-update'],

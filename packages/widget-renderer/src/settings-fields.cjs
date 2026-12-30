@@ -459,6 +459,14 @@ const FIELDS = [
     control: 'enable-interaction-debug-logs',
   },
   {
+    key: 'ui.allowExternalActions',
+    shape: 'boolean',
+    localOnly: true,
+    default: false,
+    seeded: false,
+    control: 'allow-external-actions',
+  },
+  {
     key: 'ui.reportPcPresence',
     shape: 'boolean',
     localOnly: true,

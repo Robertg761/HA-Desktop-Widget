@@ -263,6 +263,7 @@ function createElectronApi(ipcRenderer, platform) {
     debugLog: (payload) => invoke('debug-log', payload),
 
     onHotkeyTriggered: (callback) => subscribe('hotkey-triggered', callback),
+    onExternalControl: (callback) => subscribe('external-control', callback),
     onOmarchyBarEntityAction: (callback) => subscribe('omarchy-bar-entity-action', callback),
     onHotkeyRegistrationFailed: (callback) => subscribe('hotkey-registration-failed', callback),
     onAutoUpdate: (callback) => subscribe('auto-update', callback),

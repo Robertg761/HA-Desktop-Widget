@@ -475,6 +475,8 @@ describe('showing the main window once it is ready', () => {
       ipcRoutes: { handle: (name, handler) => (handlers[name] = handler) },
       IS_SMOKE_TEST_MODE: false,
       mainWindowReveal,
+      externalDelivery: { loaded: async () => {} },
+      reportExternalFailure: jest.fn(),
     });
 
     expect(handlers['renderer-ready']({})).toEqual({ success: true });

@@ -8,7 +8,7 @@
       "version": "1.2.134",
       "minAppVersion": "3.4.1",
       "downloadUrl": "https://raw.githubusercontent.com/Robertg761/HA-Desktop-Widget/main/locale-packs/de.json",
-      "sha256": "5592f901f820ec38eab1e99af90c068c448f82c0546f1c330bcc7b8104180b2c",
+      "sha256": "32f6e946a464ecdbfcbd84b93039507778edbf9955f4fbb891d99af4a5f63774",
       "notes": "German language pack for HA Desktop Widget.",
       "offer": {
         "text": "HA Desktop Widget ist auf Deutsch verfügbar.",
@@ -22,7 +22,7 @@
       "version": "1.2.134",
       "minAppVersion": "3.4.1",
       "downloadUrl": "https://raw.githubusercontent.com/Robertg761/HA-Desktop-Widget/main/locale-packs/zh.json",
-      "sha256": "7ae40f158d2fd5860f36dff01da002ef165cce7be6c2c092308b7d69b7cae12b",
+      "sha256": "6a58f6620b2224ec75435ef4b875f695721753629defc7f713bba0c27e1cc135",
       "notes": "Simplified Chinese language pack for HA Desktop Widget.",
       "offer": {
         "text": "HA Desktop Widget 提供简体中文版本。",
@@ -36,7 +36,7 @@
       "version": "1.2.135",
       "minAppVersion": "3.4.1",
       "downloadUrl": "https://raw.githubusercontent.com/Robertg761/HA-Desktop-Widget/main/locale-packs/hi.json",
-      "sha256": "94c4d425bc773bf626c192fed062da872b9d58cc54021b85c4a470adab0731f1",
+      "sha256": "901bd7d33782df43a9fbb15d2603146e3a0d4614be1ecbf8bb3aa1519a632fa1",
       "notes": "Hindi language pack for HA Desktop Widget.",
       "offer": {
         "text": "HA Desktop Widget हिन्दी में उपलब्ध है।",
@@ -50,7 +50,7 @@
       "version": "1.2.134",
       "minAppVersion": "3.4.1",
       "downloadUrl": "https://raw.githubusercontent.com/Robertg761/HA-Desktop-Widget/main/locale-packs/es.json",
-      "sha256": "084706bdc91f280f39babc5ff3a519f864b633bd3a9dbfc667c942297347465b",
+      "sha256": "1ca8eb8da687a1c982ceddbc776739035cb36089c8c3ac36d9de765983444962",
       "notes": "Spanish language pack for HA Desktop Widget.",
       "offer": {
         "text": "HA Desktop Widget está disponible en español.",
@@ -64,7 +64,7 @@
       "version": "1.2.134",
       "minAppVersion": "3.4.1",
       "downloadUrl": "https://raw.githubusercontent.com/Robertg761/HA-Desktop-Widget/main/locale-packs/fr.json",
-      "sha256": "1a2763df21a56246419eb57db49ca899a9e96f0ec559cfcc172dfc9e9d5d9e35",
+      "sha256": "03eeb1da5928a28152c63ddc48dbfdd8c5b78eba13a0bed9393f2bceb15cd050",
       "notes": "French language pack for HA Desktop Widget.",
       "offer": {
         "text": "HA Desktop Widget est disponible en français.",
@@ -78,7 +78,7 @@
       "version": "1.2.135",
       "minAppVersion": "3.4.1",
       "downloadUrl": "https://raw.githubusercontent.com/Robertg761/HA-Desktop-Widget/main/locale-packs/ar.json",
-      "sha256": "db4d48ff2ab6b860d2cf8b6d1ddeecd5732d284d3b935aa22dfbfbd68f370d31",
+      "sha256": "bc8cf1563d1277fb3b805002f947b11064e045df9a86a86c390ef3fde7f354a5",
       "notes": "Arabic language pack for HA Desktop Widget.",
       "offer": {
         "text": "HA Desktop Widget متوفر باللغة العربية.",
