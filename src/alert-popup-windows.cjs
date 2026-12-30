@@ -82,8 +82,21 @@ function createAlertPopupManager({
    * Opens a card for a request from the main window, or brings the entity's open card up to date:
    * a doorbell pressed twice is one card, with its time and countdown started over.
    */
-  const show = (request) => {
-    const sanitized = sanitizeAlertPopupRequest(request);
+  const show = (request, onNotificationAction = null) => {
+    // Only main can supply a callback. Keep action IDs and the registration out of the card window.
+    const sanitized = sanitizeAlertPopupRequest(
+      onNotificationAction
+        ? {
+            source: 'companion',
+            title: request.title,
+            message: request.message,
+            camera: request.camera,
+          }
+        : request
+    );
+    if (sanitized && onNotificationAction) {
+      sanitized.actions = request.actions.map(({ label }) => ({ label, action: 'notification' }));
+    }
     if (!sanitized) return { success: false, error: 'Invalid alert pop-up' };
 
     const existing = sanitized.entityId
@@ -103,7 +116,7 @@ function createAlertPopupManager({
 
     const id = `alert-popup-${nextId}`;
     nextId += 1;
-    const popup = { id, request: sanitized, window: null };
+    const popup = { id, request: sanitized, window: null, onNotificationAction };
     stackWorkArea = stackWorkArea || getWorkArea();
     // On a short screen three cards with cameras do not fit: the oldest make room for the new one.
     while (
@@ -187,6 +200,11 @@ function createAlertPopupManager({
     const index = Number(action);
     const button = Number.isInteger(index) ? popup.request.actions[index] : null;
     if (!button) return { success: false, error: 'Unknown alert pop-up button' };
+    if (popup.onNotificationAction) {
+      const result = await popup.onNotificationAction(index);
+      if (result.success) close(popup.id);
+      return result;
+    }
     // Run by the main window's Entity Actions, as a click on the entity's tile is.
     return forwardAction(
       button.entityId,

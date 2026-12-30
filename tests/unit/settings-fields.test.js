@@ -111,6 +111,8 @@ const SAMPLES = {
   'ui.personalizationSectionsCollapsed': { colors: true },
   'ui.enableInteractionDebugLogs': true,
   'ui.allowExternalActions': true,
+  'ui.mobileAppEnabled': true,
+  'ui.mobileAppMediaDevices': true,
   'ui.reportPcPresence': true,
   'ui.reportPcMediaDevices': true,
   'ui.reportPcSystemMetrics': true,

@@ -60,6 +60,8 @@ const IPC_ROUTES = {
   'discover-home-assistant': { roles: MAIN },
   'test-ha-connection': { roles: MAIN },
   'get-desktop-companion-registration': { roles: MAIN },
+  'sync-mobile-app': { roles: MAIN },
+  'receive-mobile-app-push': { roles: MAIN },
   'get-desktop-companion-state': { roles: MAIN },
   'apply-desktop-companion-command': { roles: MAIN },
 

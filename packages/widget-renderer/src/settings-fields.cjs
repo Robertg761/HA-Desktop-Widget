@@ -467,6 +467,22 @@ const FIELDS = [
     control: 'allow-external-actions',
   },
   {
+    key: 'ui.mobileAppEnabled',
+    shape: 'boolean',
+    localOnly: true,
+    default: false,
+    seeded: false,
+    control: 'mobile-app-enabled',
+  },
+  {
+    key: 'ui.mobileAppMediaDevices',
+    shape: 'boolean',
+    localOnly: true,
+    default: false,
+    seeded: false,
+    control: 'mobile-app-media-devices',
+  },
+  {
     key: 'ui.reportPcPresence',
     shape: 'boolean',
     localOnly: true,

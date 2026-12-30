@@ -3369,6 +3369,59 @@
               </div>
             </section>
             <section class="settings-group">
+              <h4 class="settings-group-caption" data-i18n="Home Assistant mobile app (built-in)">
+                Home Assistant mobile app (built-in)
+              </h4>
+              <div class="settings-group-body">
+                <div class="form-group setting-row">
+                  <div class="setting-text">
+                    <label
+                      for="mobile-app-enabled"
+                      data-i18n="Register this computer for notifications and sensors"
+                      >Register this computer for notifications and sensors</label
+                    >
+                    <p
+                      class="form-help"
+                      id="mobile-app-help"
+                      data-i18n="Shares this computer's name, activity, screen lock, battery and sleep status. Receives local notifications while connected. Replaces Companion sensor reporting on this computer."
+                    >
+                      Shares this computer's name, activity, screen lock, battery and sleep status.
+                      Receives local notifications while connected. Replaces Companion sensor
+                      reporting on this computer.
+                    </p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    id="mobile-app-enabled"
+                    aria-describedby="mobile-app-help"
+                  />
+                </div>
+                <div class="form-group setting-row">
+                  <div class="setting-text">
+                    <label
+                      for="mobile-app-media-devices"
+                      data-i18n="Share microphone and camera activity"
+                      >Share microphone and camera activity</label
+                    >
+                    <p
+                      class="form-help"
+                      id="mobile-app-media-devices-help"
+                      data-i18n="Also reports whether a microphone or camera is currently in use on this computer while computer presence sharing is turned on. Off by default and never synced to other devices."
+                    >
+                      Also reports whether a microphone or camera is currently in use on this
+                      computer while computer presence sharing is turned on. Off by default and
+                      never synced to other devices.
+                    </p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    id="mobile-app-media-devices"
+                    aria-describedby="mobile-app-media-devices-help"
+                  />
+                </div>
+              </div>
+            </section>
+            <section class="settings-group">
               <h4 class="settings-group-caption" data-i18n="Companion integration">
                 Companion integration
               </h4>
