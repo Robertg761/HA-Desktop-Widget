@@ -14,7 +14,7 @@ const { normalizeAddress } = require('./address-check.cjs');
  * Normalizes the optional fallback Home Assistant URL from a config object, returning '' when
  * absent, invalid, or identical to the primary URL.
  *
- * @param {object | null | undefined} config
+ * @param {import('../types/ha').WidgetConfig | null | undefined} config
  * @returns {string}
  */
 function getFallbackHomeAssistantUrl(config) {
@@ -28,7 +28,7 @@ function getFallbackHomeAssistantUrl(config) {
  * Returns the ordered, deduplicated list of configured Home Assistant URLs: primary first,
  * followed by the optional fallback URL if configured and distinct.
  *
- * @param {object | null | undefined} config
+ * @param {import('../types/ha').WidgetConfig | null | undefined} config
  * @returns {string[]}
  */
 function getHomeAssistantUrls(config) {
@@ -43,7 +43,7 @@ function getHomeAssistantUrls(config) {
 /**
  * Whether a distinct, valid fallback Home Assistant URL is configured alongside the primary URL.
  *
- * @param {object | null | undefined} config
+ * @param {import('../types/ha').WidgetConfig | null | undefined} config
  * @returns {boolean}
  */
 function hasFallbackHomeAssistantUrl(config) {
@@ -54,7 +54,7 @@ function hasFallbackHomeAssistantUrl(config) {
  * Resolves the active Home Assistant URL to use right now: `preferredUrl` when it matches one of
  * the currently configured endpoints, otherwise the primary URL (or '' when unconfigured).
  *
- * @param {object | null | undefined} config
+ * @param {import('../types/ha').WidgetConfig | null | undefined} config
  * @param {string} [preferredUrl]
  * @returns {string}
  */
@@ -72,7 +72,7 @@ function resolveActiveHomeAssistantUrl(config, preferredUrl = '') {
  * Returns the alternate configured Home Assistant URL to try when `failedUrl` is unreachable,
  * or '' when no alternate endpoint is configured.
  *
- * @param {object | null | undefined} config
+ * @param {import('../types/ha').WidgetConfig | null | undefined} config
  * @param {string} failedUrl
  * @returns {string}
  */

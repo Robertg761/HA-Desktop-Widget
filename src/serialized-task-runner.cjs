@@ -41,6 +41,7 @@ function createLatestTaskCoalescer(execute, options = {}) {
     }
 
     const drain = async () => {
+      /** @type {unknown[] | null} */
       let nextArgs = args;
       let result;
       let finalError = null;

@@ -4,7 +4,7 @@ function createElectronApi(ipcRenderer, platform) {
     const result = await invoke(channel, ...args);
     if (result && typeof result === 'object' && result.success === false) {
       const error = new Error(result.error || `${channel} failed`);
-      error.result = result;
+      Object.assign(error, { result });
       throw error;
     }
     return result;

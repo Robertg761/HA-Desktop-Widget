@@ -5,6 +5,8 @@ import { WS_INITIAL_STATES_TIMEOUT_MS } from './constants.js';
 // WebSocket.OPEN. Read as a number: the session runs without a DOM in tests, and the panel
 // preview's virtual socket reports the same value.
 const SOCKET_OPEN = 1;
+
+/** @typedef {import('../types/ha').HaEntity} HaEntity */
 // How long a favorite that a reconnect left out of get_states is kept at all.
 const FAVORITE_STALE_ENTITY_PRESERVE_MS = 15 * 60 * 1000;
 // How long a favorite that a reconnect left out of get_states keeps showing its last state as if
@@ -168,6 +170,11 @@ export function createHaSession({ transport, debug = () => {} }) {
     );
   }
 
+  /**
+   * @param {string} entityId
+   * @param {HaEntity | null} entity
+   * @param {boolean} local
+   */
   function applyChange(entityId, entity, local) {
     if (entity) {
       state.setEntityState(entity);
@@ -191,6 +198,10 @@ export function createHaSession({ transport, debug = () => {} }) {
     scheduleFlush();
   }
 
+  /**
+   * @param {HaEntity} entity
+   * @param {{local?: boolean}} [options]
+   */
   function receiveEntityState(entity, { local = false } = {}) {
     if (!entity?.entity_id) return;
     applyChange(entity.entity_id, entity, local);
@@ -254,6 +265,7 @@ export function createHaSession({ transport, debug = () => {} }) {
       }
     });
 
+    /** @type {Record<string, HaEntity>} */
     const preservedFavorites = {};
     const droppedStaleFavorites = [];
     const now = Date.now();
@@ -296,7 +308,9 @@ export function createHaSession({ transport, debug = () => {} }) {
   function logIn() {
     const socket = transport.ws;
     if (!socket || socket.readyState !== SOCKET_OPEN) return;
-    socket.send(JSON.stringify({ type: 'auth', access_token: state.CONFIG.homeAssistant.token }));
+    const token = state.CONFIG?.homeAssistant?.token;
+    if (!token) return;
+    socket.send(JSON.stringify({ type: 'auth', access_token: token }));
   }
 
   function requestRegistry(kind, options) {
@@ -467,7 +481,9 @@ export function createHaSession({ transport, debug = () => {} }) {
     }
   }
 
+  /** @param {HaEntity[]} entities */
   function receiveSnapshot(entities) {
+    /** @type {Record<string, HaEntity>} */
     const newStates = {};
     log.debug(`Successfully fetched ${entities.length} entities from Home Assistant`);
     entities.forEach((entity) => {

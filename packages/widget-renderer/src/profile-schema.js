@@ -124,6 +124,7 @@ function normalizeProfileDocument(document, currentConfig = {}) {
     quickAccessDocument.activeTabId = document.activeTabId;
   }
   if (Object.keys(quickAccessDocument).length > 0) {
+    /** @type {import('../../../types/ha').WidgetConfig} */
     const source = { ...currentConfig, ...quickAccessDocument };
     if ('activeTabId' in quickAccessDocument) {
       source.activeTabId = boundedString(quickAccessDocument.activeTabId);
@@ -228,6 +229,7 @@ function buildConfigPatchFromApplyPayload(payload, currentConfig = {}) {
   }
 
   const document = normalizeProfileDocument(payload?.profile, currentConfig);
+  /** @type {import('../../../types/ha').WidgetConfig} */
   const patch = { ...document };
   if (document.ui) {
     patch.ui = { ...(isPlainObject(currentConfig?.ui) ? currentConfig.ui : {}), ...document.ui };

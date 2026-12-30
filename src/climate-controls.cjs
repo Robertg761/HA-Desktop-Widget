@@ -13,7 +13,7 @@ function getDefaultTemperatureStep(unit) {
 }
 
 /**
- * @param {Object} entity - A climate entity.
+ * @param {import('../types/ha').HaEntity | null} entity - A climate entity.
  * @param {{unit?: string}} [options] - The temperature unit Home Assistant is configured with
  *   (its unit system's `temperature`), which sets the default step.
  */
@@ -55,7 +55,7 @@ function getClimateControlCapabilities(entity, { unit = '' } = {}) {
     minTemp,
     maxTemp,
     temperatureStep:
-      step > 0 && step <= Math.max(1, (maxTemp || 0) - (minTemp || 0))
+      step !== null && step > 0 && step <= Math.max(1, (maxTemp || 0) - (minTemp || 0))
         ? step
         : getDefaultTemperatureStep(unit),
     canSetTemperature: !rangeMode && supports(1) && targetTemp !== null && validBounds,

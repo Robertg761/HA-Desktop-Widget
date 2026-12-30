@@ -237,8 +237,9 @@ function getAccentTone(rgb) {
  */
 function getTileColorStyle(color) {
   const normalizedColor = normalizeHexColor(color);
+  if (!normalizedColor) return null;
   const rgb = hexToRgb(normalizedColor);
-  if (!normalizedColor || !rgb) return null;
+  if (!rgb) return null;
   const onAccent = getReadableTextColor(rgb);
   const hoverDark = getAccentHoverColor(rgb, onAccent, false);
   const hoverLight = getAccentHoverColor(rgb, onAccent, true);

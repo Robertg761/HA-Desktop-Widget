@@ -30,7 +30,16 @@ const ALERT_POPUP = Object.freeze(['alert-popup']);
 const ALL_WINDOWS = Object.freeze(['main', 'desktop-pin', 'alert-popup']);
 const CONFIG_QUEUE = 'config';
 
-const IPC_ROUTES = deepFreeze({
+/**
+ * @typedef {object} IpcRoute
+ * @property {readonly string[]} roles
+ * @property {'config'} [queue]
+ * @property {object} [rejection]
+ * @property {boolean} [quiet]
+ */
+
+/** @type {Readonly<Record<string, IpcRoute>>} */
+const IPC_ROUTES = {
   'renderer-ready': { roles: MAIN },
   'get-config': { roles: MAIN },
   'get-window-displays': { roles: MAIN },
@@ -162,7 +171,8 @@ const IPC_ROUTES = deepFreeze({
   'show-alert-popup': { roles: MAIN },
   'get-alert-popup-bootstrap': { roles: ALERT_POPUP },
   'alert-popup-action': { roles: ALERT_POPUP },
-});
+};
+deepFreeze(IPC_ROUTES);
 
 const UNAUTHORIZED = Object.freeze({ success: false, error: 'Unauthorized' });
 
@@ -181,7 +191,7 @@ function deepFreeze(value) {
  * @param {object} deps
  * @param {{handle: Function}} deps.ipcMain
  * @param {{fromWebContents: Function}} deps.BrowserWindow
- * @param {Record<string, () => Iterable<{window: object}>>} deps.roles - For each role, the windows
+ * @param {Record<string, () => Iterable<{window: {isDestroyed(): boolean, webContents: object}}>>} deps.roles - For each role, the windows
  *   that have it now, each with what a handler should know about it. A sender gets the first role,
  *   in the order given, that lists its window.
  * @param {Record<string, (run: Function) => Function>} [deps.queues] - Wraps a call so it runs in

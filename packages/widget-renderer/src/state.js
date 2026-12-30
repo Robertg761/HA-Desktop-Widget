@@ -3,8 +3,13 @@
  * Uses a singleton pattern with getters for reactive access
  */
 
+/** @typedef {import('../../../types/ha').WidgetConfig} WidgetConfig */
+/** @typedef {import('../../../types/ha').HaEntity} HaEntity */
+
+/** @type {WidgetConfig | null} */
 let CONFIG = null;
 let WS = null;
+/** @type {Record<string, HaEntity>} */
 let STATES = {};
 let SERVICES = {};
 let AREAS = {};
@@ -74,6 +79,7 @@ let UNIT_SYSTEM = {
 };
 
 // Setter functions
+/** @param {WidgetConfig | null} newConfig */
 export function setConfig(newConfig) {
   try {
     if (
@@ -104,6 +110,7 @@ export function setWs(newWs) {
     console.error('Error setting WebSocket:', error);
   }
 }
+/** @param {Record<string, HaEntity>} newStates */
 export function setStates(newStates) {
   try {
     STATES = newStates;
@@ -114,6 +121,7 @@ export function setStates(newStates) {
     console.error('Error setting states:', error);
   }
 }
+/** @param {HaEntity} entity */
 export function setEntityState(entity) {
   try {
     if (!entity || typeof entity !== 'object' || !entity.entity_id) return;
