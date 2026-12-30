@@ -70,7 +70,8 @@ describe('panel preview virtual desktop', () => {
 
   test('the real renderer boots and installs the parent API', () => {
     expect(api?.ready).toBe(true);
-    expect(document.getElementById('settings-modal')).toBeTruthy();
+    expect(document.getElementById('settings-modal').childElementCount).toBe(0);
+    expect(document.getElementById('settings-search')).toBeNull();
   });
 
   test('the app runs on a preview host, not an Electron one', () => {

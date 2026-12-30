@@ -171,7 +171,7 @@ describe('connection status live region', () => {
   });
 
   it('is not pinned to polite by the markup that hosts it', () => {
-    const html = fs.readFileSync(path.resolve(__dirname, '../../index.html'), 'utf8');
+    const html = require('../helpers/widget-html');
     for (const id of ['ha-oauth-status', 'test-ha-connection-status']) {
       const element = html.match(new RegExp(`<div[^>]*id="${id}"[^>]*>`))[0];
       expect(element).toContain('role="status"');

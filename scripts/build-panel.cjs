@@ -30,9 +30,8 @@ function resolveViteCli() {
 }
 
 function extractWidgetSkeleton(indexHtml) {
-  // The full body ships so the widget's real settings modal (and every other
-  // modal ui.js/settings.js expect) exists in the preview; scripts are
-  // stripped because the preview has its own bootstrap.
+  // Keep the same empty Settings shell as the desktop. Both load its contents on first open.
+  // Scripts are stripped because the preview has its own bootstrap.
   const match = indexHtml.match(/<body[^>]*>([\s\S]*)<\/body>/);
   if (!match) throw new Error('body not found in index.html');
   return match[1].replace(/<script[\s\S]*?<\/script>/g, '');

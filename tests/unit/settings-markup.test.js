@@ -9,7 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const { linkSettingsHelpText, setDescribedByLine } = require('../../src/settings-help-links.js');
 
-const html = fs.readFileSync(path.resolve(__dirname, '../../index.html'), 'utf8');
+const html = require('../helpers/widget-html');
 const english = JSON.parse(
   fs.readFileSync(path.resolve(__dirname, '../../locales/en.json'), 'utf8')
 );

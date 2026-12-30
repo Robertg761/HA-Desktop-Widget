@@ -319,10 +319,7 @@ describe('dismissing', () => {
 });
 
 describe('errors while editing Settings', () => {
-  const html = require('fs').readFileSync(
-    require('path').resolve(__dirname, '../../index.html'),
-    'utf8'
-  );
+  const html = require('../helpers/widget-html');
   let settings, field;
   const escape = (target = document.activeElement, init = {}) => {
     const event = new KeyboardEvent('keydown', {

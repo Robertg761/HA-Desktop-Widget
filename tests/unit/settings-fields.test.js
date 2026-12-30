@@ -1,8 +1,6 @@
 /**
  * @jest-environment jsdom
  */
-const fs = require('fs');
-const path = require('path');
 const {
   SYNC_SECTION_FIELDS,
   HA_PROFILE_FIELDS,
@@ -466,10 +464,7 @@ describe('defaults and controls', () => {
   });
 
   test('every bound control is in the Settings markup, as a switch or a list of its choices', () => {
-    const page = new DOMParser().parseFromString(
-      fs.readFileSync(path.resolve(__dirname, '../../index.html'), 'utf8'),
-      'text/html'
-    );
+    const page = new DOMParser().parseFromString(require('../helpers/widget-html'), 'text/html');
     expect(SETTING_CONTROLS.length).toBeGreaterThan(0);
     SETTING_CONTROLS.forEach(({ path: key, id }) => {
       const control = page.getElementById(id);

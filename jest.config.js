@@ -39,6 +39,7 @@ module.exports = {
     '^.+\\.js$': 'babel-jest',
   },
   moduleNameMapper: {
+    '^\\./settings-content\\.html\\?raw$': '<rootDir>/tests/helpers/settings-content.js',
     '^@dev-climate-demo$': '<rootDir>/development/dev-climate-demo.js',
     '^@hadw/renderer/(.*)$': '<rootDir>/packages/widget-renderer/src/$1',
     '\\.css$': '<rootDir>/tests/mocks/style-stub.js',

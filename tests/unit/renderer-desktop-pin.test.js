@@ -178,6 +178,7 @@ describe('Renderer desktop pin waiting escape hatch', () => {
     }),
   });
 
+  const secondaryModule = jest.fn(() => ({}));
   const loadRenderer = async ({ bootstrapOverrides = {}, entityId = 'light.bedroom' } = {}) => {
     jest.resetModules();
     lifetime.start();
@@ -261,10 +262,9 @@ describe('Renderer desktop pin waiting escape hatch', () => {
       initializeEntityAlerts: jest.fn(),
     }));
     jest.doMock('../../src/ui.js', () => mockUi);
-    jest.doMock('../../src/settings.js', () => ({
-      __esModule: true,
-      openSettings: jest.fn(),
-    }));
+    for (const name of ['settings', 'settings-dialog', 'seasonal-effects', 'command-palette']) {
+      jest.doMock(`../../src/${name}.js`, secondaryModule);
+    }
     jest.doMock('../../src/ui-utils.js', () => mockUiUtils);
     jest.doMock('../../src/dialogs.js', () => ({ __esModule: true, showToast: jest.fn() }));
     jest.doMock('../../src/utils.js', () => ({
@@ -299,6 +299,13 @@ describe('Renderer desktop pin waiting escape hatch', () => {
     jest.clearAllMocks();
   });
   afterEach(cleanup);
+
+  it('never imports main-window dialogs or scenes, even on a tray request', async () => {
+    await loadRenderer();
+    triggerMockEvent('openSettings');
+    await flushAsync();
+    expect(secondaryModule).not.toHaveBeenCalled();
+  });
 
   it('gives the pin the Home Assistant unit system from the bootstrap and from later updates', async () => {
     await loadRenderer({ bootstrapOverrides: { unitSystem: { temperature: '°F' } } });

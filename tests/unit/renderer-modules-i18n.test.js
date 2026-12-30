@@ -181,7 +181,7 @@ describe('action buttons that share their English word with a state', () => {
   it('label Clear buttons with the verb key, not the binary sensor "Clear" state', () => {
     const fs = require('fs');
     const path = require('path');
-    const html = fs.readFileSync(path.resolve(__dirname, '../../index.html'), 'utf8');
+    const html = require('../helpers/widget-html');
     for (const id of ['popup-hotkey-clear-btn', 'clear-weather']) {
       expect(html).toMatch(new RegExp(`id="${id}"[^>]*data-i18n="Action: Clear"`));
     }

@@ -1,7 +1,6 @@
 import state from './state.js';
 import websocket from './websocket.js';
 import { restoreDashboard } from './ui.js';
-import { refreshRestoredDashboardSettings } from './settings.js';
 import {
   dashboardSnapshot,
   readDashboardHistory,
@@ -192,7 +191,7 @@ function showDashboardHistory() {
       const reenable = disableControlsKeepingFocus(modal.querySelectorAll('button'));
       try {
         await restoreDashboard(entry.layout, { activeTabId: entry.activeTabId });
-        refreshRestoredDashboardSettings();
+        document.getElementById('settings-modal')?.dispatchEvent(new Event('dashboard-restored'));
         void closeDialog(modal, { remove: true });
         showToast(t('Dashboard restored'), 'success');
       } catch {
@@ -296,6 +295,13 @@ function refreshDashboardUndoState() {
   }
 }
 
+export function bindDashboardSettings() {
+  document.getElementById('dashboard-history-btn')?.addEventListener('click', showDashboardHistory);
+  document
+    .getElementById('connection-diagnostics-btn')
+    ?.addEventListener('click', showConnectionDiagnostics);
+}
+
 let initialized = false;
 function initializeDashboardTools() {
   if (initialized) return;
@@ -354,6 +360,7 @@ function initializeDashboardTools() {
       connection.lastUpdateAt = new Date().toISOString();
     }
   });
+  bindDashboardSettings();
   const undo = document.getElementById('undo-dashboard-btn');
   if (undo) {
     window.addEventListener('dashboard-history-changed', refreshDashboardUndoState);
@@ -367,7 +374,7 @@ function initializeDashboardTools() {
       refreshDashboardUndoState();
       try {
         await restoreDashboard(target.layout, { activeTabId: target.activeTabId, undo: true });
-        refreshRestoredDashboardSettings();
+        document.getElementById('settings-modal')?.dispatchEvent(new Event('dashboard-restored'));
         writeDashboardHistory(
           config,
           historyAfterUndo(entries, readDashboardHistory(config), target)
@@ -382,10 +389,6 @@ function initializeDashboardTools() {
     };
     refreshDashboardUndoState();
   }
-  document.getElementById('dashboard-history-btn')?.addEventListener('click', showDashboardHistory);
-  document
-    .getElementById('connection-diagnostics-btn')
-    ?.addEventListener('click', showConnectionDiagnostics);
 }
 
 export {

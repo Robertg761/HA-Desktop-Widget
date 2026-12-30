@@ -10,6 +10,8 @@ export default defineConfig(({ mode }) => {
   const isProduction = mode === 'production';
 
   return {
+    // Dynamic imports preload their dependencies relative to the chunk, including under file://.
+    base: './',
     build: {
       outDir: 'dist-renderer',
       emptyOutDir: true,
@@ -23,14 +25,13 @@ export default defineConfig(({ mode }) => {
           strictExecutionOrder: true,
           codeSplitting: {
             // Only the modules named here go in each chunk, not everything they import
-            // (Rollup's onlyExplicitManualChunks), so device-ui and settings stay their own size.
+            // so dynamic entries like Settings can keep their private dependencies together.
             includeDependenciesRecursively: false,
             groups: [
               {
                 debugName: 'renderer-chunks',
                 name: (id) => {
                   if (id.endsWith('/src/ui.js')) return 'device-ui';
-                  if (id.endsWith('/src/settings.js')) return 'settings';
                   if (!id.includes('node_modules')) return null;
                   if (id.includes('hls.js')) return 'vendor-hls';
                   if (id.includes('sortablejs')) return 'vendor-sortable';

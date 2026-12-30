@@ -2,8 +2,6 @@
  * @jest-environment jsdom
  */
 
-const fs = require('fs');
-const path = require('path');
 const { setMockConfig, triggerMockEvent } = require('../mocks/electron.js');
 const { createRendererHarness, warmUpRenderer } = require('../helpers/renderer-harness');
 
@@ -103,8 +101,6 @@ describe('Renderer first-run Home Assistant authorization', () => {
         reapplySettingsPreviews: jest.fn(),
         handleProfileSyncStatusUpdate: jest.fn(),
         revealHomeAssistantToken: jest.fn(),
-        profileSyncNeedsAttention: (status) =>
-          jest.requireActual('../../src/settings.js').profileSyncNeedsAttention(status),
       },
       utils: {
         getEntityDisplayName: (entity) => entity.attributes?.friendly_name || entity.entity_id,
@@ -121,6 +117,11 @@ describe('Renderer first-run Home Assistant authorization', () => {
       settings: mockSettings,
     } = harness);
   };
+
+  async function openFromTray() {
+    triggerMockEvent('openSettings');
+    await flushAsync();
+  }
 
   // Closing Settings runs the real settings.js, the largest renderer module, which the first test
   // to close it would otherwise be the one to transform.
@@ -213,10 +214,7 @@ describe('Renderer first-run Home Assistant authorization', () => {
   });
 
   const settingsNavigationHtml = () => {
-    const page = new DOMParser().parseFromString(
-      fs.readFileSync(path.join(__dirname, '../../index.html'), 'utf8'),
-      'text/html'
-    );
+    const page = new DOMParser().parseFromString(require('../helpers/widget-html'), 'text/html');
     return `
       <header>${page.getElementById('close-btn').outerHTML}</header>
       <main class="widget-content"></main>
@@ -272,10 +270,7 @@ describe('Renderer first-run Home Assistant authorization', () => {
   ])(
     'closes %s with Escape without also leaving reorganize mode',
     async (id, opener, openerHtml) => {
-      const page = new DOMParser().parseFromString(
-        fs.readFileSync(path.join(__dirname, '../../index.html'), 'utf8'),
-        'text/html'
-      );
+      const page = new DOMParser().parseFromString(require('../helpers/widget-html'), 'text/html');
       await loadRenderer({
         config: tokenConfig(),
         bodyHtml: `<main class="widget-content"><div class="status-grid">${openerHtml}</div></main>${page.getElementById(id).outerHTML}`,
@@ -307,10 +302,7 @@ describe('Renderer first-run Home Assistant authorization', () => {
   );
 
   it('opens Manage Quick Access from the Add devices grid and returns focus there on Escape', async () => {
-    const page = new DOMParser().parseFromString(
-      fs.readFileSync(path.join(__dirname, '../../index.html'), 'utf8'),
-      'text/html'
-    );
+    const page = new DOMParser().parseFromString(require('../helpers/widget-html'), 'text/html');
     await loadRenderer({
       config: tokenConfig(),
       bodyHtml: `<main class="widget-content">${page.querySelector('.quick-access-header').outerHTML}</main>${page.getElementById('quick-controls-modal').outerHTML}`,
@@ -465,10 +457,7 @@ describe('Renderer first-run Home Assistant authorization', () => {
   it.each(['Enter', ' ', 'ContextMenu'])(
     'opens the weather picker from the keyboard (%p) and returns focus to the card',
     async (key) => {
-      const page = new DOMParser().parseFromString(
-        fs.readFileSync(path.join(__dirname, '../../index.html'), 'utf8'),
-        'text/html'
-      );
+      const page = new DOMParser().parseFromString(require('../helpers/widget-html'), 'text/html');
       await loadRenderer({
         config: tokenConfig(),
         bodyHtml:
@@ -1078,7 +1067,7 @@ describe('Renderer first-run Home Assistant authorization', () => {
       await flushAsync();
       expect(nextCard().textContent).toContain('Use Ctrl+Shift+Space');
 
-      triggerMockEvent('openSettings');
+      await openFromTray();
       const hooks = mockSettings.openSettings.mock.calls.at(-1)[0];
       // As Settings sets one: main has it already, and the renderer's copy follows unsaved.
       await require('../../src/config-store.js').default.update(
@@ -1237,6 +1226,7 @@ describe('Renderer first-run Home Assistant authorization', () => {
 
   it('restores unsaved Settings previews after a config echo re-applies the saved appearance', async () => {
     await loadRenderer({ config: oauthConfig() });
+    await openFromTray();
     mockUiUtils.applyUiPreferences.mockClear();
     mockSettings.reapplySettingsPreviews.mockClear();
 
@@ -1249,9 +1239,51 @@ describe('Renderer first-run Home Assistant authorization', () => {
     );
   });
 
+  it('shares one Settings load and open across Command Search and the tray', async () => {
+    const load = jest.fn(() => jest.requireActual('../../src/settings-dialog.js'));
+    jest.doMock('../../src/settings-dialog.js', load);
+    const initializeCommandPalette = jest.fn();
+    jest.doMock('../../src/command-palette.js', () => ({ initializeCommandPalette }));
+    try {
+      await loadRenderer({ config: oauthConfig(), bodyHtml: settingsNavigationHtml() });
+      triggerMockEvent('configUpdated', oauthConfig());
+      await flushAsync();
+      expect(load).not.toHaveBeenCalled();
+      const { getAppCommands } = initializeCommandPalette.mock.calls[0][0];
+      const command = getAppCommands().find(({ id }) => id === 'open-settings');
+      const opening = command.run();
+      await openFromTray();
+      await opening;
+      expect(load).toHaveBeenCalledTimes(1);
+      expect(mockSettings.openSettings).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.dontMock('../../src/command-palette.js');
+      jest.dontMock('../../src/settings-dialog.js');
+    }
+  });
+
+  it('returns to the wizard after a failed import and retries on the next open', async () => {
+    const load = jest
+      .fn(() => jest.requireActual('../../src/settings-dialog.js'))
+      .mockImplementationOnce(() => {
+        throw new Error('Missing chunk');
+      });
+    jest.doMock('../../src/settings-dialog.js', load);
+    try {
+      await loadRenderer({ bodyHtml: settingsNavigationHtml() });
+      await clickButton('Full settings');
+      expect(document.body.classList.contains('first-run-active')).toBe(true);
+      expect(mockSettings.openSettings).not.toHaveBeenCalled();
+      await clickButton('Full settings');
+      expect(mockSettings.openSettings).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.dontMock('../../src/settings-dialog.js');
+    }
+  });
+
   it('gives Settings a hook that reloads the interface language', async () => {
     await loadRenderer({ config: oauthConfig() });
-    triggerMockEvent('openSettings');
+    await openFromTray();
     const hooks = mockSettings.openSettings.mock.calls[0][0];
     const { setLocaleBootstrap, translateDocument } = require('../../src/i18n.js');
     const { renderActiveTab } = require('../../src/ui.js');
@@ -2164,6 +2196,7 @@ describe('Renderer first-run Home Assistant authorization', () => {
         <section id="alerts-section" style="display: none"></section>
       `,
     });
+    await openFromTray();
     mockHotkeys.toggleHotkeys.mockResolvedValue(false);
     mockAlerts.toggleAlerts.mockResolvedValue(false);
 
@@ -2192,6 +2225,7 @@ describe('Renderer first-run Home Assistant authorization', () => {
         <input id="entity-alerts-enabled" type="checkbox">
       `,
     });
+    await openFromTray();
     // Chromium moves focus off a control when it is disabled; jsdom does not (and ignores blur()
     // on a disabled control), so the mocks drop it while main is applying the change.
     const dropFocus = async () => {
@@ -2232,6 +2266,7 @@ describe('Renderer first-run Home Assistant authorization', () => {
 
   it('leaves the keyboard where it was when clearing a hotkey fails', async () => {
     await loadRenderer({ config: tokenConfig(), bodyHtml: clearableRow });
+    await openFromTray();
     mockHotkeys.clearEntityHotkey.mockResolvedValueOnce(false);
     const clear = document.querySelector('.btn-clear-hotkey');
     clear.focus();
@@ -2245,6 +2280,7 @@ describe('Renderer first-run Home Assistant authorization', () => {
 
   it('moves focus to the cleared row field, since the list is rebuilt and the Clear button is gone', async () => {
     await loadRenderer({ config: tokenConfig(), bodyHtml: clearableRow });
+    await openFromTray();
     // What clearEntityHotkey does through renderHotkeysTab: rebuild the rows, which destroys the
     // Clear button that had focus.
     mockHotkeys.clearEntityHotkey.mockImplementationOnce(async () => {
@@ -2264,6 +2300,7 @@ describe('Renderer first-run Home Assistant authorization', () => {
 
   it('clears the row when the click lands on the icon inside the Clear button', async () => {
     await loadRenderer({ config: unconfiguredConfig(), bodyHtml: clearableRow });
+    await openFromTray();
 
     document
       .querySelector('.btn-clear-hotkey path')
@@ -2294,6 +2331,7 @@ describe('Renderer first-run Home Assistant authorization', () => {
       bodyHtml:
         '<main class="widget-content"></main><div id="hotkeys-list"><div><input readonly class="hotkey-input" data-entity-id="light.office" value="Ctrl+L"></div></div>',
     });
+    await openFromTray();
     const input = document.querySelector('.hotkey-input');
     input.focus();
     input.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
@@ -2313,6 +2351,7 @@ describe('Renderer first-run Home Assistant authorization', () => {
           <option value="toggle">Toggle</option><option value="turn_on" selected>Turn On</option>
         </select></div></div>`,
     });
+    await openFromTray();
 
     document.querySelector('.hotkey-input').click();
     await flushAsync();

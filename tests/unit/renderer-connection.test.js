@@ -129,7 +129,9 @@ describe('Renderer Home Assistant connection lifecycle', () => {
       );
       expect(mockElectronAPI.publishHaConnectionState).toHaveBeenLastCalledWith('auth-failed');
       expect(document.getElementById('first-run-onboarding')).toBeNull();
-      expect(require('../../src/settings.js').refreshHomeAssistantAuthStatus).toHaveBeenCalled();
+      expect(
+        require('../../src/settings.js').refreshHomeAssistantAuthStatus
+      ).not.toHaveBeenCalled();
 
       // Like main, broadcast the new authorization before answering the pairing request.
       mockElectronAPI.startHomeAssistantOAuth.mockImplementation(async () => {
@@ -819,6 +821,7 @@ describe('Renderer Home Assistant connection lifecycle', () => {
       failAttempt();
 
       findButton('Open Settings').click();
+      await flushAsync();
 
       expect(mockDialogs.dismissToasts).toHaveBeenCalledWith('connection');
       expect(mockDialogs.dismissToasts).toHaveBeenCalledWith('startup-warning');

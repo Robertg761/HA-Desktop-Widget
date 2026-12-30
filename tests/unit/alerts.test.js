@@ -97,9 +97,7 @@ beforeEach(() => {
 afterEach(() => jest.restoreAllMocks());
 
 describe('the Specific State field in the alert dialog', () => {
-  const fs = require('fs');
-  const path = require('path');
-  const html = fs.readFileSync(path.resolve(__dirname, '../../index.html'), 'utf8');
+  const html = require('../helpers/widget-html');
   const doc = new DOMParser().parseFromString(html, 'text/html');
 
   it("offers a list of the entity's states, filled in by the dialog", () => {

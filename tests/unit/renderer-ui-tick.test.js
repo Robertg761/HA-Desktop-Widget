@@ -147,6 +147,7 @@ describe('Renderer UI tick scheduler', () => {
       applyAccentTheme: jest.fn(),
       applyBackgroundTheme: jest.fn(),
       applyUiPreferences: jest.fn(),
+      setUiPreferencesObserver: jest.fn(),
       applyWindowEffects: jest.fn(),
     }));
     jest.doMock('../../src/utils.js', () => ({

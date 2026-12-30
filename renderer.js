@@ -27,20 +27,15 @@ import * as hotkeys from './src/hotkeys.js';
 import * as alerts from './src/alerts.js';
 import * as notifications from './src/notifications.js';
 import * as ui from './src/ui.js';
-import * as settings from './src/settings.js';
+import { profileSyncNeedsAttention } from './src/profile-sync-attention.js';
+import { openSupportDevelopment } from './src/support-development.js';
+import { createSeasonalLoader } from './src/seasonal-loader.js';
 import * as uiUtils from './src/ui-utils.js';
 import * as dialogs from './src/dialogs.js';
 import * as utils from './src/utils.js';
 import { formatTime, isolateLtr, setLocaleBootstrap, t, translateDocument } from './src/i18n.js';
 import { applyCloseButtonIcons, setIconContent } from './src/icons.js';
 import { createLineIcon, lineIconMarkup, setLineIconContent } from './src/entity-icons.js';
-import { animateEnter, syncSlidingIndicator } from './src/motion.js';
-import {
-  bindTabListKeyboard,
-  bindTabListOrientation,
-  bindTabTooltips,
-  syncRovingTabIndex,
-} from './src/tab-navigation.js';
 import { BASE_RECONNECT_DELAY_MS, MAX_RECONNECT_DELAY_MS } from './src/constants.js';
 import { startUpdateStatus } from './src/update-status.js';
 import { noteStartedVersion, showUpdateThanks } from './src/update-thanks.js';
@@ -381,7 +376,7 @@ function setDisconnectedStatus(detailMessage = '', { notSetUp = false } = {}) {
   const normalizedDetail = typeof detailMessage === 'string' ? detailMessage.trim() : '';
   if (normalizedDetail) {
     lastDisconnectReason = normalizedDetail;
-    settings.refreshHomeAssistantAuthStatus?.();
+    settings?.refreshHomeAssistantAuthStatus?.();
   }
   const detail =
     lastDisconnectReason || t('Disconnected from Home Assistant. Retrying automatically.');
@@ -917,16 +912,45 @@ function getSettingsUiHooks() {
   };
 }
 
+let settings;
+let openingSettings;
+// An IPC request can arrive while the initial config and locale are still in flight.
+let settingsReady;
+const initialSettingsConfig = new Promise((resolve) => {
+  settingsReady = resolve;
+});
+
 function openSettingsModal() {
+  if (IS_SPECIAL_PIN_MODE) return;
+  if (openingSettings) return openingSettings;
   dismissConnectionToasts({ includeStartupWarnings: true });
-  return settings.openSettings(getSettingsUiHooks());
+  const button = document.getElementById('settings-btn');
+  button?.setAttribute('aria-busy', 'true');
+  openingSettings = (async () => {
+    if (!settings) {
+      const { mountSettings } = await import('./src/settings-dialog.js');
+      await initialSettingsConfig;
+      settings = mountSettings(applyPlatformKeyNames);
+    }
+    if (!document.querySelector('#settings-modal:not(.hidden)')) {
+      await settings.openSettings(getSettingsUiHooks());
+    }
+    return settings;
+  })()
+    .catch((error) => {
+      log.error('Failed to open Settings:', error);
+      dialogs.showToast(t('Error: {{error}}', { error: error.message }), 'error');
+    })
+    .finally(() => {
+      button?.removeAttribute('aria-busy');
+      openingSettings = null;
+    });
+  return openingSettings;
 }
 
-// Settings on General with the access token field open and the cursor in it.
 async function openTokenSettings() {
-  dismissConnectionToasts({ includeStartupWarnings: true });
-  await settings.openSettings(getSettingsUiHooks());
-  settings.revealHomeAssistantToken?.();
+  const dialog = await openSettingsModal();
+  dialog?.revealHomeAssistantToken?.();
 }
 
 function openQuickAccessModal() {
@@ -1348,7 +1372,7 @@ function getNextStepsCard() {
 
 function renderMainStatePanel() {
   // An open Settings page shows the same connection problem as the panel, so it follows it.
-  settings.refreshHomeAssistantAuthStatus?.();
+  settings?.refreshHomeAssistantAuthStatus?.();
   // Tiles keep showing what Home Assistant last said while it cannot be reached; the page dims
   // them so a lamp that has since been switched off, or a timer that stopped, does not look live.
   // Connecting counts: every retry and the wait for the first state snapshot after login still
@@ -1826,7 +1850,7 @@ function applyRendererConfig(nextConfig) {
       ui.updateWeatherEffects();
     }
     // Keep unsaved Settings previews on screen; the echo carries the saved appearance.
-    settings.reapplySettingsPreviews?.();
+    settings?.reapplySettingsPreviews?.();
   }
 
   // The first tile on a page lets a waiting holiday in (see holdsSeasonalTheme), and that edit
@@ -2709,7 +2733,7 @@ window.electronAPI.onOpenSettings(() => {
 // The tray's Support Development item opens the donate dialog.
 window.electronAPI.onOpenSupportDevelopment?.(() => {
   if (IS_SPECIAL_PIN_MODE) return;
-  settings.openSupportDevelopment();
+  openSupportDevelopment();
 });
 
 // Update events are heard from the start, not from the first time Settings opens: the check 30 s
@@ -2719,14 +2743,7 @@ if (!IS_SPECIAL_PIN_MODE) {
   startUpdateStatus(window.electronAPI, (event) => {
     // A check asked for from the tray: its answer belongs on the Updates row.
     if (event.reveal !== true) return;
-    const settingsOpen = !document.getElementById('settings-modal')?.classList.contains('hidden');
-    void (async () => {
-      if (!settingsOpen) {
-        dismissConnectionToasts({ includeStartupWarnings: true });
-        await settings.openSettings(getSettingsUiHooks());
-      }
-      settings.revealUpdateStatus?.();
-    })();
+    void openSettingsModal().then((dialog) => dialog?.revealUpdateStatus?.());
   });
 }
 
@@ -2734,11 +2751,9 @@ if (!IS_SPECIAL_PIN_MODE) {
 // waiting for a choice or failing is also said once, wherever the person is.
 let profileSyncNeededAttention = false;
 window.electronAPI.onProfileSyncStatus((status) => {
-  if (settings.handleProfileSyncStatusUpdate) {
-    settings.handleProfileSyncStatusUpdate(status);
-  }
-  const needsAttention = settings.profileSyncNeedsAttention?.(status) === true;
-  const settingsOpen = !document.getElementById('settings-modal')?.classList.contains('hidden');
+  settings?.handleProfileSyncStatusUpdate?.(status);
+  const needsAttention = profileSyncNeedsAttention(status);
+  const settingsOpen = !!document.querySelector('#settings-modal:not(.hidden)');
   if (needsAttention && !profileSyncNeededAttention && !settingsOpen) {
     dialogs.showToast(
       t('Profile sync needs attention. Open Settings > Advanced.'),
@@ -2848,11 +2863,11 @@ window.electronAPI.onConfigUpdated(async (nextConfig) => {
       setOAuthRestoreStatus();
       renderMainWidgetState();
     }
-    if (!IS_SPECIAL_PIN_MODE) settings.refreshHomeAssistantAuthStatus?.();
-    if (!IS_SPECIAL_PIN_MODE) settings.refreshWindowDisplaySettings?.();
+    if (!IS_SPECIAL_PIN_MODE) settings?.refreshHomeAssistantAuthStatus?.();
+    if (!IS_SPECIAL_PIN_MODE) settings?.refreshWindowDisplaySettings?.();
     // The Hyprland bindings shown in Settings follow the hotkeys, whichever control changed them.
     if (!IS_SPECIAL_PIN_MODE) {
-      void settings.refreshDesktopIntegrationIfHotkeysChanged?.().catch((error) => {
+      void settings?.refreshDesktopIntegrationIfHotkeysChanged?.().catch((error) => {
         log.warn('Failed to refresh the shortcut bindings:', error);
       });
     }
@@ -3121,7 +3136,7 @@ function scheduleUpdateThanks() {
   setTimeout(() => {
     showUpdateThanks(APP_VERSION, {
       openExternal: (url) => window.electronAPI.openExternal(url),
-      onSupport: () => settings.openSupportDevelopment(),
+      onSupport: () => openSupportDevelopment(),
     });
   }, UPDATE_THANKS_DELAY_MS);
 }
@@ -3168,13 +3183,10 @@ async function init() {
     // Seasonal themes follow every applyUiPreferences call, which covers the first config,
     // Settings previews and saves. Pin windows skip them with the weather canvas above.
     try {
-      const { SeasonalEffectsManager } = await import('./src/seasonal-effects.js');
-      window.seasonalEffects = new SeasonalEffectsManager('seasonal-effects-canvas', {
-        isHeld: holdsSeasonalTheme,
-      });
+      window.seasonalEffects = createSeasonalLoader(holdsSeasonalTheme);
       uiUtils.setUiPreferencesObserver((ui) => window.seasonalEffects.apply(ui));
-    } catch (e) {
-      log.error('Failed to initialize seasonal themes:', e);
+    } catch (error) {
+      log.error('Failed to initialize seasonal themes:', error);
     }
 
     uiUtils.initializeConnectionStatusTooltip();
@@ -3272,15 +3284,6 @@ async function init() {
     log.error('Initialization error:', error);
     uiUtils.showLoading(false);
     throw error;
-  }
-}
-
-// Disabling a toggle while main applies it drops keyboard focus to the page. Put it back unless
-// the user has moved on meanwhile.
-function reenableSettingsToggle(toggle, hadFocus) {
-  toggle.disabled = false;
-  if (hadFocus && (!document.activeElement || document.activeElement === document.body)) {
-    toggle.focus();
   }
 }
 
@@ -3404,6 +3407,7 @@ function getCommandPaletteAppCommands(config = state.CONFIG) {
 }
 
 function wireUI() {
+  settingsReady();
   try {
     initializeDashboardTools();
     if (!IS_DESKTOP_PIN_MODE) initializeServerControls(state.CONFIG?.serverRegistry);
@@ -3422,106 +3426,6 @@ function wireUI() {
     const settingsBtn = document.getElementById('settings-btn');
     if (settingsBtn) {
       settingsBtn.onclick = openSettingsModal;
-    }
-
-    const closeSettingsBtn = document.getElementById('close-settings');
-    if (closeSettingsBtn) closeSettingsBtn.onclick = settings.closeSettings;
-
-    const cancelSettingsBtn = document.getElementById('cancel-settings');
-    if (cancelSettingsBtn) cancelSettingsBtn.onclick = settings.closeSettings;
-
-    const saveSettingsBtn = document.getElementById('save-settings');
-    if (saveSettingsBtn) saveSettingsBtn.onclick = settings.saveSettings;
-
-    const viewLogsBtn = document.getElementById('view-logs-btn');
-    if (viewLogsBtn) {
-      viewLogsBtn.onclick = async () => {
-        try {
-          const result = await window.electronAPI.openLogs();
-          if (result.success) {
-            log.info('Log file opened successfully');
-            // The file manager opens somewhere else on the screen, or behind the widget; this says
-            // that something happened, and where the file is.
-            dialogs.showToast(
-              t('Showing the log file: {{path}}', { path: isolateLtr(result.path) }),
-              'info',
-              5000
-            );
-          } else {
-            log.error('Failed to open log file:', result.error);
-            // No file manager answered (a bare window manager), so hand over the path instead.
-            const copied = result.path ? await uiUtils.copyTextToClipboard(result.path) : false;
-            dialogs.showToast(
-              copied
-                ? t('No file manager opened. The path of the log file was copied: {{path}}', {
-                    path: isolateLtr(result.path),
-                  })
-                : t('Failed to open log file: {{error}}', { error: result.error }),
-              'error',
-              8000
-            );
-          }
-        } catch (error) {
-          log.error('Error opening log file:', error);
-          dialogs.showToast(
-            t('Error opening log file: {{error}}', { error: error.message }),
-            'error'
-          );
-        }
-      };
-    }
-
-    // Opacity slider handler with real-time preview
-    // Scale: 1-100 where 1 = 50% opacity, 100 = 100% opacity
-    const opacitySlider = document.getElementById('opacity-slider');
-    if (opacitySlider && document.getElementById('opacity-value')) {
-      opacitySlider.addEventListener('input', () => {
-        // The readout shows the opacity the position stands for (0.5-1.0), as a percentage.
-        settings.updateOpacityReadout?.();
-        // Apply preview without persisting
-        if (settings.previewWindowEffects) {
-          settings.previewWindowEffects();
-        }
-      });
-    }
-
-    const frostedGlassToggle = document.getElementById('frosted-glass');
-    if (frostedGlassToggle) {
-      frostedGlassToggle.addEventListener('change', () => {
-        if (settings.syncWeatherEffectsAvailability) {
-          settings.syncWeatherEffectsAvailability({ showWarning: true });
-        }
-        if (settings.previewWindowEffects) {
-          settings.previewWindowEffects();
-        }
-        void settings.refreshDesktopBlur?.();
-      });
-    }
-
-    const weatherEffectsToggle = document.getElementById('weather-effects-enabled');
-    const weatherOverrideSelect = document.getElementById('weather-override-select');
-    const weatherOverrideGroup = document.getElementById('weather-override-group');
-    if (weatherEffectsToggle) {
-      weatherEffectsToggle.addEventListener('change', () => {
-        const canEnableWeatherEffects = settings.syncWeatherEffectsAvailability
-          ? settings.syncWeatherEffectsAvailability({ showWarning: true })
-          : true;
-        if (weatherOverrideGroup) {
-          weatherOverrideGroup.style.display =
-            canEnableWeatherEffects && weatherEffectsToggle.checked ? '' : 'none';
-        }
-        if (settings.previewWindowEffects) {
-          settings.previewWindowEffects();
-        }
-      });
-    }
-
-    if (weatherOverrideSelect) {
-      weatherOverrideSelect.addEventListener('change', () => {
-        if (settings.previewWindowEffects) {
-          settings.previewWindowEffects();
-        }
-      });
     }
 
     // Wire up essential UI buttons
@@ -3601,32 +3505,6 @@ function wireUI() {
       });
     });
 
-    // Wire up alerts management
-    const closeAlertEntityPickerBtn = document.getElementById('close-alert-entity-picker');
-    if (closeAlertEntityPickerBtn) {
-      closeAlertEntityPickerBtn.onclick = settings.closeAlertEntityPicker;
-    }
-
-    const closeAlertConfigBtn = document.getElementById('close-alert-config');
-    if (closeAlertConfigBtn) {
-      closeAlertConfigBtn.onclick = settings.closeAlertConfigModal;
-    }
-
-    const saveAlertBtn = document.getElementById('save-alert');
-    if (saveAlertBtn) {
-      saveAlertBtn.onclick = settings.saveAlert;
-    }
-
-    const testAlertBtn = document.getElementById('test-alert');
-    if (testAlertBtn) {
-      testAlertBtn.onclick = settings.testAlert;
-    }
-
-    const cancelAlertBtn = document.getElementById('cancel-alert');
-    if (cancelAlertBtn) {
-      cancelAlertBtn.onclick = settings.closeAlertConfigModal;
-    }
-
     // Wire up media tile controls
     const mediaTilePlay = document.getElementById('media-tile-play');
     if (mediaTilePlay) {
@@ -3698,132 +3576,6 @@ function wireUI() {
       };
     }
 
-    const globalHotkeysEnabled = document.getElementById('global-hotkeys-enabled');
-    if (globalHotkeysEnabled) {
-      globalHotkeysEnabled.onchange = async (e) => {
-        const requestedEnabled = !!e.target.checked;
-        const previousEnabled = !!state.CONFIG.globalHotkeys?.enabled;
-        const hotkeysSection = document.getElementById('hotkeys-section');
-        const hadFocus = document.activeElement === e.target;
-        e.target.disabled = true;
-        try {
-          const success = await hotkeys.toggleHotkeys(requestedEnabled);
-          const appliedEnabled = success ? requestedEnabled : previousEnabled;
-          e.target.checked = appliedEnabled;
-          if (hotkeysSection) {
-            hotkeysSection.style.display = appliedEnabled ? 'block' : 'none';
-          }
-        } finally {
-          reenableSettingsToggle(e.target, hadFocus);
-        }
-      };
-    }
-
-    const entityAlertsEnabled = document.getElementById('entity-alerts-enabled');
-    if (entityAlertsEnabled) {
-      entityAlertsEnabled.onchange = async (e) => {
-        const requestedEnabled = !!e.target.checked;
-        const previousEnabled = !!state.CONFIG.entityAlerts?.enabled;
-        const alertsSection = document.getElementById('alerts-section');
-        const hadFocus = document.activeElement === e.target;
-        e.target.disabled = true;
-        try {
-          const success = await alerts.toggleAlerts(requestedEnabled);
-          const appliedEnabled = success ? requestedEnabled : previousEnabled;
-          e.target.checked = appliedEnabled;
-          if (alertsSection) {
-            alertsSection.style.display = appliedEnabled ? 'block' : 'none';
-          }
-          if (appliedEnabled) {
-            settings.renderAlertsListInline();
-          }
-        } finally {
-          reenableSettingsToggle(e.target, hadFocus);
-        }
-      };
-    }
-
-    // Home Assistant's own notifications on the desktop; its own switch, which entity alerts being
-    // off does not turn off. Applies at once, like the entity alerts switch beside it.
-    const persistentNotificationToasts = document.getElementById('persistent-notification-toasts');
-    if (persistentNotificationToasts) {
-      persistentNotificationToasts.onchange = async (e) => {
-        const requested = !!e.target.checked;
-        const previous = state.CONFIG.entityAlerts?.persistentNotifications !== false;
-        const hadFocus = document.activeElement === e.target;
-        e.target.disabled = true;
-        try {
-          const result = await window.electronAPI.setPersistentNotificationToasts(requested);
-          if (result?.success) {
-            // Main saved it; the config here says so too.
-            void configStore.update(
-              (config) => {
-                config.entityAlerts = {
-                  ...(config.entityAlerts || { enabled: false, alerts: {} }),
-                  persistentNotifications: requested,
-                };
-              },
-              { persist: false }
-            );
-          } else {
-            e.target.checked = previous;
-            dialogs.showToast(result?.error || t('Error toggling alerts'), 'error', 3000);
-          }
-        } catch (error) {
-          log.error('Failed to save the Home Assistant notifications setting:', error);
-          e.target.checked = previous;
-          dialogs.showToast(t('Error toggling alerts'), 'error', 2000);
-        } finally {
-          reenableSettingsToggle(e.target, hadFocus);
-        }
-      };
-    }
-
-    document.querySelectorAll('.modal-tabs .tab-link').forEach((button) => {
-      button.addEventListener('click', () => {
-        const tab = button.dataset.tab;
-        document.querySelectorAll('.modal-tabs .tab-link').forEach((btn) => {
-          btn.classList.remove('active');
-          btn.setAttribute('aria-selected', 'false');
-        });
-        button.classList.add('active');
-        button.setAttribute('aria-selected', 'true');
-        syncRovingTabIndex(button.closest('.modal-tabs').querySelectorAll('.tab-link'), button);
-        document
-          .querySelectorAll('.modal-body .tab-content')
-          .forEach((content) => content.classList.remove('active'));
-        const activeContent = document.getElementById(`${tab}-tab`);
-        activeContent.classList.add('active');
-        // Each page opens at its top rather than at the previous page's scroll position.
-        const settingsBody = button.closest('.modal-content')?.querySelector('.modal-body');
-        if (settingsBody) settingsBody.scrollTop = 0;
-        syncSlidingIndicator(button.closest('.modal-tabs'), button);
-        animateEnter(activeContent.children, { direction: 0, maxStagger: 5 });
-        settings.syncSegmentedIndicators(activeContent);
-        if (tab === 'personalization' || tab === 'dashboard') {
-          requestAnimationFrame(() => {
-            settings.refreshPersonalizationSectionHeights();
-          });
-        }
-        if (tab === 'hotkeys') {
-          hotkeys.renderHotkeysTab();
-        }
-      });
-    });
-
-    // The rail is a column, and a row in a narrow window: either pair of arrows moves along it,
-    // and it says which it is.
-    document.querySelectorAll('.modal-tabs').forEach((tabList) => {
-      bindTabListKeyboard(tabList, '.tab-link', { orientation: 'both' });
-      bindTabListOrientation(tabList);
-      bindTabTooltips(tabList, '.tab-link');
-    });
-
-    const hotkeySearch = document.getElementById('hotkey-entity-search');
-    if (hotkeySearch) {
-      hotkeySearch.addEventListener('input', hotkeys.scheduleHotkeysTabRender);
-    }
-
     // Add click handler to widget content to bring window to focus
     const widgetContent = document.querySelector('.widget-content');
     if (widgetContent) {
@@ -3833,40 +3585,6 @@ function wireUI() {
         window.electronAPI.focusWindow().catch((err) => {
           log.error('Failed to focus window:', err);
         });
-      });
-    }
-
-    const hotkeysList = document.getElementById('hotkeys-list');
-    if (hotkeysList) {
-      hotkeysList.addEventListener('keydown', (event) => {
-        if (event.target.classList.contains('hotkey-input') && ['Enter', ' '].includes(event.key)) {
-          event.preventDefault();
-          event.stopPropagation();
-          event.target.click();
-        }
-      });
-      hotkeysList.addEventListener('click', async (e) => {
-        const target = e.target;
-        if (target.classList.contains('hotkey-input')) {
-          // The same recorder as the tile menu's Add Hotkey, so both say the same things about a
-          // clash, a hotkey saved while the switch is off, and the action picked in this row.
-          const actionSelect = target.parentElement.querySelector('.hotkey-action-select');
-          await hotkeys.assignHotkeyToEntity(target.dataset.entityId, {
-            action: actionSelect?.value,
-          });
-        } else if (target.closest('.btn-clear-hotkey')) {
-          // The click lands on the icon inside the button as often as on the button.
-          const controls = target.closest('.hotkey-input-container');
-          const entityId = controls?.querySelector('.hotkey-input')?.dataset.entityId;
-          if (!entityId) return;
-          if (await hotkeys.clearEntityHotkey(entityId)) {
-            // The list was rebuilt under the Clear button, which is hidden now there is nothing to
-            // clear; the row's own field is where the keyboard goes on.
-            hotkeysList
-              .querySelector(`.hotkey-input[data-focus-key="hotkey-input:${entityId}"]`)
-              ?.focus();
-          }
-        }
       });
     }
   } catch (error) {
