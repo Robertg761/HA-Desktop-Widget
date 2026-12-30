@@ -38,6 +38,7 @@ function fixture() {
     desktopPinWindows: new Map(),
   };
   vm.createContext(context);
+  require('../helpers/pin-window-context.js')(context, source);
   vm.runInContext(
     source.slice(
       source.indexOf('let layerMonitors ='),

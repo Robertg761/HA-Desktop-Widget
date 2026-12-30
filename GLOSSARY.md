@@ -47,6 +47,7 @@ the deep-module vocabulary: a **deep** module hides a lot of behaviour behind a 
   up. See `docs/adr/0003-right-now-alarms-and-problems.md`.
 - **Problem** (Right now): a `problem` or `tamper` binary sensor that is on. It needs a look, like
   a low battery, and does not light the alarm dot.
+- **Pinned strip**: two to eight compact entity tiles in one horizontal or vertical desktop pin window. Its membership, order, orientation and position stay on this computer.
 - **Hidden pins**: desktop pins put out of sight from the tray (Hide Desktop Pins) until shown
   again or the widget restarts; they keep their place. Not the same as unpinning.
 - **Paused hotkeys**: every global key the widget grabs, entity hotkeys and the show-widget

@@ -1321,7 +1321,9 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
         );
         expect(window.electronAPI.showEntityTileMenu).toHaveBeenLastCalledWith(
           'light.bedroom',
-          expect.anything(),
+          expect.objectContaining({
+            stripCandidates: expect.arrayContaining(['light.bedroom', 'light.living_room']),
+          }),
           [{ id: 'b', name: 'Bedroom' }]
         );
 

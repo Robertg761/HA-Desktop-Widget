@@ -46,6 +46,7 @@ function loadTrayRuntime(platform) {
       this.destroy = jest.fn();
     },
   };
+  require('../helpers/pin-window-context.js')(context, mainSource);
   const menuStart = mainSource.indexOf('function protectAutoHideDuringMenu');
   const menuEnd = mainSource.indexOf('function buildTrayContextMenu', menuStart);
   vm.runInNewContext(mainSource.slice(menuStart, menuEnd), context);

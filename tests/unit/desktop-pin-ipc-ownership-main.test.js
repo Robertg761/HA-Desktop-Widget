@@ -51,6 +51,7 @@ function loadHandlers() {
     NATIVE_GLASS_SUPPORTED: false,
     desktopPinEditMode: false,
   });
+  require('../helpers/pin-window-context.js')(context, mainSource);
   vm.runInContext(
     [
       sliceBetween(
@@ -149,5 +150,62 @@ describe('begin-layer-drag', () => {
     expect(await beginDrag({ role: 'desktop-pin', entityId: 'light.a' }, { editMode: true })).toBe(
       1
     );
+  });
+});
+
+describe('desktop strip ownership', () => {
+  const sender = { role: 'desktop-pin', entityId: 'strip:desk' };
+  function loadStrip() {
+    const { context, handlers } = loadHandlers();
+    context.describeEntity = require('../../src/entity-actions.cjs').describeEntity;
+    context.config.desktopStrips = {
+      'strip:desk': {
+        entityIds: ['lock.entry', 'light.a'],
+        orientation: 'vertical',
+        bounds: { x: 20, y: 40 },
+      },
+    };
+    for (const id of ['light.a', 'light.b', 'lock.entry']) {
+      context.latestEntityStates.set(id, {
+        entity_id: id,
+        state: id === 'lock.entry' ? 'locked' : 'on',
+        attributes: {},
+      });
+    }
+    return {
+      context,
+      action: handlers['request-desktop-pin-action'],
+      bootstrap: handlers['get-desktop-pin-bootstrap'],
+    };
+  }
+  test('bootstraps the window, never a member or an unrelated pin', () => {
+    const { bootstrap } = loadStrip();
+    expect(bootstrap(sender, 'light.a')).toEqual(UNAUTHORIZED);
+    const result = bootstrap(sender, sender.entityId);
+    expect(Object.keys(result.strip.states)).toEqual(['lock.entry', 'light.a']);
+    expect(result.pinBounds).toEqual({ x: 20, y: 40 });
+  });
+  test('forwards only current members and no renderer-supplied action data', () => {
+    const { context, action } = loadStrip();
+    expect(action(sender, 'light.b', 'strip-primary')).toEqual(UNAUTHORIZED);
+    expect(
+      action(sender, 'lock.entry', 'service-call', { domain: 'lock', service: 'unlock' })
+    ).toEqual(UNAUTHORIZED);
+    expect(action(sender, 'lock.entry', 'strip-primary', { service: 'unlock' })).toEqual({
+      success: true,
+    });
+    expect(context.focusMainWindow).toHaveBeenCalled();
+    expect(context.forwardDesktopPinActionToMainWindow).toHaveBeenCalledWith(
+      'lock.entry',
+      'strip-primary'
+    );
+    context.desktopPinEditMode = true;
+    expect(action(sender, 'light.a', 'strip-primary')).toEqual(UNAUTHORIZED);
+    context.desktopPinEditMode = false;
+    context.latestHaConnectionState = 'disconnected';
+    expect(action(sender, 'light.a', 'strip-primary').success).toBe(false);
+    delete context.config.desktopStrips[sender.entityId];
+    expect(action(sender, 'light.a', 'strip-primary')).toEqual(UNAUTHORIZED);
+    expect(context.forwardDesktopPinActionToMainWindow).toHaveBeenCalledTimes(1);
   });
 });

@@ -2,6 +2,7 @@ import { applyDesktopAppearance } from './src/desktop-appearance.js';
 import { installClippedTextTooltips } from './src/clipped-text-tooltips.js';
 import { installLayerDrag } from './src/layer-drag.js';
 import { installRangeProgress } from './src/range-progress.js';
+import desktopStrips from './src/desktop-strips.cjs';
 import desktopPinResize from './src/desktop-pin-resize.cjs';
 import accelerators from './src/accelerators.cjs';
 // Load all required modules (ES Modules)
@@ -121,6 +122,7 @@ if (window.electronAPI && !IS_SPECIAL_PIN_MODE && getRendererHost().capabilities
 }
 let desktopPinEditMode = false;
 let desktopPinBounds = null;
+let desktopStrip = null;
 let desktopPinHasSnapshot = false;
 let desktopPinSupportsWindowPositioning = true;
 let desktopPinConnectionIssue = '';
@@ -586,12 +588,19 @@ function setOAuthRestoreStatus() {
 
 function hasDesktopPinsConfigured() {
   const desktopPins = state.CONFIG?.desktopPins;
-  return !!desktopPins && Object.keys(desktopPins).length > 0;
+  return !!(
+    Object.keys(desktopPins || {}).length || Object.keys(state.CONFIG?.desktopStrips || {}).length
+  );
 }
 
 function isDesktopPinEntity(entityId) {
   const desktopPins = state.CONFIG?.desktopPins;
-  return !!desktopPins && Object.prototype.hasOwnProperty.call(desktopPins, entityId);
+  return (
+    Object.hasOwn(desktopPins || {}, entityId) ||
+    Object.values(state.CONFIG?.desktopStrips || {}).some((strip) =>
+      strip.entityIds.includes(entityId)
+    )
+  );
 }
 
 // A pin window shows its own entity and main reads nothing else from what is published, so the
@@ -599,7 +608,7 @@ function isDesktopPinEntity(entityId) {
 function getDesktopPinStates() {
   const states = state.STATES || {};
   const pinned = {};
-  Object.keys(state.CONFIG?.desktopPins || {}).forEach((entityId) => {
+  desktopStrips.pinnedEntityIds(state.CONFIG).forEach((entityId) => {
     if (states[entityId]) pinned[entityId] = states[entityId];
   });
   return pinned;
@@ -607,7 +616,7 @@ function getDesktopPinStates() {
 
 let inflightDesktopPinSnapshotPublish = null;
 function publishDesktopPinSnapshotNow() {
-  desktopPinPublishedIds = new Set(Object.keys(state.CONFIG?.desktopPins || {}));
+  desktopPinPublishedIds = new Set(desktopStrips.pinnedEntityIds(state.CONFIG));
   const publish = window.electronAPI
     .publishHaSnapshot(getDesktopPinStates())
     .catch((error) => {
@@ -660,9 +669,9 @@ function refreshDesktopPinStatePublishing({ force = false, coalesce = true } = {
   desktopPinPublishedIds.forEach((entityId) => {
     if (!isDesktopPinEntity(entityId)) desktopPinPublishedIds.delete(entityId);
   });
-  const gainedPin = Object.keys(state.CONFIG?.desktopPins || {}).some(
-    (entityId) => !desktopPinPublishedIds.has(entityId)
-  );
+  const gainedPin = desktopStrips
+    .pinnedEntityIds(state.CONFIG)
+    .some((entityId) => !desktopPinPublishedIds.has(entityId));
   if (!becameActive && !force && !gainedPin) return;
   if (!active || !haStatesSnapshotReceived) return;
   // A publish already in flight was built before this pin existed, so it cannot stand in.
@@ -1939,6 +1948,16 @@ function renderCurrentMode() {
       'desktop-pin-compositor-placement',
       !desktopPinSupportsWindowPositioning && state.CONFIG?.desktopCapabilities?.canDrag !== true
     );
+    if (desktopStrip) {
+      document.body.classList.add('desktop-strip-mode');
+      pinContent?.setAttribute('data-edit-hint', t('Drag to move'));
+      pinContent?.setAttribute('data-resize-hint', '');
+      ui.renderDesktopStrip(desktopStrip, {
+        hasSnapshot: desktopPinHasSnapshot,
+        connectionIssue: desktopPinConnectionIssue,
+      });
+      return;
+    }
     ui.renderDesktopPinnedTile(DESKTOP_PIN_ENTITY_ID, entity, {
       hasSnapshot: desktopPinHasSnapshot,
       connectionIssue: desktopPinConnectionIssue,
@@ -2005,7 +2024,10 @@ async function handleDesktopPinUpdate(message = {}) {
       applyDesktopPinUnitSystem(message.unitSystem);
     }
 
-    if (Object.prototype.hasOwnProperty.call(message, 'entity')) {
+    if (message.strip) {
+      desktopStrip = message.strip;
+      state.setStates(desktopStrip.states);
+    } else if (Object.prototype.hasOwnProperty.call(message, 'entity')) {
       if (message.entity) {
         state.setEntityState(message.entity);
       } else {
@@ -3002,7 +3024,10 @@ async function initializeDesktopPinMode() {
       });
     }
 
-    if (bootstrap?.entity) {
+    if (bootstrap?.strip) {
+      desktopStrip = bootstrap.strip;
+      state.setStates(desktopStrip.states);
+    } else if (bootstrap?.entity) {
       state.setStates({ [DESKTOP_PIN_ENTITY_ID]: bootstrap.entity });
     } else {
       state.setStates({});
@@ -3796,7 +3821,12 @@ function wireDesktopPinUI() {
       pinShell.addEventListener('contextmenu', (event) => {
         event.preventDefault();
         window.electronAPI
-          ?.requestDesktopPinAction?.(DESKTOP_PIN_ENTITY_ID, 'show-context-menu')
+          ?.requestDesktopPinAction?.(
+            desktopStrip
+              ? event.target.closest('.strip-tile')?.dataset.entityId || desktopStrip.entityIds[0]
+              : DESKTOP_PIN_ENTITY_ID,
+            'show-context-menu'
+          )
           ?.catch?.((error) => {
             log.error('Failed to open desktop pin menu:', error);
           });

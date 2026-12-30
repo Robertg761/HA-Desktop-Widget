@@ -403,6 +403,16 @@ const entityActions = entityActionsModule.createEntityActions({
     // A press of the power button wins over a pin's brightness drag that has not been sent.
     if (getEntityDomain(entity) === 'light') clearDesktopPinLightInteraction(entity.entity_id);
     updateEntityInUI(entity, { skipQueueReconcile: true });
+    // Send the same optimistic reading and any rollback to every strip showing this tile.
+    if (
+      Object.values(state.CONFIG?.desktopStrips || {}).some((strip) =>
+        strip.entityIds.includes(entity.entity_id)
+      )
+    ) {
+      window.electronAPI
+        ?.publishHaEntityUpdate?.(entity)
+        ?.catch((error) => console.error('Desktop strip update failed', error));
+    }
   },
   debug: emitUiDebug,
 });
@@ -12587,6 +12597,64 @@ function getDesktopPinLocaleKey() {
   return desktopPinLocaleKey;
 }
 
+function renderDesktopStrip(strip, options) {
+  const container = document.getElementById('desktop-pin-content');
+  if (!container) return;
+  document.getElementById('desktop-pin-empty')?.classList.add('hidden');
+  container.classList.remove('hidden');
+  container.removeAttribute('aria-hidden');
+  container.dataset.strip = strip.orientation;
+  // Keep buttons in place across live readings so a press or keyboard focus survives a refresh.
+  dialogs.renderKeepingFocus(container, () => {
+    const buttons = new Map(
+      Array.from(container.children, (child) => [child.dataset.entityId, child])
+    );
+    strip.entityIds.forEach((id, index) => {
+      let button = buttons.get(id);
+      if (!button) {
+        button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'strip-tile';
+        button.dataset.entityId = id;
+        button.dataset.focusKey = id;
+        button.innerHTML =
+          '<span class="strip-icon" aria-hidden="true"></span><span class="strip-name"></span><strong></strong>';
+        button.addEventListener('click', () => {
+          if (button.getAttribute('aria-disabled') === 'true' || container.hasAttribute('inert'))
+            return;
+          window.electronAPI
+            .requestDesktopPinAction(id, 'strip-primary')
+            .catch((error) => console.error('Desktop strip action failed', error));
+        });
+      }
+      buttons.delete(id);
+      if (container.children[index] !== button)
+        container.insertBefore(button, container.children[index] || null);
+      const entity = state.STATES?.[id];
+      const fallback = getDesktopPinFallbackDescriptor(id, entity, options);
+      const name = fallback?.label || utils.getEntityDisplayName(entity);
+      const timer = !fallback && desktopPinSupport.isTimerLikeEntity(entity);
+      button.toggleAttribute('data-strip-timer', timer);
+      const reading = fallback
+        ? fallback.kicker
+        : timer
+          ? getDesktopPinTimerDisplay(entity)
+          : utils.getEntityDisplayState(entity);
+      button.dataset.pinTextSize = getDesktopPinTextSize(id);
+      button.dataset.pinNameSize = getDesktopPinNameSize(id);
+      button.dataset.status = fallback?.state || entity.state;
+      button.setAttribute('aria-disabled', String(!!fallback));
+      button.title = [name, reading, fallback?.detail].filter(Boolean).join(' — ');
+      button.querySelector('.strip-name').textContent = name;
+      button.querySelector('strong').textContent = reading;
+      const icon = button.querySelector('.strip-icon');
+      icon.hidden = !entity || !isDesktopPinIconShown(id);
+      if (!icon.hidden) renderEntityIcon(icon, entity);
+    });
+    buttons.forEach((button) => button.remove());
+  });
+}
+
 function renderDesktopPinnedTile(entityId, entity = null, options = {}) {
   applyDesktopPinAppearanceOptions(entityId);
   renderDesktopPinTileInto({
@@ -12616,7 +12684,9 @@ function getDesktopPinTickTargets(entityId = '') {
   const resolvedEntityId = tile?.dataset?.entityId || entityId;
   const entity = resolvedEntityId ? state.STATES?.[resolvedEntityId] : null;
 
-  const hasTimer = !!entity && !!tile?.classList.contains('desktop-pin-timer-control');
+  const hasTimer =
+    (!!entity && !!tile?.classList.contains('desktop-pin-timer-control')) ||
+    !!document.querySelector('[data-strip-timer]');
   const mediaEntity =
     entity && tile?.classList.contains('desktop-pin-media-control') && entity.state === 'playing'
       ? entity
@@ -12636,6 +12706,10 @@ function getDesktopPinTickTargets(entityId = '') {
  */
 function updateDesktopPinLiveDisplays() {
   try {
+    document.querySelectorAll('[data-strip-timer]').forEach((button) => {
+      const timer = state.STATES?.[button.dataset.entityId];
+      if (timer) button.querySelector('strong').textContent = getDesktopPinTimerDisplay(timer);
+    });
     const tile = getRenderedDesktopPinTile();
     if (!tile) return;
 
@@ -12683,6 +12757,14 @@ function handleDesktopPinActionRequest({ entityId, action, payload = {}, request
     const supportProfile = getDesktopPinSupportProfile(entity);
 
     switch (action) {
+      case 'strip-primary':
+        if (!hasLiveState(resolvedEntityId) || !describeEntity(entity).available) break;
+        if (describeEntity(entity).click === 'none') openEntityActivityTimeline(entity);
+        else executeEntityPrimaryAction(entity, { source: 'desktop-strip' });
+        break;
+      case 'strip-controls':
+        if (!openEntityControls(entity)) openEntityActivityTimeline(entity);
+        break;
       case 'service-call': {
         const domain =
           typeof payload?.domain === 'string' && payload.domain.trim()
@@ -12866,7 +12948,12 @@ function createControlElement(entity, options = {}) {
       Promise.resolve(
         getRendererHost().showEntityContextMenu?.(
           entity.entity_id,
-          { ...supportInfo, ...rightNowContext, ...deepLinkContext },
+          {
+            ...supportInfo,
+            ...rightNowContext,
+            ...deepLinkContext,
+            ...(isQuickAccessContext ? { stripCandidates: getActiveQuickAccessEntityIds() } : {}),
+          },
           getTileMovePages(div)
         )
       ).catch((error) => {
@@ -21192,6 +21279,7 @@ export {
   handleDesktopPinActionRequest,
   showDesktopPinnedToast,
   renderDesktopPinnedTile,
+  renderDesktopStrip,
   fitDesktopPinTexts,
   getDesktopPinTickTargets,
   updateDesktopPinLiveDisplays,

@@ -298,6 +298,7 @@ describe('desktop pin bounds on Linux', () => {
           height: options.height,
         });
         Object.assign(window, {
+          options,
           setMenuBarVisibility: jest.fn(),
           loadFile: jest.fn(),
           setShape: jest.fn(),
@@ -324,6 +325,7 @@ describe('desktop pin bounds on Linux', () => {
       __dirname: '/app',
       ...overrides,
     };
+    require('../helpers/pin-window-context.js')(context, mainSource);
     vm.runInNewContext(
       [
         sliceMain(
@@ -398,6 +400,30 @@ describe('desktop pin bounds on Linux', () => {
     // The saved bounds are held to the work area, and so is the window, at once.
     expect(context.config.desktopPins['light.office']).toMatchObject({ x: 1112, y: 300 });
     expect(pinWindow.getBounds()).toMatchObject({ x: 1112, y: 300 });
+  });
+
+  it('opens a strip in one floating window and snaps its saved position to the screen', () => {
+    const { context, windows } = loadPinRuntime();
+    const strip = {
+      entityIds: ['light.office', 'sensor.solar'],
+      orientation: 'horizontal',
+      bounds: { x: 400, y: 300, width: 296, height: 90 },
+    };
+    context.config.desktopStrips = { 'strip:desk': strip };
+    const dock = context.createDesktopPinWindow('strip:desk');
+    expect(context.createDesktopPinWindow('strip:desk')).toBe(dock);
+    expect(windows).toHaveLength(2);
+    expect(dock.options).toMatchObject({
+      frame: false,
+      transparent: true,
+      alwaysOnTop: true,
+      width: 296,
+      height: 90,
+    });
+    dock.setPosition(980, 400);
+    jest.advanceTimersByTime(180);
+    expect(strip.bounds).toEqual({ x: 984, y: 400, width: 296, height: 90 });
+    expect(context.config.desktopPins['strip:desk']).toBeUndefined();
   });
 
   it('lines a dropped pin up with the pin beside it when the drop is close', () => {

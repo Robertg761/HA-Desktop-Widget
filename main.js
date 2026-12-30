@@ -381,6 +381,16 @@ const {
   resolveDesktopPinProfile,
   sanitizeDesktopPinSupportInfo,
 } = require('./src/desktop-pin-support.cjs');
+const {
+  isStripId,
+  normalizeStrips,
+  stripSnapshot,
+  stripSize,
+  editStrip,
+  MAX_TILES,
+  stripMembers,
+} = require('./src/desktop-strips.cjs');
+const { describeEntity } = require('./src/entity-actions.cjs');
 const { snapDesktopPinPosition } = require('./src/desktop-pin-snap.cjs');
 const { DESKTOP_PIN_NUDGE_LIMIT } = require('./src/desktop-pin-resize.cjs');
 const {
@@ -1069,7 +1079,7 @@ function placeLayerWindow(targetWindow, windowSize = null, fixedOrigin = null) {
   if (!isHyprland() && id === 'main') return;
   const monitor = getLayerPlacementMonitor();
   const saved = config.layerPositions?.[id]?.[monitor?.name];
-  const pin = config.desktopPins?.[id];
+  const pin = savedPinBounds(id);
   const initial =
     saved ||
     fixedOrigin ||
@@ -1269,6 +1279,24 @@ const linuxPopupHotkeyController = createLinuxPopupHotkeyController({
   translate: (key, vars) => mainT(key, vars),
 });
 const desktopPinWindows = new Map();
+
+function pinWindowIds() {
+  return [...Object.keys(config?.desktopPins || {}), ...Object.keys(config?.desktopStrips || {})];
+}
+
+function savedPinBounds(id) {
+  return isStripId(id) ? config?.desktopStrips?.[id]?.bounds : config?.desktopPins?.[id];
+}
+
+function setSavedPinBounds(id, bounds) {
+  if (isStripId(id)) {
+    const strip = config.desktopStrips?.[id];
+    if (strip) strip.bounds = bounds;
+  } else {
+    config.desktopPins[id] = bounds;
+  }
+}
+
 // A pin being resized from a corner handle: the work area the drag began on, and the timer that
 // writes the final size if the renderer never reports the drag as finished.
 const desktopPinResizeSessions = new Map();
@@ -1298,7 +1326,7 @@ let hasPublishedHaSnapshot = false;
 let desktopPinSnapshotRequestedAt = Number.NEGATIVE_INFINITY;
 const DESKTOP_PIN_SNAPSHOT_REQUEST_COALESCE_MS = 5000;
 let desktopPinEditMode = false;
-const hasConfiguredDesktopPins = () => Object.keys(config?.desktopPins || {}).length > 0;
+const hasConfiguredDesktopPins = () => pinWindowIds().length > 0;
 // Hide Desktop Pins and Pause Hotkeys from the tray. Session state only: a restart brings pins and
 // hotkeys back (docs/adr/0009-tray-quick-actions-are-session-state.md).
 const trayQuickActions = createTrayQuickActions({
@@ -2064,7 +2092,7 @@ function getDesktopPinBoundsFromWindow(entityId, pinWindow) {
   const { x, y } = pinWindow.getBounds();
   return getDesktopPinBounds(
     entityId,
-    { ...config?.desktopPins?.[entityId], x, y },
+    { ...savedPinBounds(entityId), x, y },
     { clampPosition: true }
   );
 }
@@ -2207,11 +2235,14 @@ function normalizeDesktopPinsConfig(targetConfig) {
     const normalizedEntityId = normalizeEntityId(entityId);
     // An entry that is not an object holds nothing to restore, so it is dropped rather than
     // failing the whole config (which would reset every setting and block every save).
-    if (!normalizedEntityId || !isPlainObject(bounds)) return;
+    if (!normalizedEntityId || isStripId(normalizedEntityId) || !isPlainObject(bounds)) return;
     nextPins[normalizedEntityId] = clampDesktopPinBounds(bounds, normalizedEntityId, index++);
   });
 
   targetConfig.desktopPins = nextPins;
+  targetConfig.desktopStrips = normalizeStrips(targetConfig.desktopStrips, (bounds, id) =>
+    clampDesktopPinBounds(bounds, id, index++)
+  );
   return targetConfig;
 }
 
@@ -2280,7 +2311,7 @@ const desktopPinsToHighlight = new Set();
 // - 'elsewhere': anywhere else, and wherever this cannot be sure of the place: a full screen (a
 //   null origin, so the pin cascades from the top-left), and the layer surfaces of Sway, niri and
 //   river, which land on an output the app cannot ask about.
-function getDesktopPinOpenPlacement(entityId) {
+function getDesktopPinOpenPlacement(entityId, strip = null) {
   const decidedByDesktop = usesCompositorOwnedPlacement && !isLayerShellChildProcess;
   try {
     const layerMonitor = isLayerShellChildProcess ? getLayerPlacementMonitor() : null;
@@ -2302,9 +2333,9 @@ function getDesktopPinOpenPlacement(entityId) {
           ? electronScreen.getDisplayMatching(mainBounds)
           : electronScreen.getDisplayNearestPoint(electronScreen.getCursorScreenPoint())
         )?.workArea;
-    const savedPins = Object.entries(config.desktopPins || {}).filter(
-      ([otherId, bounds]) => otherId !== entityId && isPlainObject(bounds)
-    );
+    const savedPins = pinWindowIds()
+      .map((id) => [id, savedPinBounds(id)])
+      .filter(([otherId, bounds]) => otherId !== entityId && isPlainObject(bounds));
     // A layer pin sits where it was last placed or dragged to (layerPositions, in its monitor's
     // own coordinates), which its saved x and y do not follow.
     const pins = layerMonitor
@@ -2319,7 +2350,13 @@ function getDesktopPinOpenPlacement(entityId) {
             };
           })
       : savedPins.map(([otherId, bounds]) => getDesktopPinWindowBounds(otherId, bounds));
-    const size = getDesktopPinBaseBounds(entityId, config?.ui?.scale);
+    const size = strip
+      ? getDesktopPinWindowBounds(
+          entityId,
+          { x: workArea.x, y: workArea.y, ...stripSize(strip) },
+          workArea
+        )
+      : getDesktopPinBaseBounds(entityId, config?.ui?.scale);
     if (mainBounds && !savedPins.length) {
       const origin = findDesktopPinOriginBeside({ size, workArea, beside: mainBounds });
       if (origin) return { origin, where: 'beside-widget' };
@@ -2520,7 +2557,7 @@ function applyDesktopPinWindowEffects(targetWindow, currentConfig) {
 }
 
 function getDesktopPinBounds(entityId, existingBounds = null, options = {}) {
-  const fallbackIndex = Object.keys(config?.desktopPins || {}).length;
+  const fallbackIndex = pinWindowIds().length;
   return clampDesktopPinBounds(existingBounds || {}, entityId, fallbackIndex, null, options);
 }
 
@@ -2529,7 +2566,8 @@ function applyDesktopPinDesktopBehavior(targetWindow) {
 
   try {
     targetWindow.setAlwaysOnTop(
-      getDesktopPinDomain(targetWindow.__desktopPinEntityId) === 'camera'
+      getDesktopPinDomain(targetWindow.__desktopPinEntityId) === 'camera' ||
+        isStripId(targetWindow.__desktopPinEntityId)
     );
   } catch (error) {
     log.warn('Failed to set always-on-top for desktop pin window:', error.message);
@@ -2611,9 +2649,10 @@ function sendDesktopPinUpdate(entityId, extra = {}) {
   window.webContents.send('desktop-pin-update', {
     entityId,
     entity: latestEntityStates.get(entityId) || null,
+    ...stripSnapshot(config?.desktopStrips?.[entityId], latestEntityStates),
     unitSystem: latestHaUnitSystem,
     hasSnapshot: hasPublishedHaSnapshot,
-    pinBounds: config?.desktopPins?.[entityId] || null,
+    pinBounds: savedPinBounds(entityId) || null,
     supportsWindowPositioning: !usesCompositorOwnedPlacement,
     config: {
       ...createDesktopPinRendererConfig(config),
@@ -2983,8 +3022,8 @@ function settleDesktopPinResize(entityId) {
 // it was drawn. A pin unpinned while its save was running stays gone: unpinning does not end a
 // resize session, and restoring would put the removed pin back for the next save to write out.
 function restoreDesktopPinPersistedBounds(entityId, persisted, workArea) {
-  if (!config.desktopPins?.[entityId]) return;
-  config.desktopPins[entityId] = persisted.bounds;
+  if (!savedPinBounds(entityId)) return;
+  setSavedPinBounds(entityId, persisted.bounds);
   if (persisted.layer) {
     setDesktopPinLayerPosition(entityId, persisted.layer.monitorName, persisted.layer.position);
   }
@@ -3007,11 +3046,17 @@ async function updateDesktopPinBounds(entityId, nextBounds = {}) {
     return { success: false, error: 'Desktop pin edit mode is not active' };
   }
 
-  if (!config?.desktopPins?.[normalizedEntityId]) {
+  if (!savedPinBounds(normalizedEntityId)) {
     return { success: false, error: 'Desktop pin does not exist' };
   }
 
-  const previousBounds = config.desktopPins[normalizedEntityId];
+  const previousBounds = savedPinBounds(normalizedEntityId);
+  if (
+    isStripId(normalizedEntityId) &&
+    (resize || 'width' in requestedBounds || 'height' in requestedBounds)
+  ) {
+    return { success: false, error: 'Strip size follows its layout' };
+  }
   const layerPlacement = resizeRequest ? getDesktopPinLayerPlacement(normalizedEntityId) : null;
   const resizeSession = resizeRequest
     ? getDesktopPinResizeSession(normalizedEntityId, previousBounds, layerPlacement)
@@ -3071,7 +3116,7 @@ async function updateDesktopPinBounds(entityId, nextBounds = {}) {
     clampedBounds.y = previousBounds.y;
   }
 
-  config.desktopPins[normalizedEntityId] = clampedBounds;
+  setSavedPinBounds(normalizedEntityId, clampedBounds);
 
   // A drag reports a new size every frame. Apply it to the window now and write the file when the
   // drag ends, instead of rewriting config.json and redrawing every window a hundred times.
@@ -3132,7 +3177,7 @@ async function nudgeDesktopPin(entityId, delta) {
   if (!desktopPinEditMode) {
     return { success: false, error: 'Desktop pin edit mode is not active' };
   }
-  const pin = config?.desktopPins?.[normalizedEntityId];
+  const pin = savedPinBounds(normalizedEntityId);
   if (!pin) return { success: false, error: 'Desktop pin does not exist' };
   if (step.dx === 0 && step.dy === 0) return { success: true, pinBounds: pin };
 
@@ -3195,7 +3240,7 @@ async function nudgeDesktopPin(entityId, delta) {
       getDesktopPinBoundsFromWindow(normalizedEntityId, pinWindow);
     pinWindow.__desktopPinPendingBounds = null;
     start = snapDesktopPinBounds(normalizedEntityId, pinWindow, droppedBounds);
-    config.desktopPins[normalizedEntityId] = start;
+    setSavedPinBounds(normalizedEntityId, start);
     dropSettled = true;
   }
   const next = clampDesktopPinBounds(
@@ -3228,12 +3273,9 @@ function createDesktopPinWindow(entityId, options = {}) {
     return existingWindow;
   }
 
-  const pinBounds = getDesktopPinBounds(
-    normalizedEntityId,
-    config?.desktopPins?.[normalizedEntityId]
-  );
-  config.desktopPins = config.desktopPins || {};
-  config.desktopPins[normalizedEntityId] = pinBounds;
+  const pinBounds = getDesktopPinBounds(normalizedEntityId, savedPinBounds(normalizedEntityId));
+
+  setSavedPinBounds(normalizedEntityId, pinBounds);
   const windowBounds = getDesktopPinWindowBounds(normalizedEntityId, pinBounds);
 
   const iconPath = getAppIconPath(__dirname);
@@ -3253,7 +3295,7 @@ function createDesktopPinWindow(entityId, options = {}) {
     // (see docs/linux-wayland-notes.md for the KWin rule that keeps a position on Wayland).
     title: getDesktopPinWindowTitle(normalizedEntityId),
     hasShadow: false,
-    alwaysOnTop: isCameraPin,
+    alwaysOnTop: isCameraPin || isStripId(normalizedEntityId),
     skipTaskbar: true,
     // Frameless pins resize through the four custom handles, including outside edit mode for PiP.
     resizable: false,
@@ -3332,7 +3374,7 @@ function createDesktopPinWindow(entityId, options = {}) {
     const { x, y, width, height } = pinWindow.getBounds();
     const placedBounds = getDesktopPinWindowBounds(
       normalizedEntityId,
-      config?.desktopPins?.[normalizedEntityId] || {}
+      savedPinBounds(normalizedEntityId) || {}
     );
     if (
       x === placedBounds.x &&
@@ -3358,8 +3400,7 @@ function createDesktopPinWindow(entityId, options = {}) {
       pinWindow.__desktopPinPendingBounds = null;
       const nextBounds = snapDesktopPinBounds(normalizedEntityId, pinWindow, droppedBounds);
       runBackgroundConfigMutation(() => {
-        config.desktopPins = config.desktopPins || {};
-        config.desktopPins[normalizedEntityId] = nextBounds;
+        setSavedPinBounds(normalizedEntityId, nextBounds);
         configStore.save({ origin: 'local' });
         // The saved bounds are held to one work area; a pin dropped across a monitor edge or past
         // the screen snaps to them now, not at the next unrelated config push.
@@ -3467,7 +3508,7 @@ function scheduleDesktopPinSnapBack(pinWindow) {
     pinWindow.__desktopPinSnapBackTimer = null;
     if (!pinWindow || pinWindow.isDestroyed() || desktopPinEditMode) return;
     const entityId = pinWindow.__desktopPinEntityId;
-    const saved = config?.desktopPins?.[entityId];
+    const saved = savedPinBounds(entityId);
     if (!saved) return;
     if (desktopPinWindowIsPlaced(pinWindow, entityId, saved)) {
       pinWindow.__desktopPinSnapBacks = 0;
@@ -3480,7 +3521,7 @@ function scheduleDesktopPinSnapBack(pinWindow) {
 }
 
 function syncDesktopPinWindowsWithConfig(options = {}) {
-  const configuredPins = Object.keys(config?.desktopPins || {});
+  const configuredPins = pinWindowIds();
   // Pins hidden from the tray keep their saved place but have no windows until shown again.
   const desiredPins = trayQuickActions.arePinsHidden() ? [] : configuredPins;
 
@@ -3501,8 +3542,8 @@ function syncDesktopPinWindowsWithConfig(options = {}) {
   });
 
   desiredPins.forEach((entityId) => {
-    const bounds = getDesktopPinBounds(entityId, config.desktopPins[entityId]);
-    config.desktopPins[entityId] = bounds;
+    const bounds = getDesktopPinBounds(entityId, savedPinBounds(entityId));
+    setSavedPinBounds(entityId, bounds);
     const window = desktopPinWindows.get(entityId);
     if (!window || window.isDestroyed()) {
       createDesktopPinWindow(entityId, {
@@ -4298,6 +4339,7 @@ function enableDevelopmentClimateDemo() {
     customTabs: [],
     activeTabId: '',
     desktopPins: {},
+    desktopStrips: {},
     trayEntities: {},
     globalHotkeys: { enabled: false, hotkeys: {} },
     entityAlerts: { enabled: false, alerts: {} },
@@ -5310,7 +5352,7 @@ function recoverWindowsAfterDisplayChange() {
     }
   }
   desktopPinWindows.forEach((window, entityId) => {
-    const saved = config?.desktopPins?.[entityId];
+    const saved = savedPinBounds(entityId);
     if (window && !window.isDestroyed() && saved) {
       applyDesktopPinBoundsToWindowIfMoved(window, entityId, saved);
     }
@@ -5859,7 +5901,7 @@ function invalidateHaConnectionState(status) {
     refreshTrayMenu();
   }
   omarchyBarPublisher?.update();
-  Object.keys(config?.desktopPins || {}).forEach((entityId) => {
+  pinWindowIds().forEach((entityId) => {
     sendDesktopPinUpdate(entityId, { type: 'connection' });
   });
 }
@@ -7682,9 +7724,10 @@ ipcRoutes.handle('get-desktop-pin-bootstrap', (sender, entityId) => {
   return {
     entityId: normalizedEntityId,
     entity: latestEntityStates.get(normalizedEntityId) || null,
+    ...stripSnapshot(config?.desktopStrips?.[normalizedEntityId], latestEntityStates),
     unitSystem: latestHaUnitSystem,
     hasSnapshot: hasPublishedHaSnapshot,
-    pinBounds: config?.desktopPins?.[normalizedEntityId] || null,
+    pinBounds: savedPinBounds(normalizedEntityId) || null,
     supportsWindowPositioning: !usesCompositorOwnedPlacement,
     config: {
       ...createDesktopPinRendererConfig(config),
@@ -7699,7 +7742,7 @@ ipcRoutes.handle('get-desktop-pin-bootstrap', (sender, entityId) => {
       secureStoragePending: hasDeferredSecureConfigWork(),
       runtimeState: latestHaConnectionState,
     }),
-    isPinned: !!config?.desktopPins?.[normalizedEntityId],
+    isPinned: !!savedPinBounds(normalizedEntityId),
     editMode: desktopPinEditMode,
   };
 });
@@ -7709,7 +7752,7 @@ ipcRoutes.handle('publish-ha-connection-state', (_sender, status) => {
     return { success: false, error: 'Invalid connection state' };
   }
   latestHaConnectionState = status;
-  Object.keys(config?.desktopPins || {}).forEach((entityId) => {
+  pinWindowIds().forEach((entityId) => {
     sendDesktopPinUpdate(entityId, { type: 'connection' });
   });
   omarchyBarPublisher?.update();
@@ -7748,7 +7791,7 @@ ipcRoutes.handle('publish-ha-unit-system', (_sender, unitSystem) => {
   if (!normalized) return { success: false, error: 'Invalid unit system' };
   if (JSON.stringify(normalized) === JSON.stringify(latestHaUnitSystem)) return { success: true };
   latestHaUnitSystem = normalized;
-  Object.keys(config?.desktopPins || {}).forEach((entityId) => {
+  pinWindowIds().forEach((entityId) => {
     sendDesktopPinUpdate(entityId, { type: 'unit-system' });
   });
   return { success: true };
@@ -7773,7 +7816,7 @@ ipcRoutes.handle('publish-ha-snapshot', (_sender, states) => {
     });
   }
 
-  Object.keys(config?.desktopPins || {}).forEach((entityId) => {
+  pinWindowIds().forEach((entityId) => {
     sendDesktopPinUpdate(entityId, { type: 'entity' });
   });
 
@@ -7791,6 +7834,9 @@ ipcRoutes.handle('publish-ha-entity-update', (_sender, entity) => {
 
   latestEntityStates.set(normalizedEntityId, entity);
   sendDesktopPinUpdate(normalizedEntityId, { type: 'entity' });
+  for (const [id, strip] of Object.entries(config.desktopStrips || {})) {
+    if (strip.entityIds.includes(normalizedEntityId)) sendDesktopPinUpdate(id, { type: 'entity' });
+  }
   return { success: true };
 });
 
@@ -7801,12 +7847,135 @@ ipcRoutes.handle('publish-camera-pin-signal', (_sender, entityId, signal) => {
   }
 });
 
+function changeDesktopStrip(id, action, entityId, secondId) {
+  runBackgroundConfigMutation(async () => {
+    const creating = action === 'create';
+    if (creating || action === 'add') trayQuickActions.setPinsHidden(false, 'strip pinned');
+    const result = await configStore.apply(
+      (current) => {
+        current.desktopStrips ||= {};
+        if (creating) {
+          const strip = { entityIds: [entityId, secondId], orientation: 'horizontal' };
+          strip.bounds = getDesktopPinOpenPlacement(id, strip).origin;
+          current.desktopStrips[id] = strip;
+        } else {
+          const strip = current.desktopStrips[id];
+          if (!strip) return;
+          if (action === 'unpin') {
+            delete current.desktopStrips[id];
+            if (current.layerPositions) delete current.layerPositions[id];
+          } else {
+            editStrip(strip, action, entityId);
+          }
+        }
+        normalizeDesktopPinsConfig(current);
+      },
+      { origin: 'desktop-pins', focusEntityId: creating ? id : null }
+    );
+    if (!result.success) log.warn('Desktop strip save failed:', result.error);
+  }, 'desktop strip');
+}
+
+function desktopStripMenuItems(entityId, candidates) {
+  const available = (id) => id !== entityId && resolveDesktopPinProfile(id).supported;
+  const choices = Array.isArray(candidates)
+    ? [...new Set(candidates)].filter((id) => stripMembers([id]).length && available(id))
+    : [];
+  const existing = Object.entries(config.desktopStrips || {}).filter(
+    ([, strip]) => strip.entityIds.length < MAX_TILES && !strip.entityIds.includes(entityId)
+  );
+  const items = [];
+  if (choices.length)
+    items.push({
+      label: mainT('Create desktop strip with'),
+      submenu: choices.map((id) => ({
+        label: getTrayEntityDisplayName(id),
+        click: () => changeDesktopStrip('strip:' + nodeCrypto.randomUUID(), 'create', entityId, id),
+      })),
+    });
+  if (existing.length)
+    items.push({
+      label: mainT('Add to desktop strip'),
+      submenu: existing.map(([id, strip]) => ({
+        label: strip.entityIds.map(getTrayEntityDisplayName).join(' · '),
+        click: () => changeDesktopStrip(id, 'add', entityId),
+      })),
+    });
+  return items;
+}
+
+function stripTileMenu(id, strip, entityId) {
+  const index = strip.entityIds.indexOf(entityId);
+  const edit = (action) => () => changeDesktopStrip(id, action, entityId);
+  return [
+    {
+      label: mainT('Controls'),
+      click: () => {
+        if (!config.desktopStrips?.[id]?.entityIds.includes(entityId)) return;
+        focusMainWindow();
+        void forwardDesktopPinActionToMainWindow(entityId, 'strip-controls');
+      },
+    },
+    { type: 'separator' },
+    { label: mainT('Move earlier'), enabled: index > 0, click: edit('earlier') },
+    {
+      label: mainT('Move later'),
+      enabled: index < strip.entityIds.length - 1,
+      click: edit('later'),
+    },
+    { label: mainT('Remove tile'), enabled: strip.entityIds.length > 2, click: edit('remove') },
+    { type: 'separator' },
+    {
+      label: mainT('Horizontal'),
+      type: 'radio',
+      checked: strip.orientation === 'horizontal',
+      click: edit('horizontal'),
+    },
+    {
+      label: mainT('Vertical'),
+      type: 'radio',
+      checked: strip.orientation === 'vertical',
+      click: edit('vertical'),
+    },
+    { type: 'separator' },
+    { label: mainT('Unpin desktop strip'), click: edit('unpin') },
+  ];
+}
+
 ipcRoutes.handle('request-desktop-pin-action', (sender, entityId, action, payload = {}) => {
   let normalizedEntityId = normalizeEntityId(entityId);
   let normalizedAction = typeof action === 'string' ? action.trim() : '';
   let normalizedPayload = payload;
   if (!normalizedEntityId || !normalizedAction) {
     return { success: false, error: 'Invalid desktop pin action' };
+  }
+  if (sender.role === 'desktop-pin' && isStripId(sender.entityId)) {
+    const strip = config.desktopStrips?.[sender.entityId];
+    if (!strip?.entityIds.includes(normalizedEntityId))
+      return { success: false, error: 'Unauthorized' };
+    if (normalizedAction === 'show-context-menu') {
+      const menu = Menu.buildFromTemplate(
+        stripTileMenu(sender.entityId, strip, normalizedEntityId)
+      );
+      protectAutoHideDuringMenu(menu).popup({ window: sender.window });
+      return { success: true };
+    }
+    // Strip windows never choose a service or its data. The main renderer resolves the current
+    // primary action, including confirmations, against its own live state.
+    if (normalizedAction !== 'strip-primary' || desktopPinEditMode)
+      return { success: false, error: 'Unauthorized' };
+    const entity = latestEntityStates.get(normalizedEntityId);
+    if (!entity || latestHaConnectionState !== 'connected')
+      return { success: false, error: 'Unavailable' };
+    const description = describeEntity(entity);
+    if (
+      description.click === 'dialog' ||
+      description.click === 'none' ||
+      description.confirm ||
+      normalizedEntityId.startsWith('script.')
+    )
+      focusMainWindow();
+    return forwardDesktopPinActionToMainWindow(normalizedEntityId, normalizedAction);
   }
   if (sender.role !== 'main' && normalizedEntityId !== sender.entityId) {
     return { success: false, error: 'Unauthorized' };
@@ -8113,6 +8282,9 @@ ipcRoutes.handle('show-entity-tile-menu', (sender, entityId, supportInfo = null,
     ...editItems,
     ...activityItems,
     ...moveItems,
+    ...(canPinToDesktop
+      ? desktopStripMenuItems(normalizedEntityId, supportInfo?.stripCandidates)
+      : []),
     ...rightNowItems,
     ...(haItems.length ? [{ type: 'separator' }, ...haItems] : []),
     { type: 'separator' },
@@ -8601,7 +8773,7 @@ const rendererRecovery = createRendererRecovery({
   restartApp: () => restartApplication(),
   closePin: (entityId) => closeDesktopPinWindow(entityId),
   recreatePins: () => syncDesktopPinWindowsWithConfig(),
-  isPinned: (entityId) => !!config?.desktopPins?.[entityId],
+  isPinned: (entityId) => !!savedPinBounds(entityId),
   pinName: (entityId) => getTrayEntityDisplayName(entityId),
   notify: showRendererCrashNotification,
   canRecover: () => !IS_SMOKE_TEST_MODE && !isQuitting && !quitFinalized,
@@ -10895,8 +11067,8 @@ function capturePendingWindowBoundsForShutdown() {
     if (!usesCompositorOwnedPlacement) {
       const bounds =
         pinWindow.__desktopPinPendingBounds || getDesktopPinBoundsFromWindow(entityId, pinWindow);
-      config.desktopPins = config.desktopPins || {};
-      config.desktopPins[entityId] = bounds;
+
+      setSavedPinBounds(entityId, bounds);
       changed = true;
     }
     pinWindow.__desktopPinPendingBounds = null;

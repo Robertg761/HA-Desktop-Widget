@@ -10,6 +10,7 @@ const DESKTOP_PIN_MEDIA_MIN_BOUNDS = { width: 260, height: 148 };
 const DESKTOP_PIN_SCENE_MIN_BOUNDS = { width: 97, height: 83 };
 // The "Text and control size" steps; pin content zooms by the same factor as the main window.
 const DESKTOP_PIN_UI_SCALES = [1, 1.15, 1.3, 1.5];
+const { isStripId } = require('./desktop-strips.cjs');
 const { resolveDesktopPinProfile } = require('./desktop-pin-support.cjs');
 
 function normalizeDesktopPinScale(scale) {
@@ -56,6 +57,7 @@ function getDesktopPinMinBounds(entityId = '', scale = 1) {
 
 function getUnscaledDesktopPinMinBounds(entityId = '') {
   const domain = getDesktopPinDomain(entityId);
+  if (isStripId(entityId)) return { width: 100, height: 72 };
   if (domain === 'scene') {
     return { ...DESKTOP_PIN_SCENE_MIN_BOUNDS };
   }
