@@ -1,3 +1,4 @@
+import companionPermissions from './companion-permissions.cjs';
 import log from './logger.js';
 
 const PROTOCOL_VERSION = 1;
@@ -46,6 +47,7 @@ const ALLOWED_ACTIONS = new Set([
   'switch_page',
   'apply_profile',
   'show_popup',
+  ...Object.keys(companionPermissions.commandPermissions),
 ]);
 const SESSION_ENDED_RESULT = Object.freeze({
   status: 'failed',
@@ -56,6 +58,8 @@ function boundedString(value, maximum = 128) {
   return typeof value === 'string' ? value.trim().slice(0, maximum) : '';
 }
 
+const METRIC_KEYS = ['cpu_usage', 'memory_usage', 'disk_usage'];
+const SENSOR_KEYS = [...METRIC_KEYS, 'active_app'];
 const BASIC_PRESENCE_STATE_KEYS = Object.freeze([
   'screen_locked',
   'user_active',
@@ -97,7 +101,11 @@ function hasExtendedPresenceFields(state) {
 
 function normalizeState(
   value,
-  { includePresence = true, includeExtendedPresence = includePresence } = {}
+  {
+    includePresence = true,
+    includeExtendedPresence = includePresence,
+    includeSensors = includePresence,
+  } = {}
 ) {
   const state = {};
   if (typeof value?.visible === 'boolean') state.visible = value.visible;
@@ -112,6 +120,14 @@ function normalizeState(
   for (const key of ['window_width', 'window_height']) {
     const size = Number(value?.[key]);
     if (Number.isInteger(size) && size >= 100 && size <= 10000) state[key] = size;
+  }
+  if (includeSensors) {
+    for (const key of METRIC_KEYS) {
+      const percent = value?.[key];
+      if (Number.isInteger(percent) && percent >= 0 && percent <= 100) state[key] = percent;
+    }
+    const name = boundedString(value?.active_app);
+    if (name) state.active_app = name;
   }
   if (includePresence) {
     for (const key of ['screen_locked', 'user_active', 'on_battery', 'suspended']) {
@@ -196,6 +212,7 @@ class DesktopCompanionClient {
     // Said once per connection: a session retried every few minutes would repeat it.
     this.integrationMissingLogged = false;
     this.snapshotUnsupported = false;
+    this.sensorFieldsUnsupported = false;
     this.presenceFieldsUnsupported = false;
     this.extendedPresenceFieldsUnsupported = false;
     // The layout Home Assistant declared invalid, so it is not uploaded again every heartbeat while
@@ -245,6 +262,7 @@ class DesktopCompanionClient {
   restartSession() {
     if (!this.started) return;
     this.resetSession();
+    this.sensorFieldsUnsupported = false;
     this.presenceFieldsUnsupported = false;
     this.extendedPresenceFieldsUnsupported = false;
     if (this.websocket.isConnected?.()) void this.initializeSession();
@@ -332,6 +350,7 @@ class DesktopCompanionClient {
     this.snapshotRetryAt = 0;
     this.integrationMissing = false;
     this.snapshotUnsupported = false;
+    this.sensorFieldsUnsupported = false;
     this.presenceFieldsUnsupported = false;
     this.extendedPresenceFieldsUnsupported = false;
     if (this.unsubscribeCommands) {
@@ -499,6 +518,7 @@ class DesktopCompanionClient {
     try {
       rawState = explicitState || (await this.getState());
       sentState = normalizeState(rawState, {
+        includeSensors: !this.sensorFieldsUnsupported,
         includePresence: !this.presenceFieldsUnsupported,
         includeExtendedPresence:
           !this.presenceFieldsUnsupported && !this.extendedPresenceFieldsUnsupported,
@@ -515,6 +535,14 @@ class DesktopCompanionClient {
       return this.isCurrentSession(generation);
     } catch (error) {
       if (!this.isCurrentSession(generation)) return false;
+      if (
+        error?.code === 'invalid_format' &&
+        SENSOR_KEYS.some((key) => sentState?.[key] !== undefined)
+      ) {
+        this.sensorFieldsUnsupported = true;
+        this.log.info('Companion rejected optional computer sensors. Retrying without them.');
+        return this.reportState(resolvedDesktopId, rawState, { settingUp });
+      }
       let fallbackError = error;
 
       if (
@@ -526,6 +554,7 @@ class DesktopCompanionClient {
         const basicState = normalizeState(rawState, {
           includePresence: true,
           includeExtendedPresence: false,
+          includeSensors: false,
         });
         if (hasBasicPresenceFields(basicState)) {
           this.log.info(
@@ -660,6 +689,10 @@ class DesktopCompanionClient {
   }
 
   rememberCommandResult(commandId, result) {
+    // Redeliveries can arrive after sharing was revoked. Never cache app names or metrics.
+    if (result.state) {
+      result = { ...result, state: normalizeState(result.state, { includeSensors: false }) };
+    }
     this.commandResults.set(commandId, result);
     while (this.commandResults.size > MAX_COMMAND_HISTORY) {
       this.commandResults.delete(this.commandResults.keys().next().value);
@@ -676,6 +709,7 @@ class DesktopCompanionClient {
     if (result.error) payload.error = boundedString(result.error, 512);
     if (result.state) {
       payload.state = normalizeState(result.state, {
+        includeSensors: !this.sensorFieldsUnsupported,
         includePresence: !this.presenceFieldsUnsupported,
         includeExtendedPresence:
           !this.presenceFieldsUnsupported && !this.extendedPresenceFieldsUnsupported,

@@ -59,6 +59,9 @@ let initialLaunchAction = process.env.HA_WIDGET_LAUNCH_VISIBILITY || getLaunchAc
 // supply --show alongside a URL that needs no window.
 let initialLaunchRaise = false;
 const { createOmarchyThemeWatcher } = require('./src/omarchy-theme.cjs');
+const { applyPcCommand } = require('./src/pc-platform.cjs');
+const { optionalCapabilities } = require('./src/companion-permissions.cjs');
+const { createPcSensors } = require('./src/pc-system-metrics.cjs');
 const { createPcPresenceMonitor } = require('./src/pc-presence.cjs');
 const { createHyprlandBlurController } = require('./src/hyprland-blur.cjs');
 const hyprlandBlur = createHyprlandBlurController();
@@ -3737,6 +3740,7 @@ function pushConfigToRenderer(extra = {}) {
   });
 }
 
+const pcSensors = createPcSensors({ onChange: notifyDesktopCompanionStateChanged });
 const pcPresenceMonitor = createPcPresenceMonitor({
   powerMonitor,
   onChange: () => notifyDesktopCompanionStateChanged(),
@@ -3748,7 +3752,7 @@ function syncPcPresenceMonitorWithConfig() {
   const includeMediaDevices = enabled && config?.ui?.reportPcMediaDevices === true;
   const mediaChanged = pcPresenceMonitor.setMediaDevicesEnabled(includeMediaDevices);
   const enabledChanged = pcPresenceMonitor.setEnabled(enabled);
-  if (enabledChanged || mediaChanged) {
+  if (pcSensors.configure(config?.ui) || enabledChanged || mediaChanged) {
     notifyDesktopCompanionStateChanged();
   }
 }
@@ -3780,6 +3784,7 @@ function getDesktopCompanionState() {
     const presence = pcPresenceMonitor.getSnapshot();
     if (presence) Object.assign(state, presence);
   }
+  Object.assign(state, pcSensors.snapshot(config?.ui));
   return state;
 }
 
@@ -3800,7 +3805,7 @@ function getDesktopCompanionRegistration() {
   if (config?.ui?.reportPcPresence === true) {
     capabilities.push('pc_presence');
   }
-  capabilities.push('show_popup');
+  capabilities.push('show_popup', ...optionalCapabilities(config?.ui));
   return {
     desktop_id: desktopId,
     name: `HA Desktop Widget (${platformNames[process.platform] || 'Desktop'})`,
@@ -4868,6 +4873,7 @@ const CONFIG_CHANGE_EFFECTS = {
   settings: [
     'syncPush',
     'syncSettings',
+    'pcPresence',
     'windowSettings',
     'runtime',
     'language',
@@ -7473,9 +7479,10 @@ ipcRoutes.handle('get-desktop-companion-state', () => {
   return getDesktopCompanionState();
 });
 
-ipcRoutes.handle('apply-desktop-companion-command', (_sender, action) => {
+ipcRoutes.handle('apply-desktop-companion-command', async (_sender, action) => {
   if (!['show', 'hide', 'toggle'].includes(action)) {
-    return { success: false, error: 'Unsupported main-process desktop command' };
+    const result = await applyPcCommand(action, config?.ui, log);
+    return result.success ? { success: true, state: getDesktopCompanionState() } : result;
   }
   if (action === 'show' || (action === 'toggle' && !mainWindow?.isVisible())) {
     showMainWindowFromTray();
@@ -11222,6 +11229,7 @@ function shutDownRuntimeAfterConfigFlush() {
   stopOmarchyBarIntegration();
   kwinWindowRaiser?.close();
   portalColorSchemeWatcher?.close();
+  pcSensors.configure(null);
   pcPresenceMonitor.dispose();
 }
 

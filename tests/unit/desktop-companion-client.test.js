@@ -90,6 +90,50 @@ describe('DesktopCompanionClient', () => {
     for (let i = 0; i < 20; i += 1) await Promise.resolve();
   };
 
+  test.each(['lock_screen', 'sleep_computer', 'media_play_pause', 'media_mute'])(
+    'routes %s through the companion',
+    async (action) => {
+      const { client, executeCommand } = createClient();
+      expect(await client.executeReceivedCommand(command('id', action))).toMatchObject({
+        status: 'completed',
+      });
+      expect(executeCommand).toHaveBeenCalledWith({ action, payload: {} });
+    }
+  );
+
+  test('bounds app names and accepts only integer percentages', () => {
+    expect(
+      normalizeState({
+        cpu_usage: 0,
+        memory_usage: 100,
+        disk_usage: 50,
+        active_app: ' Editor ',
+        window_title: 'private',
+      })
+    ).toEqual({ cpu_usage: 0, memory_usage: 100, disk_usage: 50, active_app: 'Editor' });
+    expect(
+      normalizeState({ cpu_usage: -1, memory_usage: 101, disk_usage: '50', active_app: 42 })
+    ).toEqual({});
+    expect(normalizeState({ cpu_usage: 0.1, active_app: 'a'.repeat(150) })).toEqual({
+      active_app: 'a'.repeat(128),
+    });
+  });
+
+  test('a sensor rejection keeps previously supported presence fields', async () => {
+    const { client, websocket } = createClient();
+    client.start();
+    await flush();
+    const request = jest
+      .spyOn(websocket, 'request')
+      .mockResolvedValueOnce({ success: false, error: { code: 'invalid_format' } });
+    const state = { battery_level: 80, user_active: true };
+    const raw = { ...state, cpu_usage: 20, active_app: 'Editor' };
+    expect(await client.reportState(null, raw)).toBe(true);
+    expect(await client.reportState(null, raw)).toBe(true);
+    expect(request.mock.calls.map(([message]) => message.state)).toEqual([raw, state, state]);
+    client.stop();
+  });
+
   test('concurrent duplicate delivery executes once and acknowledges each delivery', async () => {
     let release;
     const executeCommand = jest.fn(

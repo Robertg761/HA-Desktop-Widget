@@ -57,6 +57,7 @@ import {
   syncTrayEntityIconsWithConfig,
 } from './src/tray-entity-icons.js';
 import trayQuickAccess from './src/tray-quick-access.cjs';
+import companionPermissions from './src/companion-permissions.cjs';
 import { DesktopCompanionClient } from './src/desktop-companion-client.js';
 import {
   buildConfigPatchFromApplyPayload,
@@ -291,6 +292,7 @@ let nextStepsCard = null;
 let configuredRuntimeStarted = false;
 let climateDemoController = null;
 let desktopCompanionClient = null;
+let companionSettings = '';
 let desktopPinStatePublishingActive = false;
 // The pinned entities whose state main was sent, so a pin added later is sent too.
 let desktopPinPublishedIds = new Set();
@@ -1588,6 +1590,14 @@ async function executeDesktopCompanionCommand({ action, payload }) {
   return { ...mainState, current_page: pageId };
 }
 
+function companionSettingsKey(ui) {
+  return [
+    ui?.reportPcPresence === true,
+    ui?.reportPcMediaDevices === true,
+    ...companionPermissions.optionalCapabilities(ui),
+  ].join();
+}
+
 function ensureDesktopCompanionClient() {
   if (desktopCompanionClient) return desktopCompanionClient;
   if (
@@ -1597,6 +1607,7 @@ function ensureDesktopCompanionClient() {
   ) {
     return null;
   }
+  companionSettings = companionSettingsKey(state.CONFIG?.ui);
   desktopCompanionClient = new DesktopCompanionClient({
     websocket,
     getRegistration: () => window.electronAPI.getDesktopCompanionRegistration(),
@@ -2739,8 +2750,6 @@ window.electronAPI.onConfigUpdated(async (nextConfig) => {
     const wasSecureStoragePending = isSecureStoragePending() && !websocket.ws;
     const previousConnection = getConnectionIdentity(state.CONFIG);
     const previousToken = state.CONFIG?.homeAssistant?.token || '';
-    const sharedPcPresence = state.CONFIG?.ui?.reportPcPresence === true;
-    const sharedPcMediaDevices = state.CONFIG?.ui?.reportPcMediaDevices === true;
     const applied = applyRendererConfig(nextConfig);
     if (applied === false) return;
     // A page switch or tile edit echoes back a config the renderer already holds and drew.
@@ -2750,12 +2759,11 @@ window.electronAPI.onConfigUpdated(async (nextConfig) => {
     if (!IS_DESKTOP_PIN_MODE && change.other) syncTrayEntityIconsWithConfig();
     // A favourite added or removed, or another page chosen, changes the tray's Quick Access list.
     if (!IS_DESKTOP_PIN_MODE) publishTrayQuickAccessItems();
-    // Sharing computer presence is part of what this computer registers with the Companion
-    // integration, so turning it on or off registers again.
-    if (
-      (state.CONFIG?.ui?.reportPcPresence === true) !== sharedPcPresence ||
-      (state.CONFIG?.ui?.reportPcMediaDevices === true) !== sharedPcMediaDevices
-    ) {
+    // Settings saves can update state.CONFIG optimistically before the main process echo.
+    // Compare against the last companion settings so the session still registers again.
+    const nextCompanionSettings = companionSettingsKey(nextConfig.ui);
+    if (nextCompanionSettings !== companionSettings) {
+      companionSettings = nextCompanionSettings;
       desktopCompanionClient?.restartSession();
     }
     const nextConnection = getConnectionIdentity(state.CONFIG);
