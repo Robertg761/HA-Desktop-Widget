@@ -125,6 +125,14 @@ been checked as a set (see `docs/adr/0001-exact-release-file-set-before-signing.
   checks the set, but signs and publishes nothing and never writes to `main`. To rehearse any
   branch by hand, run the **Release** workflow on it with **rehearsal** ticked and no tag.
 
+## Package manager handoff
+
+After signing a stable release, the publish job verifies the signature and generates Homebrew,
+Scoop, Flatpak and Nix recipes in a separate Actions artifact named
+`package-manifests-vX.Y.Z-N`, where N is the run attempt. These recipes reference signed assets
+and stay outside the exact release file set. Betas and rehearsals skip this step. Wait for
+successful publication before using the [installation and publishing guide](package-managers.md).
+
 ## Signed checksums
 
 Every release carries `SHA256SUMS`, the SHA-256 of each file in it, and `SHA256SUMS.sig`, an Ed25519 signature of that list. The installers are not code-signed, so this is what tells the app that an update came from this project: it installs a download only when its hash is in a list signed with a key in `UPDATE_PUBLIC_KEYS` (`src/update-signature.cjs`). A release without the two files cannot be installed by the updater. The release also gets a GitHub build provenance attestation, which anyone can check with `gh attestation verify <file> --repo Robertg761/HA-Desktop-Widget`.

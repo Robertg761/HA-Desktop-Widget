@@ -47,6 +47,9 @@ function createLoginItem({
   isPortableBuild = () => false,
   isolated = false,
 }) {
+  // Flatpak's XDG autostart directory and /app executable are private to the sandbox.
+  // Registering with the host would require the Background portal.
+  const flatpak = platform === 'linux' && Boolean(env?.FLATPAK_ID);
   let adapter;
   if (platform === 'win32') adapter = createWindowsAdapter({ app, pkg, env, log, isPortableBuild });
   else if (platform === 'linux') adapter = createLinuxAdapter({ app, pkg, appName, env, log });
@@ -54,7 +57,7 @@ function createLoginItem({
 
   return {
     getSettings() {
-      if (isolated) return { openAtLogin: false, supported: false };
+      if (isolated || flatpak) return { openAtLogin: false, supported: false };
       try {
         return { openAtLogin: adapter.isEnabled(), supported: true };
       } catch (error) {
@@ -64,11 +67,13 @@ function createLoginItem({
     },
 
     setOpenAtLogin(openAtLogin) {
-      if (isolated) {
+      if (isolated || flatpak) {
         return {
           success: false,
           supported: false,
-          error: 'Startup is disabled for an isolated profile',
+          error: isolated
+            ? 'Startup is disabled for an isolated profile'
+            : 'Startup is unavailable in Flatpak',
         };
       }
       try {
@@ -87,7 +92,7 @@ function createLoginItem({
     },
 
     repairOnStartup() {
-      if (isolated) return;
+      if (isolated || flatpak) return;
       adapter.repairOnStartup();
     },
   };

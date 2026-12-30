@@ -1,0 +1,31 @@
+{ lib, appimageTools, fetchurl, stdenv }:
+
+let
+  sources = {
+    x86_64-linux = {
+      url = "@X64_IMAGE_URL@";
+      sha256 = "@X64_IMAGE_SHA256@";
+    };
+    aarch64-linux = {
+      url = "@ARM_IMAGE_URL@";
+      sha256 = "@ARM_IMAGE_SHA256@";
+    };
+  };
+in
+appimageTools.wrapType2 {
+  pname = "ha-desktop-widget";
+  version = "@VERSION@";
+  src = fetchurl sources.${stdenv.hostPlatform.system};
+  extraPkgs = pkgs: [ pkgs.libsecret pkgs.libnotify ];
+  extraInstallCommands = ''
+    install -Dm644 ${./@APP_ID@.desktop} "$out/share/applications/@APP_ID@.desktop"
+    install -Dm644 ${./icon.png} "$out/share/icons/hicolor/512x512/apps/@APP_ID@.png"
+  '';
+  meta = {
+    description = "Control Home Assistant devices from your desktop";
+    homepage = "https://hadesktopwidget.com/";
+    license = [ lib.licenses.mit lib.licenses.gpl3Plus ];
+    platforms = builtins.attrNames sources;
+    mainProgram = "ha-desktop-widget";
+  };
+}
