@@ -68,7 +68,7 @@
     "@babel/parser": "^8.1.9",
     "@babel/preset-env": "^8.1.5",
     "@eslint/js": "^10.0.1",
-    "@types/node": "^22.20.8",
+    "@types/node": "^26.6.12",
     "babel-jest": "^30.5.2",
     "concurrently": "^10.1.0",
     "electron": "^45.8.2",
