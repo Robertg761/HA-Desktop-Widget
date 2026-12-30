@@ -271,7 +271,7 @@ describe('config backups', () => {
     const context = {
       fs,
       path,
-      app: { getPath: () => userData },
+      serverDirectory: userData,
       log: { info() {}, warn() {} },
       isPlainObject: (value) => !!value && typeof value === 'object' && !Array.isArray(value),
       CONFIG_FILE_NAME: 'config.json',

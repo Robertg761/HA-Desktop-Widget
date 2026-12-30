@@ -12,6 +12,7 @@ import {
   recordConnectionIssue,
   refreshDashboardUndoState,
 } from './src/dashboard-tools.js';
+import { initializeServerControls, serverCommands } from './src/server-controls.js';
 import state from './src/state.js';
 import configStore from './src/config-store.js';
 import websocket from './src/websocket.js';
@@ -3291,6 +3292,7 @@ function reenableSettingsToggle(toggle, hadFocus) {
  */
 function getCommandPaletteAppCommands(config = state.CONFIG) {
   const commands = [
+    ...serverCommands(),
     {
       id: 'ask-assist',
       requiresConnection: true,
@@ -3404,6 +3406,7 @@ function getCommandPaletteAppCommands(config = state.CONFIG) {
 function wireUI() {
   try {
     initializeDashboardTools();
+    if (!IS_DESKTOP_PIN_MODE) initializeServerControls(state.CONFIG?.serverRegistry);
     if (!IS_DESKTOP_PIN_MODE) {
       void import('./src/command-palette.js')
         .then((commandPalette) => {

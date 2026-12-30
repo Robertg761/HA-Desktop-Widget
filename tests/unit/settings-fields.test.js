@@ -151,6 +151,16 @@ const ALL_FIELDS = [
 ].filter((key) => key !== 'ui');
 
 describe('the settings field registry', () => {
+  test('server names and selection stay out of files, sync and Home Assistant profiles', () => {
+    const config = {
+      ui: {},
+      serverRegistry: { activeId: 'original', servers: [{ id: 'original', name: 'Private home' }] },
+    };
+    expect(serializeSettingsFile(config)).not.toContain('Private home');
+    expect(JSON.stringify(buildLocalSections(config))).not.toContain('Private home');
+    expect(JSON.stringify(buildProfileDocumentFromConfig(config))).not.toContain('Private home');
+  });
+
   test('has a sample for every field it declares', () => {
     expect(ALL_FIELDS.filter((key) => !(key in SAMPLES))).toEqual([]);
     expect(Object.keys(SAMPLES).filter((key) => !ALL_FIELDS.includes(key))).toEqual([]);

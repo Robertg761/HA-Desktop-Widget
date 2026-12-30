@@ -3841,6 +3841,38 @@ body[data-pin-name-align='center'] .desktop-pin-panel-topline > :not(.desktop-pi
   min-width: 0;
 }
 
+#header-server {
+  -webkit-app-region: no-drag;
+  min-width: 0;
+  max-width: 75%;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+#header-server:not([hidden]) + .widget-title {
+  display: none;
+}
+
+#server-settings {
+  margin-bottom: 12px;
+}
+
+#server-settings summary {
+  cursor: pointer;
+  padding-block: 8px;
+}
+
+.server-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 8px;
+}
+
 .widget-title {
   min-width: 0;
   /* An h1 for the window's landmark outline, drawn as the small title it was. */

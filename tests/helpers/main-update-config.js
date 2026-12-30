@@ -68,6 +68,12 @@ function useMainUpdateConfig(device) {
     isLayerShellChildProcess: false,
     configRecoveryNotice: null,
     NATIVE_GLASS_SUPPORTED: true,
+    serverRegistry: {
+      snapshot: () => ({
+        activeId: 'original',
+        servers: [{ id: 'original', name: 'Home Assistant' }],
+      }),
+    },
     omarchyThemeWatcher: null,
     getOmarchyBarEntities: () => ({ all: [] }),
     isHyprland: () => false,
