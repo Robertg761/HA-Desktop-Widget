@@ -9,6 +9,7 @@ const {
   getDesktopPinDomain,
   normalizeDesktopPinScale,
 } = require('../../src/desktop-pin-bounds.js');
+const { isStripId } = require('../../src/desktop-strips.cjs');
 
 const mainSource = fs.readFileSync(path.resolve(__dirname, '../../main.js'), 'utf8');
 
@@ -17,6 +18,7 @@ function loadShape({ scale = 1 } = {}) {
     DESKTOP_PIN_WINDOW_CORNER_RADIUS: 24,
     normalizeDesktopPinScale,
     getDesktopPinDomain,
+    isStripId,
     config: { ui: { scale } },
     log: { warn: jest.fn() },
   };
@@ -71,6 +73,7 @@ describe('the rounded region of a desktop pin window', () => {
 
 test.each([
   ['camera.door', true],
+  ['strip:desk', true],
   ['light.hall', false],
 ])('reapplies the right stacking level after %s loads', (entityId, onTop) => {
   const target = { ...pinWindow({}), __desktopPinEntityId: entityId, setAlwaysOnTop: jest.fn() };

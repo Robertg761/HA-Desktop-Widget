@@ -14,10 +14,15 @@ const button = (action) => document.querySelector('[data-server-action="' + acti
 
 beforeEach(() => {
   const html = fs.readFileSync(path.join(__dirname, '../../index.html'), 'utf8');
+  const settingsHtml = fs.readFileSync(
+    path.join(__dirname, '../../src/settings-content.html'),
+    'utf8'
+  );
   const page = new DOMParser().parseFromString(html, 'text/html');
+  const settingsPage = new DOMParser().parseFromString(settingsHtml, 'text/html');
   document.body.replaceChildren(
     page.getElementById('header-server'),
-    page.getElementById('server-settings')
+    settingsPage.getElementById('server-settings')
   );
   window.electronAPI = { manageServer: jest.fn().mockResolvedValue({ registry }) };
   initializeServerControls(registry);
