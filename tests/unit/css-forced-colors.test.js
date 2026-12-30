@@ -1,5 +1,3 @@
-const fs = require('fs');
-const path = require('path');
 const {
   cascadedDeclaration,
   compareSpecificity,
@@ -8,7 +6,7 @@ const {
 } = require('../helpers/css-cascade.js');
 
 const FORCED = { forcedColors: true };
-const STYLES = fs.readFileSync(path.resolve(__dirname, '../../styles.css'), 'utf8');
+const STYLES = require('../helpers/read-styles').readStyles();
 
 // The Readable preset as the app turns it on: its own class and the opaque panels it comes with.
 const READABLE = 'high-contrast opaque-panels';

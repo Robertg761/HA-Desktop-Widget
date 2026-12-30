@@ -1,0 +1,539 @@
+/* Global Hotkeys and Alerts Styles */
+.hotkeys-section,
+.alerts-section {
+  margin-top: 12px;
+  padding: 12px;
+  background: var(--surface-2);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+}
+
+.hotkey-item,
+.alert-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px;
+  border-bottom: 1px solid var(--border-color);
+  transition: background-color var(--transition-base);
+}
+
+.hotkey-item:last-child,
+.alert-item:last-child {
+  border-bottom: none;
+}
+
+.hotkey-item:hover,
+.alert-item:hover {
+  background: var(--surface-hover);
+}
+
+.alert-icon {
+  font-size: var(--font-size-lg);
+  width: 24px;
+  text-align: center;
+}
+
+/* Nothing in an alert row was allowed to shrink below its longest word, and a missing entity shows
+   its raw id, which has nowhere to break: sensor.living_room_north_wall_temperature_sensor pushed
+   Edit and Remove out of the card, on the very row that most needs Remove. The name breaks
+   anywhere instead, and the buttons drop under it when it would be left less than 12rem, as a
+   hotkey row's controls do. */
+.alert-item {
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.alert-details {
+  flex: 1;
+  min-width: 0;
+}
+
+.alert-name {
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+/* The chips beside an alert's name are one shape. An inline-block keeps a chip whole when the row
+   wraps ("Above threshold 25" no longer breaks across two lines); a very long target state still
+   breaks inside the chip rather than pushing the buttons out. */
+.alert-type,
+.alert-missing {
+  display: inline-block;
+  max-width: 100%;
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.alert-type {
+  color: var(--accent-text);
+  background: var(--accent-bg);
+}
+
+/* An alert whose entity Home Assistant does not list: the row keeps the entity id so it can still
+   be edited or removed, and says why it has no name or icon. A muted chip of the same shape as the
+   type chip, so the two read as a pair. */
+.alert-missing {
+  color: var(--text-secondary);
+  background: color-mix(in srgb, var(--text-primary) 14%, transparent);
+}
+
+.alert-actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+.alert-item-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.add-alert-btn {
+  margin-top: 12px;
+}
+
+.inline-alerts-container {
+  margin-top: 16px;
+}
+
+.alert-badge {
+  display: inline-block;
+  font-size: var(--font-size-base);
+  margin-inline-start: 8px;
+  opacity: 0.8;
+  transition: opacity var(--transition-base);
+}
+
+.alert-badge:hover {
+  opacity: 1;
+}
+
+.btn-block {
+  width: 100%;
+  display: block;
+}
+
+.no-alerts-message {
+  padding: 20px;
+  text-align: center;
+  color: var(--text-secondary);
+  font-size: var(--font-size-base);
+  background: var(--surface-2);
+  border-radius: var(--radius-md);
+  margin-bottom: 12px;
+}
+
+/* Custom Modal Components */
+.form-help {
+  margin-top: 4px;
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+}
+
+.form-warning {
+  color: var(--warning-text);
+}
+
+/* An inline field error (field-errors.js) reads red in every dialog, not only in Settings. */
+.form-error {
+  color: var(--error-text);
+}
+
+.form-help code {
+  background: var(--surface-2);
+  /* No vertical padding, so the chip does not raise the line, and a hair of side padding, so the
+     bracket after it ('Ctrl+Shift+A )') is not pushed away from the text. */
+  padding: 0 3px;
+  margin-inline: 1px;
+  line-height: inherit;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  color: var(--accent-text);
+}
+
+/* The command to bind for a desktop layer can be an AppImage's whole path, which the user copies
+   into a compositor's config. The window cannot be selected, so the command is the exception, and
+   a click selects all of it. It reads left to right inside an Arabic sentence, and runs on with the
+   sentence, so the comma after it follows its last word: as one box, a command that wrapped was as
+   wide as the line and its comma sat at the line's far end. Each line of it is a chip of its own. */
+#layer-toggle-note code {
+  box-decoration-break: clone;
+  direction: ltr;
+  unicode-bidi: isolate;
+  user-select: all;
+  -webkit-user-select: all;
+  cursor: text;
+}
+
+/* Its words are boxes (settings.js), so it wraps between them and not at the hyphen in
+   'ha-desktop-widget' or '--toggle'. Only a box longer than the line breaks inside, and it leaves
+   room for the chip's padding and margin, which every line of the chip repeats (3px and 1px a
+   side): without it a path with no space ran past the end of the line. */
+#layer-toggle-note code > span {
+  display: inline-block;
+  max-width: calc(100% - 8px);
+  overflow-wrap: anywhere;
+}
+
+/* Its focus ring touched the help line under it with the help line's own 3px margin alone. */
+#layer-toggle-copy {
+  margin-block: 6px 4px;
+}
+
+/* --surface-2 is white at 85% in the light theme, the card the chip sits on, so there it showed as
+   plain text. */
+body.theme-light .form-help code {
+  background: color-mix(in srgb, var(--text-primary) 8%, transparent);
+}
+
+/* Hotkey input capture styling */
+#hotkey-input:focus {
+  border-color: var(--focus-ring);
+  box-shadow: 0 0 0 2px var(--accent-bg);
+}
+
+#hotkey-input {
+  cursor: pointer;
+  background: var(--surface-2);
+}
+
+#hotkey-input:hover {
+  background: var(--surface-hover);
+}
+
+.alert-type-options {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.radio-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  cursor: pointer;
+  transition: all var(--transition-base);
+}
+
+.radio-option:hover {
+  background: var(--surface-hover);
+  border-color: var(--accent);
+}
+
+.radio-option input[type='radio'] {
+  margin: 0;
+  margin-top: 2px;
+}
+
+.radio-label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.radio-label strong {
+  color: var(--text-primary);
+  font-size: var(--font-size-base);
+}
+
+.radio-label small {
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.radio-option:has(input:checked) {
+  border-color: var(--accent);
+}
+
+.radio-option:has(input:checked) .radio-label strong {
+  color: var(--accent-text);
+}
+
+/* ============================================
+   ACCESSIBILITY ENHANCEMENTS
+   ============================================ */
+
+/* Respect user's motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  /* The press pulse of a scene, script or button is the only sign it ran, and the line above cuts
+     it to nothing. The 600 ms the class lasts shows as a still tint and edge instead. */
+  #quick-controls .control-item.activating {
+    animation: none;
+    background-color: rgba(var(--accent-rgb), 0.22) !important;
+    border-color: rgba(var(--accent-rgb), 0.6) !important;
+  }
+
+  #quick-controls .control-item.activating::after {
+    display: none;
+  }
+
+  /* A backdrop blur is not motion, so it stays: stripping it here flattened dialogs and scrims for
+     everyone who asked for less movement (Windows and macOS), while Linux, which has its own rule,
+     kept it. Someone who wants less transparency would ask for that, not for less motion. */
+}
+
+/* Waiting indicators keep turning when the OS asks for less motion. Its own block, not part of the
+   one above, so the rules there can change without moving this. */
+@media (prefers-reduced-motion: reduce) {
+  /* An indicator that says something is still happening is not decoration: frozen, the ring, the
+     waiting bar and the busy indicators read as a stalled app (the bar as a finished one). These
+     keep turning, slowly. Both rules are !important, so their classes decide over the * of the block
+     above. */
+  .spinner,
+  [aria-busy='true']::after,
+  #settings-modal .profile-sync-status[data-busy='true']::before {
+    animation-duration: 1.6s !important;
+    animation-iteration-count: infinite !important;
+  }
+
+  .connection-progress-bar {
+    animation-duration: 1.8s !important;
+    animation-iteration-count: infinite !important;
+  }
+}
+
+/* The OS asked for more contrast (macOS Increase contrast, GNOME and KDE high-contrast settings).
+   "more" is the value the query knows; "high" never matched. A Windows contrast theme reports it
+   too, but forced colours already redraw every border there. The borders are declared on the body
+   and on the light theme, which declares its own, since :root loses to both. */
+@media (prefers-contrast: more) and (forced-colors: none) {
+  body {
+    --border-color: rgba(255, 255, 255, 0.4);
+    --border-hover: rgba(255, 255, 255, 0.6);
+  }
+
+  body.theme-light {
+    --border-color: rgba(0, 0, 0, 0.5);
+    --border-hover: rgba(0, 0, 0, 0.7);
+  }
+
+  /* Tiles and chips draw their edges from the tile tokens rather than the border ones. */
+  body,
+  body.theme-light {
+    --tile-border: var(--border-color);
+    --tile-border-hover: var(--border-hover);
+  }
+
+  /* The main view's tiles take their edges from the dashboard tile tokens, which each theme and
+     glass mode sets on its own, so the stronger edge goes there as well. */
+  body,
+  body.theme-light,
+  body.theme-light.frosted-glass {
+    --dash-tile-border: var(--border-color);
+    --dash-tile-border-hover: var(--border-hover);
+  }
+
+  .status-card,
+  .media-tile,
+  .control-item,
+  .modal-content {
+    border-width: 2px;
+  }
+
+  .btn,
+  .close-btn,
+  .media-tile-btn {
+    border-width: 2px;
+  }
+}
+
+/* A dialog keeps ONE blur in Linux performance mode: its backdrop, at the radius the dialog recipe
+   gives it everywhere else. The panel inside it sits within that backdrop's root and can only blur
+   the flat scrim, so its own blur (and the one on every chip in it) was a full-size pass for no
+   visible change. The hotkey recorder's scrim is a dialog backdrop too, although it is not a .modal.
+   What floats over a panel's own content loses nothing: the swatch tooltip is a child of <body>
+   (stripped before as well), the chart tooltip fills with the dialog colour at 96%, and the to-do
+   field's glass is a ::before, which this selector does not reach. The visible change is the
+   backdrop: 24px of blur became 8px, as on every other platform. */
+body.linux-performance-mode,
+body.linux-performance-mode *:not(.modal):not(.hotkey-capture-modal) {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* The glow that pulses on the playing button repaints a filter every frame; without a GPU that is
+   software work for one small button. It keeps the glow, still. The media dialog's filled play
+   button never glows (its own rule turns the pulse off), so it keeps its plain circle. */
+body.linux-performance-mode .play-pause-btn.playing,
+body.linux-performance-mode .media-player-entity[data-media-playing='true'] .play-pause-btn {
+  animation: none;
+}
+
+body.linux-performance-mode .play-pause-btn.playing:not(:hover, .media-detail-play-btn),
+body.linux-performance-mode
+  .media-player-entity[data-media-playing='true']
+  .play-pause-btn:not(:hover) {
+  filter: drop-shadow(0 3px 12px rgba(var(--accent-rgb), 0.6));
+}
+
+/* Linux performance mode strips backdrop blur from everything but modals, and what the palette, a
+   toast, a menu or a tooltip floats over then shows through their 96% opaque panel: the text of the
+   tile beneath doubles up faintly behind the rows. Without a blur to hide it they take the solid
+   panel colour. That includes the label of a Settings page beside the rail, which floats over the
+   page's own text. */
+body.linux-performance-mode
+  :is(
+    .command-palette-panel,
+    .toast,
+    .connection-status-tooltip,
+    .theme-tooltip-flyout,
+    .tab-tooltip
+  ) {
+  --dialog-bg: var(--dialog-bg-solid);
+}
+
+/* Ensure all interactive elements have visible focus */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[role='button']:focus-visible,
+[tabindex]:not([tabindex='-1']):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  box-shadow: var(--glow-focus);
+}
+
+/* ARIA live region styling */
+[aria-live] {
+  position: relative;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+
+/* Improve visibility of disabled elements */
+button:disabled,
+input:disabled,
+select:disabled,
+textarea:disabled,
+.btn:disabled,
+[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+/* A switch that says why it is off in its title (Always on top in desktop layer mode, say) has to
+   be hovered to show it, and to show the not-allowed cursor. A disabled input ignores a click, and
+   a switch draws no hover of its own. Buttons keep the rule above: their title is their plain name,
+   and hovering one would light it up as if it could be pressed. */
+input[type='checkbox']:disabled[title]:not([title='']) {
+  pointer-events: auto;
+}
+
+/* The switch sets a pointer cursor of its own, which the rule above would not outrank. */
+.form-group input[type='checkbox']:disabled {
+  cursor: not-allowed;
+}
+
+/* A disabled switch dims its whole row, not only the label and the switch. */
+.setting-row:has(input:disabled) .form-help {
+  opacity: 0.6;
+}
+
+/* Disabled label styling for mutually exclusive options */
+label.disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+/* Loading state accessibility */
+[aria-busy='true'] {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+[aria-busy='true']::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 20px;
+  height: 20px;
+  margin: -10px 0 0 -10px;
+  border: 2px solid var(--accent);
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.6s linear infinite;
+}
+
+/* Buttons are position: static, so the spinner above escapes to the nearest
+   positioned ancestor (the modal) and lands centred over unrelated content.
+   These rows report progress through the sweep bar on their status line
+   instead (the calendar's list says "Loading..." itself), so opt them out rather than stacking
+   two indicators. */
+.connection-test-row [aria-busy='true']::after,
+.first-run-actions [aria-busy='true']::after,
+.calendar-toolbar [aria-busy='true']::after {
+  content: none;
+}
+
+/* A list that failed to load says so in a box, with its Retry under it (the to-do items). The box
+   is asked for by class. Keyed to role="alert", it also boxed everything else announced that way,
+   which comes and goes with focus and state: a field error raised while the field has focus, the
+   Support amount, the Add page name, a failed connection test. Those are red text under what they
+   are about, so the same message looked two ways. */
+.entity-detail-error {
+  color: var(--error-text);
+  font-weight: var(--font-weight-medium);
+  padding: var(--space-3);
+  background: rgba(239, 83, 80, 0.1);
+  border: 1px solid var(--error);
+  border-radius: var(--radius-md);
+  margin-top: var(--space-2);
+}
+
+/* Ambient Weather background canvas */
+#weather-effects-canvas {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* Ensure content sits on top of weather effects canvas */
+.widget-header,
+.widget-content,
+.desktop-pin-shell,
+#desktop-pin-app {
+  position: relative;
+  z-index: 2;
+}

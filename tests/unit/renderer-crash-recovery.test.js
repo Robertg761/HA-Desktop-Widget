@@ -1,7 +1,5 @@
 /** @jest-environment node */
 const { EventEmitter } = require('events');
-const fs = require('fs');
-const path = require('path');
 const {
   RENDERER_CRASH_HISTORY_ENV,
   createCrashBudget,
@@ -254,7 +252,7 @@ describe('a renderer that goes', () => {
 });
 
 describe('main', () => {
-  const mainSource = fs.readFileSync(path.resolve(__dirname, '../../main.js'), 'utf8');
+  const mainSource = require('../helpers/main-source');
 
   it('watches the widget window and every pin', () => {
     const createWindowStart = mainSource.indexOf('function createWindow(');

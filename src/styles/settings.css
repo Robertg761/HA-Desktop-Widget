@@ -1,0 +1,1455 @@
+/* ============================================
+   SETTINGS LAYOUT
+
+   Settings are organised into six pages on a rail: General,
+   Appearance, Dashboard, Hotkeys, Alerts and Advanced. Each page opens with
+   a title and one-line summary, then grouped lists in the style of system
+   settings apps: a small caption, then a pane of rows with the label and help
+   on the left and the control (switch, compact select, segmented control)
+   on the right. Long or rarely used content (custom colors, language packs,
+   entity pickers, icon editor) sits behind disclosure rows.
+
+   On the main view, the two primary cards share one pane and the Quick
+   Access views are a segmented control.
+   ============================================ */
+
+/* Settings keeps notices and the footer clear of the scrolling page and navigation rail. */
+
+#settings-modal {
+  container-type: inline-size;
+}
+
+#settings-modal .modal-content {
+  --settings-rail-width: 52px;
+  position: relative;
+  grid-template:
+    'header header' auto
+    'notices notices' auto
+    'nav body' minmax(0, 1fr)
+    'nav footer' auto
+    / var(--settings-rail-width) minmax(0, 1fr);
+}
+
+/* A persistent error gets its own row, outside both scrolling panes. Even a stack of long
+   messages leaves room to use the form. The empty live region takes no space. */
+#settings-modal .dialog-toasts {
+  grid-area: notices;
+  min-width: 0;
+  max-height: 30vh;
+  overflow-y: auto;
+}
+
+.dialog-toasts .toast-container {
+  position: static;
+}
+
+.dialog-toasts .toast-container:not(:empty) {
+  padding-block-start: var(--space-3);
+}
+
+.dialog-toasts .toast {
+  width: 100%;
+  max-width: 680px;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  box-shadow: none;
+}
+
+.dialog-toasts .toast-close {
+  margin-inline-start: auto;
+  width: 24px;
+  height: 24px;
+}
+
+#settings-modal .modal-header {
+  padding-block: 12px;
+  padding-inline: 18px 14px;
+  background: transparent;
+  border-bottom: 1px solid var(--tile-border);
+}
+
+/* The readable preset paints the header as a solid panel so the title keeps 7:1 whatever the
+   window shows behind the dialog. */
+body.opaque-panels #settings-modal .modal-header {
+  background: rgba(var(--settings-modal-panel-rgb), var(--settings-modal-panel-alpha));
+}
+
+#settings-modal .modal-header h2 {
+  font-family: var(--font-display);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: -0.02em;
+}
+
+#settings-modal .modal-tabs {
+  flex-direction: column;
+  gap: 2px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 10px 6px;
+  border-inline-end: 1px solid var(--tile-border);
+  border-bottom: none;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+#settings-modal .tab-link {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0;
+  border-radius: var(--radius-md);
+  text-align: center;
+  white-space: normal;
+  overflow: visible;
+  color: var(--text-dim);
+}
+
+#settings-modal .tab-link-icon {
+  display: block;
+  font-size: var(--font-size-lg);
+  flex-shrink: 0;
+  transition:
+    color var(--transition-fast),
+    filter var(--transition-fast);
+}
+
+/* In the compact rail each tab keeps its name for screen readers. Hover and keyboard focus show
+   that name beside the tab (bindTabTooltips), outside the rail so its scrolling cannot clip it. */
+.tab-tooltip {
+  position: absolute;
+  z-index: 6;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--dialog-border);
+  border-radius: var(--radius-md);
+  background: var(--dialog-bg);
+  box-shadow: var(--shadow-lg);
+  color: var(--text-primary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--duration-fast);
+}
+
+.tab-tooltip.visible {
+  opacity: 1;
+}
+
+#settings-modal .tab-link-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Show section names when the dialog still fits the 680px page and both 18px margins beside a
+   176px rail after zoom. Longer translations can wrap beside the icon. */
+@container (width >= 892px) {
+  #settings-modal .modal-content {
+    --settings-rail-width: 176px;
+  }
+
+  #settings-modal .tab-link {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    font-size: var(--font-size-base);
+    text-align: start;
+  }
+
+  #settings-modal .tab-link-label {
+    position: static;
+    min-width: 0;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  #settings-modal .tab-tooltip {
+    display: none;
+  }
+}
+
+#settings-modal .tab-link.active {
+  color: var(--text-primary);
+}
+
+#settings-modal .tab-link.active .tab-link-icon {
+  color: var(--accent-text);
+  filter: drop-shadow(0 0 8px rgba(var(--accent-rgb), 0.6));
+}
+
+/* Reserve the gutter even on short pages so the content stays put when a scrollbar appears.
+   Give its width back in the end padding to keep both margins at 18px, even in forced colours. */
+#settings-modal .modal-body {
+  padding: 18px;
+  padding-inline-end: calc(18px - var(--modal-scrollbar-size));
+  scrollbar-gutter: stable;
+  border-bottom: 1px solid var(--tile-border);
+  /* Leave room for the focus ring when Tab brings a control into view. */
+  scroll-padding-block-end: var(--space-3);
+}
+
+/* A column of at most 680px, centred: across a 900px window the labels sat 750px from their
+   switches and help text ran to 125 characters a line. */
+#settings-modal .modal-body > * {
+  max-width: 680px;
+  margin-inline: auto;
+}
+
+/* Keep the pill in its own row so the scroller clips both paint and clicks above it. A fade
+   over the page hid controls beside Cancel but left them clickable. */
+#settings-modal .modal-footer {
+  justify-self: end;
+  margin: 12px 14px 14px;
+  /* At larger text sizes let long labels wrap inside the buttons, keeping the pill on one row. */
+  flex-wrap: nowrap;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--tile-border);
+  border-radius: var(--radius-full);
+  background: rgba(var(--settings-modal-panel-rgb), 0.94);
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.45),
+    0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+body.theme-light #settings-modal .modal-footer {
+  box-shadow:
+    0 12px 32px rgba(15, 23, 42, 0.16),
+    0 2px 8px rgba(15, 23, 42, 0.1);
+}
+
+#settings-modal .modal-footer .btn {
+  min-height: 32px;
+  padding: 6px 18px;
+  border-radius: var(--radius-full);
+}
+
+#settings-modal .modal-footer .btn-secondary {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+#settings-modal .modal-footer .btn-secondary:hover {
+  background: var(--tile-bg-hover);
+}
+
+/* --- Page header --- */
+
+#settings-search {
+  width: 100%;
+}
+
+#settings-modal.settings-searching .tab-content {
+  display: none;
+}
+
+#settings-search-results:not([hidden]) {
+  display: grid;
+  gap: 8px;
+}
+
+/* While search results stand in for the page, no page is the current one: the pill steps back and
+   the rail's active colours go quiet until a page is chosen or the search is cleared. */
+#settings-modal.settings-searching .modal-tabs > .sliding-indicator {
+  opacity: 0;
+}
+
+#settings-modal.settings-searching .tab-link.active {
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-secondary);
+}
+
+#settings-modal.settings-searching .tab-link.active .tab-link-icon {
+  color: inherit;
+  filter: none;
+}
+
+/* The setting a search result jumped to. The outline stays for the whole second and a half; only
+   the tint fades, and not at all under reduced motion. */
+.settings-search-target {
+  border-radius: var(--radius-md);
+  outline: 2px solid rgba(var(--accent-rgb), 0.6);
+  outline-offset: 2px;
+  animation: settingsSearchTarget 1.6s var(--ease-out) both;
+}
+
+@keyframes settingsSearchTarget {
+  from {
+    background-color: rgba(var(--accent-rgb), 0.18);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-search-target {
+    animation: none;
+  }
+}
+
+/* No result: the page is the empty state, not one faint caption over a blank panel. */
+#settings-modal .settings-search-empty {
+  margin-block-start: var(--space-6);
+  padding-block: var(--space-8);
+}
+
+#settings-modal .settings-search-empty-icon {
+  color: var(--text-secondary);
+}
+
+#settings-modal .settings-search-empty-title {
+  color: var(--text-primary);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+}
+
+#settings-modal .settings-search-result {
+  display: flex;
+  align-items: start;
+  flex-direction: column;
+  text-align: start;
+  white-space: normal;
+  /* The title takes the size of the setting labels it points to (14px), not a button's 12px. */
+  font-size: var(--font-size-base);
+}
+
+.settings-search-result small {
+  color: var(--text-secondary);
+  /* A bare <small> computed to 10px, the smallest text in Settings for the "which page" cue. */
+  font-size: var(--font-size-sm);
+}
+
+.settings-page-header {
+  margin: 0 0 18px;
+}
+
+.settings-page-title {
+  font-family: var(--font-display);
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+
+.settings-page-description {
+  margin-top: 2px;
+  font-size: var(--font-size-sm);
+  color: var(--text-dim);
+}
+
+/* --- Groups: caption, then a pane of rows --- */
+
+.settings-group {
+  margin-bottom: 22px;
+  /* Scrolled to the top of the page ("Enter token" brings the token's group up), a group keeps the
+     page's top padding above its caption instead of meeting the edge. */
+  scroll-margin-block-start: 18px;
+}
+
+/* The page title, its description and the group captions start where the cards and the search field
+   do; they used to sit 2px and 4px in from them. */
+.settings-group-caption,
+.settings-group-caption-row {
+  margin: 0 0 7px;
+}
+
+.settings-group-caption {
+  font-size: var(--font-size-xs-plus);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.settings-group-caption-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.settings-group-caption-row .settings-group-caption {
+  margin: 0;
+}
+
+/* The link's text, not its padded box, ends at the card's edge. */
+.settings-group-caption-row > .btn-link {
+  margin-inline-end: -6px;
+}
+
+.settings-group-body {
+  padding: 0 14px;
+  border-radius: var(--radius-tile);
+  background: var(--tile-bg);
+  border: 1px solid var(--tile-border);
+}
+
+/* Selected text in a field takes the Omarchy palette's selection colour while it is followed
+   (--selection-bg, set by src/desktop-appearance.js), and the accent otherwise. */
+input::selection,
+textarea::selection {
+  background: var(--selection-bg, rgba(var(--accent-rgb), 0.35));
+}
+
+/* A line under a group's caption, above its pane, saying why the pane is not live. */
+.settings-group-note {
+  margin: 0 4px 8px;
+}
+
+#theme-palettes,
+.theme-sharing {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+  gap: 6px;
+  margin-block-start: 8px;
+}
+
+#theme-palettes .btn,
+.theme-sharing .btn {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  height: auto;
+}
+
+#theme-palettes .btn {
+  justify-content: flex-start;
+  text-align: start;
+  gap: 8px;
+}
+
+#theme-palettes span {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--border-hover);
+  display: grid;
+  place-items: center;
+}
+
+#theme-palettes span::after {
+  content: '';
+  width: 12px;
+  height: 12px;
+  background: currentColor;
+  border-radius: 50%;
+}
+
+/* While the Omarchy palette is followed it sets the accent and the background, and the controls for
+   them show that instead of looking live (they are also inert, see updateColorsFollowState). */
+#colors-group.is-following-palette .settings-group-body {
+  opacity: 0.45;
+}
+
+/* Always on top says in words why it cannot be changed (desktop layer mode); the dimming a disabled
+   switch gives its row's help text would put that explanation under a readable contrast. */
+#always-on-top-help {
+  opacity: 1;
+}
+
+/* Every direct child of a pane is a row, separated by hairlines. The hairline is the top edge of
+   each visible row that follows another one, so a hidden row (Follow Omarchy off Omarchy, the
+   weather override, the alerts list, profile sync) never leaves the last visible row with a
+   divider against the pane's own border. The inline-hidden ones are matched by their style. */
+#settings-modal .settings-group-body > * {
+  margin: 0;
+  padding: 12px 0;
+}
+
+#settings-modal .settings-group-body > :empty,
+#settings-modal .settings-group-body > .hidden,
+#settings-modal .settings-group-body > [hidden],
+#settings-modal .settings-group-body > [style*='display: none'] {
+  display: none;
+}
+
+#settings-modal
+  .settings-group-body
+  > :not(.hidden, [hidden], :empty, [style*='display: none'])
+  ~ :not(.hidden, [hidden], :empty, [style*='display: none']) {
+  border-top: 1px solid var(--tile-border);
+}
+
+/* A field's error belongs to its field's row. Placed after the row, it was a row of its own: 24px
+   below the field with a hairline between them, and it read as another setting. It sits just under
+   the field instead, and the next row's hairline falls under the error. */
+#settings-modal .settings-group-body > p.form-error.field-error {
+  margin-top: -6px;
+  padding-top: 0;
+  border-top: none;
+}
+
+/* --- Rows --- */
+
+#settings-modal .form-group {
+  margin-bottom: 0;
+}
+
+#settings-modal .form-group > label:not(:has(input[type='checkbox'])),
+#settings-modal .profile-sync-passphrase-confirm > label,
+#settings-modal .setting-text > label,
+#settings-modal .setting-label {
+  display: block;
+  margin-bottom: 0;
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: -0.005em;
+  color: var(--text-primary);
+}
+
+/* A label above a full-width field (URL, search, the media picker) keeps a gap. */
+#settings-modal .form-group > label + input,
+#settings-modal .form-group > label + select,
+#settings-modal .form-group > label + textarea {
+  margin-top: 8px;
+}
+
+/* The search field's label says what its placeholder says, so it is read out and not drawn. The box
+   is a .form-group, whose rules above (no bottom margin, a gap under the label) beat the ones that
+   used to be written for it, and left the page title glued to the field. */
+#settings-modal .settings-search-box {
+  margin-bottom: 16px;
+}
+
+#settings-modal .settings-search-box > label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+#settings-modal .settings-search-box > label + input {
+  margin-top: 0;
+}
+
+/* While results stand in for the page, the field and the count of matches stay at the top of it, so
+   a long list can be narrowed without scrolling back up. The box is a band across the whole page
+   under the header, closed by the same hairline: it reaches over the page's padding (18px, and 9px
+   beside the scrollbar) to the scroller's edges, and pads the field back to where it was, in the
+   page's centred column. It is the dialog's own colour, solid so no result shows through it (a
+   see-through band left the results as ghost text inside the field). The panel colour in the
+   column alone was a lighter slab floating in the page, plainest over Windows acrylic and macOS
+   vibrancy; as a band across the page it reads as a bar under the header. Browsing a page scrolls
+   it away as before. A result reached with the arrow keys stops below it. */
+#settings-modal.settings-searching .settings-search-box {
+  position: sticky;
+  top: -18px;
+  z-index: 1;
+  max-width: none;
+  margin-block: -18px 0;
+  margin-inline: -18px -9px;
+  padding-block: 18px 16px;
+  padding-inline: max(18px, 18px + (100% - 680px) / 2) max(9px, 9px + (100% - 680px) / 2);
+  border-bottom: 1px solid var(--tile-border);
+  background: rgb(var(--settings-modal-bg-rgb));
+}
+
+#settings-modal.settings-searching .modal-body {
+  scroll-padding-block-start: 6.5rem;
+}
+
+.setting-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+/* The label keeps room to be read: a control that would leave it less than 9rem (a wide select, a
+   segmented control, a button, or anything at 130-150% text size or in a narrow window) wraps
+   under it instead of squeezing it to a sliver. */
+.setting-text {
+  flex: 1 1 9rem;
+  min-width: min(9rem, 100%);
+}
+
+/* Every row select is at least one width, so their left edges line up down a page (Time format,
+   Date format, Sync app and scope) instead of each starting where its own text ends; the width fits
+   the longest English option. A select whose choices are longer, as the sync scope and sync app are
+   in German, French and Spanish, grows to fit them and so drops under its label, where it has the
+   whole row: at a fixed width it cut the value it showed to "Tous les paramètres synchr...". Only a
+   value longer than the row ends in an ellipsis, rather than running under the chevron. */
+#settings-modal .setting-row > select {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: min(13.5rem, 100%);
+  max-width: 100%;
+  text-overflow: ellipsis;
+  padding-block: 7px;
+  padding-inline-start: 10px;
+  font-size: var(--font-size-sm);
+}
+
+.setting-row > .btn {
+  flex-shrink: 0;
+  max-width: 100%;
+}
+
+.setting-row-stacked {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 10px;
+}
+
+/* A stacked row is a column, where the text's 9rem basis would be a height. */
+.setting-row-stacked > .setting-text {
+  flex: none;
+  min-width: 0;
+}
+
+/* A select under its label keeps the width of its choices, as one that wrapped there does. The sync
+   interval is stacked because of its help: beside a select, three lines of it were squeezed into a
+   column 150px wide, six in French. */
+#settings-modal .setting-row-stacked > select {
+  align-self: flex-start;
+}
+
+.setting-row-action {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.setting-slider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+#settings-modal .setting-slider input[type='range'] {
+  flex: 1;
+  width: auto;
+  margin: 0;
+}
+
+/* The Window opacity range wears the dialog sliders' rail and thumb (see "Sliders" above). Left to
+   the browser it paints the part past the thumb from the accent's brightness, so the rail ended in
+   a black bar on the light theme and a white one with some accents. The rail here is a fixed
+   gradient, like theirs. */
+#settings-modal .setting-slider input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: linear-gradient(var(--slider-dir), var(--tile-border-hover), var(--accent));
+  box-shadow: none;
+}
+
+#settings-modal .setting-slider input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border: none;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.35),
+    0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+
+@media (forced-colors: none) {
+  body.theme-light:not(.high-contrast) #settings-modal .setting-slider input[type='range'] {
+    background: linear-gradient(
+      var(--slider-dir),
+      color-mix(in srgb, var(--text-primary) 28%, transparent),
+      color-mix(in srgb, var(--accent-text) 75%, transparent)
+    );
+    box-shadow: var(--slider-edge);
+  }
+
+  body.theme-light:not(.high-contrast)
+    #settings-modal
+    .setting-slider
+    input[type='range']::-webkit-slider-thumb {
+    box-shadow:
+      0 2px 6px rgba(0, 0, 0, 0.25),
+      0 0 0 1.5px rgba(0, 0, 0, 0.45);
+  }
+}
+
+/* The form field rule that removes inputs' outline and draws a glow instead also reaches this
+   slider, and a range paints neither a border nor a glow of its own, so a focused slider looked
+   exactly like an unfocused one. */
+#settings-modal .setting-slider input[type='range']:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 4px;
+}
+
+.setting-slider-value {
+  min-width: 44px;
+  text-align: end;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+#settings-modal .form-help,
+#settings-modal .help-text {
+  margin-top: 3px;
+  /* A .help-text brings 8px under it from its base rule, which left the last line of some rows
+     7px lower than the rest and made the 1px gap between the Language card's paragraphs 8px. */
+  margin-bottom: 0;
+  font-size: var(--font-size-sm);
+  line-height: 1.4;
+  color: var(--text-faint);
+}
+
+/* Warnings share the help text's spot but must still read as warnings. */
+#settings-modal .form-help.form-warning {
+  color: var(--warning-text);
+}
+
+#settings-modal .form-help.form-error {
+  color: var(--error-text);
+}
+
+#settings-modal .setting-text > .form-help:first-of-type {
+  margin-top: 2px;
+}
+
+/* --- Switches ---
+   One switch everywhere a toggle sits in a form group: Settings, the alert dialog's quiet hours and
+   Tile Settings' tray option. Pick lists with real checkboxes (the Add Page rooms) stay outside it. */
+
+:is(#settings-modal, #alert-config-modal, .rename-modal) .form-group input[type='checkbox'] {
+  flex-shrink: 0;
+  margin-inline-end: 0;
+  width: 38px;
+  height: 22px;
+  border-color: transparent;
+  /* An off switch still has to read as a control (3:1 against the pane), not a faint smudge: the
+     track is the text colour at 40% in the dark theme and 50% in the light one, which measure 3.5:1
+     and 3.3:1 on the dialog (the 26% and 38% they were gave 2.3:1 and 2.5:1). */
+  background: color-mix(in srgb, var(--text-primary) 40%, transparent);
+  box-shadow: none;
+}
+
+body.theme-light
+  :is(#settings-modal, #alert-config-modal, .rename-modal)
+  .form-group
+  input[type='checkbox']:not(:checked) {
+  background: color-mix(in srgb, var(--text-primary) 50%, transparent);
+}
+
+/* A switch that leads its text (Tile Settings' tray option) keeps a gap to it. One that trails its
+   label (the alert dialog's quiet hours) sits flush with the fields' edge. */
+:is(#settings-modal, #alert-config-modal, .rename-modal)
+  .form-group
+  label:has(input[type='checkbox'])
+  input[type='checkbox']:where(:first-child) {
+  margin-inline-end: 10px;
+}
+
+/* The knob is placed inside the track's 1px border, so 2px here is 3px from the outer edge: the
+   track's 22px height less the 16px knob, halved. */
+:is(#settings-modal, #alert-config-modal, .rename-modal) .form-group input[type='checkbox']::after {
+  top: 2px;
+  inset-inline-start: 2px;
+  width: 16px;
+  height: 16px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+/* An on switch is the accent, solved for the theme like the other accent graphics: a dark custom
+   accent stays visible on the dark pane, and the light theme's pale accents (2:1 on white) darken. */
+:is(#settings-modal, #alert-config-modal, .rename-modal)
+  .form-group
+  input[type='checkbox']:checked {
+  background: var(--accent-ring-dark, var(--accent));
+  border-color: transparent;
+}
+
+body.theme-light
+  :is(#settings-modal, #alert-config-modal, .rename-modal)
+  .form-group
+  input[type='checkbox']:checked {
+  background: var(--accent-text);
+}
+
+:is(#settings-modal, #alert-config-modal, .rename-modal)
+  .form-group
+  input[type='checkbox']:checked::after {
+  transform: translateX(calc(16px * var(--inline-sign)));
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+/* Switches still wrapped in their label (Hotkeys, Alerts, sync options) read as rows too. */
+#settings-modal .form-group > label:has(> input[type='checkbox']) {
+  display: flex;
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-medium);
+}
+
+#settings-modal .form-group > label:has(> input[type='checkbox']) input[type='checkbox'] {
+  margin-inline-end: 0;
+}
+
+/* --- Segmented controls (theme mode, primary cards) --- */
+
+.segmented-control {
+  display: inline-flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  max-width: 100%;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius-md);
+  background: var(--tile-bg);
+  border: 1px solid var(--tile-border);
+}
+
+.segmented-control.is-disabled {
+  opacity: 0.45;
+}
+
+/* The control is dimmed once. Its options are disabled as well, and the dimming every disabled
+   button gets would multiply with this one into a row that is hard to read, which is the row that
+   says which mode the followed Omarchy palette is in. */
+.segmented-control.is-disabled .segmented-option:disabled {
+  opacity: 1;
+}
+
+.segmented-option,
+.segmented-control .btn {
+  min-height: 28px;
+  padding: 0 11px;
+  border: 1px solid transparent;
+  border-radius: calc(var(--radius-md) - 2px);
+  background: transparent;
+  color: color-mix(in srgb, var(--text-primary) 65%, transparent);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.segmented-option:hover,
+.segmented-control .btn:hover {
+  color: var(--text-primary);
+  background: var(--tile-bg-hover);
+  border-color: transparent;
+}
+
+.segmented-option.active,
+.segmented-control .btn.btn-primary {
+  background: rgba(var(--accent-rgb), 0.18);
+  border-color: rgba(var(--accent-rgb), 0.35);
+  color: var(--text-primary);
+}
+
+.segmented-option:focus-visible,
+.segmented-control .btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.segmented-option:disabled {
+  cursor: default;
+}
+
+.primary-card-row .segmented-control {
+  gap: 2px;
+}
+
+/* --- Disclosure rows: <details> and the lazy-loaded list sections --- */
+
+#settings-modal .settings-disclosure > summary,
+#settings-modal .settings-disclosure-section > .section-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 24px;
+  padding: 0;
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-medium);
+  color: var(--text-primary);
+  list-style: none;
+  cursor: pointer;
+}
+
+#settings-modal .settings-disclosure > summary::before {
+  content: none;
+}
+
+#settings-modal .settings-disclosure > summary::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  margin-inline-end: 4px;
+  border-right: 1.75px solid currentColor;
+  border-bottom: 1.75px solid currentColor;
+  opacity: 0.6;
+  transform: rotate(-45deg);
+  transition: transform var(--transition-base);
+}
+
+#settings-modal .settings-disclosure[open] > summary::after {
+  transform: rotate(45deg);
+}
+
+#settings-modal .settings-disclosure > .settings-details-body {
+  margin-top: 12px;
+  padding: 0;
+  border: none;
+}
+
+#settings-modal .settings-disclosure-section {
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  margin-bottom: 0;
+}
+
+/* The same size and place as the border chevron the <details> rows draw (about 7x13px, 4px in from
+   the edge): the 16px icon drew a chevron of 5x9px two pixels further out. */
+#settings-modal .settings-disclosure-section .section-toggle-icon {
+  font-size: var(--font-size-icon);
+  margin-inline-end: -5px;
+  opacity: 0.6;
+  transform: rotate(90deg);
+}
+
+#settings-modal .settings-disclosure-section.collapsed .section-toggle-icon {
+  transform: none;
+}
+
+#settings-modal .settings-disclosure-section .section-body {
+  margin-top: 12px;
+  /* The body clips to animate its height, which also cut off the sides of the focus glow on the
+     full-width search fields. Padding with a matching negative margin leaves room without moving
+     anything. */
+  padding-inline: 4px;
+  margin-inline: -4px;
+}
+
+#settings-modal .settings-disclosure-section.collapsed .section-body {
+  margin-top: 0;
+}
+
+/* --- Specific blocks tidied into the grid --- */
+
+/* A row of a pane is spaced by the pane's own row padding. One inside a disclosure (Test connection
+   under the token field) is not, and keeps a gap under the field it acts on. */
+#settings-modal .settings-group-body > .connection-test-row {
+  margin-top: 0;
+}
+
+#settings-modal .settings-details-body > .connection-test-row {
+  margin-top: 10px;
+}
+
+#settings-modal .weather-entity-setting select,
+#settings-modal .language-section select {
+  width: 100%;
+}
+
+#settings-modal .language-section p.help-text + p.help-text {
+  margin-top: 1px;
+}
+
+#settings-modal .color-target-control {
+  margin-top: 8px;
+}
+
+/* The native select only mirrors the radio group for form state; keep it out of the layout. */
+#settings-modal .color-target-select-native {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+}
+
+#settings-modal .settings-group-body {
+  position: relative;
+}
+
+/* The summary rows line up with the other row labels. */
+#settings-modal .settings-disclosure > summary {
+  width: 100%;
+  margin: 0;
+  /* Rounded like every other focus ring, with the outline pulled in so it clears the pane's edge. */
+  border-radius: var(--radius-md);
+  background: transparent;
+}
+
+#settings-modal .settings-disclosure > summary:focus-visible {
+  outline-offset: -2px;
+}
+
+#settings-modal .accent-theme-grid {
+  margin-top: 10px;
+}
+
+#settings-modal .form-group.custom-color-editor > label:first-child {
+  display: none;
+}
+
+/* Custom color editor: swatch and hex on one line, then R G B, then Save. */
+#settings-modal .custom-color-editor-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* More between the rows than between a label and its field, so each label reads as belonging
+     to the field under it, not the row above. */
+  gap: 14px 8px;
+  align-items: end;
+}
+
+#settings-modal .custom-color-editor-grid > :nth-child(1) {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+/* The hex field follows the picker in the markup, so Tab goes picker, hex, R, G, B, Save: the order
+   the eye reads them. Grid placement only sets the hex beside the swatch. */
+#settings-modal .custom-color-editor-grid > :nth-child(2) {
+  grid-column: 2 / span 2;
+  grid-row: 1;
+}
+
+#settings-modal .custom-color-editor-grid > :nth-child(6) {
+  grid-column: 1 / -1;
+}
+
+#settings-modal .custom-color-editor-grid > :nth-child(1) .custom-color-field-label,
+#settings-modal .custom-color-editor-grid > :nth-child(6) .custom-color-field-label {
+  display: none;
+}
+
+#settings-modal .custom-color-field-label {
+  display: block;
+  margin-bottom: 0;
+  font-size: var(--font-size-xs-plus);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.04em;
+  color: var(--text-dim);
+}
+
+#settings-modal .custom-color-field input {
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The swatch is as tall as the hex field beside it, and its colour fills the well instead of
+   sitting in the browser's square grey frame. */
+#settings-modal #custom-color-picker {
+  height: 36px;
+  min-height: 36px;
+  padding: 3px;
+  cursor: pointer;
+}
+
+#custom-color-picker::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+#custom-color-picker::-webkit-color-swatch {
+  border: 0;
+  border-radius: calc(var(--radius-md) - 4px);
+}
+
+/* The management row follows the Save button above it; the form-group rule above zeroed its
+   margin. */
+#settings-modal .custom-theme-management {
+  margin-top: var(--space-4);
+}
+
+#settings-modal .primary-card-value {
+  display: block;
+}
+
+/* Only the lists use aria-labelledby. The search fields need their .sr-only labels. */
+#settings-modal #primary-cards-list-label,
+#settings-modal #custom-entity-icons-list-label {
+  display: none;
+}
+
+#settings-modal #primary-cards-body > .form-group + .form-group,
+#settings-modal #custom-entity-icons-body > .form-group {
+  margin-top: 10px;
+}
+
+#settings-modal #custom-entity-icons-body > .form-help {
+  margin-top: 8px;
+}
+
+/* The top cards' help leads the disclosure, above the search and list it describes. */
+#settings-modal #primary-cards-body > .form-help {
+  margin: 0 0 10px;
+}
+
+#settings-modal .preset-hotkey-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+#settings-modal .preset-hotkey-btn {
+  min-height: 28px;
+  padding: 3px 10px;
+  border-color: var(--tile-border-hover);
+  background: var(--tile-bg);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs-plus);
+}
+
+#settings-modal .preset-hotkey-btn:hover {
+  border-color: rgba(var(--accent-rgb), 0.45);
+  background: rgba(var(--accent-rgb), 0.12);
+}
+
+#settings-modal .popup-hotkey-config {
+  margin-top: 10px;
+}
+
+#settings-modal .preset-hotkey-row .setting-label {
+  width: 100%;
+  font-size: var(--font-size-sm);
+  color: var(--text-dim);
+}
+
+#settings-modal .btn-link {
+  /* 24px tall, the least a pointer is asked to hit (it was 19px). */
+  min-height: 24px;
+  padding: 4px 6px;
+  border: none;
+  background: transparent;
+  color: var(--accent-text);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+#settings-modal .btn-link:hover {
+  background: rgba(var(--accent-rgb), 0.12);
+}
+
+/* A link to a page in the browser: the arrow says so, and it sits flush under the text it follows. */
+#settings-modal .btn-link.link-external {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-block-start: 2px;
+  margin-inline-start: -6px;
+}
+
+/* Profile sync reveals its options as rows of their own, under the switch that
+   turns it on. */
+#settings-modal .settings-group-body > .profile-sync-settings {
+  padding: 0;
+}
+
+#settings-modal .profile-sync-settings > * {
+  margin: 0;
+  padding: 12px 0;
+}
+
+#settings-modal .profile-sync-settings > * + * {
+  border-top: 1px solid var(--tile-border);
+}
+
+.profile-sync-file-row,
+.profile-sync-passphrase-row,
+.profile-sync-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* A row of actions whose buttons are all hidden (the passphrase block's Clear and Cancel change)
+   would still cost a gap in the column it sits in. */
+.profile-sync-actions:not(:has(> :not(.hidden))) {
+  display: none;
+}
+
+/* The passphrase gets the line; its Show button sits beside it and wraps under it when narrow. The
+   field gives way down to 200px, so the button keeps its place beside it at the default size now that
+   it carries an eye. */
+#settings-modal .profile-sync-passphrase-row > input {
+  flex: 1 1 200px;
+  min-width: 0;
+  margin: 0;
+}
+
+/* Show passphrase is a toggle whose label stays put (aria-pressed says which way it is set), so
+   its state has to show. Its eye is crossed out while the passphrase is hidden and open while it
+   shows, and pressed it takes a deeper accent fill with a full accent edge, the way a selected chip
+   is drawn. Unpressed and pressed were pixel for pixel the same, with the passphrase in plain text
+   beside a button that still offered to show it; an accent ring inside the edge then read as a
+   second focus ring beside the focused field. */
+#profile-sync-passphrase-reveal[aria-pressed='true'] .passphrase-reveal-icon-hidden,
+#profile-sync-passphrase-reveal:not([aria-pressed='true']) .passphrase-reveal-icon-shown {
+  display: none;
+}
+
+#profile-sync-passphrase-reveal > svg {
+  flex: none;
+}
+
+#profile-sync-passphrase-reveal[aria-pressed='true'] {
+  background: rgba(var(--accent-rgb), 0.3);
+  border-color: var(--accent);
+}
+
+#settings-modal .profile-sync-passphrase-confirm {
+  display: grid;
+  gap: 6px;
+}
+
+#settings-modal .profile-sync-passphrase-confirm.hidden {
+  display: none;
+}
+
+#settings-modal .profile-sync-file-row > input,
+#settings-modal .profile-sync-file-row > select {
+  flex: 1 1 220px;
+  min-width: 0;
+  margin: 0;
+}
+
+/* The folder is chosen with the button, so its field only shows it: the type and height of
+   the selects around it, a plain cursor, a muted fill, and an ellipsis for a long path (its
+   full text is the tooltip). */
+#settings-modal .profile-sync-file-row > input[readonly] {
+  padding: 7px 10px;
+  font-size: var(--font-size-sm);
+  text-overflow: ellipsis;
+  cursor: default;
+  background: var(--surface-2);
+}
+
+/* Until a folder is chosen the field is as wide as its hint, so where the hint and the button do not
+   fit one row the button goes under the field: at 220px French cut the hint to "Choisissez un
+   dossier synchronis...". */
+#settings-modal .profile-sync-file-row > input[readonly]:placeholder-shown {
+  flex-basis: auto;
+  width: auto;
+  field-sizing: content;
+}
+
+/* Signed-in devices: one line per computer, its name and dates on the left, Sign out on the right
+   (wrapping under them when narrow). */
+#settings-modal .profile-sync-device-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#settings-modal .profile-sync-device-list:empty {
+  display: none;
+}
+
+#settings-modal .profile-sync-device {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--tile-border);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+
+#settings-modal .profile-sync-device-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+#settings-modal .profile-sync-device-name {
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-medium);
+}
+
+#settings-modal .profile-sync-device-when {
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+}
+
+#settings-modal .profile-sync-device-current {
+  margin-inline-start: 6px;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--text-secondary);
+  padding: 1px 8px;
+  border: 1px solid var(--tile-border);
+  border-radius: var(--radius-full);
+}
+
+/* Backup names are long; give them the whole line and put Restore under them. A closed
+   select cuts its text, so it gets an ellipsis and room for the arrow. */
+#settings-modal .profile-sync-backup-row > select {
+  flex-basis: 100%;
+  text-overflow: ellipsis;
+  padding-inline-end: 32px;
+}
+
+/* The status and the error change length on every sync event. Five lines hold a finished sync
+   or a failed one (its status, a two-line error and the Details button), so the rows below stay
+   put when a run starts, ends or fails. */
+#settings-modal .profile-sync-status-block {
+  min-height: calc(var(--font-size-sm) * 1.4 * 5 + 9px);
+}
+
+#settings-modal .profile-sync-status {
+  color: var(--text-secondary);
+}
+
+/* A run in progress is a spinner in the line's own text, so it needs no room of its own. */
+#settings-modal .profile-sync-status[data-busy='true']::before {
+  content: '';
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  margin-inline-end: 0.5em;
+  border: 2px solid var(--accent);
+  border-right-color: transparent;
+  border-radius: 50%;
+  vertical-align: -0.1em;
+  animation: spin 0.8s linear infinite;
+}
+
+#settings-modal .profile-sync-error {
+  color: var(--error-text);
+}
+
+#settings-modal .profile-sync-error:empty {
+  margin: 0;
+}
+
+/* Two lines until "Details" is pressed, so a long error cannot push the rows below it down. */
+#settings-modal .profile-sync-error.is-clamped {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+#settings-modal #profile-sync-error-toggle {
+  margin-inline-start: -6px;
+}
+
+#settings-modal #profile-sync-error-toggle::after {
+  content: '';
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+}
+
+#settings-modal #profile-sync-error-toggle[aria-expanded='true']::after {
+  transform: translateY(1px) rotate(-135deg);
+}
+
+#settings-modal .profile-sync-settings > .profile-sync-resolution {
+  padding-inline-start: 12px;
+  border-inline-start: 3px solid var(--accent);
+}
+
+#settings-modal .profile-sync-scope-advanced {
+  display: grid;
+  gap: 12px;
+}
+
+/* The four switches belong to the Custom preset above them, so they sit inside it. */
+#settings-modal .profile-sync-settings > .profile-sync-scope-advanced {
+  margin-inline-start: 12px;
+  padding-top: 0;
+  padding-inline-start: 12px;
+  border-top: none;
+  border-inline-start: 2px solid var(--tile-border);
+}
+
+#settings-modal .profile-sync-scope-advanced.hidden,
+.profile-sync-settings.hidden {
+  display: none;
+}
+
+#settings-modal .profile-sync-scope-advanced > label.profile-sync-scope-option {
+  align-items: center;
+  font-weight: var(--font-weight-normal);
+}
+
+.profile-sync-scope-option .setting-label,
+.profile-sync-scope-option .form-help {
+  display: block;
+}
+
+/* Update status reads as the version row's second line, not a boxed field. */
+#settings-modal .update-status {
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+}
+
+/* What the check found is told in colour as well as words: a failure is not the idle line, and an
+   update waiting is not the same grey as "ready to check". */
+#settings-modal .update-status[data-state='error'] {
+  color: var(--error-text);
+}
+
+#settings-modal .update-status[data-state='up-to-date'],
+#settings-modal .update-status[data-state='downloaded'] {
+  color: var(--success-text);
+}
+
+#settings-modal .update-status[data-state='available'],
+#settings-modal .update-status[data-state='downloading'],
+#settings-modal .update-status[data-state='manual'] {
+  color: var(--accent-text);
+}
+
+#settings-modal .update-actions {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  max-width: 100%;
+  gap: 6px;
+}

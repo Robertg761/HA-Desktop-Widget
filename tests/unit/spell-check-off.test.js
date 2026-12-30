@@ -14,9 +14,9 @@ const root = path.resolve(__dirname, '../..');
 const MAIN_PROCESS_FILES = [
   'main.js',
   ...fs
-    .readdirSync(path.join(root, 'src'))
+    .readdirSync(path.join(root, 'src'), { recursive: true })
     .filter((file) => file.endsWith('.cjs'))
-    .map((file) => `src/${file}`),
+    .map((file) => `src/${file.split(path.sep).join('/')}`),
 ];
 
 function parseFile(file) {
@@ -146,7 +146,11 @@ describe('spell-check stays off in every window', () => {
     // the next test covers it as long as it is found here.
     const owners = windows.map((window) => window.where.replace(/:\d+ /, ' '));
     expect(owners).toEqual(
-      expect.arrayContaining(['main.js (createWindow)', 'main.js (createDesktopPinWindow)'])
+      expect.arrayContaining([
+        'main.js (createWindow)',
+        'src/main/pin-windows.cjs (createDesktopPinWindow)',
+        'src/main/alert-popups.cjs (createAlertPopupWindow)',
+      ])
     );
   });
 

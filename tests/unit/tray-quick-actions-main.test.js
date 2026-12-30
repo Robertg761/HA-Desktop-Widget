@@ -5,13 +5,11 @@
 // What main.js does with the tray quick actions: hidden pins have no windows, paused hotkeys hold
 // no key, and the moments that bring either back.
 
-const fs = require('fs');
-const path = require('path');
 const vm = require('vm');
 const { createTrayQuickActions } = require('../../src/tray-quick-actions.cjs');
 const { liveEntityHotkeys, resolveEntityHotkeyAction } = require('../../src/entity-hotkeys.cjs');
 
-const mainSource = fs.readFileSync(path.resolve(__dirname, '../../main.js'), 'utf8');
+const mainSource = require('../helpers/main-source');
 
 function sliceMain(startMarker, endMarker) {
   const start = mainSource.indexOf(startMarker);

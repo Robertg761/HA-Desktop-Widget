@@ -55,7 +55,7 @@ module.exports = [
   },
   // Main process files (CommonJS)
   {
-    files: ['main.js', 'preload.js', 'profile-sync-core.js'],
+    files: ['main.js', 'src/main/*.cjs', 'preload.js', 'profile-sync-core.js'],
     languageOptions: {
       ecmaVersion: 2021,
       sourceType: 'script',

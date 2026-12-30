@@ -14,7 +14,7 @@ const {
   splitTopLevel,
 } = require('../helpers/css-cascade.js');
 
-const STYLESHEET = path.resolve(__dirname, '../../styles.css');
+const stylesheet = require('../helpers/read-styles').readStyles();
 
 function render(html, { bodyClass = '', dir = 'ltr', platform = '' } = {}) {
   document.documentElement.setAttribute('dir', dir);
@@ -148,7 +148,7 @@ describe('stylesheet one-offs', () => {
     });
 
     it('draws no scrub knob', () => {
-      expect(fs.readFileSync(STYLESHEET, 'utf8')).not.toMatch(/media-tile-seek-fill::after/);
+      expect(stylesheet).not.toMatch(/media-tile-seek-fill::after/);
     });
   });
 
@@ -479,7 +479,7 @@ describe('stylesheet one-offs', () => {
 
       // jsdom cannot tell when a field has text, so the selector that keeps this to the empty
       // field is read from the stylesheet.
-      expect(fs.readFileSync(STYLESHEET, 'utf8')).toMatch(
+      expect(stylesheet).toMatch(
         /\.profile-sync-file-row > input\[readonly\]:placeholder-shown \{[^}]*field-sizing: content;/
       );
     });
@@ -1209,7 +1209,7 @@ describe('stylesheet one-offs', () => {
     });
 
     it('shows a quiet ellipsis in the empty strip instead of a missing field', () => {
-      const css = fs.readFileSync(STYLESHEET, 'utf8');
+      const css = stylesheet;
       // The empty alternative after the slash keeps the dots out of what a screen reader announces.
       expect(css).toMatch(/\.hotkey-preview-box:empty::before\s*\{\s*content: '\\2026' \/ '';/);
     });

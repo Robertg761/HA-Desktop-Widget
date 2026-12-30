@@ -1,0 +1,425 @@
+/* ==========================================================================
+   EMPTY, UNAVAILABLE AND ERROR STATES
+   ========================================================================== */
+
+/* Plain-language notes inside pop-ups ("This fan only turns on and off."). */
+.control-capability-note {
+  margin: var(--space-2) 0 0;
+  color: var(--text-dim);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+  text-align: center;
+}
+
+/* The weather card ships with an empty icon slot, filled once a weather entity reports. Until then
+   (disconnected, loading, no weather source) the 40px slot would push the "--" readings off the
+   card's centre, where the time card sits. */
+.weather-card .weather-icon:empty {
+  display: none;
+}
+
+/* Quick Access setup prompt. */
+#quick-controls .status-message {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-6) var(--space-4);
+  border: 1px dashed var(--tile-border-hover);
+  border-radius: var(--radius-tile);
+  text-align: center;
+}
+
+.status-message-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: var(--space-1);
+  border-radius: 50%;
+  background: var(--accent-bg);
+  color: var(--accent-text);
+  font-size: var(--font-size-icon);
+}
+
+.status-message-title {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+}
+
+.status-message-detail {
+  max-width: 34ch;
+  margin: 0;
+  color: var(--text-dim);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+}
+
+.status-message-action {
+  margin-top: var(--space-2);
+}
+
+/* Camera viewer: a fixed 16:9 frame, so a slow or failed feed doesn't collapse the dialog to a
+   thin black bar or show a broken-image icon. The track is sized by the frame rather than by its
+   content, otherwise a taller picture (4:3, a portrait doorbell) grows the row past the frame and
+   overflow:hidden crops it before object-fit can letterbox it. */
+.camera-modal .camera-viewer {
+  position: relative;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 1px solid var(--tile-border);
+  border-radius: var(--radius-tile);
+  background: color-mix(in srgb, var(--text-primary) 5%, transparent);
+}
+
+.camera-modal .camera-viewer > :is(.camera-stream, .camera-video) {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  max-height: none;
+  border-radius: 0;
+  background: transparent;
+  object-fit: contain;
+}
+
+.camera-modal .camera-img:not([src]),
+.camera-modal .camera-img.camera-img-failed {
+  visibility: hidden;
+}
+
+.camera-modal .camera-loading {
+  border-radius: 0;
+  background: color-mix(in srgb, rgb(var(--window-bg-rgb)) 70%, transparent);
+  color: var(--text-dim);
+  font-size: var(--font-size-sm);
+}
+
+.camera-modal .camera-loading .spinner {
+  width: 28px;
+  height: 28px;
+  border-width: 3px;
+  border-color: color-mix(in srgb, var(--text-primary) 15%, transparent);
+  border-top-color: var(--accent);
+  margin-bottom: var(--space-2);
+}
+
+.camera-viewer-message {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-dim);
+  font-size: var(--font-size-sm);
+}
+
+.camera-viewer-message[hidden] {
+  display: none;
+}
+
+.camera-viewer-message-icon {
+  color: var(--text-faint);
+  font-size: var(--font-size-2xl);
+}
+
+.camera-modal .camera-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.camera-modal .camera-info {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: var(--font-size-sm);
+}
+
+.camera-info-state {
+  color: var(--text-primary);
+  font-weight: var(--font-weight-semibold);
+}
+
+.camera-info-updated {
+  color: var(--text-dim);
+  font-size: var(--font-size-xs-plus);
+}
+
+/* The sound toggle and the pair of modes take their own width, and the status text gives way to
+   them: when the window is narrow or the words are long (Stummschalten, Schnappschuss) they wrap
+   under it instead of squeezing it away, and among themselves rather than past the dialog's edge. */
+.camera-mode-buttons {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  max-width: 100%;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+
+.camera-mode-buttons .camera-mute-toggle[hidden] {
+  display: none;
+}
+
+/* A dialog built around a pick list (Manage Quick Access, the repair, alert and weather pickers,
+   the comparison graph editor): the fields keep their place and the list takes the height that is
+   left, so the list is the only thing that scrolls. Capped at 400px inside a body that scrolled as
+   well, the list showed a second scrollbar, scrolled the search box away and trapped the wheel.
+   Manage's secondary "comparison graph" action sits in the footer. */
+.modal-body:has(> .entity-selector-list, > .form-group > .entity-selector-list) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.modal-body:has(> .entity-selector-list, > .form-group > .entity-selector-list) > .modal-lead,
+.modal-body:has(> .entity-selector-list, > .form-group > .entity-selector-list) > .form-group {
+  margin: 0;
+}
+
+.modal-body > .form-group:has(> .entity-selector-list) {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.modal-body > .entity-selector-list,
+.modal-body > .form-group > .entity-selector-list {
+  flex: 1 1 auto;
+  max-height: none;
+}
+
+/* The alert picker's list keeps one height whatever a query leaves in it. The dialog is centred, so
+   a list that shrank to two rows, or to none, moved the search field down the window under the
+   person's typing. */
+#alert-entity-picker-list {
+  flex: none;
+  height: min(400px, 45vh);
+}
+
+/* A list of three rows or more keeps room for three, however short the window: below that the
+   dialog's body scrolls instead. A shorter list is only as tall as its rows. */
+.modal-body > .entity-selector-list:has(> :nth-child(3)),
+.modal-body > .form-group > .entity-selector-list:has(> :nth-child(3)) {
+  min-height: 120px;
+}
+
+/* The dialog is centred, so one that shrank to the rows a search left in it moved the search field
+   (by 100px at the least) under the person's typing. It keeps the height a full list gives it. */
+#quick-controls-modal .modal-content {
+  height: min(620px, calc(100dvh - var(--space-6)));
+}
+
+#quick-controls-modal .quick-controls-target-hint {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: var(--font-size-sm);
+  font-style: normal;
+}
+
+#quick-controls-modal .quick-controls-search-group {
+  margin: 0;
+}
+
+#quick-controls-modal .entity-item.is-added .entity-icon {
+  color: var(--accent-text);
+}
+
+#quick-controls-modal .quick-controls-footer {
+  justify-content: flex-start;
+}
+
+.entity-selector-empty {
+  margin: 0;
+  padding: var(--space-6) var(--space-4);
+  color: var(--text-dim);
+  font-size: var(--font-size-sm);
+  text-align: center;
+}
+
+/* In a list that keeps a minimum height, the message sits in the middle of it and not at the top. */
+.entity-selector-list > .entity-selector-empty:only-child {
+  display: grid;
+  place-items: center;
+  min-height: 100%;
+  box-sizing: border-box;
+}
+
+/* Pop-up for an entity Home Assistant reports as unavailable. */
+.dialog-unavailable-note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+  padding: var(--space-3);
+  border: 1px solid var(--tile-border);
+  border-radius: var(--radius-tile);
+  background: var(--tile-bg);
+  text-align: start;
+}
+
+.dialog-unavailable-note-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: var(--text-dim);
+  font-size: var(--font-size-lg);
+}
+
+.dialog-unavailable-note-text {
+  display: grid;
+  gap: 2px;
+  font-size: var(--font-size-sm);
+  line-height: 1.45;
+}
+
+.dialog-unavailable-note-text strong {
+  color: var(--text-primary);
+  font-weight: var(--font-weight-semibold);
+}
+
+.dialog-unavailable-note-text span {
+  color: var(--text-dim);
+}
+
+/* The note already says why; the big value, its caption, capability notes and the power
+   button (which can't do anything) would only repeat it. So would the icon in its circle (or the
+   cover's graphic at the last position it reported), which would stand alone over a gap. */
+.modal.entity-unavailable
+  :is(
+    .brightness-icon-wrapper,
+    .fan-icon-wrapper,
+    .cover-visual,
+    .brightness-value-large,
+    .fan-speed-value,
+    .cover-position-value,
+    .brightness-label,
+    .fan-speed-label,
+    .cover-position-label,
+    .control-capability-note,
+    .modal-footer .btn-primary
+  ) {
+  display: none;
+}
+
+/* A pop-up whose only controls were those (a fan or a light that only turns on and off, a cover
+   that cannot be moved from here) has nothing left in its content block, whose padding stood as
+   75px of empty space between the note and the footer. */
+.modal.entity-unavailable
+  :is(.brightness-content, .fan-content, .cover-content):not(:has(input, button, select)) {
+  display: none;
+}
+
+.modal.entity-unavailable :is(.modal-body, .modal-footer) :is(input, button):disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Edit mode: the pin, rename and remove buttons are one family of small glass circles. A solid
+   blue and a solid red circle on every tile read as a wall of alarms; colour now comes on hover. */
+.reorganize-mode .control-item :is(.rename-btn, .remove-btn) {
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(12, 18, 32, 0.92);
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  box-shadow:
+    0 6px 14px rgba(0, 0, 0, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.reorganize-mode .control-item .rename-btn:is(:hover, :focus-visible) {
+  border-color: rgba(var(--accent-rgb), 0.5);
+  background: rgba(var(--accent-rgb), 0.9);
+  color: var(--on-accent);
+  transform: scale(1.08);
+}
+
+.reorganize-mode .control-item .remove-btn:is(:hover, :focus-visible) {
+  border-color: rgba(239, 83, 80, 0.6);
+  background: rgba(211, 47, 47, 0.95);
+  color: #fff;
+  transform: scale(1.08);
+}
+
+body.theme-light .reorganize-mode .control-item :is(.rename-btn, .remove-btn),
+body.theme-light
+  .reorganize-mode
+  .control-item
+  .desktop-pin-quick-toggle:not([data-active='true']) {
+  border-color: rgba(0, 0, 0, 0.12);
+  background: rgba(255, 255, 255, 0.95);
+  color: var(--text-secondary);
+  box-shadow: 0 4px 10px rgba(20, 24, 40, 0.14);
+}
+
+/* Edit mode: a sensor tile draws its icon at the top, where the pin chip and edit buttons sit.
+   The name and reading still identify it, so the icon steps aside while editing. */
+.reorganize-mode .control-item.sensor-numeric-entity .control-icon {
+  visibility: hidden;
+}
+
+/* Reorganizing without dragging: the tile that was selected waits for the one to take its place. */
+.reorganize-mode .control-item.reorder-picked,
+.reorganize-mode .control-item.reorder-picked:hover {
+  box-shadow:
+    0 0 0 2px var(--accent),
+    var(--glow-accent);
+}
+
+/* The camera badge and a graph's range label sit in the corner the buttons use. */
+.reorganize-mode .control-item .camera-tile-preview-badge,
+.reorganize-mode .control-item .comparison-graph-range {
+  visibility: hidden;
+}
+
+/* Compact tiles are 78px tall, which has no room for the buttons above the icon and the name, so
+   they grow to 96px while editing. */
+body.density-compact #quick-controls.reorganize-mode {
+  --qa-tile-height: 96px;
+}
+
+body.density-compact
+  #quick-controls.reorganize-mode
+  .control-item:not(.comparison-graph-tile):not(
+    .camera-preview-tile:where([data-camera-preview-has-frame='true'])
+  ) {
+  padding-top: 32px;
+}
+
+/* Keep the 24px targets even on an 82px tile. Divide the space left by three buttons into
+   four equal gaps (2px at the minimum), capped at 6px on wider tiles. */
+@media (max-width: 360px) {
+  .reorganize-mode .control-item :is(.rename-btn, .remove-btn, .desktop-pin-quick-toggle) {
+    top: 5px;
+  }
+
+  .reorganize-mode .control-item .desktop-pin-quick-toggle {
+    inset-inline-start: min(6px, 25% - 18px);
+  }
+
+  .reorganize-mode .control-item .rename-btn {
+    inset-inline-end: min(36px, 50% - 12px);
+  }
+
+  .reorganize-mode .control-item .remove-btn {
+    inset-inline-end: min(6px, 25% - 18px);
+  }
+}

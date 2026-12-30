@@ -53,10 +53,7 @@ test('replaces one subscription per pin, rejects stale ICE and releases on rende
 });
 
 test('the ready overlay yields to the picture except on hover or keyboard focus', () => {
-  const css = require('fs').readFileSync(
-    require('path').join(__dirname, '../../styles.css'),
-    'utf8'
-  );
+  const css = require('../helpers/read-styles').readStyles();
   expect(css).toMatch(
     /\.desktop-pin-camera-control\[data-camera-preview-has-frame='true'\]\[data-camera-preview-state='ready'\]:not\(\s*:hover,\s*:focus-within\s*\)\s*\.desktop-pin-camera-bar\s*\{\s*opacity: 0;/
   );

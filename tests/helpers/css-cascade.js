@@ -14,7 +14,6 @@
  * scroll-state() query, such as the to-do add field's while it is stuck to the top, are never
  * applied: a test of them would read the unstuck values.
  */
-const fs = require('fs');
 const path = require('path');
 
 const STYLESHEETS = ['styles.css', 'dashboard-workflows.css'];
@@ -24,7 +23,7 @@ const INHERITED_PROPERTIES = new Set(['color', 'font-size', 'line-height']);
 
 function loadAppStylesheets(document = global.document) {
   const css = STYLESHEETS.map((file) =>
-    fs.readFileSync(path.resolve(__dirname, '../..', file), 'utf8')
+    require('./read-styles').readStyles(path.resolve(__dirname, '../..', file))
   ).join('\n');
   const style = document.createElement('style');
   style.textContent = css;

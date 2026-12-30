@@ -1,0 +1,389 @@
+/* --- Comparison graph tile --- */
+
+#quick-controls .control-item.comparison-graph-tile {
+  /* Sized by content (plot + legend) rather than a fixed height, so the legend can't be clipped
+     into a nested scrollbar. */
+  align-items: stretch;
+  justify-content: flex-start;
+  padding: 8px 10px 10px;
+  gap: 6px;
+  cursor: default;
+  overflow: visible;
+  /* A grid item defaults to min-width:auto, which lets wide content push the column wider than its
+     track and overflow the widget. */
+  min-width: 0;
+}
+
+/* A wider tile gets a taller plot — a 4-column chart with a 90px plot would read as a flat smear. */
+#quick-controls .control-item.comparison-graph-tile[data-span='3'] .comparison-graph-frame,
+#quick-controls .control-item.comparison-graph-tile[data-span='3'] .comparison-graph-empty {
+  height: 110px;
+}
+
+#quick-controls .control-item.comparison-graph-tile[data-span='4'] .comparison-graph-frame,
+#quick-controls .control-item.comparison-graph-tile[data-span='4'] .comparison-graph-empty {
+  height: 130px;
+}
+
+.comparison-graph-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.comparison-graph-title {
+  font-size: var(--font-size-xs-plus);
+  font-weight: var(--font-weight-semibold, 600);
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.comparison-graph-range {
+  font-size: var(--font-size-xs-plus);
+  color: var(--text-tertiary);
+  flex-shrink: 0;
+}
+
+.comparison-graph-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.comparison-graph-frame {
+  position: relative;
+  height: 90px;
+}
+
+.comparison-graph-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.comparison-graph-line {
+  /* Thin marks: the data is the only thing allowed to be loud. */
+  vector-effect: non-scaling-stroke;
+}
+
+/* A span where the value is HELD rather than measured — before the entity's first reading in the
+   window, and after its last one up to now. The state is known (it persists until it changes) but
+   nothing was recorded there, so it must not read as real data. */
+.comparison-graph-line-held {
+  stroke-dasharray: 2 3;
+  opacity: 0.55;
+}
+
+/* The end dot is a zero-length round-capped line (see createSvgDot), so it stays round when the
+   plot is stretched. A ring in the surface colour under it keeps overlapping series legible where
+   they cross: 6px of series colour in 8px of surface. */
+.comparison-graph-end-ring,
+.comparison-graph-end-dot {
+  vector-effect: non-scaling-stroke;
+}
+
+.comparison-graph-end-ring {
+  stroke: var(--card-bg, var(--surface-2));
+  stroke-width: 8px;
+}
+
+.comparison-graph-end-dot {
+  stroke-width: 6px;
+}
+
+.comparison-graph-crosshair {
+  stroke: var(--border-hover);
+  stroke-width: 1;
+  pointer-events: none;
+  vector-effect: non-scaling-stroke;
+}
+
+.comparison-graph-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+}
+
+.comparison-graph-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  font-size: var(--font-size-xs-plus);
+}
+
+/* Identity comes from the swatch beside the text, never from colouring the text itself —
+   several series hues are illegible as text on the light surface. */
+.comparison-graph-swatch {
+  width: 8px;
+  height: 2px;
+  border-radius: var(--radius-xs);
+  flex-shrink: 0;
+}
+
+.comparison-graph-legend-name {
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  /* A name takes the room its tile has, and gives it back one item at a time as the legend wraps;
+     capped at 90px, 'Living room temperature' and 'Living room humidity' read the same. */
+  min-width: 0;
+}
+
+.comparison-graph-legend-value {
+  color: var(--text-primary);
+  font-weight: var(--font-weight-semibold, 600);
+  flex-shrink: 0;
+}
+
+.comparison-graph-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 90px;
+  font-size: var(--font-size-sm);
+  color: var(--text-tertiary);
+}
+
+/* The script sets left and top beside the pointer, in physical pixels: the plot is not mirrored in
+   right-to-left layouts, so neither is the tooltip. */
+.comparison-graph-tooltip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 5;
+  pointer-events: none;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  /* The dialog panel (96% opaque), as the other overlays use: on Linux the blur it asks for is
+     stripped, and the chart lines ran through a translucent one. */
+  background: var(--dialog-bg);
+  border: 1px solid var(--dialog-border);
+  box-shadow: var(--shadow-md);
+  backdrop-filter: blur(var(--blur-sm, 6px));
+  font-size: var(--font-size-xs-plus);
+  font-variant-numeric: tabular-nums;
+  /* The tile centres its text; the rows are start-aligned, so the heading is too. */
+  text-align: start;
+  white-space: nowrap;
+  /* The script sets left and top (and the names' widths) and reads the result at once. Under
+     reduced motion the stylesheet gives every transition 0.01ms instead of none, which still starts
+     one: the box stays where it was for a frame, a tooltip first shown sat at the left edge, and a
+     measurement taken in the same frame read the old place. It is placed, not animated. */
+  transition: none;
+}
+
+.comparison-graph-tooltip-time {
+  color: var(--text-tertiary);
+  margin-bottom: 3px;
+}
+
+.comparison-graph-tooltip-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* A short line key, not a filled box: at tooltip density a box is data-weight ink doing a
+   label's job. */
+.comparison-graph-tooltip-key {
+  width: 8px;
+  height: 2px;
+  border-radius: var(--radius-xs);
+  flex-shrink: 0;
+}
+
+/* The reader already has the series and wants the number, so the value leads. */
+.comparison-graph-tooltip-value {
+  color: var(--text-primary);
+  font-weight: var(--font-weight-semibold, 600);
+  font-variant-numeric: tabular-nums;
+}
+
+.comparison-graph-tooltip-name {
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  /* The script narrows this when the tooltip would not fit beside the pointer. */
+  max-width: 160px;
+  transition: none;
+}
+
+.comparison-graph-warning {
+  padding: 8px 10px;
+  margin-bottom: 10px;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 183, 77, 0.12);
+  border: 1px solid rgba(255, 183, 77, 0.35);
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+/* The count under the width field is a form-help line, which hugged the search box below it. */
+.comparison-graph-hint {
+  margin: 0 0 var(--space-2);
+}
+
+.modal-footer.comparison-graph-modal-footer {
+  justify-content: space-between;
+}
+
+/* Unit sits beside the Add button, clear of the entity id's ellipsis, so a mismatched scale is
+   visible before the sensor is added. */
+.comparison-graph-unit {
+  flex-shrink: 0;
+  margin: 0 10px;
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs-plus);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+#quick-controls .control-item[data-value-size='small'] .control-state:not(.control-sensor-readout) {
+  font-size: var(--font-size-xs);
+}
+
+#quick-controls
+  .control-item[data-value-size='normal']
+  .control-state:not(.control-sensor-readout) {
+  font-size: var(--font-size-sm);
+}
+
+#quick-controls .control-item[data-value-size='large'] .control-state:not(.control-sensor-readout) {
+  font-size: var(--font-size-md);
+  font-weight: 600;
+}
+
+#quick-controls
+  .control-item[data-value-size='extra-large']
+  .control-state:not(.control-sensor-readout) {
+  font-size: var(--font-size-lg);
+  font-weight: 700;
+}
+
+/* Per-tile "Value Font Size" setting (Small/Normal/Large/Extra Large, plus the
+   Auto default handled by the base .control-sensor-value rule above). Each rung
+   must be visibly bigger than the one below it, value AND unit, or the setting
+   reads as broken:
+     small 14/10 · normal 16/11 · large 18/12 (= Auto) · extra-large 24/14.
+   Values sit close to the other tiles' text; only Extra Large makes a number
+   the tile's headline. Narrow windows cap Extra Large at 20. */
+#quick-controls .control-item.sensor-numeric-entity[data-value-size='small'] .control-sensor-value {
+  font-size: var(--font-size-base);
+}
+
+#quick-controls .control-item.sensor-numeric-entity[data-value-size='small'] .control-sensor-unit {
+  font-size: var(--font-size-xs);
+}
+
+#quick-controls
+  .control-item.sensor-numeric-entity[data-value-size='normal']
+  .control-sensor-value {
+  font-size: var(--font-size-md);
+}
+
+#quick-controls .control-item.sensor-numeric-entity[data-value-size='normal'] .control-sensor-unit {
+  font-size: var(--font-size-xs-plus);
+}
+
+#quick-controls .control-item.sensor-numeric-entity[data-value-size='large'] .control-sensor-value {
+  font-size: var(--font-size-lg);
+}
+
+#quick-controls .control-item.sensor-numeric-entity[data-value-size='large'] .control-sensor-unit {
+  font-size: var(--font-size-sm);
+}
+
+#quick-controls
+  .control-item.sensor-numeric-entity[data-value-size='extra-large']
+  .control-sensor-value {
+  font-size: var(--font-size-2xl);
+}
+
+#quick-controls
+  .control-item.sensor-numeric-entity[data-value-size='extra-large']
+  .control-sensor-unit {
+  font-size: var(--font-size-base);
+}
+
+#quick-controls .control-item.todo-entity,
+#quick-controls .control-item.calendar-entity {
+  min-height: 74px;
+}
+
+#quick-controls .control-item.todo-entity .control-icon,
+#quick-controls .control-item.calendar-entity .control-icon {
+  margin-bottom: 2px;
+}
+
+#quick-controls .control-item.todo-entity .control-state,
+#quick-controls .control-item.calendar-entity .control-state {
+  display: block;
+  width: 100%;
+  min-height: 16px;
+  overflow: hidden;
+  color: var(--text-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#quick-controls .control-item.todo-entity .todo-active-count {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+#quick-controls .control-item.calendar-entity .calendar-next-event {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  font-size: var(--font-size-xs-plus);
+  line-height: 1.2;
+  color: var(--text-secondary);
+}
+
+/* A narrow tile cuts the event's title short, and moves the day and time to a second line before it
+   would cut them. */
+#quick-controls .control-item.calendar-entity .calendar-next-event-lead {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+}
+
+#quick-controls .control-item.calendar-entity .calendar-next-event-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#quick-controls .control-item.calendar-entity .calendar-next-event-sep {
+  flex: none;
+  white-space: pre;
+}
+
+#quick-controls .control-item.calendar-entity .calendar-next-event-when {
+  flex: none;
+}
+
+.entity-name {
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  color: var(--text-color);
+  margin-bottom: 2px;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  hyphens: auto;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

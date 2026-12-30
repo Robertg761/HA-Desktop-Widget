@@ -2,14 +2,12 @@
  * @jest-environment node
  */
 
-const fs = require('fs');
-const path = require('path');
 const vm = require('vm');
 
 const { acceleratorsConflict, validateAccelerator } = require('../../src/accelerators.cjs');
 const { liveEntityHotkeys } = require('../../src/entity-hotkeys.cjs');
 
-const mainSource = fs.readFileSync(path.resolve(__dirname, '../../main.js'), 'utf8');
+const mainSource = require('../helpers/main-source');
 
 // main.js is one large script, so the hotkey helpers are run on their own with the model they use.
 function loadHelpers({ platform = 'linux', config = {} } = {}) {

@@ -1,12 +1,10 @@
-const fs = require('fs');
-const path = require('path');
 const nodeUtil = require('util');
 const {
   createMockElectronAPI,
   resetMockElectronAPI,
   getMockConfig,
 } = require('../mocks/electron.js');
-const desktopPinStyles = fs.readFileSync(path.resolve(__dirname, '../../styles.css'), 'utf8');
+const desktopPinStyles = require('./read-styles').readStyles();
 const { blurFocusedControlsOnDisable } = require('./chromium-focus.js');
 global.TextEncoder = global.TextEncoder || nodeUtil.TextEncoder;
 global.TextDecoder = global.TextDecoder || nodeUtil.TextDecoder;

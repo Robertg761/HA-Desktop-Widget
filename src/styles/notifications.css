@@ -1,0 +1,306 @@
+/* Loading overlay */
+.loading-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--bg-color);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  /* Above --z-overlay so the connection overlay covers the onboarding flow. */
+  z-index: calc(var(--z-overlay) + 1);
+  backdrop-filter: blur(var(--bg-blur));
+  -webkit-backdrop-filter: blur(var(--bg-blur));
+}
+
+.spinner {
+  width: 32px;
+  height: 32px;
+  border: 3px solid var(--border-color);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+  margin-bottom: 16px;
+}
+
+.loading-overlay p {
+  color: var(--muted-text);
+  font-size: var(--font-size-base);
+}
+
+/* Toast notifications */
+/* The container spans the window and centres its toasts. Centred with left: 50% and no width it
+   could only be as wide as the half of the window to its right, so every toast was capped at 250px
+   in the default window and wrapped to three or four lines over the tiles. */
+.toast-container {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: var(--space-5);
+  padding-inline: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  /* Above --z-overlay: a toast raised while the connection overlay is up used
+     to be painted underneath it and was simply invisible. */
+  z-index: var(--z-notification);
+  /* The stack itself must not eat clicks on the widget behind it; individual
+     toasts opt back in below so they can be click-dismissed. */
+  pointer-events: none;
+  /* layoutToasts (src/dialogs.js) takes the stack back to where it rests and measures it there
+     at once. Under reduced motion the stylesheet gives every transition 0.01ms instead of none,
+     which still starts one: the measurement read the place it was moved to before, and the stack
+     was left over the connection panel it had been lifted clear of. It is placed, not animated. */
+  transition: none;
+}
+
+.toast {
+  display: flex;
+  /* The icon sits against the first line, not the middle of a toast that runs to several. */
+  align-items: flex-start;
+  justify-content: center;
+  gap: var(--space-3);
+  background: var(--surface-3);
+  color: var(--text-color);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--space-4) var(--space-5);
+  min-width: min(200px, 100%);
+  max-width: min(420px, 100%);
+  text-align: start;
+  box-shadow: var(--shadow-2);
+  backdrop-filter: blur(var(--bg-blur));
+  -webkit-backdrop-filter: blur(var(--bg-blur));
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+  animation: toastSlide var(--duration-slow) var(--ease-out);
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+/* Leading status glyph: <span class="toast-icon"> holding an SVG from
+   packages/widget-renderer/src/icons.js, inserted as the toast's first child. */
+.toast-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  /* Half the gap between the 16px glyph and the first line's height. */
+  margin-top: 2px;
+  color: var(--text-secondary);
+}
+
+.toast-message {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A toast with a second line or buttons (the after-update notice) stacks them under its message. */
+.toast-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.toast-detail {
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.toast-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.toast-action {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.toast-action:hover {
+  background: var(--surface-hover);
+}
+
+.toast-action-icon {
+  display: inline-flex;
+  width: 14px;
+  height: 14px;
+}
+
+.toast-action-icon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The heart takes the colour of the support it asks for, the same rose in both themes. */
+.toast-action[data-action='support'] .toast-action-icon {
+  color: #e11d48;
+}
+
+/* Errors and warnings stay until dismissed, so they say how. The button is also the keyboard's stop
+   on the toast, and takes the page's focus ring. */
+.toast-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  margin-inline-start: var(--space-1);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.toast-close:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.toast-close svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+}
+
+/* A notice that asks nothing (Reorganize mode is on) must not catch a drag aimed at the tile under it. */
+.toast.toast-passive {
+  pointer-events: none;
+  cursor: default;
+}
+
+.toast-icon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.toast.success {
+  border-color: rgba(129, 199, 132, 0.6);
+}
+
+.toast.success .toast-icon {
+  color: var(--success);
+}
+
+/* Border and icon are the same hue on purpose: this used to draw the border
+   from --danger (#f48fb1, pink) while the glyph came from --error (#ef5350,
+   red), so a single toast carried two different "bad" colours. */
+.toast.error {
+  border-color: rgba(239, 83, 80, 0.6);
+}
+
+.toast.error .toast-icon {
+  color: var(--error);
+}
+
+.toast.warning {
+  border-color: rgba(255, 183, 77, 0.6);
+}
+
+.toast.warning .toast-icon {
+  color: var(--warning);
+}
+
+/* Information has its own blue, not the accent: with a rose, amber or emerald accent an accent-coloured
+   "Reorganize mode is on" read as an error, a warning or a success. The two values below are fixed on
+   purpose (the blue the default accent started from, not a reference to --accent), and the light
+   theme restates the glyph further down; their exact shades belong with the status colours. */
+.toast.info {
+  border-color: rgba(100, 181, 246, 0.5);
+}
+
+.toast.info .toast-icon {
+  color: #64b5f6;
+}
+
+/* Light-theme status glyphs. The dark-theme hues (--success #81c784,
+   --error #ef5350, --warning #ffb74d, --accent #64b5f6) are tuned for a dark
+   toast surface and fall apart on the light one (--surface-3 is white at 90%,
+   so effectively #fff): 2.01:1, 3.49:1, 1.73:1 and 2.21:1. These replacements
+   are the same hues re-stepped for white, all comfortably past the 3:1 floor
+   for a non-text graphic — 5.13:1, 5.62:1, 4.24:1 and 5.75:1 respectively.
+   Only the glyph is restated; the borders stay tinted because they are
+   decoration, not information. */
+.theme-light .toast.success .toast-icon {
+  color: #2e7d32;
+}
+
+.theme-light .toast.error .toast-icon {
+  color: #c62828;
+}
+
+.theme-light .toast.warning .toast-icon {
+  color: #b26a00;
+}
+
+.theme-light .toast.info .toast-icon {
+  color: #1565c0;
+}
+
+/* Exit state. Applied by dismissToast() in src/dialogs.js, which then waits
+   for animationend before removing the node. Under prefers-reduced-motion the
+   global rule near the bottom of this file collapses the duration to 0.01ms,
+   so the animationend still fires and the toast still leaves — it just does
+   not travel. That is why the exit is a class and not an inline opacity
+   transition. */
+.toast.toast-closing {
+  animation: toastSlideOut var(--duration-base) var(--ease-in-out) forwards;
+  pointer-events: none;
+}
+
+/* An older toast with no room beside the connection panel waits out of sight (layoutToasts in
+   src/dialogs.js) and comes back once there is room. */
+.toast.toast-held {
+  display: none;
+}
+
+@keyframes toastSlideOut {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@keyframes toastSlide {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Utility classes */
+.hidden {
+  display: none !important;
+}

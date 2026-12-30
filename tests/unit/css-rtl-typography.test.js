@@ -2,12 +2,10 @@
  * @jest-environment jsdom
  */
 
-const fs = require('fs');
-const path = require('path');
 const { loadAppStylesheets, resolvedValue } = require('../helpers/css-cascade.js');
 const { renderNotificationMarkdown } = require('../../src/notification-markdown.js');
 
-const stylesheet = fs.readFileSync(path.resolve(__dirname, '../../styles.css'), 'utf8');
+const stylesheet = require('../helpers/read-styles').readStyles();
 
 function render(html, { dir = 'ltr', lang = 'en', bodyClass = '' } = {}) {
   document.documentElement.setAttribute('dir', dir);

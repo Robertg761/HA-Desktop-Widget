@@ -1,0 +1,141 @@
+/* --- Main view: tiles that stand apart from the panel ---
+   The Quick Access tiles, the weather and time cards (the .status-grid holding them) and the
+   media card take their fill and edge from --dash-tile-* (set per theme and glass mode with the
+   other tile tokens) by pointing --tile-* at them. Whatever sits inside and reads --tile-*
+   follows: the hairline between the cards, the seek track, the dashed edge of an unavailable
+   tile. Settings, dialogs, the header and pinned desktop tiles keep the softer values, and the
+   readable preset keeps its own tile tokens. */
+body:not(.high-contrast) :is(#quick-controls .control-item, .status-grid, .media-tile) {
+  --tile-bg: color-mix(in srgb, var(--dash-tile-bg) var(--dash-tile-keep), transparent);
+  --tile-bg-hover: color-mix(in srgb, var(--dash-tile-bg-hover) var(--dash-tile-keep), transparent);
+  --tile-border: var(--dash-tile-border);
+  --tile-border-hover: var(--dash-tile-border-hover);
+}
+
+/* A tile keeps its whole fill from about 90% Window opacity up. Below that the fill thins out
+   (about 84% of itself at 60%, so a dark glass tile goes from 94% to 79% opaque), so lowering the
+   slider still makes the dashboard more see-through, instead of leaving dark blocks on a clear
+   panel. Only the fill follows: the edge stays as it is and keeps each tile apart as the fill
+   thins. This is declared on the body, where var(--window-bg-alpha) is the value the slider
+   writes. */
+body {
+  --dash-tile-keep: min(100%, calc(78% + 30% * var(--window-bg-alpha, 1)));
+}
+
+/* The tab pill above the tiles takes the same edge, so it does not look fainter than they do. */
+body:not(.high-contrast) .quick-access-tabs:not(.hidden):not(.reorganize) {
+  --tile-border: var(--dash-tile-border);
+}
+
+/* These states paint their own wash straight onto the panel, or reset the fill to transparent,
+   so they would fall behind the new fill. Each sits on it now, like an active tile does. */
+body:not(.high-contrast)
+  #quick-controls
+  .timer-entity:is([data-state='active'], [data-state='paused']) {
+  background-color: color-mix(in srgb, rgb(var(--timer-rgb)) 18%, var(--tile-bg));
+}
+
+/* The state gradient of a media player tile is a background shorthand, which reset the fill. An
+   unavailable one is left out: it stays clear like every other unavailable tile (see below). */
+body:not(.high-contrast) #quick-controls .media-player-entity:not([data-unavailable='true']) {
+  background-color: var(--tile-bg);
+}
+
+/* An unavailable tile, and the repair tile of an entity that is gone, stay dashed and dimmed. On
+   glass and on the light panel they get a pane of the window's own colour, so their dimmed labels
+   keep their contrast over a bright wallpaper; on the solid dark panel they stay clear. The pane is
+   nearly opaque: a dialog's scrim blurs what is behind it and lays the blur over it, and where that
+   was half see-through (a clear repair tile, the light tile at 70%) the sharp text underneath showed
+   through, so that one tile looked as if it sat on top of the dialog. A repair tile's hover keeps
+   its own fill. */
+body.frosted-glass:not(.theme-light, .high-contrast)
+  #quick-controls
+  :is(.control-item[data-unavailable='true'], .control-item.unavailable-entity:not(:hover)),
+body.theme-light:not(.high-contrast)
+  #quick-controls
+  :is(.control-item[data-unavailable='true'], .control-item.unavailable-entity:not(:hover)) {
+  background: color-mix(
+    in srgb,
+    rgba(var(--window-bg-rgb), 0.9) var(--dash-tile-keep),
+    transparent
+  );
+}
+
+/* A near-white tile barely changes when its fill goes from 88% to 96% white, so on the light panel
+   the hover rested on a slightly darker edge alone. It also tints toward the accent and lifts a
+   little. Lit and unavailable tiles keep their own hover. */
+body.theme-light:not(.high-contrast)
+  #quick-controls
+  .control-item:not(
+    [data-active='true'],
+    [data-unavailable='true'],
+    [data-readonly='true'],
+    .reorder-picked
+  ):hover {
+  background-color: color-mix(in srgb, rgb(var(--accent-rgb)) 6%, var(--tile-bg-hover));
+  box-shadow: var(--shadow-sm);
+}
+
+/* The main view's tiles are near-white and their text can run a notch darker than Settings
+   and dialogs, which keep the global mixes. */
+body.theme-light:not(.high-contrast) :is(#quick-controls .control-item, .status-grid, .media-tile) {
+  --text-dim: var(--palette-text-dim, color-mix(in srgb, var(--text-primary) 78%, transparent));
+  --text-faint: var(--palette-text-faint, color-mix(in srgb, var(--text-primary) 70%, transparent));
+}
+
+/* --- Main view: one hero pane for the primary cards --- */
+
+.status-grid:not(.single-card):not(.primary-cards-hidden) {
+  gap: 0;
+  border-radius: var(--radius-tile);
+  background: var(--tile-bg);
+  border: 1px solid var(--tile-border);
+  overflow: hidden;
+}
+
+.status-grid:not(.single-card):not(.primary-cards-hidden) > .status-card {
+  border: none;
+  border-radius: 0;
+  background: transparent;
+}
+
+.status-grid:not(.single-card):not(.primary-cards-hidden) > .status-card:hover {
+  background: var(--tile-bg);
+}
+
+/* The hero pane clips its overflow and its cards fill it, so the global ring (drawn 2px outside) was
+   cut off on three sides, leaving a stray bar on the divider. Inside the card it is clear of the
+   pane's rounded corners, and the glow would be clipped anyway. The divider is drawn by a
+   box-shadow, which the glow would also have replaced. */
+.status-grid:not(.single-card):not(.primary-cards-hidden) > .status-card:focus-visible {
+  outline-offset: -4px;
+  box-shadow: none;
+}
+
+/* Keep the hairline on the edge that meets the first card, also while focused. */
+.status-grid:not(.single-card):not(.primary-cards-hidden) > .status-card + .status-card {
+  --card-divider-x: calc(var(--card-divider-inline) * var(--inline-sign));
+  box-shadow: inset var(--card-divider-x) var(--card-divider-block) 0 var(--tile-border);
+}
+
+/* --- Quick Access views as a segmented control --- */
+
+.quick-access-tabs:not(.hidden):not(.reorganize) {
+  flex: 0 1 auto;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius-full);
+  background: var(--tile-bg);
+  border: 1px solid var(--tile-border);
+}
+
+.quick-access-tabs:not(.reorganize) .tab-link {
+  min-height: 24px;
+  padding: 0 12px;
+  border-radius: var(--radius-full);
+}
+
+.quick-access-tabs:not(.reorganize) .tab-link.active {
+  background: rgba(var(--accent-rgb), 0.18);
+  box-shadow: none;
+}

@@ -6,8 +6,6 @@
 // first pin beside the widget, the corner when there is no room there, "the desktop decided"
 // where a window cannot be placed, and nothing it cannot be sure of.
 
-const fs = require('fs');
-const path = require('path');
 const vm = require('vm');
 const {
   findFreeDesktopPinOrigin,
@@ -15,7 +13,7 @@ const {
   getDesktopPinBaseBounds,
 } = require('../../src/desktop-pin-bounds.js');
 
-const mainSource = fs.readFileSync(path.resolve(__dirname, '../../main.js'), 'utf8');
+const mainSource = require('../helpers/main-source');
 
 function sliceMain(startMarker, endMarker) {
   const start = mainSource.indexOf(startMarker);

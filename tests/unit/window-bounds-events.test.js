@@ -1,6 +1,4 @@
 const { EventEmitter } = require('events');
-const fs = require('fs');
-const path = require('path');
 const vm = require('vm');
 const {
   emitsSettledBoundsEvents,
@@ -17,7 +15,7 @@ const settingsFields = require('../../packages/widget-renderer/src/settings-fiel
 const { getMainWindowMinimumSize } = require('../../src/layer-shell.cjs');
 const { boundsVisibleOnAnyWorkArea } = require('../../src/window-placement.cjs');
 
-const mainSource = fs.readFileSync(path.resolve(__dirname, '../../main.js'), 'utf8');
+const mainSource = require('../helpers/main-source');
 
 function sliceMain(startMarker, endMarker) {
   const start = mainSource.indexOf(startMarker);
@@ -322,7 +320,7 @@ describe('desktop pin bounds on Linux', () => {
       pushConfigToRenderer: jest.fn(),
       getDesktopPinWindowTitle: (id) => `HA Pin: ${id}`,
       PRELOAD_SCRIPT_PATH: 'preload.js',
-      __dirname: '/app',
+      appRoot: '/app',
       ...overrides,
     };
     require('../helpers/pin-window-context.js')(context, mainSource);

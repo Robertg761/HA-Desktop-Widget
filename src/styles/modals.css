@@ -1,0 +1,132 @@
+/* Modals */
+.modal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--glass-overlay);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* A dialog opened over another sits one step higher (openDialog sets --dialog-depth), so the
+     newest is on top whatever order the elements are in the document. */
+  z-index: calc(var(--z-modal-backdrop) + var(--dialog-depth, 0));
+  backdrop-filter: blur(var(--blur-lg)) saturate(120%);
+  -webkit-backdrop-filter: blur(var(--blur-lg)) saturate(120%);
+  animation: modalFadeIn var(--duration-base) var(--ease-emphasized);
+}
+
+/* A pop-up rebuilt in place (a thermostat gaining a control while it is open) is not opening
+   again, so it must not replay the entrance. */
+.modal.modal-rebuilt,
+.modal.modal-rebuilt .modal-content {
+  animation: none;
+}
+
+@keyframes modalFadeIn {
+  from {
+    opacity: 0;
+    backdrop-filter: blur(0);
+    -webkit-backdrop-filter: blur(0);
+  }
+  to {
+    opacity: 1;
+    backdrop-filter: blur(var(--blur-lg)) saturate(120%);
+    -webkit-backdrop-filter: blur(var(--blur-lg)) saturate(120%);
+  }
+}
+
+.modal.hidden {
+  display: none;
+}
+
+.modal-content {
+  /* Backstop under the glass tint: with the tint above it the panel lands at
+     roughly 75% opacity at full window opacity, and scales down with the
+     user's window-opacity setting, with a floor so dialogs stay readable.
+     Declared here (not :root) so var(--window-bg-alpha) resolves against the
+     value the app sets on body. */
+  --modal-backstop-alpha: max(0.3, calc(0.55 * var(--window-bg-alpha, 1)));
+  --modal-backstop: rgba(var(--modal-backstop-rgb), var(--modal-backstop-alpha));
+  background: linear-gradient(var(--glass-elevated), var(--glass-elevated)), var(--modal-backstop);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-xl);
+  max-width: 85vw;
+  width: 85%;
+  /* The window less a small margin, whatever the dialog holds. The body is the one part that
+     scrolls (see .modal-body), so the header and footer stay in view in a short window. */
+  max-height: calc(100dvh - var(--space-6));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  backdrop-filter: blur(var(--blur-xl)) saturate(180%);
+  -webkit-backdrop-filter: blur(var(--blur-xl)) saturate(180%);
+  box-shadow:
+    var(--shadow-2xl),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  position: relative;
+  animation: modalSlideIn var(--duration-slow) var(--ease-emphasized);
+}
+
+.modal-content::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+  opacity: 0.6;
+}
+
+@keyframes modalSlideIn {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+/* Modal Exit Animations.
+   pointer-events: none is not cosmetic: the backdrop is still a full-window
+   element for the whole exit animation, and without this it swallows every
+   click aimed at the widget underneath it. Same reason .toast.toast-closing
+   sets it. */
+.modal.modal-closing,
+.hotkey-capture-modal.modal-closing {
+  animation: modalFadeOut var(--duration-base) var(--ease-emphasized) forwards;
+  pointer-events: none;
+}
+
+.modal.modal-closing .modal-content,
+.hotkey-capture-modal.modal-closing .modal-content {
+  animation: modalSlideOut var(--duration-base) var(--ease-emphasized) forwards;
+}
+
+@keyframes modalFadeOut {
+  from {
+    opacity: 1;
+    backdrop-filter: blur(var(--blur-lg)) saturate(120%);
+    -webkit-backdrop-filter: blur(var(--blur-lg)) saturate(120%);
+  }
+  to {
+    opacity: 0;
+    backdrop-filter: blur(0);
+    -webkit-backdrop-filter: blur(0);
+  }
+}
+
+@keyframes modalSlideOut {
+  from {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.95) translateY(10px);
+  }
+}

@@ -31,7 +31,7 @@ export default defineConfig(({ mode }) => {
               {
                 debugName: 'renderer-chunks',
                 name: (id) => {
-                  if (id.endsWith('/src/ui.js')) return 'device-ui';
+                  if (id.endsWith('/src/ui.js') || id.includes('/src/ui/')) return 'device-ui';
                   if (!id.includes('node_modules')) return null;
                   if (id.includes('hls.js')) return 'vendor-hls';
                   if (id.includes('sortablejs')) return 'vendor-sortable';

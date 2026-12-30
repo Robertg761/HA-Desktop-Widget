@@ -1,0 +1,286 @@
+/* ============================================
+   MOTION
+   Small, quiet movement that makes state changes easy to follow. The moving
+   parts are driven from src/motion.js (Web Animations, skipped under reduced
+   motion); these rules give them their look.
+   ============================================ */
+
+/* A highlight pill that slides between tabs: the Quick Access pages and the
+   settings sections. While it is present, the active tab drops its own fill. */
+.quick-access-tab-scroll,
+#settings-modal .modal-tabs {
+  position: relative;
+}
+
+.sliding-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  border-radius: var(--radius-md);
+  background: rgba(var(--accent-rgb), 0.14);
+  box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.28);
+  pointer-events: none;
+}
+
+.has-sliding-indicator .tab-link {
+  position: relative;
+  z-index: 1;
+}
+
+.quick-access-tab-scroll.has-sliding-indicator .tab-link.active,
+#settings-modal .modal-tabs.has-sliding-indicator .tab-link.active {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* Disclosures ease their content in rather than snapping open. */
+.settings-details[open] > .settings-details-body {
+  animation: disclosureReveal var(--duration-base) var(--ease-emphasized);
+}
+
+@keyframes disclosureReveal {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+/* The same sliding pill inside segmented controls, the rail and the
+   Quick Access segmented bar, each in its own shape. */
+.segmented-control {
+  position: relative;
+}
+
+.segmented-control > .sliding-indicator {
+  border-radius: calc(var(--radius-md) - 2px);
+  background: rgba(var(--accent-rgb), 0.18);
+  box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.35);
+}
+
+.segmented-control.has-sliding-indicator :is(.segmented-option, .btn) {
+  position: relative;
+  z-index: 1;
+}
+
+.segmented-control.has-sliding-indicator :is(.segmented-option.active, .btn.btn-primary) {
+  border-color: transparent;
+  background: transparent;
+}
+
+#settings-modal .modal-tabs > .sliding-indicator {
+  border-radius: var(--radius-lg);
+}
+
+.quick-access-tabs:not(.reorganize) .quick-access-tab-scroll > .sliding-indicator {
+  border-radius: var(--radius-full);
+  background: rgba(var(--accent-rgb), 0.18);
+  box-shadow: none;
+}
+
+/* ============================================
+   UNIFORM TILE HEIGHT
+   Every standard Quick Access tile is exactly one row tall (104px, 78px in
+   compact density), so rows line up however the tiles are mixed. Only the
+   tiles sized by their content, comparison graphs and media players, are
+   exempt. Number sensors follow the same anatomy as every other tile (icon,
+   name, then the value where the state line would be), with a faint graph
+   along the bottom; a gauge tile draws its value inside the arc.
+   ============================================ */
+
+#quick-controls {
+  --qa-tile-height: 104px;
+  /* How far the name sits below the icon. Every tile starts its name here, so a row of scenes,
+     sensors and switches shares one baseline instead of centring each tile's own stack. */
+  --qa-tile-info-offset: 4px;
+}
+
+body.density-compact #quick-controls {
+  --qa-tile-height: 78px;
+}
+
+/* The height is a floor, not a fixed size: a tile grows to show the whole of a long name, and to
+   match a taller tile in its row, which the grid stretches it to. */
+#quick-controls .control-item:not(.comparison-graph-tile):not(.media-player-entity) {
+  height: auto;
+  min-height: var(--qa-tile-height);
+}
+
+/* A tile too full for its height loses its bottom edge, not both ends: with plain centring the icon
+   above and the state below were cut off equally. A camera tile showing a picture keeps its caption
+   at the foot, where the picture's scrim is: centred, the name slid up under the camera icon. Until
+   the first frame it is laid out like the others. The :where() keeps these rules' weight. */
+#quick-controls
+  .control-item:not(.comparison-graph-tile):not(.media-player-entity):not(
+    .camera-preview-tile:where([data-camera-preview-has-frame='true'])
+  ) {
+  justify-content: safe center;
+}
+
+/* While editing, the buttons take the top of every tile and the content sits below them, and the
+   name sits where it did, a few pixels closer to the icon. The row height stays a floor, as outside
+   edit mode: a tile whose whole name needs more lines grows to show it instead of clipping it, and
+   a row that a taller media tile has made deeper still takes the tiles to its foot. */
+#quick-controls.reorganize-mode {
+  --qa-tile-info-offset: 0px;
+}
+
+#quick-controls.reorganize-mode
+  .control-item:not(.comparison-graph-tile):not(.media-player-entity) {
+  height: auto;
+  min-height: var(--qa-tile-height);
+}
+
+/* Icon, name and state hang from the top. Centring the name block in what is left under the icon
+   put it 6 to 14px apart across a row: a scene has no state line, a timer's is taller, a sensor
+   makes room for its sparkline, and a two-line name moved both ends. Cameras (see their caption),
+   graphs, media players and the gauge (whose arc stands in for the icon) lay themselves out. */
+#quick-controls
+  .control-item:not(.comparison-graph-tile):not(.media-player-entity):not(.camera-preview-tile):not(
+    [data-chart-type='gauge']
+  )
+  > .control-info {
+  justify-content: flex-start;
+  padding-top: var(--qa-tile-info-offset);
+}
+
+/* With everything hanging from the top the foot only needs room to breathe, and a name on two lines
+   above a state line fills the 104px floor to the pixel when it keeps the 12px the centred layout
+   gave it. A number sensor keeps its own padding (none on the tile, the sparkline's band on its
+   info block). */
+#quick-controls
+  .control-item:not(.comparison-graph-tile):not(.media-player-entity):not(
+    .camera-preview-tile:where([data-camera-preview-has-frame='true'])
+  ):not(.sensor-numeric-entity) {
+  padding-bottom: 8px;
+}
+
+/* While editing, the buttons' room at the top leaves the content 2 to 7px taller than that foot
+   allows, which used to disappear into the bottom padding of a fixed-height tile. Without the foot
+   an ordinary tile stays exactly the floor, so entering edit mode does not move the grid, and only
+   a long name makes its tile taller. */
+#quick-controls.reorganize-mode
+  .control-item:not(.comparison-graph-tile):not(.media-player-entity):not(
+    .camera-preview-tile:where([data-camera-preview-has-frame='true'])
+  ):not(.sensor-numeric-entity) {
+  padding-bottom: 0;
+}
+
+/* A tile always shows its whole name: names that share a beginning ("Robert's Room Lamp",
+   "Robert's Room Fan") cannot be told apart once they are cut, so a long name wraps and the tile
+   grows to fit it (tiles only have a minimum height). A long word without spaces, such as an
+   entity id, wraps anywhere instead of running out of the tile. */
+#quick-controls .control-item:not(.comparison-graph-tile):not(.media-player-entity) .control-name {
+  overflow-wrap: anywhere;
+}
+
+/* One line for the state or value as well. */
+#quick-controls .control-item:not(.comparison-graph-tile):not(.media-player-entity) .control-state {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Only the foot is the sensor's own (the sparkline's band, below). The top and the gap are the
+   standard tile's at every width, so the icon and the name sit where every other tile's do: a fixed
+   12px top stayed put when a narrow window, or enlarged text, tightened the others to 4px, and put
+   the name 6px lower than its neighbours' across the row. */
+#quick-controls .control-item.sensor-numeric-entity {
+  padding-bottom: 0;
+}
+
+/* While editing, the buttons cover the icon, which is hidden, so the sensor keeps its name close to
+   the top instead of clear of the buttons like a tile with an icon. */
+#quick-controls.reorganize-mode .control-item.sensor-numeric-entity {
+  padding-top: 12px;
+}
+
+#quick-controls .control-item.sensor-numeric-entity .control-name {
+  margin-bottom: 1px;
+}
+
+#quick-controls .control-item.sensor-numeric-entity .control-sensor-readout {
+  min-height: 0;
+  gap: 2px;
+}
+
+/* The sparkline lies in a band along the foot of the tile, and the text is kept out of it: the info
+   block reserves the band as padding. The tile's height is a floor, so a name that wraps to a second
+   line, a larger value or larger text makes the tile taller (and the row with it) instead of running
+   the line through the digits. A one-line name and the default value fit the floor as they are. */
+#quick-controls .control-item.sensor-numeric-entity {
+  --sparkline-band: 14px;
+  --sparkline-inset: 4px;
+}
+
+#quick-controls .control-item.sensor-numeric-entity .control-info {
+  padding-bottom: calc(var(--sparkline-band) + var(--sparkline-inset));
+}
+
+#quick-controls .control-item.sensor-numeric-entity .control-sensor-sparkline {
+  bottom: var(--sparkline-inset);
+  height: var(--sparkline-band);
+}
+
+#quick-controls .control-item.sensor-numeric-entity[data-chart-type='none'] .control-info {
+  padding-bottom: 0;
+}
+
+/* Gauge: the arc is the tile's picture, so it stands in for the icon, and the
+   value sits inside it like a dial reading instead of stacked above it. */
+#quick-controls .control-item.sensor-numeric-entity[data-chart-type='gauge'] {
+  padding-top: 8px;
+}
+
+#quick-controls .control-item.sensor-numeric-entity[data-chart-type='gauge'] .control-icon {
+  display: none;
+}
+
+#quick-controls .control-item.sensor-numeric-entity[data-chart-type='gauge'] .control-info {
+  padding-bottom: 10px;
+}
+
+#quick-controls
+  .control-item.sensor-numeric-entity[data-chart-type='gauge']
+  .control-sensor-readout {
+  margin-top: 28px;
+}
+
+#quick-controls .control-item.sensor-numeric-entity .control-sensor-gauge {
+  bottom: 4px;
+  height: 56px;
+}
+
+/* The arc's end labels are drawn in gauge units, which the tile scales up, so they come out near
+   11px; they are secondary text and take the shared faint tone (the 45% mix they had was 3.2:1 on
+   a light tile). */
+#quick-controls .control-sensor-gauge-bound {
+  font-size: calc(var(--font-size-3xs) * 0.9);
+  fill: var(--text-faint);
+}
+
+/* Compact rows: the value carries the tile, so the icon steps aside. */
+body.density-compact
+  #quick-controls
+  .control-item:not(.comparison-graph-tile):not(
+    .camera-preview-tile:where([data-camera-preview-has-frame='true'])
+  ) {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+body.density-compact #quick-controls .control-item.sensor-numeric-entity .control-icon {
+  display: none;
+}
+
+body.density-compact
+  #quick-controls
+  .control-item.sensor-numeric-entity[data-chart-type='gauge']
+  .control-sensor-readout {
+  margin-top: 18px;
+}
+
+body.density-compact #quick-controls .control-item.sensor-numeric-entity .control-sensor-gauge {
+  height: 46px;
+}

@@ -1,0 +1,993 @@
+/* ============================================
+   DIALOGS, POP-UPS AND TOASTS
+   One recipe for every dialog, control pop-up, list, toast and the command
+   palette, matching the main view: a solid-enough glass panel over a dimmed,
+   lightly blurred window, tile-style chips and rows, line icons, and big
+   numbers in the display face. It sits last so it wins over the older
+   per-dialog rules above without !important; the readability overrides
+   (high contrast, opaque panels) still win because they use !important.
+   The panel colour is mixed from the window base, so background themes,
+   the light theme and desktop palettes carry into dialogs.
+   ============================================ */
+
+body {
+  /* Chromium draws <select> popups, scrollbars and form controls on Windows
+     and Linux; color-scheme makes those follow the app theme. macOS draws
+     select popups natively, which follow nativeTheme (set in main.js). */
+  color-scheme: dark;
+  /* macOS renders light-on-dark text heavier with subpixel smoothing; the demo
+     and the app use grayscale antialiasing. No effect on Windows or Linux. */
+  -webkit-font-smoothing: antialiased;
+  /* 96% opaque: Linux performance mode strips backdrop blur from everything but
+     modals (toasts, the palette and tooltips included), so the panel itself has
+     to carry legibility there. Windows and macOS add blur on top. */
+  --dialog-bg: color-mix(
+    in srgb,
+    color-mix(in srgb, rgb(var(--window-bg-rgb)), var(--text-primary) 5%) 96%,
+    transparent
+  );
+  /* The same colour without the alpha, for a tooltip's arrow, which has to match its panel. */
+  --dialog-bg-solid: color-mix(in srgb, rgb(var(--window-bg-rgb)), var(--text-primary) 5%);
+  --dialog-border: rgba(255, 255, 255, 0.1);
+  --dialog-shadow: 0 24px 60px -16px rgba(0, 0, 0, 0.8), 0 2px 6px rgba(0, 0, 0, 0.25);
+  --dialog-scrim: rgba(8, 10, 14, 0.55);
+}
+
+body.theme-light {
+  color-scheme: light;
+  /* A light dialog lifts toward white: mixing the dark text colour in (as the dark theme mixes
+     light in) made it about #eee, darker than the window it floats over and the same grey as its
+     own scrim. The scrim is a cool shade so the page behind a dialog steps back instead. */
+  --dialog-bg: color-mix(
+    in srgb,
+    color-mix(in srgb, rgb(var(--window-bg-rgb)), white 60%) 96%,
+    transparent
+  );
+  --dialog-bg-solid: color-mix(in srgb, rgb(var(--window-bg-rgb)), white 60%);
+  --dialog-border: rgba(0, 0, 0, 0.1);
+  --dialog-shadow: 0 24px 60px -16px rgba(20, 24, 40, 0.35), 0 2px 6px rgba(20, 24, 40, 0.12);
+  --dialog-scrim: rgba(40, 44, 60, 0.18);
+}
+
+/* Toasts, the command palette, menus and tooltips draw --dialog-bg, which is 96% opaque, so a
+   tile's text would ghost through a toast over it. */
+body.opaque-panels {
+  --dialog-bg: color-mix(in srgb, var(--text-primary) 5%, rgb(var(--window-bg-rgb)));
+  --dialog-bg-solid: var(--dialog-bg);
+}
+
+/* --- Backdrop and panel --- */
+
+.modal,
+.hotkey-capture-modal {
+  background: var(--dialog-scrim);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.modal-content,
+.brightness-modal-content,
+.climate-modal-content,
+.fan-modal-content,
+.cover-modal-content,
+body.frosted-glass .modal-content,
+body.software-glass.frosted-glass .modal-content {
+  background: var(--dialog-bg);
+  border: 1px solid var(--dialog-border);
+  border-radius: var(--radius-xl);
+  box-shadow:
+    var(--dialog-shadow),
+    inset 0 1px 0 var(--window-highlight);
+  backdrop-filter: blur(24px) saturate(150%);
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
+}
+
+.modal-content::before {
+  content: none;
+}
+
+.modal-header {
+  gap: var(--space-3);
+  padding: 14px 16px;
+  background: transparent;
+  border-bottom: 1px solid var(--tile-border);
+}
+
+/* The pop-ups title themselves with the entity's name, which can be one long token (a German
+   compound, an entity id) that would otherwise keep the title at its full width and push the
+   close button out of the dialog. It breaks anywhere, and stops at two lines. */
+.modal-header h2 {
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: -0.01em;
+}
+
+/* An alarm command can end with its mode or the ID that tells two panels apart. Keep that
+   text reachable and leave room for the code field even with an exceptionally long name. */
+.alarm-code-modal .modal-header h2 {
+  display: block;
+  -webkit-line-clamp: unset;
+  line-clamp: unset;
+  max-height: 30dvh;
+  overflow: auto;
+}
+
+.modal-header .close-btn {
+  flex: none;
+}
+
+/* The pop-ups for lights, fans, covers, climate and media open with focus on their heading, so a
+   screen reader starts there and no stray key reaches a slider. It is not a control, so it draws no
+   ring: the browser's default one boxes the glyphs and looks like a field. */
+.modal-header :is(h1, h2, h3)[tabindex='-1']:focus,
+.modal-header :is(h1, h2, h3)[tabindex='-1']:focus-visible {
+  outline: none;
+}
+
+.modal-footer {
+  border-top: 1px solid var(--tile-border);
+  background: transparent;
+}
+
+.close-btn {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  border: 1px solid transparent;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
+  color: var(--text-secondary);
+  border-radius: var(--radius-md);
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.close-btn:hover {
+  background: var(--tile-bg-hover);
+  border-color: transparent;
+  color: var(--text-primary);
+  transform: none;
+  box-shadow: none;
+}
+
+.close-btn:active {
+  transform: scale(0.94);
+}
+
+/* --- Buttons --- */
+
+.btn,
+.confirm-modal-content .btn-secondary {
+  min-height: 34px;
+  border: 1px solid var(--tile-border-hover);
+  background: var(--tile-bg);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast),
+    transform var(--duration-fast) var(--ease-emphasized);
+}
+
+.btn:hover,
+.confirm-modal-content .btn-secondary:hover {
+  background: var(--tile-bg-hover);
+  border-color: var(--border-hover);
+  transform: none;
+  box-shadow: none;
+}
+
+.btn:active {
+  transform: scale(0.97);
+  box-shadow: none;
+}
+
+/* A long label (a translation, or text at 150%) goes onto a second line inside a dialog instead of
+   being cut off with an ellipsis. */
+.modal .btn {
+  white-space: normal;
+}
+
+.btn-primary {
+  background: var(--accent);
+  border-color: transparent;
+  color: var(--on-accent);
+  font-weight: var(--font-weight-semibold);
+}
+
+.btn-primary:hover {
+  background: var(--accent-hover);
+  border-color: transparent;
+}
+
+/* Touch targets. The height is !important because a button's own size comes from rules that
+   outweigh a bare `.btn`: .btn.btn-sm (28px), `#settings-modal .modal-footer .btn` (32px), the
+   segmented control's and the confirmation's buttons, and more, wherever in the file this block
+   sits. The width is not, since the dialogs' wider buttons (88px, 100px) must keep theirs; the two
+   icon buttons whose own width rule is more specific than `.close-btn` and `.btn` are named after
+   it, and win by coming later. */
+@media (pointer: coarse) {
+  .btn,
+  .close-btn,
+  .segmented-option,
+  .media-tile-btn,
+  .control-btn,
+  .qa-tab-add,
+  .section-btn {
+    min-height: 44px !important;
+    min-width: 44px;
+  }
+
+  #settings-modal .close-btn,
+  .media-detail-controls .btn {
+    min-width: 44px;
+  }
+
+  .control-item {
+    min-height: 72px;
+  }
+}
+
+.btn-secondary {
+  background: rgba(var(--accent-rgb), 0.12);
+  border-color: rgba(var(--accent-rgb), 0.35);
+  color: var(--accent-text);
+}
+
+.btn-secondary:hover {
+  background: rgba(var(--accent-rgb), 0.2);
+  border-color: rgba(var(--accent-rgb), 0.55);
+  color: var(--accent-text-hover);
+}
+
+.btn-secondary.btn-neutral {
+  background: transparent;
+  border-color: var(--tile-border-hover);
+  color: var(--text-secondary);
+  box-shadow: none;
+}
+
+.btn-secondary.btn-neutral:hover {
+  background: var(--tile-bg-hover);
+  color: var(--text-primary);
+  box-shadow: none;
+}
+
+/* Compact buttons for rows and inline actions (Edit, Remove, language packs, hotkey presets).
+   Only the size changes; the colours come from the variant beside it. */
+.btn.btn-sm {
+  min-height: 28px;
+  padding: 6px 12px;
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-sm);
+}
+
+/* A destructive action outside a confirmation (Remove, Clear, Delete graph, a hotkey being
+   recorded): the secondary button's shape in red, so it reads as a warning without a wall of solid
+   red. The confirmation dialog keeps its own solid red, which is why these stay at one class of
+   specificity. The text is the theme's error text, which already reads on white. */
+.btn-danger {
+  background: rgba(239, 83, 80, 0.14);
+  border-color: rgba(239, 83, 80, 0.45);
+  color: var(--error-text);
+}
+
+.btn-danger:hover {
+  background: rgba(239, 83, 80, 0.22);
+  border-color: rgba(239, 83, 80, 0.6);
+}
+
+/* --- Fields --- */
+
+/* The select's chevron is a background image, which cannot read currentColor, so it comes in the
+   two text colours the themes use. */
+body {
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23b0b0b0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
+}
+
+body.theme-light {
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23666666' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
+}
+
+/* One height for text fields and selects, so a native select no longer stands 2px taller than the
+   input beside it. */
+.form-group
+  :is(input, select):not([type='checkbox'], [type='radio'], [type='range'], [type='color']),
+:where(.modal-body, .first-run-content)
+  :where(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']), select) {
+  min-height: 36px;
+}
+
+/* A native select with a thin chevron: the browser's heavy one (which each OS draws differently)
+   gives way to it, set at the end of the line and mirrored in right-to-left. The menu itself is
+   still the browser's. The fill comes from the field recipe;
+   only the background image is set here, so a rule that sets just the colour keeps the chevron.
+   The readable preset repaints every field with a plain background shorthand, which would take
+   the chevron with it, so it keeps the browser's own select. */
+body:not(.high-contrast) select:not([multiple]) {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-inline-end: 36px;
+  background-image: var(--select-chevron);
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 16px 16px;
+  text-overflow: ellipsis;
+}
+
+[dir='rtl'] body:not(.high-contrast) select:not([multiple]) {
+  background-position: left 12px center;
+}
+
+/* Keep every select's picker inside Chromium's top layer on Linux, where a desktop popup can lose
+   its grab as the pointer moves from the field to the options, so the menu closed or slid under
+   whatever sat beneath it. Each one remains a select, with the browser handling keyboard
+   navigation, selection and dismissal. This comes after the chevron rule above so it outranks
+   that rule's appearance, and the browser's own picker icon is hidden wherever the chevron shows. */
+@supports (appearance: base-select) {
+  body[data-platform='linux'] select:not([multiple]),
+  body[data-platform='linux'] select:not([multiple])::picker(select) {
+    appearance: base-select;
+  }
+
+  /* A native select keeps its value on one line; a base-select one would wrap when narrow. */
+  body[data-platform='linux'] select:not([multiple]) {
+    white-space: nowrap;
+  }
+
+  body[data-platform='linux'] select:not([multiple])::picker(select) {
+    max-width: calc(100vw - 16px);
+    color: var(--text-primary);
+    background: var(--dialog-bg-solid);
+    border: 1px solid var(--control-border);
+    border-radius: var(--radius-md);
+    max-height: 16rem;
+    overflow-y: auto;
+  }
+
+  body[data-platform='linux'] select:not([multiple]) option {
+    padding: var(--space-2) var(--space-3);
+    white-space: normal;
+  }
+
+  body[data-platform='linux'] select:not([multiple]) option:hover,
+  body[data-platform='linux'] select:not([multiple]) option:focus {
+    background: var(--tile-bg-hover);
+  }
+
+  body[data-platform='linux']:not(.high-contrast) select:not([multiple])::picker-icon {
+    display: none;
+  }
+}
+
+textarea {
+  resize: vertical;
+}
+
+/* --- Control pop-ups: brightness, climate, fan, cover, sensor --- */
+
+.brightness-icon-wrapper,
+.fan-icon-wrapper {
+  width: 60px;
+  height: 60px;
+  margin: 0;
+  border-radius: 50%;
+  background: var(--tile-bg);
+  border: 1px solid var(--tile-border);
+}
+
+.brightness-icon,
+.fan-icon {
+  display: flex;
+  font-size: var(--font-size-3xl);
+  line-height: 1;
+}
+
+.fan-icon {
+  color: var(--accent-text);
+  filter: drop-shadow(0 0 8px rgba(var(--accent-rgb), 0.55));
+}
+
+/* The bulb glows warmer and brighter as the level rises. */
+.brightness-icon {
+  color: var(--lit-light);
+  animation: none;
+}
+
+.brightness-icon.brightness-off {
+  color: var(--text-tertiary);
+  opacity: 1;
+  filter: none;
+}
+
+.brightness-icon.brightness-low {
+  opacity: 0.7;
+  filter: drop-shadow(0 0 4px rgba(255, 196, 110, 0.35));
+}
+
+.brightness-icon.brightness-mid {
+  opacity: 0.85;
+  filter: drop-shadow(0 0 7px rgba(255, 196, 110, 0.45));
+}
+
+.brightness-icon.brightness-high {
+  opacity: 1;
+  filter: drop-shadow(0 0 10px rgba(255, 196, 110, 0.55));
+}
+
+.brightness-icon.brightness-max {
+  opacity: 1;
+  filter: drop-shadow(0 0 14px rgba(255, 196, 110, 0.7));
+  animation: none;
+}
+
+.brightness-value-large,
+.fan-speed-value,
+.cover-position-value,
+.climate-temp-value-large,
+.sensor-detail-value {
+  font-family: var(--font-display);
+  font-size: var(--font-size-4xl);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  color: var(--text-primary);
+  text-shadow: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.climate-temp-value {
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: -0.02em;
+}
+
+.brightness-label,
+.brightness-control-heading,
+.brightness-slider-labels,
+.fan-speed-label,
+.cover-position-label,
+.climate-temp-label,
+.climate-modes-label {
+  font-size: var(--font-size-xs-plus);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.brightness-content {
+  gap: var(--space-3);
+}
+
+.climate-temp-display,
+.climate-extra-stats,
+.cover-icon-container {
+  background: var(--tile-bg);
+  border: 1px solid var(--tile-border);
+  border-radius: var(--radius-tile);
+}
+
+.cover-icon {
+  display: flex;
+  font-size: var(--font-size-6xl);
+  color: color-mix(in srgb, var(--text-primary) 80%, transparent);
+}
+
+/* The closed part of the blind is a dark overlay in every theme, and the glyph sits above it. In the
+   light theme the overlay is a soft grey instead, which keeps the dark glyph readable on it. */
+body.theme-light:not(.high-contrast) .cover-overlay {
+  background: color-mix(in srgb, var(--text-primary) 22%, transparent);
+}
+
+.sensor-detail-icon {
+  display: flex;
+  color: var(--accent-text);
+  filter: drop-shadow(0 0 8px rgba(var(--accent-rgb), 0.5));
+}
+
+/* Sliders: a slim rounded track and a white thumb, as on the pinned tiles. Every slider in a
+   dialog (brightness, colour temperature, fan, cover, climate, media volume) shares them. */
+:root {
+  /* The way a track fills, towards the end the thumb moves to. Chromium mirrors a range input in
+     right-to-left, so the gradient has to turn with it. */
+  --slider-dir: to right;
+  /* +1 or -1, for the few things drawn with a physical offset that has to follow the reading
+     direction: a switch knob's travel, a hairline's side. A multiplier needs no rule per side. */
+  --inline-sign: 1;
+}
+
+[dir='rtl'] {
+  --slider-dir: to left;
+  --inline-sign: -1;
+}
+
+.brightness-slider,
+.light-color-temp-slider,
+.fan-slider,
+.cover-slider,
+.climate-slider,
+.media-volume-slider {
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: linear-gradient(var(--slider-dir), var(--tile-border-hover), var(--accent));
+  box-shadow: none;
+}
+
+.brightness-slider {
+  background: linear-gradient(
+    var(--slider-dir),
+    rgba(var(--lit-light-rgb), 0.18),
+    var(--lit-light)
+  );
+}
+
+.light-color-temp-slider {
+  background: linear-gradient(var(--slider-dir), #ffb45f 0%, #fff4d6 46%, #9fd8ff 100%);
+}
+
+.brightness-slider:hover,
+.brightness-slider:focus,
+.light-color-temp-slider:hover,
+.fan-slider:hover,
+.cover-slider:hover,
+.climate-slider:hover,
+.media-volume-slider:hover {
+  box-shadow: none;
+}
+
+body.theme-light:not(.high-contrast)
+  :is(
+    .brightness-slider,
+    .light-color-temp-slider,
+    .fan-slider,
+    .cover-slider,
+    .climate-slider,
+    .media-volume-slider
+  ):is(:hover, :focus) {
+  box-shadow: var(--slider-edge);
+}
+
+.brightness-slider:focus-visible,
+.light-color-temp-slider:focus-visible,
+.fan-slider:focus-visible,
+.cover-slider:focus-visible,
+.climate-slider:focus-visible,
+.media-volume-slider:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 6px;
+}
+
+.brightness-slider::-webkit-slider-thumb,
+.light-color-temp-slider::-webkit-slider-thumb,
+.fan-slider::-webkit-slider-thumb,
+.cover-slider::-webkit-slider-thumb,
+.climate-slider::-webkit-slider-thumb,
+.media-volume-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border: none;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.35),
+    0 0 0 1px rgba(0, 0, 0, 0.08);
+  transition: transform var(--transition-fast);
+}
+
+.brightness-slider::-webkit-slider-thumb:hover,
+.light-color-temp-slider::-webkit-slider-thumb:hover,
+.fan-slider::-webkit-slider-thumb:hover,
+.cover-slider::-webkit-slider-thumb:hover,
+.climate-slider::-webkit-slider-thumb:hover,
+.media-volume-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.4),
+    0 0 0 5px rgba(var(--accent-rgb), 0.18);
+}
+
+.brightness-slider::-webkit-slider-thumb:active,
+.light-color-temp-slider::-webkit-slider-thumb:active,
+.fan-slider::-webkit-slider-thumb:active,
+.cover-slider::-webkit-slider-thumb:active,
+.climate-slider::-webkit-slider-thumb:active,
+.media-volume-slider::-webkit-slider-thumb:active {
+  transform: scale(1.05);
+}
+
+@media (forced-colors: none) {
+  /* On the pale dialog the tracks above fade to 1.0 to 1.9:1 at their start and the white thumb to
+     1.2:1, so the light theme gives each track a stronger start stop and a thin edge, and the
+     thumb a ring. The ring carries the 3:1 cue a slider needs; the rail only has to be seen, so
+     its far end stops short of the full accent (a full-strength end read as a progress bar) and
+     its edge stays faint. The Readable preset paints its own tracks, and forced colours draw a
+     ButtonText bar and a Highlight disc (see the end of this file), which the gradient and the
+     shadows here must not outrank. */
+  body.theme-light:not(.high-contrast) {
+    --slider-edge: inset 0 0 0 1px rgba(0, 0, 0, 0.2);
+  }
+
+  body.theme-light:not(.high-contrast) .brightness-slider {
+    background: linear-gradient(
+      var(--slider-dir),
+      rgba(var(--lit-light-rgb), 0.3),
+      color-mix(in srgb, var(--lit-light) 78%, transparent)
+    );
+    box-shadow: var(--slider-edge);
+  }
+
+  body.theme-light:not(.high-contrast)
+    :is(.fan-slider, .cover-slider, .climate-slider, .media-volume-slider) {
+    background: linear-gradient(
+      var(--slider-dir),
+      color-mix(in srgb, var(--text-primary) 28%, transparent),
+      color-mix(in srgb, var(--accent-text) 75%, transparent)
+    );
+    box-shadow: var(--slider-edge);
+  }
+
+  body.theme-light:not(.high-contrast) .light-color-temp-slider {
+    box-shadow: var(--slider-edge);
+  }
+
+  body.theme-light:not(.high-contrast)
+    :is(
+      .brightness-slider,
+      .light-color-temp-slider,
+      .fan-slider,
+      .cover-slider,
+      .climate-slider,
+      .media-volume-slider
+    )::-webkit-slider-thumb {
+    box-shadow:
+      0 2px 6px rgba(0, 0, 0, 0.25),
+      0 0 0 1.5px rgba(0, 0, 0, 0.45);
+  }
+
+  body.theme-light:not(.high-contrast)
+    :is(
+      .brightness-slider,
+      .light-color-temp-slider,
+      .fan-slider,
+      .cover-slider,
+      .climate-slider,
+      .media-volume-slider
+    )::-webkit-slider-thumb:hover {
+    box-shadow:
+      0 2px 8px rgba(0, 0, 0, 0.3),
+      0 0 0 1.5px rgba(0, 0, 0, 0.45),
+      0 0 0 6px rgba(var(--accent-rgb), 0.18);
+  }
+}
+
+/* Chips: presets, HVAC modes and cover actions share the tile recipe. */
+.brightness-preset-btn,
+.fan-preset-btn,
+.climate-mode-btn,
+.climate-fan-mode-btn,
+.climate-preset-mode-btn,
+.cover-action-btn {
+  border: 1px solid var(--tile-border);
+  background: var(--tile-bg);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  box-shadow: none;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    transform var(--duration-fast) var(--ease-emphasized);
+}
+
+.brightness-preset-btn,
+.fan-preset-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  /* The chip's own 12px side padding left 12px for '100%' in a 38px chip. */
+  padding-inline: 4px;
+  height: 34px;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The sliders sit in the dialog's own padding, as the brightness slider does, without a second 12px
+   at each side: their text was 12px in from the cards and chips around them. The 12px above and
+   below stay. */
+.climate-slider-wrapper,
+.fan-slider-wrapper,
+.cover-slider-wrapper {
+  padding-inline: 0;
+}
+
+.brightness-preset-btn::before {
+  content: none;
+}
+
+.brightness-preset-btn:hover,
+.fan-preset-btn:hover,
+.climate-mode-btn:hover,
+.climate-fan-mode-btn:hover,
+.climate-preset-mode-btn:hover,
+.cover-action-btn:hover {
+  background: var(--tile-bg-hover);
+  border-color: var(--tile-border-hover);
+  transform: none;
+  box-shadow: none;
+}
+
+.brightness-preset-btn:active,
+.fan-preset-btn:active,
+.climate-mode-btn:active,
+.climate-fan-mode-btn:active,
+.climate-preset-mode-btn:active,
+.cover-action-btn:active {
+  transform: scale(0.96);
+  box-shadow: none;
+}
+
+.climate-mode-btn.active,
+.climate-fan-mode-btn.active,
+.climate-preset-mode-btn.active,
+.brightness-preset-btn.active,
+.fan-preset-btn.active {
+  background: rgba(var(--accent-rgb), 0.16);
+  border-color: rgba(var(--accent-rgb), 0.42);
+  color: var(--text-primary);
+  box-shadow: none;
+}
+
+.climate-mode-btn.active:hover,
+.climate-fan-mode-btn.active:hover,
+.climate-preset-mode-btn.active:hover {
+  background: rgba(var(--accent-rgb), 0.22);
+  border-color: rgba(var(--accent-rgb), 0.55);
+}
+
+.climate-mode-icon,
+.cover-action-icon {
+  display: flex;
+  justify-content: center;
+  font-size: var(--font-size-xl);
+  color: color-mix(in srgb, var(--text-primary) 72%, transparent);
+}
+
+.climate-mode-btn.active .climate-mode-icon {
+  color: var(--accent-text);
+  filter: drop-shadow(0 0 8px rgba(var(--accent-rgb), 0.6));
+}
+
+.climate-mode-btn.active .climate-mode-label {
+  color: var(--text-primary);
+}
+
+/* --- Entity lists (Manage Quick Access, alerts, pickers) --- */
+
+.entity-selector-list {
+  border: 1px solid var(--tile-border);
+  border-radius: var(--radius-tile);
+  background: var(--tile-bg);
+}
+
+/* The list scrolls, which clips on both axes, so a ring drawn outside an option showed only as
+   stray top and bottom lines (and not at all for the only one). Drawn inside, with the hover tint. */
+.entity-selector-list .entity-item:focus-visible {
+  outline-offset: -2px;
+  box-shadow: none;
+  background: var(--tile-bg-hover);
+}
+
+.entity-item {
+  border-bottom-color: var(--tile-border);
+  min-height: 52px;
+  padding: 10px 12px;
+}
+
+.entity-item:hover {
+  background: var(--tile-bg-hover);
+}
+
+.entity-icon,
+.alert-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  font-size: var(--font-size-lg);
+  color: color-mix(in srgb, var(--text-primary) 72%, transparent);
+}
+
+.entity-name {
+  font-weight: var(--font-weight-semibold);
+}
+
+.entity-selector-btn {
+  padding: 5px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  font-weight: var(--font-weight-semibold);
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+/* In the two lists that switch between Add and Remove, the two share one width (Remove's), so the
+   column of actions has a straight left edge, and the unit chips beside them in the graph editor stop
+   shifting 24px from row to row. The one-word 'Use' and 'Edit' buttons elsewhere keep their own. */
+#quick-controls-modal .entity-selector-btn,
+.comparison-graph-modal .entity-selector-btn {
+  min-width: 6em;
+  text-align: center;
+}
+
+/* The graph editor's subtitle says what is plotted and then names the sensor. Cut to an ellipsis
+   it lost the id, the part that tells two sensors apart, so it wraps. */
+.comparison-graph-modal .entity-item .entity-id {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.entity-selector-btn.add,
+.entity-selector-btn.edit {
+  background: rgba(var(--accent-rgb), 0.14);
+  border-color: rgba(var(--accent-rgb), 0.35);
+  color: var(--accent-text);
+}
+
+.entity-selector-btn.add:hover,
+.entity-selector-btn.edit:hover {
+  background: rgba(var(--accent-rgb), 0.22);
+}
+
+/* Remove stays quiet until it is pointed at: a list of added entities shouldn't read as a column
+   of red warnings. */
+.entity-selector-btn.remove {
+  background: transparent;
+  border-color: var(--tile-border-hover);
+  color: var(--text-dim);
+}
+
+.entity-selector-btn.remove:hover,
+.entity-selector-btn.remove:focus-visible {
+  background: rgba(239, 83, 80, 0.14);
+  border-color: rgba(239, 83, 80, 0.45);
+  color: var(--error-text);
+}
+
+.alert-badge {
+  display: inline-flex;
+  color: var(--accent-text);
+}
+
+/* --- Home Assistant notifications --- */
+
+.persistent-notification-item {
+  border-color: var(--tile-border);
+  border-radius: var(--radius-tile);
+  background: var(--tile-bg);
+  box-shadow: none;
+}
+
+/* --- Toasts --- */
+
+.toast {
+  background: var(--dialog-bg);
+  border: 1px solid var(--dialog-border);
+  border-radius: var(--radius-lg);
+  box-shadow:
+    0 16px 40px -12px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 var(--window-highlight);
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  color: var(--text-primary);
+}
+
+/* --- Command palette --- */
+
+.command-palette-overlay {
+  background: var(--dialog-scrim);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.command-palette-panel {
+  background: var(--dialog-bg);
+  border: 1px solid var(--dialog-border);
+  border-radius: var(--radius-xl);
+  backdrop-filter: blur(24px) saturate(150%);
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
+  box-shadow:
+    var(--dialog-shadow),
+    inset 0 1px 0 var(--window-highlight);
+}
+
+.command-palette-search {
+  border-bottom-color: var(--tile-border);
+}
+
+/* The field is the palette's whole point, so focus is the normal state and the global field ring
+   (a hard-cornered box with a glow, on top of the highlighted row's own ring) only competes with
+   it. The line under the field carries focus instead. */
+.command-palette-search .command-palette-input:focus-visible {
+  outline: 0;
+  box-shadow: none;
+}
+
+.command-palette-search:focus-within {
+  border-bottom-color: var(--accent);
+}
+
+.command-palette-result-icon {
+  background: var(--tile-bg);
+  color: color-mix(in srgb, var(--text-primary) 72%, transparent);
+}
+
+/* --- Tooltips drawn by the app --- */
+
+.connection-status-tooltip,
+.theme-tooltip-flyout {
+  background: var(--dialog-bg);
+  border: 1px solid var(--dialog-border);
+  border-radius: var(--radius-lg);
+  box-shadow:
+    0 16px 40px -12px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 var(--window-highlight);
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+}
+
+.connection-status-tooltip::after,
+.theme-tooltip-flyout::after {
+  border-top-color: var(--dialog-bg-solid);
+}
+
+/* The swatch tooltip lives outside any dialog, so Linux (which drops backdrop blur there) would
+   show what is behind a translucent panel. It takes the dialog panel and keeps the swatch's hue
+   as a wash over the top. */
+.theme-tooltip-flyout {
+  background:
+    linear-gradient(160deg, rgba(var(--swatch-rgb, var(--accent-rgb)), 0.16), transparent),
+    var(--dialog-bg);
+}
+
+/* Windows and Linux draw <select> popups in-page; give options the dialog
+   colours instead of the OS default white. */
+select option {
+  background-color: rgb(var(--window-bg-rgb));
+  color: var(--text-primary);
+}
+
+/* A short window: the header, footer and the dialog's own padding are most of what is on screen,
+   so control pop-ups give some of it back. Their bodies scroll if they still do not fit. */
+@media (max-height: 480px) {
+  .modal-header {
+    padding-block: 10px;
+  }
+
+  .modal-body {
+    --modal-body-inset: var(--space-4);
+  }
+
+  .brightness-content,
+  .climate-content,
+  .fan-content,
+  .cover-content {
+    padding: var(--space-3) var(--space-4);
+    gap: var(--space-3);
+  }
+}

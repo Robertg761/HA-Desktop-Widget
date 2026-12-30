@@ -1,0 +1,507 @@
+/* Command palette */
+.command-palette-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-popover);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: min(12vh, 72px) 16px 16px;
+  background: rgba(0, 0, 0, 0.34);
+  backdrop-filter: blur(12px);
+}
+
+.command-palette-overlay.hidden {
+  display: none;
+}
+
+.command-palette-panel {
+  width: min(640px, 100%);
+  max-height: min(72vh, 680px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: rgba(var(--settings-modal-panel-rgb), 0.96);
+  box-shadow: var(--shadow-2xl);
+}
+
+.command-palette-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.command-palette-input {
+  min-width: 0;
+  width: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--font-size-md);
+  /* Chromium draws the placeholder's cut with it too. */
+  text-overflow: ellipsis;
+}
+
+.command-palette-input::placeholder {
+  color: var(--text-tertiary);
+}
+
+.command-palette-close {
+  flex: none;
+}
+
+/* The scrollbar gutter is always reserved, so the rows keep their width when the list grows long
+   enough to scroll instead of narrowing under the typing. The 9px gutter is the end margin and the
+   start margin matches it: the end padding gives the gutter back, as .widget-content does, and in
+   forced colours the same rule drops the gutter for both. */
+.command-palette-results {
+  --content-gutter: 9px;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: 6px 0;
+  padding-inline-start: 9px;
+  padding-inline-end: max(0px, calc(9px - var(--content-gutter)));
+  scrollbar-gutter: stable;
+}
+
+.command-palette-result {
+  width: 100%;
+  min-height: 44px;
+  flex: none;
+  display: grid;
+  /* The name is what is scanned for, so it keeps a floor and the type and state give way. */
+  grid-template-columns: 30px minmax(140px, 1fr) minmax(0, auto);
+  align-items: center;
+  gap: 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  padding: 8px 12px;
+  background: transparent;
+  color: var(--text-primary);
+  text-align: start;
+  cursor: pointer;
+}
+
+.command-palette-result.highlighted,
+.command-palette-result:focus-visible {
+  border-color: rgba(var(--accent-rgb), 0.38);
+  background: rgba(var(--accent-rgb), 0.14);
+}
+
+/* A pointer resting on the list is not the selection: with the arrow keys moving the highlight, two
+   rows in the strong tint left Enter's target ambiguous. Hover is a lighter wash, no border. */
+.command-palette-result:hover:not(.highlighted) {
+  background: rgba(var(--accent-rgb), 0.07);
+}
+
+/* Arrow keys move the highlight while focus stays in the search field, so the highlighted row
+   carries the ring then. It sits inside the row to stay clear of the scrolling list's edge. */
+.command-palette-panel:has(.command-palette-input:focus) .command-palette-result.highlighted,
+.command-palette-result:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.command-palette-result-icon {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  font-size: var(--font-size-lg);
+  line-height: 1;
+}
+
+/* Keep the action and its target whole, including before the pointer reaches the row. Changing
+   the height on highlight would move the next command under the pointer. */
+.command-palette-result-main {
+  min-width: 0;
+}
+
+/* Once the session is back, only favorites absent from the new snapshot still need a label. */
+.command-palette-result-main:has(.command-palette-last-known) {
+  display: grid;
+  gap: 2px;
+}
+
+.command-palette-last-known {
+  color: var(--warning-text);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.command-palette-result-name,
+.command-palette-result-action,
+.command-palette-result-target,
+.command-palette-result-detail {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.command-palette-result-name {
+  font-size: var(--font-size-base);
+  font-weight: 600;
+}
+
+.command-palette-result-target,
+.command-palette-result-detail {
+  font-size: var(--font-size-sm);
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+.command-palette-result-detail {
+  font-weight: 600;
+}
+
+/* Domain pill + state sit inline at the end of the row. */
+.command-palette-result-meta {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow: hidden;
+}
+
+.command-palette-result-domain {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-full);
+  padding: 2px 8px;
+  color: var(--text-secondary);
+  background: var(--surface-1);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.command-palette-result-state {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+/* An entity Home Assistant cannot reach, dimmed as its tile is: the name by colour, so it stays
+   readable, and the icon by opacity. */
+.command-palette-result.is-unavailable .command-palette-result-name {
+  color: var(--text-dim);
+}
+
+.command-palette-result.is-unavailable .command-palette-result-icon {
+  opacity: 0.55;
+}
+
+/* A page row has no state. Its empty item would still take a flex gap and inset the type chip. */
+.command-palette-result-state:empty {
+  display: none;
+}
+
+.command-palette-result-ha-link {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  color: var(--text-dim);
+  opacity: 0.65;
+  transition: var(--transition-base);
+}
+
+.command-palette-result-ha-link svg {
+  width: 14px;
+  height: 14px;
+}
+
+.command-palette-result:hover .command-palette-result-ha-link,
+.command-palette-result.highlighted .command-palette-result-ha-link {
+  opacity: 1;
+  color: var(--text-secondary);
+}
+
+.command-palette-result-ha-link:hover {
+  background: var(--accent-bg);
+  color: var(--accent-text);
+}
+
+.command-palette-empty {
+  padding: 22px 16px 24px;
+  color: var(--text-secondary);
+  text-align: center;
+  font-size: var(--font-size-base);
+}
+
+/* What to try when nothing matched, under the plain "No matching results". */
+.command-palette-empty-hint {
+  margin-top: 6px;
+  color: var(--text-dim);
+  font-size: var(--font-size-sm);
+}
+
+/* Said when the list is cut at its limit, so a short list is not mistaken for the whole of it. */
+.command-palette-footer {
+  flex: none;
+  padding: 8px 16px;
+  border-top: 1px solid var(--tile-border);
+  color: var(--text-secondary);
+  text-align: center;
+  font-size: var(--font-size-sm);
+}
+
+@media (width <= 520px) {
+  .command-palette-overlay {
+    padding: 10px;
+  }
+
+  .command-palette-panel {
+    max-height: calc(100vh - 20px);
+  }
+
+  .command-palette-result {
+    gap: 8px;
+    padding: 8px 10px;
+  }
+
+  .command-palette-result-icon {
+    width: 28px;
+    height: 28px;
+    font-size: var(--font-size-md);
+  }
+}
+
+/* The glyph a Command or Page pill shrinks to in a narrow window (below). */
+.command-palette-result-kind-icon {
+  display: none;
+}
+
+/* Give long targets more room beside the smaller icon, and keep the Command and Page marks as
+   glyphs. The entity's icon already says its type. The words stay available to screen readers. */
+@media (width <= 400px) {
+  .command-palette-result {
+    grid-template-columns: 28px minmax(156px, 1fr) minmax(0, auto);
+    padding: 6px;
+    gap: 6px;
+  }
+
+  .command-palette-result-domain:not(.is-row-kind) {
+    display: none;
+  }
+
+  /* As tall as the word pill was. */
+  .command-palette-result-domain.is-row-kind {
+    flex: none;
+    display: grid;
+    place-items: center;
+    padding: 2px;
+    font-size: var(--font-size-base);
+  }
+
+  .command-palette-result-kind-icon {
+    display: grid;
+  }
+
+  .command-palette-result-kind-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* Support / Donation Modal */
+.donate-modal-content {
+  display: flex;
+  flex-direction: column;
+  width: var(--dialog-width);
+  max-width: var(--dialog-width);
+  min-width: min(320px, 85vw);
+}
+
+.donate-modal-content .modal-header,
+.donate-modal-content .modal-footer {
+  flex-shrink: 0;
+}
+
+.donate-modal-content .modal-body {
+  min-height: 0;
+  max-height: none;
+}
+
+/* The intro leads the other groups, which sit 16px apart; its base margin left the frequency control
+   8px under it. */
+.donate-modal-content .modal-body > .help-text:first-child {
+  margin-bottom: var(--space-5);
+}
+
+.donate-modal-content .modal-footer {
+  display: flex;
+  /* Three buttons: in longer languages the two ways to donate wrap under Cancel. */
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  justify-content: flex-end;
+  padding: var(--space-3) var(--space-5);
+  border-top: 1px solid var(--border-color);
+  background: transparent;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+
+.donate-frequency {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.donate-frequency .donate-frequency-option {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  margin-bottom: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition:
+    background-color var(--transition-base),
+    border-color var(--transition-base);
+}
+
+.donate-frequency-option:hover {
+  background: var(--surface-hover);
+  border-color: var(--border-hover);
+}
+
+.donate-frequency-option:has(input:checked) {
+  background: var(--accent-bg);
+  border-color: var(--accent);
+}
+
+.donate-frequency-option input[type='radio'] {
+  /* Keep native radio geometry out of the text-input hover/focus transitions.
+     Animating its padding can briefly enlarge it and recenter the entire modal. */
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  transition: none;
+  accent-color: var(--accent);
+  margin: 0;
+}
+
+/* The keyboard ring goes round the whole option, rounded like every other ring in the app. Drawn on
+   the radio it was a square box round a round control, and it ran into the "One-time" label. */
+.donate-frequency-option input[type='radio']:focus-visible {
+  outline: none;
+}
+
+.donate-frequency-option:has(input:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.donate-amount-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.donate-amount-chip {
+  padding: var(--space-3) 0;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  color: var(--text-primary);
+  font-size: var(--font-size-base);
+  font-weight: 500;
+  cursor: pointer;
+  transition: all var(--transition-base);
+}
+
+.donate-amount-chip:hover {
+  background: var(--surface-hover);
+  border-color: var(--border-hover);
+}
+
+.donate-amount-chip.selected {
+  background: var(--accent-bg);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.donate-secure-note {
+  margin-top: var(--space-3);
+}
+
+/* Cards are one-time only; picking Monthly swaps the card button for this line. */
+.donate-monthly-note {
+  margin: var(--space-2) 0 0;
+}
+
+/* A rejected amount is said under the field, in red, until it is changed. */
+.donate-amount-error {
+  margin: var(--space-2) 0 0;
+  color: var(--error-text);
+}
+
+#donate-custom-amount[aria-invalid='true'] {
+  border-color: var(--error);
+}
+
+/* Dragging a Wayland layer uses compositor coordinates, never native xdg move. */
+body.layer-drag-enabled .widget-header,
+body.layer-drag-enabled .drag-area,
+body.layer-drag-enabled .drag-region {
+  -webkit-app-region: no-drag;
+}
+
+body.layer-drag-enabled.desktop-pin-edit-mode .desktop-pin-shell,
+body.layer-drag-enabled.desktop-pin-edit-mode .desktop-pin-content,
+body.layer-drag-enabled.desktop-pin-edit-mode .desktop-pin-empty,
+body.layer-drag-enabled.desktop-pin-edit-mode .control-item {
+  -webkit-app-region: no-drag;
+}
+
+/* Each bind is a line of about 100 characters that has to be copied whole, so it scrolls sideways.
+   Wrapped, a line broke inside the entity id and read as two commands. */
+#desktop-bindings {
+  width: 100%;
+  min-height: 110px;
+  resize: vertical;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+  white-space: pre;
+  overflow-wrap: normal;
+  overflow-x: auto;
+}

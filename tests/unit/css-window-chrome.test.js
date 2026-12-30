@@ -9,7 +9,7 @@ const {
   resolvedValue,
 } = require('../helpers/css-cascade');
 
-const stylesheet = fs.readFileSync(path.resolve(__dirname, '../../styles.css'), 'utf8');
+const stylesheet = require('../helpers/read-styles').readStyles();
 
 function render(bodyClass, html) {
   document.body.className = bodyClass;

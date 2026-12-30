@@ -5,7 +5,11 @@
 const fs = require('fs');
 const path = require('path');
 
-const settingsSource = fs.readFileSync(path.resolve(__dirname, '../../src/settings.js'), 'utf8');
+const settingsSource = ['profile-sync', 'form']
+  .map((name) =>
+    fs.readFileSync(path.resolve(__dirname, '../../src/settings', name + '.js'), 'utf8')
+  )
+  .join('\n');
 
 describe('profile sync settings transition safeguards', () => {
   it('keeps current-key input visible and required for a session-only encryption disable', () => {

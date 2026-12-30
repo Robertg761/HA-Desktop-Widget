@@ -5,6 +5,6 @@ const strips = require('../../src/desktop-strips.cjs');
 module.exports = function addPinWindowContext(context, source) {
   Object.assign(context, strips);
   const start = source.indexOf('function pinWindowIds()');
-  const end = source.indexOf('// A pin being resized', start);
+  const end = source.indexOf('const desktopPinContentMinBounds', start);
   vm.runInNewContext(source.slice(start, end), context);
 };

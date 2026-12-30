@@ -2,15 +2,13 @@
  * @jest-environment node
  */
 
-const fs = require('fs');
-const path = require('path');
 const vm = require('vm');
 const { EventEmitter } = require('events');
 const { BaseUpdater } = require('electron-updater/out/BaseUpdater');
 const { createConfigStore } = require('../../src/main-config-store.cjs');
 const { createMemoryFs } = require('../helpers/main-config-store.js');
 
-const source = fs.readFileSync(path.resolve(__dirname, '../../main.js'), 'utf8');
+const source = require('../helpers/main-source');
 function section(start, end) {
   const from = source.indexOf(start);
   const to = source.indexOf(end, from);
@@ -84,7 +82,7 @@ function loadInstall({ verify = async () => {}, hashFile = async () => undefined
     `${section('const runSerializedConfigMutation =', 'const runBackgroundConfigMutation =')}
      ${section('async function flushConfigForBoundedExit(', 'function shutDownRuntimeAfterConfigFlush(')}
      ${section("ipcRoutes.handle('quit-and-install'", "ipcRoutes.handle('get-app-version'")}
-     ${section('let updateCheckScheduler = null;', '// Anonymous install count')}
+     ${section('let updateCheckScheduler = null;', "ipcRoutes.handle('quit-and-install'")}
      setupAutoUpdates();`,
     context
   );

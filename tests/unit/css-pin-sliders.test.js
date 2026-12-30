@@ -1,9 +1,7 @@
-const fs = require('fs');
-const path = require('path');
 const { loadAppStylesheets, resolvedValue } = require('../helpers/css-cascade.js');
 
-const css = fs
-  .readFileSync(path.resolve(__dirname, '../../styles.css'), 'utf8')
+const css = require('../helpers/read-styles')
+  .readStyles()
   .replace(/\/\*[\s\S]*?\*\//g, '')
   .replace(/\s+/g, ' ');
 

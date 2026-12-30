@@ -1,21 +1,21 @@
 /** @jest-environment node */
-const fs = require('fs');
-const path = require('path');
-const vm = require('vm');
+jest.mock('electron', () => ({ clipboard: {} }));
+jest.mock('electron-log', () => ({}));
 
-const mainSource = fs.readFileSync(path.resolve(__dirname, '../../main.js'), 'utf8');
+const { clipboard } = require('electron');
+const { registerDiagnostics } = require('../../src/main/diagnostics.cjs');
 
-function registerHandler({ writeText = jest.fn() } = {}) {
-  let handler;
-  const start = mainSource.indexOf('const MAX_CLIPBOARD_TEXT_LENGTH');
-  const end = mainSource.indexOf("ipcRoutes.handle('debug-log'", start);
-  expect(start).toBeGreaterThan(-1);
-  expect(end).toBeGreaterThan(start);
-  vm.runInNewContext(mainSource.slice(start, end), {
-    ipcRoutes: { handle: (_channel, callback) => (handler = callback) },
-    clipboard: { writeText },
+function registerHandler({ writeText = jest.fn(), readText = jest.fn() } = {}) {
+  const handlers = new Map();
+  Object.assign(clipboard, { writeText, readText });
+  registerDiagnostics({
+    ipcRoutes: { handle: (channel, callback) => handlers.set(channel, callback) },
   });
-  return { handler, writeText };
+  return {
+    handler: handlers.get('write-clipboard-text'),
+    readTheme: handlers.get('read-theme-code'),
+    writeText,
+  };
 }
 
 describe('write-clipboard-text IPC', () => {
@@ -59,20 +59,13 @@ describe('write-clipboard-text IPC', () => {
 });
 
 test('the theme clipboard route only returns decoded appearance values', async () => {
-  const start = mainSource.indexOf("ipcRoutes.handle('read-theme-code'");
-  const end = mainSource.indexOf('const MAX_CLIPBOARD_TEXT_LENGTH', start);
-  let handler;
   const readText = jest
     .fn()
     .mockResolvedValueOnce('private clipboard contents')
     .mockResolvedValueOnce('hadw-theme:v1:light:8839ef:eff1f5:1:0');
-  vm.runInNewContext(mainSource.slice(start, end), {
-    ipcRoutes: { handle: (_channel, callback) => (handler = callback) },
-    clipboard: { readText },
-    require: () => require('../../src/theme-code.cjs'),
-  });
-  await expect(handler()).resolves.toBeNull();
-  await expect(handler()).resolves.toEqual({
+  const { readTheme } = registerHandler({ readText });
+  await expect(readTheme()).resolves.toBeNull();
+  await expect(readTheme()).resolves.toEqual({
     theme: 'light',
     accentColor: '#8839EF',
     backgroundColor: '#EFF1F5',

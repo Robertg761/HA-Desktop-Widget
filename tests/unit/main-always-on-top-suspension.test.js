@@ -4,12 +4,10 @@
 
 // Standing aside for a browser sign-in: "Always on top" is put down while the browser has the
 // page to answer, and comes back afterwards, without the setting itself changing.
-const fs = require('fs');
-const path = require('path');
 const vm = require('vm');
 const { createPopupWindowPresenter } = require('../../src/popup-window-presenter.cjs');
 
-const mainSource = fs.readFileSync(path.resolve(__dirname, '../../main.js'), 'utf8');
+const mainSource = require('../helpers/main-source');
 
 function sliceMain(startMarker, endMarker) {
   const start = mainSource.indexOf(startMarker);

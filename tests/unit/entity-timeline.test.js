@@ -546,8 +546,8 @@ describe('mountEntityTimeline and openEntityTimelineModal', () => {
 
 describe('tile context menu wiring for View activity history', () => {
   it('offers View activity history in main.js and routes view-activity in renderer.js', () => {
-    const mainSource = fs.readFileSync(path.resolve(__dirname, '../../main.js'), 'utf8');
-    const handlerStart = mainSource.indexOf("ipcRoutes.handle('show-entity-tile-menu'");
+    const mainSource = require('../helpers/main-source');
+    const handlerStart = mainSource.indexOf("'show-entity-tile-menu'");
     const handler = mainSource.slice(handlerStart, mainSource.indexOf('menu.popup(', handlerStart));
     expect(handler).toContain("mainT('View activity history')");
     expect(handler).toContain("action: 'view-activity'");

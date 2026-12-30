@@ -1,5 +1,3 @@
-const fs = require('fs');
-const path = require('path');
 const vm = require('vm');
 const { formatTemplate } = require('../../src/i18n-main.cjs');
 const { describeKnownProfileSyncFailure } = require('../../src/profile-sync-engine.cjs');
@@ -9,7 +7,7 @@ const {
 } = require('../helpers/profile-sync-devices.js');
 const { liveEntityHotkeys, resolveEntityHotkeyAction } = require('../../src/entity-hotkeys.cjs');
 
-const mainSource = fs.readFileSync(path.resolve(__dirname, '../../main.js'), 'utf8');
+const mainSource = require('../helpers/main-source');
 
 const GERMAN = {
   'Turn on {{entity}}': '{{entity}} einschalten',

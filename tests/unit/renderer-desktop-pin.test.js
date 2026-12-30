@@ -728,10 +728,7 @@ describe('Renderer desktop pin waiting escape hatch', () => {
     await flushAsync();
 
     expect(content.getAttribute('data-edit-hint')).toBe('Ziehen oder Größe ändern');
-    const styles = require('fs').readFileSync(
-      require('path').join(__dirname, '../../styles.css'),
-      'utf8'
-    );
+    const styles = require('../helpers/read-styles').readStyles();
     expect(styles).toMatch(
       /\.desktop-pin-edit-mode \.desktop-pin-content::after \{[^}]*content: attr\(data-edit-hint\);/
     );
@@ -775,10 +772,7 @@ describe('Renderer desktop pin waiting escape hatch', () => {
     });
 
     it('draws the ring over the pin without taking its clicks, and holds it still for reduced motion', () => {
-      const styles = require('fs').readFileSync(
-        require('path').join(__dirname, '../../styles.css'),
-        'utf8'
-      );
+      const styles = require('../helpers/read-styles').readStyles();
       const rule = styles.match(
         /body\.desktop-pin-mode\.desktop-pin-new \.desktop-pin-shell::after \{([^}]*)\}/
       )?.[1];
@@ -841,10 +835,7 @@ describe('Renderer desktop pin waiting escape hatch', () => {
       const content = document.getElementById('desktop-pin-content');
       expect(content.getAttribute('data-resize-hint')).toBe('Resize only');
 
-      const styles = require('fs').readFileSync(
-        require('path').join(__dirname, '../../styles.css'),
-        'utf8'
-      );
+      const styles = require('../helpers/read-styles').readStyles();
       const rule = styles.match(
         /body\.desktop-pin-mode\.desktop-pin-edit-mode\.desktop-pin-compositor-placement\s+\.desktop-pin-content::after \{([^}]*)\}/
       );

@@ -962,10 +962,7 @@ describe('Renderer Home Assistant connection lifecycle', () => {
     });
 
     it('shows one connection state instead of a placeholder beside the panel', async () => {
-      const styles = require('fs').readFileSync(
-        require('path').resolve(__dirname, '../../styles.css'),
-        'utf8'
-      );
+      const styles = require('../helpers/read-styles').readStyles();
       expect(styles).toMatch(
         /body\.widget-state-active #quick-controls \.status-message \{\s*display: none;/
       );

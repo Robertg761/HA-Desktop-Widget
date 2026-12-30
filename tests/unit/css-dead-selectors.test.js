@@ -119,7 +119,7 @@ describe('stylesheet selectors', () => {
   }
 
   it.each(STYLESHEETS)('%s has no selector for a class or id nothing produces', (file) => {
-    const root = postcss.parse(fs.readFileSync(path.join(ROOT, file), 'utf8'));
+    const root = postcss.parse(require('../helpers/read-styles').readStyles(path.join(ROOT, file)));
     const dead = [];
     root.walkRules((rule) => {
       if (rule.parent?.type === 'atrule' && /keyframes$/.test(rule.parent.name)) return;

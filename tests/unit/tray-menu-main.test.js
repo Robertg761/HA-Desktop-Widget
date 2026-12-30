@@ -2,15 +2,13 @@
  * @jest-environment node
  */
 
-const fs = require('fs');
-const path = require('path');
 const vm = require('vm');
 const { createMainConfigStore } = require('../helpers/main-config-store');
 const { getWindowDisplayState, formatWindowDisplayLabel } = require('../../src/window-display.cjs');
 const { createTrayQuickActions } = require('../../src/tray-quick-actions.cjs');
 const { buildTrayQuickAccessMenuItems } = require('../../src/tray-quick-access.cjs');
 
-const mainSource = fs.readFileSync(path.resolve(__dirname, '../../main.js'), 'utf8');
+const mainSource = require('../helpers/main-source');
 
 function sliceMain(startMarker, endMarker) {
   const start = mainSource.indexOf(startMarker);

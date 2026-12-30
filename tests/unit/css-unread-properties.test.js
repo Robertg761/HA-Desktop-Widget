@@ -2,9 +2,6 @@
  * @jest-environment node
  */
 
-const fs = require('fs');
-const path = require('path');
-
 const { expectNoNewEntries, expectNoStaleEntries } = require('../helpers/ratchet.js');
 const {
   listUnreadDefinitions,
@@ -67,7 +64,7 @@ describe('unread custom property ratchet', () => {
 
   it('has a colour for every comparison graph series slot in both themes', () => {
     // The graphs read var(--chart-series-N), which is now the only copy of the palette.
-    const css = fs.readFileSync(path.resolve(__dirname, '../../styles.css'), 'utf8');
+    const css = require('../helpers/read-styles').readStyles();
     for (let slot = 1; slot <= MAX_COMPARISON_GRAPH_SERIES; slot += 1) {
       const declarations = css.match(new RegExp(`--chart-series-${slot}:\\s*#[0-9a-f]{6};`, 'gi'));
       expect({ slot, themes: declarations?.length }).toEqual({ slot, themes: 2 });

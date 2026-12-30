@@ -1,0 +1,127 @@
+/* Base styles */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: var(--font-sans);
+  background: var(--bg-color);
+  color: var(--text-color);
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  /*
+   * Note: backdrop-filter is NOT applied here by default.
+   * It's only applied when frosted-glass class is present (see below).
+   * This prevents double-blur effects and ensures proper transparency.
+  */
+}
+
+/* Buttons and fields do not take the page font on their own: the browser gives them the system
+   control font (Arial on Linux and Windows, system-ui on macOS), so a button that only sets its
+   size and weight shows a different face from the Inter text beside it. Say it once here. Only
+   the family: sizes and weights stay with each component, and any rule that names its own
+   family (the pins' display font, the mono hotkey fields) still wins at this specificity. */
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+/* Home Assistant exposes explicit entity icons as Material Design Icons codepoints.
+   Keep the MDI font first only in icon containers so normal text and custom emoji
+   continue to use the platform's preferred fonts. */
+.control-icon,
+.entity-icon,
+.alert-icon,
+.sensor-detail-icon,
+.command-palette-result-icon,
+.desktop-pin-light-glyph,
+.desktop-pin-fan-glyph,
+.desktop-pin-panel-glyph,
+.desktop-pin-scene-emoji,
+.alert-popup-icon {
+  font-family:
+    'Material Design Icons', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
+}
+
+/* The panel behind the main view's tiles is deepened a little (a soft grey in the light theme)
+   so the tiles stand out from it. The veil is a black layer over the panel's own paint, so a
+   background theme still tints the panel, and it is scaled by the window opacity, so a lower
+   Window opacity still gets more transparent. --panel-veil is its strength at full opacity, set
+   with the tile tokens for each theme and glass mode. The readable preset, opaque panels and
+   pinned desktop tiles get no layer at all. The header and content paint it. On the solid panel
+   the body does during a holiday, so the snow and confetti are drawn above it (see SEASONAL
+   THEMES). On glass the header and content keep painting it then: the veil is 5 to 6% there, and
+   the canvas it dims is only art, so nothing is lost. */
+body {
+  --panel-veil-color: rgba(0, 0, 0, calc(var(--panel-veil) * var(--window-bg-alpha, 1)));
+  --panel-veil-layer: linear-gradient(var(--panel-veil-color), var(--panel-veil-color));
+}
+
+body:is(.high-contrast, .opaque-panels, .desktop-pin-mode) {
+  --panel-veil-layer: none;
+}
+
+body:not(.desktop-pin-mode):not(.frosted-glass),
+body:not(.desktop-pin-mode):not(.frosted-glass) .widget-header,
+body:not(.desktop-pin-mode):not(.frosted-glass) .widget-content {
+  background: rgba(var(--window-bg-rgb), var(--window-bg-alpha, 1)) !important;
+}
+
+/* The header and content lay the veil over that colour. */
+body:not(.desktop-pin-mode):not(.frosted-glass) :is(.widget-header, .widget-content) {
+  background-image: var(--panel-veil-layer) !important;
+}
+
+/* Minimal header */
+.widget-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-block: 8px;
+  padding-inline: 14px 12px;
+  background: var(--glass-elevated);
+  border-bottom: 1px solid var(--tile-border);
+  backdrop-filter: blur(var(--blur-xl)) saturate(180%);
+  -webkit-backdrop-filter: blur(var(--blur-xl)) saturate(180%);
+  /* The glass's top edge catching the light. */
+  box-shadow: inset 0 1px 0 var(--window-highlight);
+  /* The whole bar moves the window, not only the line of text in it: the title is 17px tall inside a
+     41px bar, and the rest of it (above, below, left of the title) was a dead strip. The buttons
+     and the status dot opt back out (.header-controls, .connection-indicator). */
+  -webkit-app-region: drag;
+}
+
+/* Electron builds the drag regions from each element's own declaration and ignores what is painted
+   on top of it, so a dialog, the palette or a toast that reaches the top 41px would hand its
+   clicks there to the window drag. Their panels opt out; the dimmed strip around them still moves
+   the window, as the title bar behind a dialog does. */
+.modal-content,
+.command-palette-panel,
+.toast {
+  -webkit-app-region: no-drag;
+}
+
+/* Settings fills the window, so its header takes over from the covered title bar. The same
+   drag-region class lets a desktop layer use its own pointer handler instead. */
+.modal-header.drag-region {
+  -webkit-app-region: drag;
+  user-select: none;
+  cursor: move;
+}
+
+.modal-header.drag-region::before {
+  content: '';
+  flex: 0 0 12px;
+  height: 18px;
+  background: radial-gradient(circle, currentColor 1.3px, transparent 1.5px) 0 0 / 6px 6px;
+  color: var(--text-secondary);
+}
+
+.modal-header.drag-region button {
+  -webkit-app-region: no-drag;
+}

@@ -1,0 +1,733 @@
+/* ==========================================================================
+   RIGHT-TO-LEFT AND FORCED COLOURS
+   ========================================================================== */
+
+/* Readings and their units are handled with the other right-to-left text rules at the end. */
+
+/* Windows High Contrast and other contrast themes replace the page's colours with the system
+   palette: backgrounds become Canvas, borders ButtonText, and gradients, shadows and glows go.
+   That erases everything drawn with a fill alone (the accent on "on" tiles and selected chips,
+   slider tracks and thumbs, swatches, progress bars, the connection dot), so each of those gets an
+   outline, an edge or a system colour of its own here. System colour keywords written in author
+   CSS are kept, which is how the Highlight and ButtonText below survive. */
+@media (forced-colors: active) {
+  /* The panel veil is a gradient. Forced colours keep gradients while they swap every background
+     colour for Canvas, so the veil would be painted over the system colour. */
+  body {
+    --panel-veil-layer: none;
+  }
+
+  /* The window is one solid pane. Its tint keeps its alpha under forced colours, which lets the
+     desktop show through and makes Chromium paint an opaque plate behind every line of text. */
+  html {
+    background: Canvas;
+  }
+
+  /* A desktop pin is a transparent window around a rounded shell, so it keeps its see-through
+     corners. Only the body carries the pin class, hence the :has(). */
+  html:has(body.desktop-pin-mode) {
+    background: transparent;
+  }
+
+  /* Selected and "on" states are a Highlight outline in place of the accent fill. A running timer
+     is solid and a paused one dashed, as the tint and its colour tell them apart otherwise. A tile
+     that needs attention keeps its badge, drawn in the text colour, and its edge is doubled (below):
+     with the lit tile's single line, an armed alarm and one that went off differed by the badge
+     alone. */
+  #quick-controls .control-item[data-active='true'],
+  .timer-entity[data-state='active'],
+  .segmented-option.active,
+  .tab-link.active,
+  .quick-access-tabs.reorganize .quick-access-tab.active,
+  .climate-mode-btn.active,
+  .climate-fan-mode-btn.active,
+  .climate-preset-mode-btn.active,
+  .brightness-preset-btn.active,
+  .fan-preset-btn.active,
+  .media-mute-toggle.active,
+  .entity-item.selected,
+  .donate-amount-chip.selected,
+  #profile-sync-passphrase-reveal[aria-pressed='true'],
+  .desktop-pin-panel-button[data-active='true'],
+  .desktop-pin-light-preset[data-active='true'],
+  .desktop-pin-power[data-active='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  .timer-entity[data-state='paused'] {
+    outline: 2px dashed Highlight;
+    outline-offset: -2px;
+  }
+
+  #quick-controls .control-item[data-attention]:not(:focus-visible, .sortable-ghost) {
+    outline: 5px double Highlight;
+    outline-offset: -5px;
+  }
+
+  #quick-controls .control-item[data-attention] > .control-icon::after {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+
+  /* Forced colours discard the picked tile's shadow. Keep its mark outside the tile so the
+     keyboard can still point to a destination with the focus ring inside it. */
+  #quick-controls.reorganize-mode .control-item.reorder-picked {
+    outline: 2px solid Highlight;
+    outline-offset: 0;
+  }
+
+  /* In edit mode the active page's wrapper owns the highlight. The link inside it would ring as
+     well, and its transparent border is redrawn in ButtonText, which makes a second box around the
+     page name; a Canvas border is not drawn against the pane. */
+  .quick-access-tabs.reorganize .quick-access-tab.active .tab-link.active {
+    outline: none;
+    border-color: Canvas;
+  }
+
+  /* The pill that slides behind the active tab is a fill too. The tab rings itself instead, which
+     also avoids two rings with notches where their corner radii differ. */
+  .sliding-indicator {
+    display: none;
+  }
+
+  /* The primary action is told from the others by its heavier edge, not its fill. */
+  .btn-primary {
+    border: 2px solid Highlight !important;
+  }
+
+  /* Fields signal focus with a border colour and a shadow, and some switch their outline off,
+     which leaves nothing once forced colours take the first two away. */
+  :is(input, select, textarea):focus-visible {
+    outline: 2px solid Highlight !important;
+    outline-offset: 2px;
+  }
+
+  /* The Readable preset's focus ring keeps its 3px width and its offset but takes the system
+     colour: the white it asks for is drawn as written on whatever opts out of forced colours (the
+     switches and the light colour swatches), which is invisible on a light contrast theme. */
+  body.high-contrast :focus-visible {
+    outline-color: Highlight !important;
+  }
+
+  /* Disabled controls are already GrayText; halving their opacity on top washes them out. A control
+     that is only aria-disabled gets the colour itself. */
+  :disabled,
+  [aria-disabled='true'],
+  label.disabled,
+  .is-disabled,
+  .is-overridden {
+    opacity: 1 !important;
+  }
+
+  [aria-disabled='true']:not(.btn-primary),
+  label.disabled,
+  .is-disabled {
+    color: GrayText;
+  }
+
+  /* !important: the Settings switch rules carry #settings-modal and would otherwise win. */
+  .form-group input[type='checkbox'] {
+    forced-color-adjust: none !important;
+    border: 1px solid CanvasText !important;
+    background: Canvas !important;
+  }
+
+  .form-group input[type='checkbox']::after {
+    background: CanvasText !important;
+    box-shadow: none !important;
+  }
+
+  .form-group input[type='checkbox']:checked {
+    background: Highlight !important;
+  }
+
+  .form-group input[type='checkbox']:checked::after {
+    background: HighlightText !important;
+  }
+
+  /* Range sliders paint a gradient track and a white thumb with no border, and all of it goes.
+     The track is a ButtonText bar and the thumb a Highlight disc with an edge. */
+  :is(
+    .brightness-slider,
+    .fan-slider,
+    .cover-slider,
+    .climate-slider,
+    .light-color-temp-slider,
+    .media-volume-slider
+  ) {
+    background: ButtonText;
+  }
+
+  :is(
+    .brightness-slider,
+    .fan-slider,
+    .cover-slider,
+    .climate-slider,
+    .light-color-temp-slider,
+    .media-volume-slider
+  )::-webkit-slider-thumb,
+  .desktop-pin-light-slider::-webkit-slider-thumb,
+  .desktop-pin-panel-slider::-webkit-slider-thumb {
+    background: Highlight;
+    border: 2px solid ButtonText;
+    box-shadow: none;
+  }
+
+  #settings-modal .setting-slider input[type='range'] {
+    background: ButtonText;
+  }
+
+  #settings-modal .setting-slider input[type='range']::-webkit-slider-thumb {
+    background: Highlight;
+    border: 2px solid ButtonText;
+    box-shadow: none;
+  }
+
+  /* The pin's slider is a transparent overlay above its own fill, so its track is only an edge. */
+  .desktop-pin-light-slider::-webkit-slider-runnable-track {
+    background: transparent;
+    border: 1px solid ButtonText;
+    box-shadow: none;
+  }
+
+  /* The other pin sliders fill their own track, so it keeps its gradient in system colours. Forced
+     colours take a slider's background image away, so the slider opts out; the colours below are
+     all system keywords, and the focus ring above is Highlight whatever the slider opts out of. */
+  .desktop-pin-panel-slider {
+    forced-color-adjust: none;
+  }
+
+  .desktop-pin-panel-slider::-webkit-slider-runnable-track {
+    background: linear-gradient(
+      var(--slider-dir),
+      Highlight var(--range-progress, 0%),
+      Canvas var(--range-progress, 0%)
+    );
+    border: 1px solid ButtonText;
+    box-shadow: none;
+  }
+
+  /* Colour is the information in a swatch, so it keeps its own colour and gets an edge against
+     Canvas. */
+  .light-color-swatch,
+  .color-target-swatch,
+  .accent-theme-swatch {
+    forced-color-adjust: none;
+    border: 1px solid CanvasText;
+    box-shadow: none;
+  }
+
+  .theme-tooltip-name::before,
+  .comparison-graph-swatch {
+    forced-color-adjust: none;
+  }
+
+  .theme-option.selected,
+  .color-target-option.active,
+  .light-color-swatch:focus-visible {
+    outline: 3px solid Highlight;
+    outline-offset: 2px;
+  }
+
+  /* The connection dot is a ring when disconnected and a solid dot when connected. */
+  .connection-indicator {
+    box-sizing: border-box;
+    border: 2px solid ButtonText;
+    box-shadow: none;
+  }
+
+  .connection-indicator.connected {
+    border-color: Highlight;
+    background: Highlight;
+  }
+
+  /* Progress is a Highlight fill in an outlined track. */
+  .media-tile-seek-bar {
+    box-sizing: border-box;
+    height: 6px;
+    border: 1px solid ButtonText;
+    overflow: hidden;
+  }
+
+  .connection-progress,
+  .desktop-pin-panel-progress {
+    border: 1px solid ButtonText;
+  }
+
+  .desktop-pin-timer-progress {
+    border-top: 1px solid ButtonText;
+  }
+
+  .media-tile-seek-fill,
+  .media-progress-fill,
+  .progress-fill,
+  .connection-progress-bar,
+  .desktop-pin-panel-progress-fill,
+  .desktop-pin-timer-progress-fill,
+  .desktop-pin-light-brightness-fill {
+    background: Highlight;
+    box-shadow: none;
+  }
+
+  /* The hero pane's divider is an inset shadow, which is dropped; a border stays. */
+  .status-grid:not(.single-card):not(.primary-cards-hidden) > .status-card + .status-card {
+    box-shadow: none;
+    border-inline-start: var(--card-divider-inline) solid CanvasText;
+    border-block-start: var(--card-divider-block) solid CanvasText;
+  }
+
+  /* An inline icon keeps a colour written on the icon itself in forced colours, so the active
+     rail icon would stay a pale blue whatever the contrast theme. */
+  #settings-modal .tab-link.active .tab-link-icon {
+    color: ButtonText;
+    filter: none;
+  }
+
+  /* The weather glyph is drawn with fixed pale fills and strokes; draw it as an outline. */
+  .weather-glyph,
+  .weather-glyph * {
+    forced-color-adjust: none;
+    stroke: CanvasText;
+    fill: none;
+    filter: none;
+  }
+
+  .weather-glyph .weather-glyph-fill,
+  .weather-glyph .weather-glyph-hail {
+    fill: CanvasText;
+  }
+
+  /* A custom scrollbar thumb is a background, which is the Canvas colour here. */
+  ::-webkit-scrollbar {
+    width: 12px;
+    height: 12px;
+  }
+
+  /* The page and the command palette reserve a gutter for the 9px scrollbar and give it back in
+     their end padding (--content-gutter). This one is wider, so they hold a gutter only while a
+     scrollbar shows, and keep the margins they have elsewhere. */
+  :is(.widget-content, .command-palette-results) {
+    --content-gutter: 0px;
+    scrollbar-gutter: auto;
+  }
+
+  /* A dialog body gives back the gutter it holds, so its scrollbar's width lives in one place. */
+  .modal-body {
+    --modal-scrollbar-size: 12px;
+  }
+
+  .modal-body::-webkit-scrollbar {
+    width: var(--modal-scrollbar-size);
+    height: var(--modal-scrollbar-size);
+  }
+
+  ::-webkit-scrollbar-thumb,
+  ::-webkit-scrollbar-thumb:hover,
+  .modal-body::-webkit-scrollbar-thumb,
+  .modal-body::-webkit-scrollbar-thumb:hover {
+    background: ButtonText;
+    border: 3px solid Canvas;
+  }
+
+  ::-webkit-scrollbar-track,
+  .modal-body::-webkit-scrollbar-track {
+    background: Canvas;
+  }
+
+  .entity-line-icon {
+    stroke: currentColor;
+  }
+}
+
+/* A primary card tile with a single action (lock, switch, scene, button) takes focus itself, and
+   the card clips its overflow, so its ring sits inside too. */
+.status-card.primary-entity-card .control-item:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -3px;
+}
+
+/* Right-to-left languages.
+   Numbers with units ("-24°C", "8 km/h", "21–24°C") and Home Assistant names are usually
+   left-to-right text. In a right-to-left page the bidi algorithm would move the minus sign and the
+   unit to the wrong side, so these elements take their direction from their own text instead:
+   "15,6 °C" reads left to right, a translated "مفتوح 50%" still reads right to left, and a long
+   English name is cut at its end. A notification's message is Markdown, drawn as paragraphs, list
+   items and quotes; unicode-bidi is not inherited, so each of those blocks is listed itself, or
+   "2 issues need attention:" would read ":issues need attention 2" under an Arabic interface. */
+[dir='rtl']
+  :is(
+    .weather-temp,
+    .detail-value,
+    .weather-forecast-entity-name,
+    .weather-forecast-current-temp,
+    .weather-forecast-metric-value,
+    .weather-forecast-hourly-temp,
+    .weather-forecast-daily-low,
+    .weather-forecast-daily-high,
+    .weather-forecast-precip-value,
+    .control-name,
+    .control-state,
+    .brightness-value-large,
+    .brightness-preset-btn,
+    .fan-preset-btn,
+    .climate-temp-value,
+    .climate-temp-value-large,
+    .cover-position-value,
+    .fan-speed-value,
+    .media-volume-value,
+    .media-title,
+    .media-detail-title,
+    .media-detail-artist,
+    .media-tile-title,
+    .media-tile-artist,
+    .media-artist,
+    .media-album,
+    .sensor-detail-value,
+    .desktop-pin-panel-name,
+    .desktop-pin-light-name,
+    .desktop-pin-light-status,
+    .desktop-pin-scene-name,
+    .desktop-pin-panel-kpi,
+    .desktop-pin-panel-value,
+    .desktop-pin-panel-slider-label,
+    .desktop-pin-media-title,
+    .desktop-pin-media-artist,
+    .desktop-pin-climate-target-value,
+    .entity-item .entity-name,
+    .entity-item .entity-id,
+    .hotkey-item .entity-name,
+    .quick-access-tab-label,
+    .persistent-notification-title,
+    .persistent-notification-message,
+    .persistent-notification-message p,
+    .persistent-notification-message li,
+    .persistent-notification-message blockquote,
+    .toast-message,
+    .modal-header h2,
+    .todo-item-summary,
+    .calendar-event-summary,
+    .calendar-event-description,
+    .calendar-next-event,
+    .calendar-next-event-title,
+    .calendar-next-event-when,
+    .command-palette-result-name,
+    .command-palette-result-target,
+    .command-palette-result-detail,
+    .command-palette-result-state,
+    .entity-timeline-summary-state,
+    .entity-timeline-state,
+    .entity-timeline-message,
+    .ha-repair-domain,
+    .ha-repair-title,
+    .update-detail-subtitle,
+    .update-detail-summary
+  ) {
+  unicode-bidi: plaintext;
+}
+
+/* A name that fills its row starts at the reading edge, whichever script it is in. Left to the
+   plaintext above, an English name in an Arabic row would start at the far left, away from the
+   icon, while the Arabic names beside it start at the right. text-align: match-parent would say
+   that in one word, but Chromium does not implement it, so the edge is spelled out. */
+[dir='rtl']
+  :is(
+    .media-tile-title,
+    .media-tile-artist,
+    .entity-item .entity-name,
+    .entity-item .entity-id,
+    .persistent-notification-title,
+    .persistent-notification-message,
+    .todo-item-summary,
+    .calendar-event-summary,
+    .calendar-event-description,
+    .command-palette-result-name,
+    .command-palette-result-target,
+    .command-palette-result-detail,
+    .entity-timeline-summary-state,
+    .entity-timeline-state,
+    .entity-timeline-message,
+    .ha-repair-title,
+    .update-detail-subtitle,
+    .update-detail-summary
+  ) {
+  text-align: right;
+}
+
+/* A notification's lists and quotes take the direction of their own text (dir="auto", see
+   notification-markdown.js), so an English list keeps its bullets, and a quote its bar, at the
+   start of its lines. Aligned to the right like the paragraphs around them, their English lines
+   would sit away from their own bullets; instead each is as wide as its text and sits at the
+   reading edge. */
+[dir='rtl'] .persistent-notification-message :is(ul, ol, blockquote) {
+  width: fit-content;
+  max-width: 100%;
+  margin-left: auto;
+  text-align: start;
+}
+
+/* Code reads left to right in any language. Right-aligned, a YAML snippet's lines lose their
+   indentation to a ragged edge. */
+[dir='rtl'] .persistent-notification-message pre {
+  direction: ltr;
+  text-align: left;
+}
+
+/* A name that is cut after a few lines (the hotkey rows', the pins' and the media dialog's track
+   and artist) cannot be aligned with text-align: Chromium draws the ellipsis after the aligned
+   text, outside the box, whenever the last line is short, and the name looks cut for no reason. It
+   is as wide as its text instead, which sits the box, and so the name, at the reading edge. The
+   hotkey row's name gives up its full-row basis; the controls under it keep theirs, so they still
+   wrap below it. */
+[dir='rtl']
+  :is(
+    .desktop-pin-light-name,
+    .desktop-pin-panel-name,
+    .desktop-pin-media-title,
+    .desktop-pin-media-artist,
+    .media-detail-title,
+    .media-detail-artist
+  ) {
+  width: fit-content;
+  max-width: 100%;
+}
+
+[dir='rtl'] .hotkey-item .entity-name {
+  flex-grow: 0;
+  flex-basis: auto;
+  max-width: 100%;
+}
+
+/* The brightness fill grows from the right, like the mirrored slider's thumb. */
+[dir='rtl'] .desktop-pin-light-brightness-fill {
+  background: linear-gradient(
+    270deg,
+    rgba(var(--desktop-pin-tint-rgb), 0.7),
+    rgba(var(--desktop-pin-tint-rgb), 1)
+  );
+}
+
+/* A value and its unit in separate spans keep their left-to-right order, and so does the light
+   dialog's colour temperature ("3,200 K"), which would read "K 3,200" in a right-to-left row. */
+[dir='rtl']
+  :is(.control-sensor-readout, .sensor-detail-readout, .media-tile-time, #light-color-temp-value) {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+/* Media timelines and transport controls are not mirrored: rewind stays on the left of forward,
+   and "-10" and "+10" keep their signs in front. */
+[dir='rtl']
+  :is(
+    .media-progress,
+    .media-detail-controls,
+    .media-tile-seek,
+    .media-tile-controls,
+    .desktop-pin-media-control .desktop-pin-panel-actions,
+    .desktop-pin-media-control .desktop-pin-panel-progress
+  ) {
+  direction: ltr;
+}
+
+/* Addresses, colour codes, bindings and Home Assistant's own diagnostic report are left-to-right
+   text whichever language the page is in: in a right-to-left field a trailing "/" or "#" jumps to
+   the other end. The field's own alignment follows its direction, so a URL starts at the left. The
+   token and folder fields show a translated hint while empty, which stays right to left. */
+[dir='rtl']
+  :is(
+    #ha-url,
+    #custom-color-hex,
+    #desktop-bindings,
+    .diagnostics-report,
+    :is(#ha-token, #profile-sync-folder-path):not(:placeholder-shown)
+  ) {
+  direction: ltr;
+}
+
+/* The hotkey fields hold a shortcut ("Ctrl+Shift+/", left to right) at one moment and a translated
+   sentence at another: the popup field's "Press keys... (Esc to cancel)" while it records, and the
+   "None" or "Not set" hint while it is empty. Forcing either direction scrambles the other, so the
+   field takes its direction from its text. A hint is a placeholder, which does not follow the
+   field's own unicode-bidi, so that is set as well. */
+[dir='rtl'] :is(#popup-hotkey-input, .hotkey-input),
+[dir='rtl'] :is(#popup-hotkey-input, .hotkey-input)::placeholder {
+  unicode-bidi: plaintext;
+}
+
+/* A custom colour's name is the user's own text in any script, or the default one ("#AB34CD مخصص")
+   with its hex code isolated. It reads in the direction of its text, as the summary line above it
+   does, and starts at the reading edge like the fields around it. */
+[dir='rtl'] #custom-color-name-input {
+  unicode-bidi: plaintext;
+  text-align: right;
+}
+
+/* A turning arrow points the way the page reads. The undo of the dashboard history is the only
+   directional glyph drawn; media transport keeps its direction (above). It is the icon that turns,
+   not the button, whose hover and press moves are transforms of their own. */
+[dir='rtl'] :is(#undo-dashboard-btn, .dashboard-restore-arrow) svg {
+  transform: scaleX(-1);
+}
+
+/* A disclosure's chevron points to where its text runs on, which is leftwards here while it is
+   closed. Open, it points down in either direction. */
+[dir='rtl'] #settings-modal .settings-disclosure:not([open]) > summary::after {
+  transform: rotate(135deg);
+}
+
+[dir='rtl'] #settings-modal .settings-disclosure-section.collapsed .section-toggle-icon {
+  transform: scaleX(-1);
+}
+
+/* Scripts that the Latin typography here is wrong for: tracked, upper-case small labels split the
+   strokes that join Arabic letters and the headline bar of Devanagari, and CJK has no upper case,
+   so the labels are set as they are written. The marks of these scripts also reach further above
+   and below the line than Latin letters do, so text that is clipped to its box at a line height
+   set for Latin (tile names and states, list rows, notification titles) is given room, as the
+   pins' names already are. The shipped packs are ar, hi and zh; the other codes share a script
+   with them. !important because some seventy rules set a tracking, in selectors of every weight,
+   and the tile and density rules set a tight line height in selectors of every weight too: a line
+   height for these scripts on a particular tile belongs in the list below, not in a rule of its
+   own. Chromium (150, in Electron 43) does not accept a list in :lang() and drops the whole rule,
+   so each language has its own. */
+:is(:lang(ar), :lang(fa), :lang(ur), :lang(hi), :lang(mr), :lang(ne), :lang(zh), :lang(ja)) *,
+:is(:lang(ar), :lang(fa), :lang(ur), :lang(hi), :lang(mr), :lang(ne), :lang(zh), :lang(ja))
+  *::before,
+:is(:lang(ar), :lang(fa), :lang(ur), :lang(hi), :lang(mr), :lang(ne), :lang(zh), :lang(ja))
+  *::after {
+  letter-spacing: normal !important;
+  text-transform: none !important;
+}
+
+:is(:lang(ar), :lang(fa), :lang(ur), :lang(hi), :lang(mr), :lang(ne), :lang(zh), :lang(ja))
+  :is(
+    .control-name,
+    .control-state,
+    .calendar-next-event,
+    .media-artist,
+    .media-album,
+    .entity-name,
+    .persistent-notification-title,
+    .persistent-notification-time
+  ) {
+  line-height: 1.4 !important;
+}
+
+.page-rule {
+  display: grid;
+  gap: 10px;
+  padding-block: 12px;
+  border-block-start: 1px solid var(--tile-border);
+}
+
+.page-rule-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+#settings-modal .page-rule-field {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  min-inline-size: 0;
+}
+
+#settings-modal .page-rule-field :is(input:not([type='checkbox']), select) {
+  flex: 1;
+  min-inline-size: 0;
+  inline-size: 0;
+  unicode-bidi: plaintext;
+}
+
+#settings-modal .page-rule-days .page-rule-field {
+  flex-direction: column;
+  font-size: var(--font-size-xs);
+}
+
+/* Camera pins keep the complete frame in view, including portrait doorbells. */
+body.desktop-camera-pin .desktop-pin-resize-handle {
+  display: flex;
+}
+
+body.desktop-camera-pin:not(.desktop-pin-edit-mode)
+  .desktop-pin-resize-handle:not(:hover, :focus-visible) {
+  opacity: 0;
+}
+
+.desktop-pin-camera-control :is(.camera-tile-preview-video, .camera-tile-preview-image) {
+  object-fit: contain;
+  transform: none;
+  filter: none;
+}
+
+.desktop-pin-camera-bar {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  z-index: 2;
+  padding: 22px 24px 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 8px;
+  align-items: center;
+  background: linear-gradient(transparent, rgb(0 0 0 / 85%));
+  color: white;
+  transition: opacity var(--transition-fast);
+}
+
+.desktop-pin-camera-control[data-camera-preview-has-frame='true'][data-camera-preview-state='ready']:not(
+    :hover,
+    :focus-within
+  )
+  .desktop-pin-camera-bar {
+  opacity: 0;
+}
+
+.desktop-pin-camera-bar :is(.desktop-pin-panel-name, .camera-tile-preview-status) {
+  grid-column: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: inherit;
+  unicode-bidi: plaintext;
+}
+
+.desktop-pin-camera-actions {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  display: flex;
+  gap: 4px;
+}
+
+.desktop-pin-camera-actions button {
+  border: none;
+  border-radius: var(--radius-full);
+  background: rgb(0 0 0 / 55%);
+  color: inherit;
+  min-width: 30px;
+  height: 30px;
+  padding-inline: 7px;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+
+.desktop-pin-camera-mute {
+  max-width: 32vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.desktop-pin-camera-actions button:is(:hover, :focus-visible) {
+  background: rgb(255 255 255 / 25%);
+}
+
+.desktop-pin-camera-actions svg {
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+}

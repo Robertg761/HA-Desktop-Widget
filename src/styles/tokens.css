@@ -1,0 +1,441 @@
+/* Modern Glassmorphism Design System */
+
+/* ============================================
+   ROOT ELEMENT TRANSPARENCY
+   Required for frosted glass effect to work properly.
+   The HTML element must be transparent to allow the
+   desktop/show-through effect.
+   ============================================ */
+html {
+  background: transparent;
+  height: 100%;
+}
+
+:root {
+  /* ============================================
+     COLOR SYSTEM
+     ============================================ */
+
+  /* Base Colors. A cool, deep slate rather than neutral grey: the glass reads as
+     tinted glass over the wallpaper instead of a flat grey panel. Mirrors
+     BACKGROUND_BASES.dark in src/ui-utils.js, which re-applies these at runtime. */
+  --bg-color: rgba(18, 22, 30, 0.8);
+  --window-bg-rgb: 18, 22, 30;
+  --window-bg-alpha: 1;
+  --bg-elevated: rgba(24, 28, 37, 0.9);
+  --bg-primary: rgba(13, 16, 22, 0.95);
+
+  /* Text Colors */
+  --text-color: #f0f0f0;
+  --text-primary: #f5f5f5;
+  --text-secondary: #b0b0b0;
+  /* 5.2:1 against the old, lighter dark window background (#28282d), and higher
+     against the current slate. The previous #808080 sat at ~3.7:1, under the
+     4.5:1 WCAG AA floor for body text. */
+  --text-tertiary: #9a9aa3;
+  /* 5.7:1 on a lifted main view tile; the old #a0a0a0 was 5.1:1 there and 3.8:1 on a lit one. */
+  --muted-text: #a8a8ae;
+
+  /* Brand & Accent */
+  --accent: #64b5f6;
+  --accent-rgb: 100, 181, 246;
+  --accent-hover: #90caf9;
+  /* Text on an accent fill; ui-utils picks black or white per accent. */
+  --on-accent: #0a0c10;
+  /* Accent used as text and as a glyph. ui-utils solves a colour per accent for each theme (the
+     accent itself where it already reads well, lightened here for the dark tiles, darkened in the
+     light theme), so labels and links clear 4.5:1 for any accent, a custom one included. */
+  --accent-text: var(--accent-text-dark, var(--accent));
+  --accent-text-hover: var(--accent-text-dark-hover, var(--accent-hover));
+  --accent-bg: rgba(var(--accent-rgb), 0.15);
+  /* Keyboard focus outlines and focus borders. */
+  --focus-ring: var(--accent-ring-dark, var(--accent));
+  /* The warm glow of a lit light: the bulb glyph on a primary light card and in the brightness
+     dialog, and the end of the brightness track. The light theme steps it down to 3:1 and up. */
+  --lit-light: #ffd08a;
+  --lit-light-rgb: 255, 208, 138;
+
+  /* Chart series (dark). Fixed categorical slots for comparison graphs — assigned in order,
+     never cycled or generated. Validated as a set against the dark card surface for lightness,
+     chroma, colour-vision separation and contrast; changing one means re-validating all of them.
+     Deliberately independent of --accent, which the user can retheme to anything. */
+  --chart-series-1: #3987e5;
+  --chart-series-2: #199e70;
+  --chart-series-3: #c98500;
+  --chart-series-4: #9085e9;
+  --chart-series-5: #e66767;
+  --chart-series-6: #d55181;
+  --chart-series-7: #d95926;
+
+  /* State Colors. These are fills and borders; the pale dark-theme hues fail as text on the
+     light panes, and --error is under 4:1 on the lifted dark tiles, so any status colour used
+     as text reads its -text twin below, which each theme solves for its own surfaces. */
+  --success: #81c784;
+  --success-hover: #a5d6a7;
+  --danger: #f48fb1;
+  --danger-hover: #f6a5c0;
+  --warning: #ffb74d;
+  --error: #ef5350;
+  --success-text: var(--success);
+  --warning-text: var(--warning);
+  --error-text: #ff8a80;
+  /* The two states of the connection: the dot in the header and the one in the diagnostics dialog. */
+  --connection-ok: #4ade80;
+  --connection-bad: var(--error);
+
+  /* Surfaces */
+  --surface-1: rgba(20, 24, 32, 0.8);
+  --surface-2: rgba(28, 33, 42, 0.85);
+  --surface-3: rgba(36, 41, 51, 0.9);
+  --surface-hover: rgba(42, 47, 58, 0.95);
+  --card-bg: rgba(24, 28, 37, 0.7);
+
+  /* Panes in Settings, dialogs and the header rule: a faint wash over the window
+     glass, so they read as lifted panes of the same glass rather than separate
+     slabs. */
+  --tile-bg: rgba(255, 255, 255, 0.045);
+  --tile-bg-hover: rgba(255, 255, 255, 0.075);
+  --tile-border: rgba(255, 255, 255, 0.06);
+  --tile-border-hover: rgba(255, 255, 255, 0.12);
+  --window-highlight: rgba(255, 255, 255, 0.1);
+
+  /* The main view's tiles and cards need more than that to read as separate blocks
+     against the panel, so they take these instead (see "Main view: tiles that stand apart
+     from the panel", further down). These are for the dark solid panel (Windows without
+     acrylic, or Frosted glass off): the window colour lifted toward white, mostly opaque,
+     with a clear edge. A background theme still tints it. An active tile adds the wash
+     percentages of its accent. */
+  --dash-tile-bg: color-mix(
+    in srgb,
+    color-mix(in srgb, rgb(var(--window-bg-rgb)) 87%, white) 86%,
+    transparent
+  );
+  --dash-tile-bg-hover: color-mix(
+    in srgb,
+    color-mix(in srgb, rgb(var(--window-bg-rgb)) 81%, white) 91%,
+    transparent
+  );
+  --dash-tile-border: rgba(255, 255, 255, 0.18);
+  --dash-tile-border-hover: rgba(255, 255, 255, 0.28);
+  /* A tile in a colour of its own that is not warm takes the full wash under a warm accent too. */
+  --dash-tile-wash-cool: 24%;
+  --dash-tile-wash-cool-hover: 30%;
+  --dash-tile-wash: var(--dash-tile-wash-cool);
+  --dash-tile-wash-hover: var(--dash-tile-wash-cool-hover);
+  /* With an accent near the amber or the red of a tile that needs attention, a lit tile takes about
+     half the wash (see the attention rules). */
+  --dash-tile-wash-warm: 12%;
+  --dash-tile-wash-warm-hover: 15%;
+  /* A tile that needs attention is washed in its status colour as strongly as a lit tile is in the
+     accent. Its state line is that colour lifted toward the text colour: the alarm's pale red is
+     3.8:1 on its own wash, and the lifted one keeps 4.5:1. */
+  --dash-attention-wash: 24%;
+  --dash-attention-ink: 70%;
+
+  /* How much black the panel behind the tiles gets at full window opacity, so the
+     tiles stand out from it (see the panel veil beside the solid panel rule). */
+  --panel-veil: 0.3;
+
+  /* Borders */
+  --border-color: rgba(255, 255, 255, 0.1);
+  --border-hover: rgba(255, 255, 255, 0.2);
+  /* The edge of a text field or select, which is all that tells it from the pane around it: about
+     3:1 against the dialog, where --border-color (for dividers) is 1.4:1. */
+  --control-border: rgba(255, 255, 255, 0.36);
+  --control-border-hover: rgba(255, 255, 255, 0.5);
+
+  /* ============================================
+     GLASSMORPHISM SYSTEM
+     ============================================ */
+
+  /* Blur Effects */
+  --blur-sm: 8px;
+  --blur-md: 16px;
+  --blur-lg: 24px;
+  --blur-xl: 32px;
+  --bg-blur: 25px;
+
+  /* Glass Effects (backdrop-filter compatible) */
+  --glass-surface: rgba(24, 28, 37, 0.7);
+  --glass-elevated: rgba(30, 35, 45, 0.8);
+  --glass-overlay: rgba(13, 16, 22, 0.85);
+  /* Base color of the layer painted beneath modal glass tints (see
+     .modal-content, where its alpha is computed) so dialog text stays
+     readable even where backdrop-filter silently fails (e.g. transparent
+     Electron windows on Linux/Windows). */
+  --modal-backstop-rgb: 20, 24, 32;
+  --settings-modal-bg-rgb: 17, 21, 28;
+  --settings-modal-bg-alpha: 0.82;
+  --settings-modal-panel-rgb: 24, 28, 37;
+  --settings-modal-panel-alpha: 0.88;
+  /* Text and hairline fills of desktop pin controls, which draw straight on the window background. */
+  --desktop-pin-ink-rgb: 255, 255, 255;
+
+  /* ============================================
+     ELEVATION & SHADOWS
+     ============================================ */
+
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.1);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.15);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.2);
+  --shadow-xl: 0 12px 36px rgba(0, 0, 0, 0.25);
+  --shadow-2xl: 0 16px 48px rgba(0, 0, 0, 0.3);
+
+  /* Legacy shadow variables (for compatibility) */
+  --shadow-2: var(--shadow-lg);
+
+  /* Glow Effects */
+  --glow-accent: 0 0 20px rgba(var(--accent-rgb), 0.3);
+  --glow-focus: 0 0 0 3px rgba(var(--accent-rgb), 0.2);
+
+  /* ============================================
+     TYPOGRAPHY SCALE
+     ============================================ */
+
+  /* Font stacks. 'Inter' and 'Plus Jakarta Sans' are self-hosted (see the
+     @font-face block at the top of this file); everything after them is the
+     platform fallback used until the woff2 subsets have decoded. */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  /* Display face for the big numbers: clock, temperature, sensor readouts. */
+  --font-display: 'Plus Jakarta Sans', 'Inter', -apple-system, 'Segoe UI', sans-serif;
+  --font-mono:
+    ui-monospace, 'SFMono-Regular', 'Cascadia Mono', 'Consolas', 'Liberation Mono', Menlo, monospace;
+
+  /* Step scale. The named steps below are the ONLY font sizes this stylesheet
+     is allowed to use (see .stylelintrc.json); the small end is 1-2px-grained
+     because the widget's dense card UI genuinely needs it. */
+  --font-size-3xs: 0.4375rem; /* 7px  — the sensor gauge's end labels */
+  --font-size-2xs: 0.5rem; /* 8px */
+  --font-size-xs: 0.625rem; /* 10px */
+  --font-size-xs-plus: 0.6875rem; /* 11px — section labels, tile state lines */
+  --font-size-sm: 0.75rem; /* 12px */
+  --font-size-base: 0.875rem; /* 14px */
+  --font-size-md: 1rem; /* 16px */
+  --font-size-lg: 1.125rem; /* 18px */
+  --font-size-xl: 1.25rem; /* 20px */
+  --font-size-icon: 1.375rem; /* 22px — Quick Access tile icons */
+  --font-size-2xl: 1.5rem; /* 24px */
+  --font-size-2xl-plus: 1.75rem; /* 28px — half step: the sensor tile's
+     "Extra Large" value size needs a rung above 2xl that is not the 30px 3xl
+     display step. */
+  --font-size-3xl: 1.875rem; /* 30px */
+  --font-size-4xl: 2rem; /* 32px */
+  --font-size-5xl: 2.5rem; /* 40px */
+  --font-size-6xl: 3rem; /* 48px */
+  --font-size-7xl: 4rem; /* 64px  — oversized domain-modal glyphs */
+  --font-size-8xl: 5rem; /* 80px  — oversized domain-modal glyphs */
+
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  --line-height-tight: 1.25;
+  --line-height-normal: 1.5;
+  --line-height-relaxed: 1.75;
+
+  /* ============================================
+     SPACING SCALE
+     ============================================ */
+
+  --space-0: 0;
+  --space-1: 0.125rem; /* 2px */
+  --space-2: 0.25rem; /* 4px */
+  --space-3: 0.5rem; /* 8px */
+  --space-4: 0.75rem; /* 12px */
+  --space-5: 1rem; /* 16px */
+  --space-6: 1.5rem; /* 24px */
+  --space-8: 2rem; /* 32px */
+  --space-10: 2.5rem; /* 40px */
+  --space-12: 3rem; /* 48px */
+  --space-16: 4rem; /* 64px */
+
+  /* ============================================
+     BORDER RADIUS
+     ============================================ */
+
+  --radius-none: 0;
+  --radius-xs: 0.125rem; /* 2px — hairline meters and progress fills */
+  --radius-sm: 0.25rem; /* 4px */
+  --radius-md: 0.5rem; /* 8px */
+  --radius-lg: 0.75rem; /* 12px */
+  --radius-tile: 0.875rem; /* 14px — main-view cards and tiles */
+  --radius-xl: 1rem; /* 16px */
+  --radius-2xl: 1.5rem; /* 24px */
+  --radius-full: 9999px;
+
+  /* ============================================
+     DIALOG WIDTH
+     ============================================ */
+
+  /* A dialog that shows a thing's details or a short form (entity details, the media player, the
+     light, fan, cover and climate pop-ups, Add page, diagnostics, Support). They were 360 to 460px
+     in the default 500px window, depending on which cap their own rule lost to, so opening one
+     tile after another jumped between widths. */
+  --dialog-width: min(450px, 90vw);
+
+  /* ============================================
+     Z-INDEX SCALE
+     ============================================ */
+
+  /* Anything painted at window scale stacks here. Values below 100 are left as
+     raw integers on purpose: those are local stacking order inside a single
+     component, not app-wide layering. */
+  --z-modal-backdrop: 1300;
+  --z-popover: 1500;
+  --z-tooltip: 1600;
+  /* Full-window blocking overlays: the connection/loading overlay and the
+     first-run onboarding flow. */
+  --z-overlay: 1700;
+  /* Toasts sit above the overlays deliberately: a toast raised while the
+     loading overlay is up (e.g. "Reconnecting failed") used to be painted
+     underneath it and was invisible. The one thing that outranks a toast is
+     the hotkey capture prompt (calc(var(--z-notification) + 1)): it blocks the
+     whole window waiting for a keypress, so it must never be painted over. */
+  --z-notification: 1800;
+
+  /* ============================================
+     TRANSITIONS & ANIMATIONS
+     ============================================ */
+
+  --duration-fast: 150ms;
+  --duration-base: 200ms;
+  --duration-slow: 300ms;
+  --duration-slower: 500ms;
+
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-out: cubic-bezier(0, 0, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  /* The one expressive curve in the app: a soft decelerating overshoot-free
+     entrance used by modal fade/slide. */
+  --ease-emphasized: cubic-bezier(0.16, 1, 0.3, 1);
+  /* Overshoot, used only where a control is meant to feel springy on press. */
+  --ease-back: cubic-bezier(0.175, 0.885, 0.32, 1.275);
+
+  --transition-fast: var(--duration-fast) var(--ease-in-out);
+  --transition-base: var(--duration-base) var(--ease-in-out);
+  --transition-slow: var(--duration-slow) var(--ease-in-out);
+  --transition-slower: var(--duration-slower) var(--ease-in-out);
+}
+
+/* Secondary lines on tiles and rows (state lines, captions, help text). Mixed from the text
+   colour on body, where the Omarchy palette overrides it. The mixes are set so the dimmest of
+   them stays above 4.5:1 on the lightest surface it sits on: a lifted main view tile in the dark
+   theme (the 50% mix it replaces was 4.3:1 there), the veiled panel under the page tabs in the
+   light one. */
+body {
+  --text-dim: var(--palette-text-dim, color-mix(in srgb, var(--text-primary) 66%, transparent));
+  --text-faint: var(--palette-text-faint, color-mix(in srgb, var(--text-primary) 58%, transparent));
+}
+
+/* Light Theme (Glassmorphism).
+   The window and pane colours sit on the root, where the dark theme's do, and not on the body that
+   carries the theme class: the Background setting, a holiday and an Omarchy palette tint them with
+   inline styles on the root (see applyBackgroundColor), and a declaration on the body would shadow
+   that inline value, so in the light theme no background did anything unless Frosted glass was on.
+   The frosted rules below still override them on the body, as they do in the dark theme. */
+:root:has(> body.theme-light) {
+  /* Base Colors */
+  --bg-color: rgba(250, 250, 250, 0.8);
+  --window-bg-rgb: 250, 250, 250;
+  --bg-elevated: rgba(255, 255, 255, 0.9);
+  --bg-primary: rgba(245, 245, 250, 0.95);
+
+  /* Surfaces */
+  --surface-1: rgba(250, 250, 255, 0.8);
+  --surface-2: rgba(255, 255, 255, 0.85);
+  --surface-3: rgba(255, 255, 255, 0.9);
+  --surface-hover: rgba(240, 240, 245, 0.95);
+  --card-bg: rgba(255, 255, 255, 0.7);
+
+  /* Glass Effects */
+  --glass-surface: rgba(255, 255, 255, 0.7);
+  --glass-elevated: rgba(250, 250, 250, 0.8);
+  --glass-overlay: rgba(245, 245, 250, 0.85);
+}
+
+.theme-light {
+  /* Text Colors */
+  --text-color: #2c2c2c;
+  --text-primary: #1a1a1a;
+  /* The secondary text tokens are held to 4.5:1 on the darkest light surface they sit on, the
+     main view's panel under its grey veil (about #e3e3e3), not just on the near-white window:
+     #666666, #6b6b70 and #808080 were 4.5, 4.2 and 3.1:1 there. */
+  --text-secondary: #595959;
+  --text-tertiary: #5c5c62;
+  --muted-text: #5f5f66;
+  --text-dim: var(--palette-text-dim, color-mix(in srgb, var(--text-primary) 70%, transparent));
+  --text-faint: var(--palette-text-faint, color-mix(in srgb, var(--text-primary) 66%, transparent));
+
+  /* Status colours as text: the darker steps of the same hues, past 4.5:1 on the veiled light
+     panel and on the tint behind a status line. They are restated here because a token on
+     :root would resolve against the dark values. */
+  --success-text: #1f6b2a;
+  --warning-text: #8a5300;
+  --error-text: #b71c1c;
+  /* The pastel dot colours are 1.7:1 and 2.2:1 on the light header; these are past 3:1 there. */
+  --connection-ok: #15803d;
+  --connection-bad: var(--error-text);
+  --lit-light: #b36a00;
+  --lit-light-rgb: 179, 106, 0;
+
+  /* Chart series (light). The same seven hues re-stepped for the light card surface — not an
+     automatic flip of the dark set. Several sit below 3:1 contrast here, which is why the graph
+     legend always shows the sensor name: colour alone must never carry identity. */
+  --chart-series-1: #2a78d6;
+  --chart-series-2: #1baf7a;
+  --chart-series-3: #eda100;
+  --chart-series-4: #4a3aa7;
+  --chart-series-5: #e34948;
+  --chart-series-6: #e87ba4;
+  --chart-series-7: #eb6834;
+
+  /* Borders */
+  --border-color: rgba(0, 0, 0, 0.1);
+  --border-hover: rgba(0, 0, 0, 0.2);
+  --control-border: rgba(0, 0, 0, 0.42);
+  --control-border-hover: rgba(0, 0, 0, 0.55);
+  /* ui-utils computes these per accent; the mixes are the fallback before it runs. */
+  --accent-text: var(--accent-text-light, color-mix(in srgb, var(--accent) 55%, #000));
+  --accent-text-hover: var(--accent-text-light-hover, color-mix(in srgb, var(--accent) 45%, #000));
+
+  /* Tiles: white panes on the pale glass, edged just enough to separate. */
+  --tile-bg: rgba(255, 255, 255, 0.5);
+  --tile-bg-hover: rgba(255, 255, 255, 0.72);
+  --tile-border: rgba(0, 0, 0, 0.07);
+  --tile-border-hover: rgba(0, 0, 0, 0.13);
+  --window-highlight: rgba(255, 255, 255, 0.55);
+
+  /* Main view tiles on the solid light panel: near-white panes on a panel veiled a soft grey. */
+  --dash-tile-bg: rgba(255, 255, 255, 0.88);
+  --dash-tile-bg-hover: rgba(255, 255, 255, 0.96);
+  --dash-tile-border: rgba(0, 0, 0, 0.26);
+  --dash-tile-border-hover: rgba(0, 0, 0, 0.36);
+  --dash-tile-wash-cool: 18%;
+  --dash-tile-wash-cool-hover: 24%;
+  --dash-tile-wash: var(--dash-tile-wash-cool);
+  --dash-tile-wash-hover: var(--dash-tile-wash-cool-hover);
+  --dash-tile-wash-warm: 9%;
+  --dash-tile-wash-warm-hover: 12%;
+  --dash-attention-wash: 18%;
+  --dash-attention-ink: 100%;
+  --panel-veil: 0.09;
+
+  /* Glass Effects */
+  --modal-backstop-rgb: 248, 248, 252;
+  --settings-modal-bg-rgb: 248, 248, 252;
+  --settings-modal-bg-alpha: 0.84;
+  --settings-modal-panel-rgb: 255, 255, 255;
+  --settings-modal-panel-alpha: 0.9;
+  --desktop-pin-ink-rgb: 0, 0, 0;
+  /* Light accents sit near 2:1 on white; darkening the ring to 55% keeps it at least 3:1 against
+     the light surfaces for any accent, even a user's custom white. */
+  --focus-ring: color-mix(in srgb, var(--accent) 55%, #000);
+
+  /* Shadows (lighter for light theme) */
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.05);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.08);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.12);
+  --shadow-xl: 0 12px 36px rgba(0, 0, 0, 0.15);
+  --shadow-2xl: 0 16px 48px rgba(0, 0, 0, 0.18);
+}

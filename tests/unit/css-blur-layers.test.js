@@ -1,5 +1,3 @@
-const fs = require('fs');
-const path = require('path');
 const { loadAppStylesheets, resolvedValue } = require('../helpers/css-cascade.js');
 
 function render(bodyClass, html) {
@@ -162,7 +160,7 @@ describe('how many blur passes a dialog costs', () => {
 
   describe('holiday art in the Settings dialog', () => {
     // The cascade helper does not match pseudo-elements, so this reads the stylesheet itself.
-    const css = fs.readFileSync(path.resolve(__dirname, '../../styles.css'), 'utf8');
+    const css = require('../helpers/read-styles').readStyles();
 
     it('draws the header and the rail as plain panels, so the art behind them stays crisp', () => {
       // Where the art sits is pinned in css-seasonal-art.test.js.

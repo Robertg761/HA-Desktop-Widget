@@ -370,7 +370,7 @@ describe('optional hide on focus loss', () => {
   test('main-process opt-in keeps the widget while the pins are being edited', () => {
     // Reorganize mode puts the pins in edit mode, and pressing a pin blurs the main window. Hiding it
     // then would strand every pin in an edit state whose exit controls are in the hidden window.
-    const source = fs.readFileSync(path.resolve(__dirname, '../../main.js'), 'utf8');
+    const source = require('../helpers/main-source');
     const start = source.indexOf('const windowAutoHide = createWindowAutoHideController({');
     const end = source.indexOf('const popupWindowPresenter =', start);
     const context = {
@@ -389,7 +389,7 @@ describe('optional hide on focus loss', () => {
   });
 
   describe('ending pin edit mode when the main window hides', () => {
-    const source = fs.readFileSync(path.resolve(__dirname, '../../main.js'), 'utf8');
+    const source = require('../helpers/main-source');
 
     // main.js's own functions and its real 'hide' handler, run against stand-ins for the rest.
     function loadHideRuntime({ editMode = true } = {}) {
@@ -541,7 +541,7 @@ describe('optional hide on focus loss', () => {
   });
 
   describe('Home Assistant browser authorization', () => {
-    const source = fs.readFileSync(path.resolve(__dirname, '../../main.js'), 'utf8');
+    const source = require('../helpers/main-source');
     const start = source.indexOf("ipcRoutes.handle('start-home-assistant-oauth'");
     const handlerSource = source.slice(start, source.indexOf('\n});\n', start) + 5);
     const flush = async () => {
@@ -653,7 +653,7 @@ describe('optional hide on focus loss', () => {
   });
 
   test('main-process opt-in excludes desktop-layer mode and quitting', () => {
-    const source = fs.readFileSync(path.resolve(__dirname, '../../main.js'), 'utf8');
+    const source = require('../helpers/main-source');
     const start = source.indexOf('const windowAutoHide = createWindowAutoHideController({');
     const end = source.indexOf('const popupWindowPresenter =', start);
     const context = {

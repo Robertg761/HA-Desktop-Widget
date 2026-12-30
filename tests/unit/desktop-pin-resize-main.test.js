@@ -1,5 +1,3 @@
-const fs = require('fs');
-const path = require('path');
 const vm = require('vm');
 const {
   getDesktopPinBaseBounds,
@@ -13,7 +11,7 @@ const { snapDesktopPinPosition } = require('../../src/desktop-pin-snap.cjs');
 const settingsFields = require('../../packages/widget-renderer/src/settings-fields.cjs');
 const { createMainConfigStore } = require('../helpers/main-config-store.js');
 
-const mainSource = fs.readFileSync(path.resolve(__dirname, '../../main.js'), 'utf8');
+const mainSource = require('../helpers/main-source');
 
 function sliceMain(startMarker, endMarker) {
   const start = mainSource.indexOf(startMarker);

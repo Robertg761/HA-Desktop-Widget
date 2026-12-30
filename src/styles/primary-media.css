@@ -1,0 +1,376 @@
+/* Status grid - top cards */
+.status-grid {
+  /* The same divider is an inset shadow normally and a border in forced colours. */
+  --card-divider-inline: 1px;
+  --card-divider-block: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.status-grid.single-card {
+  grid-template-columns: 1fr;
+  justify-items: center;
+  align-items: stretch;
+  margin-bottom: 16px;
+}
+
+.status-grid.single-card .status-card {
+  width: 100%;
+  min-height: 160px;
+  justify-content: center;
+}
+
+.status-grid.single-card .status-card:not(.primary-entity-card) {
+  padding: var(--space-5);
+}
+
+.status-grid.primary-cards-hidden {
+  display: none;
+}
+
+.status-grid.single-card .weather-temp {
+  font-size: var(--font-size-4xl);
+}
+
+.status-grid.single-card .weather-condition {
+  font-size: var(--font-size-base);
+}
+
+.status-grid.single-card .weather-details {
+  gap: 16px;
+}
+
+/* Media Player Tile */
+.media-tile {
+  grid-column: 1 / -1; /* Span full width */
+  background: var(--tile-bg);
+  border: 1px solid var(--tile-border);
+  border-radius: var(--radius-tile);
+  padding: 10px;
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  gap: var(--space-4);
+  align-items: center;
+  transition:
+    background-color var(--transition-base),
+    border-color var(--transition-base);
+  min-height: 64px;
+  overflow: hidden;
+  position: relative;
+  margin-bottom: 8px;
+}
+
+.media-tile:hover {
+  background: var(--tile-bg-hover);
+  border-color: var(--tile-border-hover);
+}
+
+.media-tile-artwork {
+  width: 52px;
+  height: 52px;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--tile-bg);
+  border: 1px solid var(--tile-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  position: relative;
+}
+
+.media-tile-artwork img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform var(--duration-slow) var(--ease-emphasized);
+}
+
+.media-tile:hover .media-tile-artwork img {
+  transform: scale(1.08);
+}
+
+/* The artwork and the title open the player's controls dialog. */
+.media-tile-artwork,
+.media-tile-info {
+  cursor: pointer;
+}
+
+.media-tile-info:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.media-tile-artwork-placeholder {
+  display: flex;
+  font-size: var(--font-size-icon);
+  color: var(--text-secondary);
+  opacity: 0.7;
+}
+
+.media-tile-content {
+  display: grid;
+  /* The seek column never narrows past its two times and the shortest bar between them, so a film
+     or a podcast (h:mm:ss) gets the room it needs: at 72-110px the long times ran into the bar and
+     the previous button. The title takes what it needs up to 37% of the row, about 140px in the
+     window the app opens at, and the bar takes the rest, so it has room to show where the track is
+     (sized to its times alone, it was a 36px stub there) and a short title leaves its slack to it. */
+  grid-template-columns: fit-content(37%) minmax(min-content, 1fr) auto;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+/* A wide window has room to spare for the bar, which at 36px reads as a stub beside a title with
+   hundreds of pixels to itself. */
+@media (min-width: 640px) {
+  .media-tile-content {
+    grid-template-columns: minmax(0, 1fr) minmax(min-content, 200px) auto;
+  }
+}
+
+/* A radio stream, a TV input or an idle player has no length, and its seek row is hidden. The
+   title takes its column as well: kept at the width of its hidden times, the column left about
+   130px of the row blank beside a station's or a programme's name cut short. The controls stay at
+   the row's end. The narrow layouts below put the row on a line of its own, which stays. */
+@media (min-width: 421px) {
+  .media-tile-content:has(> .media-tile-seek[data-empty='true']) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .media-tile-content:has(> .media-tile-seek[data-empty='true']) .media-tile-seek {
+    display: none;
+  }
+
+  .media-tile-content:has(> .media-tile-seek[data-empty='true']) .media-tile-controls {
+    grid-column: 2;
+  }
+}
+
+/* A film or a podcast runs past an hour, and its two h:mm:ss times leave the bar between them a
+   36px stub beside the title in the window the app opens at, where any more for the bar cut the
+   title shorter. Below 640px the seek row goes under the title, as in the narrow layouts, so the
+   bar has the row beside the controls and the title keeps the whole width. */
+@media (min-width: 421px) and (max-width: 639px) {
+  .media-tile-content:has(> .media-tile-seek[data-long-times='true']) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .media-tile-content:has(> .media-tile-seek[data-long-times='true']) .media-tile-info {
+    grid-column: 1 / -1;
+  }
+
+  .media-tile-content:has(> .media-tile-seek[data-long-times='true']) .media-tile-seek {
+    grid-column: 1;
+  }
+
+  .media-tile-content:has(> .media-tile-seek[data-long-times='true']) .media-tile-controls {
+    grid-column: 2;
+    grid-row: 2;
+  }
+}
+
+.media-tile-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  grid-column: 1;
+  /* A button, so the track opens the player's controls from the keyboard too; drawn as text. */
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.media-tile-info:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+  border-radius: var(--radius-sm);
+}
+
+.media-tile-title {
+  display: block;
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.media-tile-artist {
+  display: block;
+  font-size: var(--font-size-sm);
+  color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.media-tile-seek {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  grid-column: 2;
+  justify-self: stretch;
+}
+
+/* No length to show (radio, an idle player): hidden. Where the row has a line of its own (the narrow
+   layouts) it keeps its place, so the controls stay put; beside the title it gives the title its
+   column (above). */
+.media-tile-seek[data-empty='true'] {
+  visibility: hidden;
+}
+
+/* A time takes the width of its own text, so a long one never runs under the bar. */
+.media-tile-time {
+  flex: none;
+  font-size: var(--font-size-xs-plus);
+  color: var(--muted-text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: center;
+}
+
+.media-tile-seek-bar {
+  flex: 1;
+  height: 3px;
+  /* The unfilled part of the track had the tile's hairline colour, about 1.5:1 against the tile. */
+  background: color-mix(in srgb, var(--text-primary) 22%, transparent);
+  border-radius: var(--radius-full);
+  position: relative;
+  min-width: 36px;
+}
+
+.media-tile-seek-fill {
+  height: 100%;
+  background: var(--accent-text);
+  transition: width var(--duration-slower) linear;
+  border-radius: var(--radius-full);
+  box-shadow: 0 0 6px rgba(var(--accent-rgb), 0.5);
+  position: relative;
+}
+
+.media-tile-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  grid-column: 3;
+  align-self: center;
+}
+
+.media-tile-btn {
+  appearance: none;
+  background: transparent;
+  border: none;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: var(--transition-base);
+  color: var(--accent-text);
+  font-size: var(--font-size-2xl);
+  padding: 0;
+  outline: none;
+}
+
+.media-tile-btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+  border-radius: var(--radius-sm);
+}
+
+.media-tile-btn:hover {
+  color: var(--accent-text-hover);
+  filter: drop-shadow(0 0 8px rgba(var(--accent-rgb), 0.45));
+}
+
+.media-tile-btn:active {
+  transform: scale(0.92);
+}
+
+.media-tile-btn-play {
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  color: var(--accent-text);
+}
+
+.media-tile-btn-play svg {
+  width: 30px;
+  height: 30px;
+}
+
+.media-tile-btn-play:hover {
+  color: var(--accent-text-hover);
+  filter: drop-shadow(0 0 10px rgba(var(--accent-rgb), 0.6));
+}
+
+.media-tile-btn-play:active {
+  transform: scale(0.92);
+}
+
+/* Playing: the same steady glow an active tile's icon gets. */
+.media-tile-btn-play.playing {
+  color: var(--accent-text);
+  filter: drop-shadow(0 0 8px rgba(var(--accent-rgb), 0.6));
+}
+
+.media-tile-btn-play.playing svg {
+  width: 30px;
+  height: 30px;
+}
+
+@keyframes iconGlow {
+  0%,
+  100% {
+    filter: drop-shadow(0 2px 8px rgba(var(--accent-rgb), 0.4));
+  }
+  50% {
+    filter: drop-shadow(0 4px 16px rgba(var(--accent-rgb), 0.8));
+  }
+}
+
+/* Hide media tile when no media player is configured */
+.media-tile[style*='display: none'] {
+  display: none !important;
+}
+
+.status-card {
+  background: var(--tile-bg);
+  border: 1px solid var(--tile-border);
+  border-radius: var(--radius-tile);
+  padding: var(--space-5);
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  transition:
+    border-color var(--transition-base),
+    background-color var(--transition-base);
+  position: relative;
+  overflow: hidden;
+}
+
+.primary-card-hidden {
+  display: none;
+}
+
+.status-card:hover {
+  background: var(--tile-bg-hover);
+  border-color: var(--tile-border-hover);
+}

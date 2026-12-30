@@ -971,10 +971,7 @@ describe('comparison graph tile', () => {
       // The stylesheet gives every transition 0.01ms under reduced motion rather than none, so a
       // tooltip that sets left and reads it back in the same frame saw the old place, and one
       // shown for the first time sat at the left edge for a frame.
-      const styles = require('fs').readFileSync(
-        require('path').resolve(__dirname, '../../styles.css'),
-        'utf8'
-      );
+      const styles = require('../helpers/read-styles').readStyles();
       const rule = (selector) => styles.split('}').find((part) => part.includes(`\n${selector} {`));
       expect(rule('.comparison-graph-tooltip')).toContain('transition: none;');
       expect(rule('.comparison-graph-tooltip-name')).toContain('transition: none;');

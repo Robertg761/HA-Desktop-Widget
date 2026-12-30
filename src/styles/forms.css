@@ -1,0 +1,883 @@
+/* The field recipe. A field built without the .form-group wrapper (the helper, alarm-code and
+   to-do dialogs, the repair search) takes it from the :where() selectors, which add no
+   specificity, so a class that styles its own field still wins and nothing in a dialog is left
+   with the browser's inset border. */
+.form-group input,
+.form-group select,
+.form-group textarea,
+:where(.modal-body, .first-run-content)
+  :where(
+    input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']),
+    select,
+    textarea
+  ) {
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-md);
+  background: var(--tile-bg);
+  color: var(--text-primary);
+  font-size: var(--font-size-base);
+  font-family: inherit;
+  transition: var(--transition-base);
+}
+
+.form-group input::placeholder,
+.form-group textarea::placeholder,
+:where(.modal-body, .first-run-content)
+  :where(
+    input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']),
+    select,
+    textarea
+  )::placeholder {
+  color: var(--text-tertiary);
+}
+
+.form-group input:hover,
+.form-group select:hover,
+.form-group textarea:hover,
+:where(.modal-body, .first-run-content)
+  :where(
+    input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']),
+    select,
+    textarea
+  ):hover {
+  border-color: var(--control-border-hover);
+  background-color: var(--tile-bg-hover);
+}
+
+.form-group input:focus,
+.form-group select:focus,
+.form-group textarea:focus,
+:where(.modal-body, .first-run-content)
+  :where(
+    input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']),
+    select,
+    textarea
+  ):focus {
+  outline: none;
+  border-color: var(--focus-ring);
+  background-color: var(--tile-bg-hover);
+  box-shadow: var(--glow-focus);
+}
+
+/* Premium Custom Toggle Switch Checkboxes */
+.form-group label:has(input[type='checkbox']) {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-size: var(--font-size-base);
+  color: var(--text-primary);
+  user-select: none;
+  font-weight: 500;
+}
+
+.form-group input[type='checkbox'] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 38px;
+  height: 20px;
+  border-radius: var(--radius-full);
+  background: var(--surface-3);
+  border: 1px solid var(--border-color);
+  position: relative;
+  transition: var(--transition-base);
+  margin-inline-end: var(--space-3);
+  outline: none;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+.form-group input[type='checkbox']::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  inset-inline-start: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--text-secondary);
+  transition: var(--transition-base);
+  box-shadow: var(--shadow-sm);
+}
+
+.form-group input[type='checkbox']:hover {
+  border-color: var(--border-hover);
+  background: var(--surface-hover);
+}
+
+.form-group input[type='checkbox']:checked {
+  background: rgba(var(--accent-rgb), 0.25);
+  border-color: var(--accent);
+}
+
+.form-group input[type='checkbox']:checked::after {
+  transform: translateX(calc(18px * var(--inline-sign)));
+  background: var(--accent);
+  box-shadow: 0 0 8px rgba(var(--accent-rgb), 0.5);
+}
+
+.form-group input[type='checkbox']:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  box-shadow: var(--glow-focus);
+}
+
+.form-group input[type='range'] {
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+/* Personalization collapsible section */
+.personalization-section {
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
+  background: var(--surface-1);
+  box-shadow: var(--shadow-sm);
+  margin-bottom: var(--space-5);
+}
+
+.section-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.section-toggle:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.section-toggle-icon {
+  display: inline-flex;
+  align-items: center;
+  transition: transform var(--transition-base);
+  font-size: var(--font-size-md);
+}
+
+.section-body {
+  margin-top: var(--space-4);
+  max-height: var(--section-body-height, 2000px);
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    max-height var(--transition-base),
+    opacity var(--transition-fast),
+    transform var(--transition-base),
+    margin-top var(--transition-base);
+  overflow: hidden;
+  contain: layout paint;
+}
+
+.personalization-section.collapsed .section-body {
+  max-height: 0;
+  opacity: 0;
+  transform: translateY(-4px);
+  margin-top: 0;
+  pointer-events: none;
+  /* Gone for keyboard and assistive technology once it has finished closing, not only to the eye:
+     a body that is merely 0px high still took focus on its fields and was read out as content.
+     Visibility animates as visible for the whole transition and hidden after it, and the reverse on
+     opening, so the collapse still plays out and the controls are reachable as soon as it opens. */
+  visibility: hidden;
+  transition:
+    max-height var(--transition-base),
+    opacity var(--transition-fast),
+    transform var(--transition-base),
+    margin-top var(--transition-base),
+    visibility var(--duration-base);
+}
+
+.personalization-section.collapsed .section-toggle-icon {
+  transform: rotate(-90deg);
+}
+
+/* Color target picker */
+.color-target-select-native {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  pointer-events: none;
+}
+
+/* Two cards side by side while each keeps 150px, one above the other when the pane is narrower
+   (a small window, or 130-150% text size), where 'Background' used to spill out of its card. */
+.color-target-control {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.color-target-option {
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-height: 72px;
+  padding: var(--space-3);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  background: var(--glass-surface);
+  color: var(--text-primary);
+  text-align: start;
+  font-family: inherit;
+  cursor: pointer;
+  transition: var(--transition-base);
+  box-shadow: var(--shadow-sm);
+}
+
+.color-target-option:hover {
+  border-color: var(--border-hover);
+  background: var(--glass-elevated);
+  transform: translateY(-1px);
+}
+
+.color-target-option:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  box-shadow: var(--glow-focus);
+}
+
+.color-target-option.active {
+  border-color: var(--accent);
+  background:
+    linear-gradient(135deg, rgba(var(--accent-rgb), 0.16), rgba(var(--accent-rgb), 0.05)),
+    var(--glass-elevated);
+  box-shadow: 0 0 0 1px rgba(var(--accent-rgb), 0.45);
+}
+
+.color-target-swatch {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.16),
+    0 2px 6px rgba(0, 0, 0, 0.18);
+  flex-shrink: 0;
+}
+
+.color-target-swatch-accent {
+  background: var(--accent);
+}
+
+/* The window colour with the picked background as a corner of it: the tint alone moves it from
+   (31, 39, 51) to (40, 45, 69) for a violet, which does not show. --background-pick is only set
+   while a background is tinting the window. */
+.color-target-swatch-background {
+  background: linear-gradient(
+    135deg,
+    rgb(var(--window-bg-rgb)) 0 50%,
+    var(--background-pick, rgb(var(--window-bg-rgb))) 50% 100%
+  );
+}
+
+.color-target-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+  align-items: flex-start;
+  text-align: start;
+}
+
+.color-target-name {
+  font-weight: var(--font-weight-semibold);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.color-target-note {
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs-plus);
+  line-height: 1.35;
+  text-wrap: balance;
+}
+
+/* Accent theme picker */
+.accent-theme-grid {
+  display: grid;
+  /* The ten presets make two rows of five; as many 52px cells as fit left six and four at the
+     default width (seven and three, or eight and two, at others). Custom colours wrap in fives. */
+  grid-template-columns: repeat(5, minmax(0, 52px));
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.theme-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-color);
+  background: var(--glass-surface);
+  color: var(--text-primary);
+  cursor: pointer;
+  font-family: inherit;
+  appearance: none;
+  -webkit-appearance: none;
+  transition: var(--transition-base);
+  box-shadow: var(--shadow-sm);
+  text-align: start;
+  justify-content: center;
+  aspect-ratio: 1 / 1;
+  position: relative;
+}
+
+.theme-option:hover {
+  border-color: var(--border-hover);
+  background: var(--glass-elevated);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-md);
+}
+
+.theme-option:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* The chosen swatch is marked by a ring in the text colour with a gap, not by a ring in its own
+   colour: that vanished for the default Background swatch (the window colour on the window) and
+   was 1.8 to 2.8:1 for the pale accents. */
+.theme-option.selected {
+  border-color: var(--text-primary);
+  box-shadow:
+    0 0 0 2px rgb(var(--window-bg-rgb)),
+    0 0 0 4px var(--text-primary);
+}
+
+.accent-theme-swatch {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius-md);
+  background: var(--swatch, var(--accent));
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.35),
+    0 2px 6px rgba(0, 0, 0, 0.18);
+  flex-shrink: 0;
+}
+
+/* A white hairline is no edge on a light card, so the light theme draws a dark one. Forced colours
+   give a swatch its own CanvasText edge (see the end of this file), which this must not outrank. */
+@media (forced-colors: none) {
+  body.theme-light .accent-theme-swatch,
+  body.theme-light .color-target-swatch {
+    border-color: rgba(0, 0, 0, 0.18);
+    box-shadow:
+      inset 0 0 0 1px rgba(0, 0, 0, 0.14),
+      0 2px 6px rgba(0, 0, 0, 0.1);
+  }
+}
+
+/* A background swatch is the window the choice gives, with the choice as a dot. */
+.theme-option[data-background-swatch] .accent-theme-swatch {
+  background: var(--swatch-window);
+}
+
+.theme-option[data-background-swatch='tinted'] .accent-theme-swatch::after {
+  content: '';
+  position: absolute;
+  inset: 32%;
+  border-radius: 50%;
+  background: var(--swatch);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--text-primary) 55%, transparent);
+}
+
+.theme-tooltip-flyout {
+  position: fixed;
+  left: 0;
+  top: 0;
+  transform: translateY(6px);
+  background: linear-gradient(
+    160deg,
+    rgba(var(--swatch-rgb, var(--accent-rgb)), 0.2),
+    var(--glass-elevated)
+  );
+  color: var(--text-primary);
+  padding: 10px 14px;
+  border-radius: var(--radius-lg);
+  border: 1px solid rgba(var(--swatch-rgb, var(--accent-rgb)), 0.35);
+  box-shadow:
+    var(--shadow-lg),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(var(--blur-sm)) saturate(160%);
+  -webkit-backdrop-filter: blur(var(--blur-sm)) saturate(160%);
+  opacity: 0;
+  pointer-events: none;
+  /* Only the fade and the lift animate. The tooltip is placed with top and left, and a transition
+     on those made its first show fly in from the window's corner. */
+  transition:
+    opacity var(--duration-fast) var(--ease-in-out),
+    transform var(--duration-fast) var(--ease-in-out);
+  z-index: var(--z-tooltip);
+  min-width: 160px;
+  max-width: 240px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.theme-tooltip-flyout::after {
+  content: '';
+  position: absolute;
+  left: var(--tooltip-arrow-x, 50%);
+  bottom: -8px;
+  transform: translateX(-50%);
+  border-width: 8px 8px 0 8px;
+  border-style: solid;
+  border-color: rgba(var(--swatch-rgb, var(--accent-rgb)), 0.6) transparent transparent transparent;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.2));
+}
+
+.theme-tooltip-flyout[data-placement='bottom']::after {
+  top: -8px;
+  bottom: auto;
+  transform: translateX(-50%) rotate(180deg);
+}
+
+.theme-tooltip-flyout.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.theme-tooltip-name {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-weight: var(--font-weight-semibold);
+  font-size: var(--font-size-sm);
+  letter-spacing: 0.01em;
+  text-align: center;
+}
+
+.theme-tooltip-name::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--swatch, var(--accent));
+  box-shadow: 0 0 0 2px rgba(var(--swatch-rgb, var(--accent-rgb)), 0.25);
+  flex-shrink: 0;
+}
+
+.theme-tooltip-note {
+  font-size: var(--font-size-xs-plus);
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.custom-color-editor-grid {
+  display: grid;
+  grid-template-columns: minmax(84px, 0.9fr) repeat(3, minmax(78px, 0.8fr)) minmax(120px, 1fr) auto;
+  gap: var(--space-2);
+  align-items: end;
+  margin-top: var(--space-3);
+}
+
+.custom-color-field,
+.custom-color-action {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.custom-color-field-label {
+  font-size: var(--font-size-xs-plus);
+  color: var(--text-secondary);
+  line-height: 1.2;
+}
+
+#custom-color-picker {
+  width: 100%;
+  height: 40px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: transparent;
+  padding: 2px;
+  cursor: pointer;
+}
+
+#custom-color-r,
+#custom-color-g,
+#custom-color-b,
+#custom-color-hex,
+#custom-color-name-input {
+  width: 100%;
+  min-height: 38px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--glass-surface);
+  color: var(--text-primary);
+  font-size: var(--font-size-sm);
+  transition: var(--transition-base);
+}
+
+#custom-color-r:focus,
+#custom-color-g:focus,
+#custom-color-b:focus,
+#custom-color-hex:focus,
+#custom-color-name-input:focus {
+  outline: none;
+  border-color: var(--focus-ring);
+  box-shadow: var(--glow-focus);
+}
+
+/* Scoped to beat the settings modal's own :focus-visible border, so a rejected value stays red
+   while the field has focus too. The attribute is written twice on purpose: that raises the
+   selector's specificity to match `input[type='text']:focus-visible` (an :is() counts only as its
+   strongest argument), and this rule comes later. */
+#settings-modal :is(input, select, textarea)[aria-invalid='true'][aria-invalid='true'] {
+  border-color: var(--error);
+}
+
+#custom-color-r::-webkit-outer-spin-button,
+#custom-color-r::-webkit-inner-spin-button,
+#custom-color-g::-webkit-outer-spin-button,
+#custom-color-g::-webkit-inner-spin-button,
+#custom-color-b::-webkit-outer-spin-button,
+#custom-color-b::-webkit-inner-spin-button {
+  margin: 0;
+}
+
+.custom-theme-management-row {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) auto auto;
+  gap: var(--space-2);
+  align-items: center;
+  margin-top: var(--space-2);
+}
+
+@media (max-width: 880px) {
+  .custom-color-editor-grid {
+    grid-template-columns: repeat(2, minmax(110px, 1fr));
+  }
+
+  .custom-color-action {
+    grid-column: 1 / -1;
+  }
+
+  .custom-theme-management-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Buttons */
+.btn {
+  padding: var(--space-3) var(--space-5);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--glass-surface);
+  backdrop-filter: blur(var(--blur-sm));
+  -webkit-backdrop-filter: blur(var(--blur-sm));
+  color: var(--text-primary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  font-family: inherit;
+  cursor: pointer;
+  transition: var(--transition-base);
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow:
+    var(--shadow-sm),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+/* display above would otherwise win over the hidden attribute, and an empty button would show. */
+.btn[hidden] {
+  display: none;
+}
+
+.btn:hover {
+  border-color: var(--border-hover);
+  background: var(--glass-elevated);
+  transform: translateY(-1px);
+  box-shadow:
+    var(--shadow-md),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.btn:active {
+  transform: translateY(0);
+  box-shadow:
+    var(--shadow-sm),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  box-shadow:
+    var(--glow-focus),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.btn-primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: transparent;
+  font-weight: var(--font-weight-semibold);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  transition: all var(--transition-base);
+}
+
+.btn-primary:hover {
+  background: var(--accent-hover);
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.btn-primary:active {
+  transform: scale(0.98);
+}
+
+.btn-secondary {
+  background: rgba(var(--accent-rgb), 0.1);
+  color: var(--accent-text);
+  border-color: rgba(var(--accent-rgb), 0.45);
+  box-shadow: none;
+}
+
+.btn-secondary:hover {
+  background: rgba(var(--accent-rgb), 0.18);
+  color: var(--accent-text-hover);
+  border-color: var(--accent);
+  box-shadow: none;
+}
+
+.btn-secondary:not(.btn-neutral) {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  transition: all var(--transition-base);
+}
+
+.btn-secondary:not(.btn-neutral):active {
+  transform: scale(0.98);
+}
+
+/* Explicitly keep key accent actions on the same visual recipe. */
+#save-settings.btn-primary {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
+  transition: all var(--transition-base);
+}
+
+/* Neutral actions (Cancel, Close, Reset) keep lower emphasis beside the accent-forward secondary
+   recipe. A class says which they are: matching ids that contain "cancel" or "close" left every
+   Cancel built without such an id (the alarm code's, the hotkey recorder's) in accent blue. */
+.btn-secondary.btn-neutral {
+  background: transparent;
+  color: var(--text-secondary);
+  border-color: var(--border-color);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.btn-secondary.btn-neutral:hover {
+  background: var(--glass-surface);
+  color: var(--text-primary);
+  border-color: var(--border-hover);
+  box-shadow:
+    var(--shadow-md),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.connection-test-row {
+  display: flex;
+  /* Wraps so the connect/disconnect/cancel trio never collides: the modal is
+     only about 385px wide in the default window, and translated labels run
+     longer than the English ones. */
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+/* Legacy token fallback. This is a compatibility escape hatch, not part of the
+   normal connect flow, so it sits below a divider and reads as a quiet text
+   link until it is hovered or opened. */
+.settings-details > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: fit-content;
+  padding: var(--space-2) var(--space-3);
+  margin-inline-start: calc(var(--space-3) * -1);
+  border-radius: var(--radius-md);
+  color: var(--text-tertiary);
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+  list-style: none;
+  transition:
+    color var(--transition-fast),
+    background-color var(--transition-fast);
+}
+
+/* The default marker is replaced by the chevron below. */
+.settings-details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.settings-details > summary::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform var(--transition-fast);
+}
+
+.settings-details[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+.settings-details > summary:hover,
+.settings-details[open] > summary {
+  color: var(--text-secondary);
+}
+
+.settings-details > summary:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Slightly indented so the fields read as belonging to the disclosure rather
+   than continuing the card above it. */
+.settings-details-body {
+  margin-top: var(--space-4);
+  padding-inline-start: var(--space-3);
+}
+
+.settings-details-body > .form-group:first-child {
+  margin-top: 0;
+}
+
+.connection-test-status,
+.first-run-status {
+  margin-top: var(--space-3);
+  font-size: var(--font-size-sm);
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+/* Nothing to say: out of sight and out of the layout, but still in the page, so the message that
+   comes next is announced. */
+.connection-status-empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The waiting signal sits with the status text it describes instead of floating
+   beside the buttons, so it always has the full modal width and cannot overlap
+   anything. An indeterminate sweep also reads better than a spinner for a wait
+   that is blocked on the user finishing something in their browser. */
+.connection-progress {
+  display: block;
+  height: 3px;
+  margin-top: var(--space-3);
+  border-radius: var(--radius-full);
+  background: rgba(var(--accent-rgb), 0.16);
+  overflow: hidden;
+  /* The sweep is drawn with physical offsets from the left edge, so the track reads left to right
+     in every language; in a right-to-left page the bar would start in the middle of it. */
+  direction: ltr;
+}
+
+.connection-progress-bar {
+  display: block;
+  width: 35%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(
+    90deg,
+    rgba(var(--accent-rgb), 0.2),
+    var(--accent) 55%,
+    rgba(var(--accent-rgb), 0.2)
+  );
+  /* Percentages resolve against the bar's own width, so the sweep clears both
+     edges of the track whatever the modal is scaled to. */
+  animation: connectionProgressSweep 1.5s var(--ease-in-out) infinite;
+}
+
+@keyframes connectionProgressSweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(386%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .connection-progress-bar {
+    width: 100%;
+    animation: connectionProgressPulse 1.8s ease-in-out infinite;
+  }
+}
+
+@keyframes connectionProgressPulse {
+  0%,
+  100% {
+    opacity: 0.3;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.weather-entity-setting {
+  margin-top: var(--space-5);
+}
+
+.connection-test-status[data-status='success'],
+.first-run-status[data-status='success'] {
+  color: var(--success-text);
+}
+
+.connection-test-status[data-status='error'],
+.first-run-status[data-status='error'] {
+  color: var(--error-text);
+}
+
+.connection-test-status[data-status='pending'],
+.first-run-status[data-status='pending'] {
+  color: var(--accent-text);
+}

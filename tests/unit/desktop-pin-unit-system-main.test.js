@@ -2,12 +2,10 @@
  * @jest-environment node
  */
 
-const fs = require('fs');
-const path = require('path');
 const vm = require('vm');
 
 const { normalizeHaUnitSystem } = require('../../src/desktop-pin-ipc.cjs');
-const mainSource = fs.readFileSync(path.resolve(__dirname, '../../main.js'), 'utf8');
+const mainSource = require('../helpers/main-source');
 
 function sliceBetween(startMarker, endMarker) {
   const start = mainSource.indexOf(startMarker);

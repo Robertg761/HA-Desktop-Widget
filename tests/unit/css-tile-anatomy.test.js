@@ -2,15 +2,13 @@
  * @jest-environment jsdom
  */
 
-const fs = require('fs');
-const path = require('path');
 const {
   cascadedDeclaration,
   loadAppStylesheets,
   resolvedValue,
 } = require('../helpers/css-cascade.js');
 
-const styles = fs.readFileSync(path.resolve(__dirname, '../../styles.css'), 'utf8');
+const styles = require('../helpers/read-styles').readStyles();
 
 /** The declarations of the first rule with exactly this selector. */
 const ruleBody = (selector) => {

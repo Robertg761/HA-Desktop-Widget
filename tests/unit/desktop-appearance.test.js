@@ -124,10 +124,7 @@ describe('the borders a followed palette draws', () => {
 });
 
 test('selected text in a field uses the palette selection colour', () => {
-  const css = require('fs').readFileSync(
-    require('path').join(__dirname, '../../styles.css'),
-    'utf8'
-  );
+  const css = require('../helpers/read-styles').readStyles();
   expect(css).toMatch(
     /input::selection,\s*textarea::selection\s*\{\s*background:\s*var\(--selection-bg, rgba\(var\(--accent-rgb\), 0\.35\)\);/
   );

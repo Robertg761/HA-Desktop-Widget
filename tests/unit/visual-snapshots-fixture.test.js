@@ -3,6 +3,7 @@
  */
 
 const fs = require('fs');
+const vm = require('vm');
 const path = require('path');
 
 const {
@@ -128,6 +129,26 @@ describe('visual snapshot scenes', () => {
       expect(tiles).toEqual(brought.map((entity) => entity.entity_id));
     }
   });
+
+  it.each(['bundled', 'imported'])(
+    'switches and restores coarse-pointer rules in %s CSS',
+    async (layout) => {
+      const scene = scenes.find((entry) => entry.name === 'coarse-pointer-main');
+      const coarse = { media: { mediaText: '(pointer: coarse)' } };
+      const narrow = { media: { mediaText: '(max-width: 400px) and (pointer: coarse)' } };
+      const sheet = { cssRules: [narrow, coarse] };
+      const root = layout === 'imported' ? { cssRules: [{ styleSheet: sheet }] } : sheet;
+      const context = vm.createContext({ window: {}, document: { styleSheets: [root] } });
+      const ctx = { ev: (code) => vm.runInContext(code, context) };
+
+      await scene.setup(ctx);
+      expect(coarse.media.mediaText).toBe('all');
+      expect(narrow.media.mediaText).toBe('(max-width: 400px) and (pointer: coarse)');
+      await scene.teardown(ctx);
+      expect(coarse.media.mediaText).toBe('(pointer: coarse)');
+      expect(context.window.coarsePointerRules).toBeUndefined();
+    }
+  );
 
   it('puts the page back after a scene that rewrote its stylesheet', () => {
     // The runner restores settings, dialogs, media and the window size, not the page's own

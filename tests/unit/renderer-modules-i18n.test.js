@@ -185,7 +185,10 @@ describe('action buttons that share their English word with a state', () => {
     for (const id of ['popup-hotkey-clear-btn', 'clear-weather']) {
       expect(html).toMatch(new RegExp(`id="${id}"[^>]*data-i18n="Action: Clear"`));
     }
-    const settings = fs.readFileSync(path.resolve(__dirname, '../../src/settings.js'), 'utf8');
+    const settings = fs.readFileSync(
+      path.resolve(__dirname, '../../src/settings/profile-sync.js'),
+      'utf8'
+    );
     expect(settings).toContain("confirmText: t('Action: Clear')");
   });
 });

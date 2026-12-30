@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const { normalizeTrayEntitiesConfig } = require('../../src/tray-entities.cjs');
-const mainSource = fs.readFileSync(path.resolve(__dirname, '../../main.js'), 'utf8');
+const mainSource = require('../helpers/main-source');
 
 function loadTrayRuntime(platform) {
   const createImage = () => ({ addRepresentation: jest.fn(), isEmpty: () => false });
