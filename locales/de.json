@@ -2090,6 +2090,7 @@
   "The results changed. Choose again.": "Die Suchergebnisse haben sich geändert. Wähle erneut.",
   "Offline · last known value": "Offline · letzter bekannter Wert",
   "Previous attempt · {{message}}": "Vorheriger Versuch · {{message}}",
+  "Shift + scroll to adjust": "Zum Anpassen Umschalttaste gedrückt halten und scrollen",
   "Palettes": "Farbpaletten",
   "Copy theme code": "Themencode kopieren",
   "Paste theme code": "Themencode einfügen",

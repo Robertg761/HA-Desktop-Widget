@@ -2611,6 +2611,7 @@
     "The results changed. Choose again.": "搜索结果已更改。请重新选择。",
     "Offline · last known value": "离线 · 上次报告的值",
     "Previous attempt · {{message}}": "上次尝试 · {{message}}",
+    "Shift + scroll to adjust": "按住 Shift 并滚动以调节",
     "Palettes": "配色方案",
     "Copy theme code": "复制主题代码",
     "Paste theme code": "粘贴主题代码",

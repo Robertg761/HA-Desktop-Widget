@@ -498,6 +498,8 @@ const SUPERSEDED = Object.freeze({ ok: true, sent: false, superseded: true });
  *     superseded?}: `sent` is false when nothing was called (the entity is unavailable or cannot
  *     do that), `superseded` when a later value of the same slider replaced this one. Failures are
  *     reported through the call's onError or the runner's default unless `silent`, and never reject.
+ *   - flush(entityId, action) sends the queued slider edit now, if one remains. A debounced
+ *     action may supply options.canSend(current) to recheck its control before dispatch.
  *   - view(entity) is the entity as it should be drawn: with the on/off state just asked for.
  *   - observe(entity) takes a state update from Home Assistant, settles the on/off change it
  *     confirms, and returns the entity to draw.
@@ -748,15 +750,22 @@ function createEntityActions({
     pending.resolve(SUPERSEDED);
   }
 
+  // A pointer release sends only the value still waiting in the queue. A pause during
+  // the drag may already have sent it.
+  function flush(entityId, action) {
+    debounced.get(`${entityId}:${DEBOUNCE_GROUP[action] || action}`)?.dispatch();
+  }
+
   // Sends the last of a run of values; each one it replaces resolves as superseded.
   function sendLater(entity, action, plan, options) {
     const key = `${entity.entity_id}:${DEBOUNCE_GROUP[action] || action}`;
     cancelDebounced(key);
     return new Promise((resolve) => {
-      const timer = setTimeout(() => {
+      const dispatch = () => {
+        clearTimeout(timer);
         debounced.delete(key);
         const current = live(entity);
-        if (current?.state === 'unavailable') {
+        if (current?.state === 'unavailable' || (options.canSend && !options.canSend(current))) {
           resolve(NOT_SENT);
           return;
         }
@@ -767,8 +776,9 @@ function createEntityActions({
           return;
         }
         resolve(send(current, call.domain, call.service, call.data, options));
-      }, DEBOUNCE_MS[action]);
-      debounced.set(key, { timer, resolve });
+      };
+      const timer = setTimeout(dispatch, DEBOUNCE_MS[action]);
+      debounced.set(key, { timer, resolve, dispatch });
     });
   }
 
@@ -1126,7 +1136,7 @@ function createEntityActions({
     lastKnownBrightness.clear();
   }
 
-  return { run, view, observe, cancelPending, reset };
+  return { run, flush, view, observe, cancelPending, reset };
 }
 
 module.exports = { describeEntity, createEntityActions, getEntityDomain, hasFeature };
