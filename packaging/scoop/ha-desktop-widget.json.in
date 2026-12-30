@@ -1,0 +1,14 @@
+{
+  "version": "@VERSION@",
+  "description": "Control Home Assistant devices from your desktop",
+  "homepage": "https://hadesktopwidget.com/",
+  "license": "MIT",
+  "architecture": {
+    "64bit": {
+      "url": "@PORTABLE_URL@#/ha-desktop-widget.exe",
+      "hash": "@PORTABLE_SHA256@"
+    }
+  },
+  "bin": "ha-desktop-widget.exe",
+  "shortcuts": [["ha-desktop-widget.exe", "HA Desktop Widget"]]
+}

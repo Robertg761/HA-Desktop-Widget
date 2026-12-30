@@ -48,6 +48,7 @@ function load({
     fs,
     path,
     userDataPath: profile,
+    serverDirectory: profile,
     CONFIG_FILE_NAME: 'config.json',
     app,
     dialog,

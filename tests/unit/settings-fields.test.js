@@ -1,8 +1,6 @@
 /**
  * @jest-environment jsdom
  */
-const fs = require('fs');
-const path = require('path');
 const {
   SYNC_SECTION_FIELDS,
   HA_PROFILE_FIELDS,
@@ -53,6 +51,10 @@ const SAMPLES = {
       source: { kind: 'area', id: 'office' },
     },
   ],
+  pageRules: [
+    { kind: 'entity', enabled: true, entityId: 'light.old', state: 'on', pageId: 'home' },
+    { kind: 'schedule', enabled: true, start: '21:00', end: '06:00', days: [5], pageId: 'office' },
+  ],
   rightNowPageAfter: 'home',
   rightNowHiddenEntities: ['light.old'],
   comparisonGraphs: [
@@ -71,6 +73,13 @@ const SAMPLES = {
   selectedWeatherEntity: 'weather.old',
   primaryMediaPlayer: 'media_player.old',
   activeTabId: 'home',
+  desktopStrips: {
+    'strip:1': {
+      entityIds: ['light.old', 'switch.hall'],
+      orientation: 'vertical',
+      bounds: { x: 1, y: 2, width: 148, height: 180 },
+    },
+  },
   desktopPins: { 'light.old': { x: 1, y: 2, width: 168, height: 148 } },
   globalHotkeys: { enabled: true, hotkeys: { 'light.old': { hotkey: 'Ctrl+1' } } },
   'ui.theme': 'dark',
@@ -99,8 +108,17 @@ const SAMPLES = {
   'ui.seasonal': { enabled: true, colors: false, holidays: { halloween: false }, show: 'auto' },
   'ui.personalizationSectionsCollapsed': { colors: true },
   'ui.enableInteractionDebugLogs': true,
+  'ui.allowExternalActions': true,
+  'ui.mobileAppEnabled': true,
+  'ui.mobileAppMediaDevices': true,
   'ui.reportPcPresence': true,
   'ui.reportPcMediaDevices': true,
+  'ui.reportPcSystemMetrics': true,
+  'ui.reportPcActiveApp': true,
+  'ui.allowLockScreen': true,
+  'ui.allowSleepComputer': true,
+  'ui.allowMediaPlayPause': true,
+  'ui.allowMediaMute': true,
   'ui.scale': 1.3,
   'ui.followOmarchy': false,
 };
@@ -131,6 +149,16 @@ const ALL_FIELDS = [
 ].filter((key) => key !== 'ui');
 
 describe('the settings field registry', () => {
+  test('server names and selection stay out of files, sync and Home Assistant profiles', () => {
+    const config = {
+      ui: {},
+      serverRegistry: { activeId: 'original', servers: [{ id: 'original', name: 'Private home' }] },
+    };
+    expect(serializeSettingsFile(config)).not.toContain('Private home');
+    expect(JSON.stringify(buildLocalSections(config))).not.toContain('Private home');
+    expect(JSON.stringify(buildProfileDocumentFromConfig(config))).not.toContain('Private home');
+  });
+
   test('has a sample for every field it declares', () => {
     expect(ALL_FIELDS.filter((key) => !(key in SAMPLES))).toEqual([]);
     expect(Object.keys(SAMPLES).filter((key) => !ALL_FIELDS.includes(key))).toEqual([]);
@@ -436,10 +464,7 @@ describe('defaults and controls', () => {
   });
 
   test('every bound control is in the Settings markup, as a switch or a list of its choices', () => {
-    const page = new DOMParser().parseFromString(
-      fs.readFileSync(path.resolve(__dirname, '../../index.html'), 'utf8'),
-      'text/html'
-    );
+    const page = new DOMParser().parseFromString(require('../helpers/widget-html'), 'text/html');
     expect(SETTING_CONTROLS.length).toBeGreaterThan(0);
     SETTING_CONTROLS.forEach(({ path: key, id }) => {
       const control = page.getElementById(id);

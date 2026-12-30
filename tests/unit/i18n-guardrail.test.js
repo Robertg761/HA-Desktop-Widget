@@ -34,7 +34,7 @@ function collectTranslateKeys() {
 }
 
 function collectDataI18nKeys() {
-  const html = fs.readFileSync(path.resolve(__dirname, '../../index.html'), 'utf8');
+  const html = require('../helpers/widget-html');
   const keyPattern = /data-i18n(?:-[a-z-]+)?="([^"]+)"/g;
   const keys = new Set();
   let match;
@@ -45,7 +45,7 @@ function collectDataI18nKeys() {
 }
 
 function collectDynamicI18nOwnershipViolations() {
-  const html = fs.readFileSync(path.resolve(__dirname, '../../index.html'), 'utf8');
+  const html = require('../helpers/widget-html');
   const dynamicIds = [
     'desktop-pin-empty-kicker',
     'desktop-pin-empty-title',
@@ -132,7 +132,7 @@ function collectGuardrailViolations() {
   targets.forEach((file) => {
     const text = fs.readFileSync(path.resolve(__dirname, '../../', file), 'utf8');
     if (file === 'index.html') {
-      collectHtmlViolations(text);
+      collectHtmlViolations(require('../helpers/widget-html'));
       return;
     }
 

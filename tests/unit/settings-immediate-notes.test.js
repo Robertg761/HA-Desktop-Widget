@@ -1,17 +1,12 @@
 /**
  * @jest-environment jsdom
  */
-const fs = require('fs');
-const path = require('path');
 
 // Most of Settings previews and saves on Save. The few settings the OS or the locale bootstrap
 // must apply at once say so next to the control.
 describe('Settings that take effect immediately', () => {
   beforeAll(() => {
-    document.documentElement.innerHTML = fs.readFileSync(
-      path.resolve(__dirname, '../../index.html'),
-      'utf8'
-    );
+    document.documentElement.innerHTML = require('../helpers/widget-html');
   });
 
   const noteNear = (controlId) =>
@@ -35,10 +30,7 @@ describe('Settings that take effect immediately', () => {
 
 describe('Language selector', () => {
   it('names English in English, like every other language is named in its own', () => {
-    document.documentElement.innerHTML = fs.readFileSync(
-      path.resolve(__dirname, '../../index.html'),
-      'utf8'
-    );
+    document.documentElement.innerHTML = require('../helpers/widget-html');
     const i18n = require('../../src/i18n.js');
     i18n.setLocaleBootstrap({ activeLocale: 'de', messages: { English: 'Englisch' } });
     i18n.translateDocument(document);

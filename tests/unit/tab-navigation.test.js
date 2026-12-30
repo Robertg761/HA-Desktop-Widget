@@ -2,8 +2,6 @@
  * @jest-environment jsdom
  */
 
-const fs = require('fs');
-const path = require('path');
 const {
   bindTabListKeyboard,
   bindTabListOrientation,
@@ -306,7 +304,7 @@ describe('bindTabTooltips', () => {
 });
 
 describe('Settings rail markup', () => {
-  const html = fs.readFileSync(path.resolve(__dirname, '../../index.html'), 'utf8');
+  const html = require('../helpers/widget-html');
   const doc = new DOMParser().parseFromString(html, 'text/html');
   const tabs = [...doc.querySelectorAll('#settings-modal .modal-tabs [role="tab"]')];
 

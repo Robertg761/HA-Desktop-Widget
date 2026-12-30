@@ -2,6 +2,7 @@
  * @jest-environment jsdom
  */
 
+const { triggerMockEvent } = require('../mocks/electron.js');
 const { createRendererHarness, warmUpRenderer } = require('../helpers/renderer-harness');
 
 describe('Show log file', () => {
@@ -21,6 +22,8 @@ describe('Show log file', () => {
         api.openLogs = jest.fn(openLogs);
       },
     });
+    triggerMockEvent('openSettings');
+    await harness.flushAsync();
     document.getElementById('view-logs-btn').click();
     await harness.flushAsync();
   };
@@ -66,6 +69,8 @@ describe('Show log file', () => {
         }));
       },
     });
+    triggerMockEvent('openSettings');
+    await harness.flushAsync();
     document.getElementById('view-logs-btn').click();
     await harness.flushAsync();
 
@@ -99,6 +104,8 @@ describe('the Home Assistant notifications switch', () => {
     });
   };
   const toggle = async () => {
+    triggerMockEvent('openSettings');
+    await harness.flushAsync();
     const box = document.getElementById('persistent-notification-toasts');
     box.checked = !box.checked;
     box.dispatchEvent(new Event('change'));

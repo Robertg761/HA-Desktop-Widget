@@ -12,12 +12,16 @@ const EASE_EMPHASIZED = 'cubic-bezier(0.16, 1, 0.3, 1)';
 const indicatorRects = new WeakMap();
 const indicatorObservers = new WeakMap();
 
-function prefersReducedMotion() {
+export function reducedMotionQuery() {
   try {
-    return !!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    return window.matchMedia?.('(prefers-reduced-motion: reduce)');
   } catch {
-    return false;
+    return null;
   }
+}
+
+function prefersReducedMotion() {
+  return !!reducedMotionQuery()?.matches;
 }
 
 function canAnimate(element) {

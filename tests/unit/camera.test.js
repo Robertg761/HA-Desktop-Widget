@@ -30,7 +30,8 @@ mockHls.Events = {
   MANIFEST_PARSED: 'manifestParsed',
 };
 
-jest.mock('hls.js', () => mockHls, { virtual: true });
+const mockImportHls = jest.fn(() => mockHls);
+jest.mock('hls.js', () => mockImportHls(), { virtual: true });
 
 // Mock dependencies
 jest.mock('../../src/dialogs.js', () => ({
@@ -248,6 +249,24 @@ describe('Camera Module', () => {
     afterEach(() => {
       camera.disposeAllCameraPreviews();
       jest.useRealTimers();
+    });
+
+    it('only loads the HLS player after a live stream URL is available', async () => {
+      await jest.isolateModulesAsync(async () => {
+        const player = require('../../src/camera.js');
+        try {
+          mockWebSocketRequest.mockResolvedValueOnce({ success: false });
+          player.mountCameraPreview(createPreviewTile(), 'camera.offline', 'live');
+          await flushLivePreviewStart();
+          expect(mockImportHls).not.toHaveBeenCalled();
+          player.disposeAllCameraPreviews();
+          player.mountCameraPreview(createPreviewTile(), 'camera.front_door', 'live');
+          await flushLivePreviewStart();
+          expect(mockImportHls).toHaveBeenCalledTimes(1);
+        } finally {
+          player.disposeAllCameraPreviews();
+        }
+      });
     });
 
     it('normalizes supported modes and defaults invalid values to off', () => {
@@ -484,6 +503,37 @@ describe('Camera Module', () => {
       retryBuffer.onload();
       expect(tile.dataset.cameraPreviewState).toBe('ready');
       expect(activeImage(tile)).toBe(retryBuffer);
+    });
+
+    it('uses the pin transport for HLS and discards a late playlist after reconnect', async () => {
+      const tile = createPreviewTile();
+      let resolveFirst;
+      const socket = {
+        request: jest
+          .fn()
+          .mockImplementationOnce(
+            () =>
+              new Promise((resolve) => {
+                resolveFirst = resolve;
+              })
+          )
+          .mockResolvedValue({ success: true, result: { url: '/api/hls/current.m3u8' } }),
+      };
+      camera.mountCameraPreview(tile, 'camera.front_door', 'live', socket);
+      await flushLivePreviewStart();
+      expect(socket.request).toHaveBeenCalledWith({
+        type: 'camera/stream',
+        entity_id: 'camera.front_door',
+        format: 'hls',
+      });
+      camera.refreshCameraPreview('camera.front_door', { force: true });
+      await flushLivePreviewStart();
+      resolveFirst({ success: true, result: { url: '/api/hls/old.m3u8' } });
+      await flushLivePreviewStart();
+      expect(mockHlsInstance.loadSource).toHaveBeenCalledTimes(1);
+      expect(mockHlsInstance.loadSource).toHaveBeenCalledWith('ha://hls/api/hls/current.m3u8');
+      camera.disposeCameraPreview(tile);
+      expect(mockHlsInstance.destroy).toHaveBeenCalledTimes(1);
     });
 
     it('keeps one authenticated HLS stream open while the tile is visible', async () => {

@@ -37,7 +37,7 @@
   "url": "https://hadesktopwidget.com/vs/ha-desktop-rikodev",
   "name": "HA Desktop Widget vs HA Desktop by RikoDEV for Home Assistant",
   "description": "HA Desktop Widget compared with HA Desktop by RikoDEV: platforms, sign-in, features and where each is ahead. First-party comparison, facts from each README.",
-  "dateModified": "2026-12-08",
+  "dateModified": "2026-12-29",
   "inLanguage": "en",
   "isPartOf": {
     "@id": "https://hadesktopwidget.com/#website"
@@ -57,7 +57,7 @@
       "name": "What is the difference between HA Desktop Widget and HA Desktop by RikoDEV?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Both are free, open-source Home Assistant desktop apps for Windows, macOS and Linux that sign in through your browser. HA Desktop by RikoDEV is built with C# and Avalonia, lives in the tray, and can optionally share this PC's sensors with Home Assistant. HA Desktop Widget is built with Electron and adds desktop pins, global hotkeys, alerts and sensor graphs, but it does not send PC sensors to Home Assistant."
+        "text": "Both are free, open-source Home Assistant desktop apps for Windows, macOS and Linux that sign in through your browser. HA Desktop by RikoDEV is built with C# and Avalonia, lives in the tray, and can optionally share this PC's sensors with Home Assistant. HA Desktop Widget is built with Electron and adds desktop pins, global hotkeys, alerts and sensor graphs. Its optional Companion integration shares computer presence and battery status. For CPU, GPU or disk readings, choose RikoDEV."
       }
     },
     {
@@ -124,21 +124,21 @@
       <div class="eyebrow"><a href="/alternatives">← Compare apps</a></div>
       <h1>HA Desktop Widget vs HA Desktop by RikoDEV</h1>
     </header>
-    <p><a href="/">HA Desktop Widget</a> and <a href="https://github.com/RikoDEV/ha-desktop" target="_blank" rel="noopener">HA Desktop by RikoDEV</a> are both free, open-source Home Assistant desktop apps for Windows, macOS and Linux that sign in on Home Assistant's own page. The main difference: HA Desktop by RikoDEV can optionally share your PC's sensors with Home Assistant, while HA Desktop Widget focuses on controlling your home from the desktop and adds desktop pins, hotkeys and alerts. Last updated December 8, 2026.</p>
+    <p><a href="/">HA Desktop Widget</a> and <a href="https://github.com/RikoDEV/ha-desktop" target="_blank" rel="noopener">HA Desktop by RikoDEV</a> are both free, open-source Home Assistant desktop apps for Windows, macOS and Linux that sign in on Home Assistant's own page. Both can share battery status. RikoDEV also reports hardware readings such as CPU and GPU use. HA Desktop Widget offers desktop pins, hotkeys and alerts. Last updated December 29, 2026.</p>
     <p class="fine-print">Written by the HA Desktop Widget project, so it is a first-party comparison, not an independent review. Other apps are described from their own README or documentation, read on December 8, 2026. Check them for the latest. Corrections are welcome in the <a href="https://github.com/Robertg761/HA-Desktop-Widget/issues" target="_blank" rel="noopener">issue tracker</a>.</p>
 
     <h2>At a glance</h2>
     <table>
       <thead><tr><th></th><th>HA Desktop Widget</th><th>HA Desktop by RikoDEV</th></tr></thead>
       <tbody>
-        <tr><th scope="row">Platforms</th><td>Windows 10 and 11 (x64), macOS 13 or later, 64-bit Linux</td><td>Windows, macOS (Apple Silicon and Intel), Linux x64</td></tr>
+        <tr><th scope="row">Platforms</th><td>Windows 10 and 11 on x64, Windows 11 on Arm, macOS 13 or later (Intel and Apple Silicon), Linux (x64 and arm64)</td><td>Windows, macOS (Apple Silicon and Intel), Linux x64</td></tr>
         <tr><th scope="row">Built with</th><td>Electron</td><td>C#, .NET and Avalonia UI</td></tr>
         <tr><th scope="row">License and price</th><td>Free, MIT. Optional Cloud Sync is USD 24 a year; folder sync is free.</td><td>Free, MIT</td></tr>
-        <tr><th scope="row">Sign-in</th><td>Home Assistant's own page in your browser; token is an advanced option</td><td>Browser sign-in (OAuth), stored in the OS credential store</td></tr>
-        <tr><th scope="row">Where it lives</th><td>Always-on-top panel and tray; tiles can be pinned to the desktop</td><td>System tray flyout</td></tr>
+        <tr><th scope="row">Sign-in</th><td>Browser sign-in or a long-lived access token</td><td>Browser sign-in (OAuth), stored in the OS credential store</td></tr>
+        <tr><th scope="row">Where it lives</th><td>Always-on-top panel, desktop pins, live tray values and Quick Access controls</td><td>System tray flyout</td></tr>
         <tr><th scope="row">Hotkeys and alerts</th><td>Global entity hotkeys, Ctrl+K search, desktop alerts and pop-up cards</td><td>Home Assistant notifications in the system notification centre</td></tr>
-        <tr><th scope="row">PC sensors to Home Assistant</th><td>No</td><td>Optional, off by default (CPU, memory, disks, GPU, battery and more)</td></tr>
-        <tr><th scope="row">Graphs</th><td>Per-tile charts and 24-hour comparison graphs</td><td>Sensor gauges</td></tr>
+        <tr><th scope="row">PC sensors to Home Assistant</th><td>Optional presence and battery status through <a href="/companion">Companion</a>. No CPU, GPU or disk readings.</td><td>Optional, off by default (CPU, memory, disks, GPU, battery and more)</td></tr>
+        <tr><th scope="row">Graphs</th><td>Compare up to seven sensors over 6 hours, 24 hours, 7 days or 30 days. For one sensor, see 30 or 90 days when Home Assistant has long-term statistics.</td><td>Sensor gauges</td></tr>
         <tr><th scope="row">Languages</th><td>English, German, Spanish, French, Arabic, Hindi, Chinese</td><td>English, French, German, Polish, Russian</td></tr>
         <tr><th scope="row">Maturity</th><td>More than 100 releases since August 2025</td><td>Young: v1.1.0 released December 5, 2026</td></tr>
       </tbody>
@@ -155,14 +155,14 @@
 
     <h2>Pick HA Desktop by RikoDEV if</h2>
     <ul>
-      <li>you want one app that can also report this PC's sensors to Home Assistant</li>
+      <li>you want to share CPU, memory, GPU or disk readings with Home Assistant</li>
       <li>you like a tray flyout with weather and media widgets</li>
       <li>you prefer a .NET app over an Electron one</li>
     </ul>
 
     <h2>Questions</h2>
     <h3>What is the difference between HA Desktop Widget and HA Desktop by RikoDEV?</h3>
-    <p>Both are free, open-source Home Assistant desktop apps for Windows, macOS and Linux that sign in through your browser. HA Desktop by RikoDEV is built with C# and Avalonia, lives in the tray, and can optionally share this PC's sensors with Home Assistant. HA Desktop Widget is built with Electron and adds desktop pins, global hotkeys, alerts and sensor graphs, but it does not send PC sensors to Home Assistant.</p>
+    <p>Both are free, open-source Home Assistant desktop apps for Windows, macOS and Linux that sign in through your browser. HA Desktop by RikoDEV is built with C# and Avalonia, lives in the tray, and can optionally share this PC's sensors with Home Assistant. HA Desktop Widget is built with Electron and adds desktop pins, global hotkeys, alerts and sensor graphs. Its optional Companion integration shares computer presence and battery status. For CPU, GPU or disk readings, choose RikoDEV.</p>
     <h3>Does HA Desktop by RikoDEV share PC sensors?</h3>
     <p>Yes, optionally. Its README lists sensors such as CPU, memory, disks, GPU, battery and network, and says sharing is off by default.</p>
     <h3>Can I run HA Desktop Widget and HA Desktop by RikoDEV together?</h3>

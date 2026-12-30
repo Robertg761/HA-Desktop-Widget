@@ -31,18 +31,15 @@ describe('holding the seasonal theme for a newcomer', () => {
 
   const loadRenderer = async (config, shellHtml = '<main class="widget-content"></main>') => {
     seasonal = null;
-    // The renderer makes one manager for the window; this stands in for it and keeps what the
-    // renderer handed it.
-    jest.doMock('../../src/seasonal-effects.js', () => ({
-      SeasonalEffectsManager: class {
-        constructor(_canvasId, options = {}) {
-          this.isHeld = options.isHeld;
-          this.apply = jest.fn();
-          // What each refresh was told: whether the holiday was held when it asked.
-          this.refresh = jest.fn(() => this.heldAtRefresh.push(this.isHeld()));
-          this.heldAtRefresh = [];
-          seasonal = this;
-        }
+    jest.doMock('../../src/seasonal-loader.js', () => ({
+      createSeasonalLoader(isHeld) {
+        seasonal = {
+          isHeld,
+          apply: jest.fn(),
+          refresh: jest.fn(() => seasonal.heldAtRefresh.push(isHeld())),
+          heldAtRefresh: [],
+        };
+        return seasonal;
       },
     }));
     await harness.load({
@@ -58,7 +55,7 @@ describe('holding the seasonal theme for a newcomer', () => {
   );
   afterEach(() => {
     harness.cleanup();
-    jest.dontMock('../../src/seasonal-effects.js');
+    jest.dontMock('../../src/seasonal-loader.js');
   });
 
   it('holds it over the welcome steps of a fresh profile', async () => {

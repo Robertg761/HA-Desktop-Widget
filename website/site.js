@@ -52,7 +52,7 @@ const ARM_FILES = {
 };
 
 /* What to do after downloading each file. The last step is the same everywhere. */
-const CONNECT = 'Enter your Home Assistant address and approve it in your browser.';
+const CONNECT = 'Pick a Home Assistant server found on your network or enter its address. Sign in through your browser or use a long-lived access token.';
 /* The app isn't code-signed, so the browser may hold the download back before Windows questions the
    file itself. Edge is the browser Windows comes with, and the one that does. */
 const EDGE = 'If Edge says the file “isn’t commonly downloaded”, open the <b>…</b> (More actions) menu beside it and choose <b>Keep</b>, then <b>Show more</b> and <b>Keep anyway</b>.';
@@ -71,7 +71,7 @@ const TRAY = {
   linux: `The widget lives in the system tray, on desktops that have one. ${BRING_BACK}`,
 };
 /* Signing in is stored in the system keyring, and a minimal desktop (i3, Sway, Hyprland) may not run one. */
-const KEYRING = 'Remembering your sign-in needs a running keyring, such as <b>GNOME Keyring</b> or <b>KWallet</b>. Most desktops have one; on a minimal setup, install and start one first, or from version 4.2.2 choose to stay signed in without one.';
+const KEYRING = 'The widget saves your sign-in in a keyring such as <b>GNOME Keyring</b> or <b>KWallet</b>. Without one, you can choose to save it in an unencrypted file readable only by your user account.';
 /* Ubuntu 23.10 and later stop an AppImage from starting Chromium's sandbox, so a double-clicked one
    exits without a window. It goes with the double-click step, which is the one that fails, and the
    guide in docs/ has the ways around it. */

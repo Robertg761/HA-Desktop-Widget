@@ -15,17 +15,8 @@ import { prefersReducedMotion } from './motion.js';
 import { getRendererHost } from '@hadw/renderer/host.js';
 import { canTryWebRtc, clearWebRtcUnsupported, startWebRtcSession } from './camera-webrtc.js';
 import { createOpenInHomeAssistantLink } from './ha-open-link.js';
+import { CAMERA_PREVIEW_REFRESH_OPTIONS, normalizeCameraPreviewRefresh } from './camera-options.js';
 
-const CAMERA_PREVIEW_REFRESH_OPTIONS = Object.freeze([
-  { value: 'off', label: 'Static icon (default)', intervalMs: 0 },
-  { value: 'live', label: 'Live stream while visible (higher usage)', intervalMs: 0 },
-  { value: '30s', label: 'Snapshot every 30 seconds (efficient)', intervalMs: 30000 },
-  { value: '10s', label: 'Snapshot every 10 seconds', intervalMs: 10000 },
-  { value: '5s', label: 'Snapshot every 5 seconds (frequent)', intervalMs: 5000 },
-]);
-const CAMERA_PREVIEW_REFRESH_VALUES = new Set(
-  CAMERA_PREVIEW_REFRESH_OPTIONS.map((option) => option.value)
-);
 const CAMERA_PREVIEW_ERROR_RETRY_MS = 30000;
 const CAMERA_PREVIEW_LOAD_TIMEOUT_MS = 20000;
 const CAMERA_PREVIEW_LIVE_START_TIMEOUT_MS = 30000;
@@ -70,12 +61,6 @@ let activeExpandedCameraPreview = null;
 /** "Updated 11:22 AM": when the picture on screen was taken, which is when it arrived. */
 function getCameraUpdatedLabel() {
   return t('Updated {{time}}', { time: formatClockTime(new Date()) });
-}
-
-function normalizeCameraPreviewRefresh(value) {
-  if (typeof value !== 'string') return 'off';
-  const normalized = value.trim().toLowerCase();
-  return CAMERA_PREVIEW_REFRESH_VALUES.has(normalized) ? normalized : 'off';
 }
 
 function getCameraPreviewRefreshMs(value) {
@@ -304,14 +289,30 @@ function hasCameraPreviewAudioTrack(record) {
   if (stream && typeof stream.getAudioTracks === 'function') {
     if (stream.getAudioTracks().some((track) => track?.readyState !== 'ended')) return true;
   }
+  // A multiplexed HLS feed can advertise an audio codec without a separate rendition.
+  if (
+    record.hls?.levels?.[record.hls.currentLevel]?.audioCodec ||
+    record.video?.audioTracks?.length
+  ) {
+    return true;
+  }
   if (record.hls && Array.isArray(record.hls.audioTracks) && record.hls.audioTracks.length > 0) {
     return true;
   }
   return false;
 }
 
-function syncExpandedCameraAudioControl(record) {
-  const muteButton = record?.expandedPreview?.muteButton;
+function bindCameraMute(record, button) {
+  button.onclick = (event) => {
+    event.stopPropagation();
+    if (!hasCameraPreviewAudioTrack(record)) return;
+    record.soundOn = !record.soundOn;
+    syncCameraAudioControl(record);
+  };
+}
+
+function syncCameraAudioControl(record) {
+  const muteButton = record?.expandedPreview?.muteButton || record?.pinMute;
   if (!muteButton) return;
   const hasAudio = hasCameraPreviewAudioTrack(record);
   muteButton.hidden = !hasAudio;
@@ -330,6 +331,7 @@ function syncExpandedCameraAudioControl(record) {
   muteButton.classList.toggle('active', !muted);
   muteButton.dataset.muted = String(muted);
   const label = muted ? t('Unmute') : t('Mute');
+  muteButton.title = label;
   muteButton.textContent = label;
   muteButton.setAttribute('aria-label', label);
 }
@@ -376,7 +378,7 @@ function resetCameraPreviewVideo(record) {
   }
   clearVideoSrcObject(record.video);
   record.video.removeAttribute('src');
-  syncExpandedCameraAudioControl(record);
+  syncCameraAudioControl(record);
   // A stream that stopped leaves a frame only if a still is still showing.
   setCameraPreviewHasFrame(record, hasCameraPreviewFrame(record));
 }
@@ -613,7 +615,7 @@ function markCameraLivePreviewReady(record, requestId) {
   // plain caption colours) over a bright picture for as long as the stream played.
   setCameraPreviewHasFrame(record, true);
   setCameraPreviewState(record, 'ready', 'Live now');
-  syncExpandedCameraAudioControl(record);
+  syncCameraAudioControl(record);
   startCameraLiveWatchdog(record, requestId);
 }
 
@@ -774,16 +776,17 @@ function playCameraVideoElement(video) {
 
 async function startCameraPreviewHls(record, requestId) {
   try {
-    const HlsLib = await loadHls();
-    const hlsUrl = await getHlsStreamUrl(record.entityId);
+    const hlsUrl = await getHlsStreamUrl(record.entityId, record.socket);
     if (record.disposed || record.requestId !== requestId) return;
     if (!hlsUrl) {
       useCameraLiveCompatibilityFallback(record, requestId);
       return;
     }
 
+    const HlsLib = await loadHls();
+    if (record.disposed || record.requestId !== requestId) return;
     const video = record.video;
-    video.muted = !(record.expandedPreview && record.soundOn);
+    video.muted = !((record.expandedPreview || record.pinMute) && record.soundOn);
     video.autoplay = true;
     video.playsInline = true;
     video.onloadeddata = () => markCameraLivePreviewReady(record, requestId);
@@ -807,6 +810,11 @@ async function startCameraPreviewHls(record, requestId) {
       });
       if (HlsLib.Events.MANIFEST_PARSED) {
         hls.on(HlsLib.Events.MANIFEST_PARSED, playVideo);
+      }
+      if (HlsLib.Events.AUDIO_TRACKS_UPDATED) {
+        hls.on(HlsLib.Events.AUDIO_TRACKS_UPDATED, () => {
+          if (record.hls === hls) syncCameraAudioControl(record);
+        });
       }
       hls.loadSource(hlsUrl);
       hls.attachMedia(video);
@@ -846,7 +854,7 @@ function fallbackCameraPreviewWebRtcToHls(record, requestId, reason = 'webrtc-fa
 
 function startCameraPreviewWebRtc(record, requestId) {
   const video = record.video;
-  video.muted = !(record.expandedPreview && record.soundOn);
+  video.muted = !((record.expandedPreview || record.pinMute) && record.soundOn);
   video.autoplay = true;
   video.playsInline = true;
   video.onloadeddata = () => markCameraLivePreviewReady(record, requestId);
@@ -856,15 +864,16 @@ function startCameraPreviewWebRtc(record, requestId) {
 
   let session = null;
   session = startWebRtcSession(record.entityId, {
+    ws: record.socket,
     onStream: (stream) => {
       if (record.disposed || record.requestId !== requestId || record.webrtc !== session) return;
       video.srcObject = stream;
       playCameraVideoElement(video);
-      syncExpandedCameraAudioControl(record);
+      syncCameraAudioControl(record);
     },
     onAudioTrack: () => {
       if (record.disposed || record.requestId !== requestId || record.webrtc !== session) return;
-      syncExpandedCameraAudioControl(record);
+      syncCameraAudioControl(record);
     },
     onError: ({ reason }) => {
       if (record.disposed || record.requestId !== requestId || record.webrtc !== session) return;
@@ -901,7 +910,7 @@ async function requestCameraLivePreview(record) {
       : CAMERA_PREVIEW_LIVE_START_TIMEOUT_MS
   );
 
-  if (canTryWebRtc(record.entityId)) {
+  if (canTryWebRtc(record.entityId, record.socket)) {
     startCameraPreviewWebRtc(record, requestId);
     return;
   }
@@ -986,7 +995,7 @@ function ensureCameraPreviewObserver() {
   return cameraPreviewObserver;
 }
 
-function mountCameraPreview(tile, entityId, refreshValue) {
+function mountCameraPreview(tile, entityId, refreshValue, socket = websocket) {
   const normalizedRefresh = normalizeCameraPreviewRefresh(refreshValue);
   const intervalMs = getCameraPreviewRefreshMs(normalizedRefresh);
   const previewMode = getCameraPreviewMode(normalizedRefresh);
@@ -1084,9 +1093,12 @@ function mountCameraPreview(tile, entityId, refreshValue) {
     tile,
     timerId: null,
     expandedPreview: null,
+    socket,
+    pinMute: tile.querySelector('.desktop-pin-camera-mute'),
     video,
     visual,
   };
+  if (record.pinMute) bindCameraMute(record, record.pinMute);
   cameraPreviewRecords.set(tile, record);
   tile.dataset.cameraPreviewRefresh = normalizedRefresh;
   tile.dataset.cameraPreviewMode = previewMode;
@@ -1139,6 +1151,7 @@ function disposeCameraPreview(tile) {
   if (record.expandedPreview) {
     record.expandedPreview.close({ animate: false, restoreFocus: false });
   }
+  if (record.pinMute) record.pinMute.onclick = null;
   record.disposed = true;
   record.requestId += 1;
   clearCameraPreviewTimer(record);
@@ -1403,17 +1416,10 @@ function openExpandedCameraPreview(record, camera) {
   record.expandedPreview = expandedPreview;
   record.soundOn = false;
   activeExpandedCameraPreview = expandedPreview;
-  syncExpandedCameraAudioControl(record);
+  syncCameraAudioControl(record);
 
   closeButton.onclick = close;
-  if (muteButton) {
-    muteButton.onclick = (event) => {
-      event.stopPropagation();
-      if (!hasCameraPreviewAudioTrack(record)) return;
-      record.soundOn = !record.soundOn;
-      syncExpandedCameraAudioControl(record);
-    };
-  }
+  if (muteButton) bindCameraMute(record, muteButton);
   if (reconnectButton) {
     reconnectButton.onclick = (event) => {
       event.stopPropagation();
@@ -1462,9 +1468,9 @@ async function loadHls() {
   }
 }
 
-async function getHlsStreamUrl(entityId) {
+async function getHlsStreamUrl(entityId, socket = websocket) {
   try {
-    const res = await websocket.request({
+    const res = await socket.request({
       type: 'camera/stream',
       entity_id: entityId,
       format: 'hls',
@@ -1473,7 +1479,7 @@ async function getHlsStreamUrl(entityId) {
       const rawUrl = typeof res.result === 'string' ? res.result : res.result.url;
       const abs = new URL(
         rawUrl,
-        websocket.getActiveUrl?.() ||
+        socket.getActiveUrl?.() ||
           (state.CONFIG && state.CONFIG.homeAssistant && state.CONFIG.homeAssistant.url) ||
           ''
       );
@@ -1806,13 +1812,13 @@ async function openCamera(cameraId, options = {}) {
     };
 
     const startHls = async (generation) => {
-      // Load the optional player and request the stream in parallel. Either may
-      // outlive the modal, so every continuation is generation guarded.
-      const [HlsLib, hlsUrl] = await Promise.all([loadHls(), getHlsStreamUrl(cameraId)]);
+      const hlsUrl = await getHlsStreamUrl(cameraId);
       if (closed || generation !== streamGeneration || !modal.isConnected) return;
       let hlsStarted = false;
 
       if (hlsUrl) {
+        const HlsLib = await loadHls();
+        if (closed || generation !== streamGeneration || !modal.isConnected) return;
         const video = ensureModalVideo();
         if (!video) {
           // Bail out without parking the viewer on a spinner that nothing will ever clear.

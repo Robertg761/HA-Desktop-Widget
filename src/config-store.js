@@ -34,7 +34,7 @@ function isAuthoritative(config) {
 
 function rejection(response) {
   const error = new Error(response?.error || t('The main process rejected the settings update'));
-  if (response && typeof response === 'object') error.result = response;
+  if (response && typeof response === 'object') Object.assign(error, { result: response });
   return error;
 }
 
@@ -194,7 +194,7 @@ export function createConfigStore({
   /**
    * Change the config.
    *
-   * @param {Object|Function} change - A patch of top-level keys, which is what main is sent; or a
+   * @param {import('../types/ha').WidgetConfig|Function} change - A patch of top-level keys, which is what main is sent; or a
    *   function given a copy of the config to edit (or to return a new one from), in which case
    *   main is sent the whole result.
    * @param {Object} [options]
@@ -205,6 +205,7 @@ export function createConfigStore({
    *   write fails, the config goes back to main's newest answer, unless `rollbackOnFailure` is
    *   false (a migration that is better kept than undone). Without a host that can persist,
    *   an optimistic change is kept here and the write resolves.
+   * @param {boolean} [options.rollbackOnFailure=true]
    * @param {boolean|Object} [options.history] - Keep the layout this replaces for Undo and
    *   Restore dashboard; an object is rememberDashboard's options ({ wholeLayout, undone }).
    * @param {Function} [options.apply] - A side effect to run once main has stored the change

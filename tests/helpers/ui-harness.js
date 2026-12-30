@@ -131,6 +131,7 @@ const state = require('../../src/state.js').default;
 const uiUtils = require('../../src/ui-utils.js');
 const dialogs = require('../../src/dialogs.js');
 const camera = require('../../src/camera.js');
+beforeAll(() => ui.loadCameraPlayback());
 const desktopPinSupport = require('../../src/desktop-pin-support.cjs');
 const {
   sampleConfig,

@@ -196,6 +196,7 @@ describe('Renderer stale favorite state handling', () => {
       applyAccentTheme: jest.fn(),
       applyBackgroundTheme: jest.fn(),
       applyUiPreferences: jest.fn(),
+      setUiPreferencesObserver: jest.fn(),
       applyWindowEffects: jest.fn(),
     }));
     mockUtils = {
@@ -429,6 +430,35 @@ describe('Renderer stale favorite state handling', () => {
     expect(mockElectronAPI.publishHaEntityUpdate).toHaveBeenCalledWith(
       expect.objectContaining({ entity_id: favoriteEntity.entity_id, state: 'off' })
     );
+  });
+
+  it('publishes the first strip and deltas for a member outside favorites', async () => {
+    await loadRenderer(createConfig({ desktopPins: {} }));
+    receiveStates([favoriteEntity, otherEntity]);
+    triggerMockEvent(
+      'configUpdated',
+      createConfig({
+        desktopPins: {},
+        desktopStrips: {
+          'strip:1': { entityIds: [favoriteEntity.entity_id, otherEntity.entity_id] },
+        },
+      })
+    );
+    await flushPromises();
+    expect(mockElectronAPI.publishHaSnapshot).toHaveBeenCalledWith({
+      [favoriteEntity.entity_id]: favoriteEntity,
+      [otherEntity.entity_id]: otherEntity,
+    });
+    const changed = { ...otherEntity, state: '73' };
+    mockWebsocket.emit('message', {
+      type: 'event',
+      event: {
+        event_type: 'state_changed',
+        data: { entity_id: otherEntity.entity_id, old_state: otherEntity, new_state: changed },
+      },
+    });
+    await jest.advanceTimersByTimeAsync(20);
+    expect(mockElectronAPI.publishHaEntityUpdate).toHaveBeenCalledWith(changed);
   });
 
   it('stops publishing entity state after the last desktop pin is removed', async () => {

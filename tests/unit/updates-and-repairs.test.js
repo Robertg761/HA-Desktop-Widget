@@ -2,8 +2,6 @@
  * @jest-environment jsdom
  */
 
-const fs = require('fs');
-const path = require('path');
 const { EventEmitter } = require('events');
 const { createMockElectronAPI } = require('../mocks/electron.js');
 
@@ -66,7 +64,7 @@ const state = require('../../src/state.js').default;
 const dialogs = require('../../src/dialogs.js');
 const ui = require('../../src/ui.js');
 
-const indexHtml = fs.readFileSync(path.resolve(__dirname, '../../index.html'), 'utf8');
+const indexHtml = require('../helpers/widget-html');
 const nextTick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('Pending updates in Right Now & Entity Actions', () => {

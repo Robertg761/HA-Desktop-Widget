@@ -91,7 +91,10 @@ export function formatClockTime(date, options = getClockFaceTimeOptions()) {
   return formatTime(date, { ...options, ...getClockTimeOptions() });
 }
 
-/** A date with a time of day, in the user's 12/24-hour setting. */
+/**
+ * A date with a time of day, in the user's 12/24-hour setting.
+ * @param {Intl.DateTimeFormatOptions} [options]
+ */
 export function formatClockDateTime(date, options = { dateStyle: 'medium', timeStyle: 'short' }) {
   return formatDateTime(date, { ...options, ...getClockTimeOptions() });
 }
@@ -171,7 +174,8 @@ export function joinUnit(valueText, unit) {
     const spacing = getUnitSpacing();
     if (spacing.percentFirst) {
       // A minus sign stays in front of the whole thing: "-%50".
-      const [, sign, digits] = /^([-\u2212+]?)([\s\S]*)$/.exec(valueText);
+      const sign = /^[-\u2212+]/.exec(valueText)?.[0] ?? '';
+      const digits = valueText.slice(sign.length);
       return `${sign}%${spacing.percent}${digits}`;
     }
     gap = spacing.percent;
@@ -451,6 +455,7 @@ export { HVAC_MODE_NAMES, STATE_NAMES, BINARY_STATE_NAMES };
 
 const relativeFormatCache = new Map();
 
+/** @param {Intl.RelativeTimeFormatStyle} [style] */
 function getRelativeFormat(style = 'short') {
   const locale = getFormatLocale();
   const key = `${locale}|${style}`;
@@ -476,7 +481,7 @@ function startOfDay(date) {
 
 // Whole calendar days from `now` to `date`: 0 today, 1 tomorrow, -1 yesterday.
 function dayDifference(date, now) {
-  return Math.round((startOfDay(date) - startOfDay(now)) / DAY_MS);
+  return Math.round((startOfDay(date).getTime() - startOfDay(now).getTime()) / DAY_MS);
 }
 
 /**
@@ -521,6 +526,7 @@ export function formatNearbyDay(date, now = Date.now()) {
 
 // Intl options for a day that is not today or next to it: its weekday within the coming week, else
 // month and day, with the year when it is another year.
+/** @returns {Intl.DateTimeFormatOptions} */
 function getDayOptions(date, now) {
   const offset = dayDifference(date, new Date(now));
   if (offset > 1 && offset < 7) return { weekday: 'short' };
@@ -621,12 +627,14 @@ export function formatDurationReading(value, unit) {
   if (Math.abs(value) * unitSeconds < 60) return null;
   let remaining = Math.round(Math.abs(value) * unitSeconds);
   const parts = [];
-  [
+  /** @type {[string, number][]} */
+  const units = [
     ['day', 86400],
     ['hour', 3600],
     ['minute', 60],
     ['second', 1],
-  ].forEach(([name, seconds]) => {
+  ];
+  units.forEach(([name, seconds]) => {
     const amount = Math.floor(remaining / seconds);
     remaining -= amount * seconds;
     if (amount > 0 && parts.length < 2) {

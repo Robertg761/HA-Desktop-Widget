@@ -1,0 +1,13 @@
+cask "ha-desktop-widget" do
+  version "@VERSION@"
+  sha256 "@DMG_SHA256@"
+
+  url "@DMG_URL@"
+  name "HA Desktop Widget"
+  desc "Control Home Assistant devices from your desktop"
+  homepage "https://hadesktopwidget.com/"
+
+  depends_on macos: ">= :ventura"
+
+  app "HA Desktop Widget.app"
+end

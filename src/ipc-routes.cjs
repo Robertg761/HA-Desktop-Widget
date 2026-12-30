@@ -30,7 +30,16 @@ const ALERT_POPUP = Object.freeze(['alert-popup']);
 const ALL_WINDOWS = Object.freeze(['main', 'desktop-pin', 'alert-popup']);
 const CONFIG_QUEUE = 'config';
 
-const IPC_ROUTES = deepFreeze({
+/**
+ * @typedef {object} IpcRoute
+ * @property {readonly string[]} roles
+ * @property {'config'} [queue]
+ * @property {object} [rejection]
+ * @property {boolean} [quiet]
+ */
+
+/** @type {Readonly<Record<string, IpcRoute>>} */
+const IPC_ROUTES = {
   'renderer-ready': { roles: MAIN },
   'get-config': { roles: MAIN },
   'get-window-displays': { roles: MAIN },
@@ -51,6 +60,8 @@ const IPC_ROUTES = deepFreeze({
   'discover-home-assistant': { roles: MAIN },
   'test-ha-connection': { roles: MAIN },
   'get-desktop-companion-registration': { roles: MAIN },
+  'sync-mobile-app': { roles: MAIN },
+  'receive-mobile-app-push': { roles: MAIN },
   'get-desktop-companion-state': { roles: MAIN },
   'apply-desktop-companion-command': { roles: MAIN },
 
@@ -63,6 +74,7 @@ const IPC_ROUTES = deepFreeze({
   'sync-desktop-pin-content-min-bounds': { roles: MAIN_AND_PINS, queue: CONFIG_QUEUE },
   'get-desktop-pin-bootstrap': { roles: MAIN_AND_PINS },
   'request-desktop-pin-action': { roles: MAIN_AND_PINS },
+  'publish-camera-pin-signal': { roles: MAIN },
   'desktop-pin-action-response': { roles: MAIN },
 
   // What the main window's Home Assistant connection tells the pins, the tray and the Omarchy bar
@@ -127,6 +139,7 @@ const IPC_ROUTES = deepFreeze({
   // The app
   'get-login-item-settings': { roles: MAIN },
   'set-login-item-settings': { roles: MAIN },
+  'manage-server': { roles: MAIN },
   'restart-app': { roles: MAIN },
   'check-for-updates': { roles: MAIN },
   'quit-and-install': { roles: MAIN },
@@ -136,6 +149,7 @@ const IPC_ROUTES = deepFreeze({
   'open-external': { roles: MAIN },
   // The donation dialog reads a status, not success.
   'start-card-donation': { roles: MAIN, rejection: { status: 'failed' } },
+  'read-theme-code': { roles: MAIN },
   'write-clipboard-text': { roles: MAIN },
   'debug-log': { roles: ALL_WINDOWS },
 
@@ -162,7 +176,8 @@ const IPC_ROUTES = deepFreeze({
   'show-alert-popup': { roles: MAIN },
   'get-alert-popup-bootstrap': { roles: ALERT_POPUP },
   'alert-popup-action': { roles: ALERT_POPUP },
-});
+};
+deepFreeze(IPC_ROUTES);
 
 const UNAUTHORIZED = Object.freeze({ success: false, error: 'Unauthorized' });
 
@@ -181,7 +196,7 @@ function deepFreeze(value) {
  * @param {object} deps
  * @param {{handle: Function}} deps.ipcMain
  * @param {{fromWebContents: Function}} deps.BrowserWindow
- * @param {Record<string, () => Iterable<{window: object}>>} deps.roles - For each role, the windows
+ * @param {Record<string, () => Iterable<{window: {isDestroyed(): boolean, webContents: object}}>>} deps.roles - For each role, the windows
  *   that have it now, each with what a handler should know about it. A sender gets the first role,
  *   in the order given, that lists its window.
  * @param {Record<string, (run: Function) => Function>} [deps.queues] - Wraps a call so it runs in

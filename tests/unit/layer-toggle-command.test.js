@@ -556,10 +556,7 @@ describe('the note under the popup hotkey in a desktop layer', () => {
   }
 
   beforeEach(() => {
-    document.documentElement.innerHTML = fs.readFileSync(
-      path.resolve(__dirname, '../../index.html'),
-      'utf8'
-    );
+    document.documentElement.innerHTML = require('../helpers/widget-html');
     i18n.setLocaleBootstrap({ activeLocale: 'en', messages: {} });
     copyTextToClipboard = jest.fn(async () => true);
     showToast = jest.fn();

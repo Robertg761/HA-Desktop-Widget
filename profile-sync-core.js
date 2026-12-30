@@ -2,6 +2,7 @@ const nodeCrypto = require('crypto');
 const { promisify } = require('util');
 const settingsFields = require('./packages/widget-renderer/src/settings-fields.cjs');
 
+/** @type {(password: string, salt: Buffer, length: number, options?: import('crypto').ScryptOptions) => Promise<Buffer>} */
 const scryptAsync = promisify(nodeCrypto.scrypt);
 
 // Version 3 stores the profile as independent sections, each with its own
@@ -323,6 +324,7 @@ function computeProfileHash(profile) {
 // Fields that joined a section after 4.2.1 (see computeSectionHash). A field added to a section
 // later belongs here too.
 const HASH_FIELDS_LEFT_OUT_WHEN_UNSET = [
+  'pageRules',
   'rightNowPageAfter',
   'rightNowHiddenEntities',
   'energyCard',
@@ -437,7 +439,7 @@ function isStaleFileCopy(remoteAt, agreedAt, nowMs) {
  * @param {object} options
  * @param {string[]} options.sectionKeys in-scope sections on this device
  * @param {Object<string, object>} options.localSections section data from this device
- * @param {Object<string, {updatedAt: string, data: object}>} options.remoteSections decoded remote entries
+ * @param {Record<string, import('./types/ha').SyncSection>} options.remoteSections decoded remote entries
  * @param {Object<string, string>} [options.baseline] section hashes at the last sync
  * @param {Object<string, {hash: string, updatedAt: string}>} [options.agreedUpdatedAt] the edit
  *   time of the version each baseline hash describes; ignored where the hash no longer matches
@@ -461,6 +463,7 @@ function planSectionSync({
   forceSections = null,
   now = Date.now(),
 }) {
+  /** @type {ReturnType<typeof planSectionSync>} */
   const plan = {
     push: [],
     pull: [],
@@ -489,7 +492,7 @@ function planSectionSync({
     const localHash = computeSectionHash(key, localSections[key]);
     plan.localHashes[key] = localHash;
     const remoteEntry = isObject(remoteSections) ? remoteSections[key] : null;
-    if (!isObject(remoteEntry)) {
+    if (!remoteEntry || !isObject(remoteEntry)) {
       const pullOnly =
         direction === 'pull' && (!Array.isArray(forceSections) || forceSections.includes(key));
       if (pullOnly) plan.unchanged.push(key);
@@ -758,6 +761,16 @@ function extractEnvelopeExtensions(envelope, decodedPayload) {
   };
 }
 
+/**
+ * @param {object} options
+ * @param {Record<string, import('./types/ha').SyncSection>} options.sections
+ * @param {string} [options.updatedAt]
+ * @param {string} [options.updatedByDeviceId]
+ * @param {boolean} [options.encrypt]
+ * @param {string} [options.passphrase]
+ * @param {ReturnType<typeof extractEnvelopeExtensions>} [options.extensions]
+ * @returns {Promise<import('./types/ha').SyncDocument>}
+ */
 async function buildSyncEnvelope({
   sections,
   updatedAt,

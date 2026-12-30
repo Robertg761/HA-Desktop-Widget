@@ -5,6 +5,7 @@ const { toStoredPages } = pageNames;
 // Only dashboard data belongs in these local backups, never connection credentials.
 const FIELDS = [
   'customTabs',
+  'pageRules',
   'rightNowPageAfter',
   'favoriteEntities',
   'comparisonGraphs',
@@ -33,7 +34,7 @@ function dashboardSnapshot(config) {
         FIELDS.map((key) => [
           key,
           config?.[key] ??
-            (['customTabs', 'favoriteEntities', 'comparisonGraphs'].includes(key)
+            (['customTabs', 'pageRules', 'favoriteEntities', 'comparisonGraphs'].includes(key)
               ? []
               : // Right now after every page, as a layout saved before it could move has it.
                 key === 'rightNowPageAfter'

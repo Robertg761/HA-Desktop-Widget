@@ -37,7 +37,8 @@
     "build:preload": "vite build --config vite.preload.config.js",
     "prebuild:renderer": "npm run build:preload",
     "prebuild:renderer:dev": "npm run build:preload",
-    "dist:arch": "npm run build:renderer && npm run build:windowtolayer:static && electron-builder --linux dir && node scripts/build-arch-package.cjs"
+    "dist:arch": "npm run build:renderer && npm run build:windowtolayer:static && electron-builder --linux dir && node scripts/build-arch-package.cjs",
+    "typecheck": "tsc --noEmit -p tsconfig.typecheck.json"
   },
   "keywords": [
     "home-assistant",
@@ -67,6 +68,7 @@
     "@babel/parser": "^8.1.9",
     "@babel/preset-env": "^8.1.5",
     "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.8",
     "babel-jest": "^30.5.2",
     "concurrently": "^10.1.0",
     "electron": "^45.8.2",
@@ -85,6 +87,7 @@
     "regenerate-unicode-properties": "10.3.0",
     "sortablejs": "^1.15.6",
     "stylelint": "^18.2.0",
+    "typescript": "^5.9.3",
     "vite": "^8.4.4"
   },
   "dependencies": {

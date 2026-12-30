@@ -51,6 +51,12 @@ function cloneProductionProfile({ productionUserDataPath, developmentUserDataPat
   const missing = [];
   const failed = [];
 
+  // Switching restarts the development build too. Once it manages its own servers, a
+  // fresh production clone would overwrite (or resurrect) its original server on restart.
+  if (fs.existsSync(path.join(developmentUserDataPath, 'servers.json'))) {
+    return { copied, missing, failed };
+  }
+
   for (const file of DEV_PROFILE_CLONE_FILES) {
     const sourcePath = path.join(productionUserDataPath, file.name);
     const destinationPath = path.join(developmentUserDataPath, file.name);

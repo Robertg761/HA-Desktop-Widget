@@ -1,3 +1,9 @@
+import themeCode from './theme-code.cjs';
+import { themePresets } from './theme-presets.js';
+import { createPageRuleEditor } from './page-rule-editor.js';
+import { renderServerSettings } from './server-controls.js';
+import { bindSupportDevelopmentUi, openSupportDevelopment } from './support-development.js';
+import { profileSyncNeedsAttention } from './profile-sync-attention.js';
 import { applyDesktopAppearance } from './desktop-appearance.js';
 import { getAlertStateSuggestions, normalizeAlertState } from './alert-rules.js';
 import { clearAlertRuleSnooze, previewAlertRule } from './alerts.js';
@@ -477,11 +483,6 @@ const PROFILE_SYNC_DEFAULT_FILE_NAME = 'ha-widget-profile-sync.json';
 // here keeps a short passphrase from ever reaching a half-saved state.
 const PROFILE_SYNC_MIN_PASSPHRASE_LENGTH = 8;
 const PROFILE_SYNC_HELP_URL = 'https://github.com/Robertg761/HA-Desktop-Widget#profile-sync';
-const GITHUB_SPONSORS_URL = 'https://github.com/sponsors/robertg761';
-// GitHub Sponsors caps custom amounts at $12,000; higher values 404 the checkout page.
-const GITHUB_SPONSORS_MAX_AMOUNT = 12000;
-// The donation service refuses less (services/donations); GitHub Sponsors takes $1.
-const CARD_DONATION_MIN_AMOUNT = 3;
 const PROFILE_SYNC_SCOPE_PRESETS = new Set(['all', 'visual', 'quick_access', 'custom']);
 const PROFILE_SYNC_SCOPE_SECTION_KEYS = [
   'quickAccessLayout',
@@ -808,14 +809,19 @@ function setPendingCustomColorList(customColors) {
   setCustomThemes(pendingCustomColors);
 }
 
-function getCustomColorsForSave() {
-  return pendingCustomColors.map((color) => ({
-    id: color.id,
-    name: color.name,
-    color: color.color,
-    createdAt: color.createdAt,
-    updatedAt: color.updatedAt,
-  }));
+function getCustomColorsForSave(includePalette = false) {
+  return pendingCustomColors
+    .filter(
+      ({ id, paletteDraft }) =>
+        !paletteDraft || (includePalette && (id === pendingAccent || id === pendingBackground))
+    )
+    .map((color) => ({
+      id: color.id,
+      name: color.name,
+      color: color.color,
+      createdAt: color.createdAt,
+      updatedAt: color.updatedAt,
+    }));
 }
 
 function countIconGraphemes(value) {
@@ -1337,6 +1343,7 @@ function setPendingCustomEntityIcons(customEntityIcons) {
 function refreshRestoredDashboardSettings() {
   const modal = document.getElementById('settings-modal');
   if (!modal || modal.classList.contains('hidden') || modal.style.display === 'none') return;
+  resetPageRuleEditor();
   setPendingCustomEntityIcons(getSavedCustomEntityIcons());
   customEntityIconPickerQueryByEntityId = {};
   lastCustomEntityIconAction = null;
@@ -1498,7 +1505,9 @@ function getSelectedThemeForActiveTarget() {
 
 function updateCustomThemeManagementUI(theme = null) {
   const selectedTheme = theme || getSelectedThemeForActiveTarget();
-  const isCustomTheme = !!selectedTheme?.isCustom;
+  const isCustomTheme =
+    !!selectedTheme?.isCustom &&
+    !pendingCustomColors.some((entry) => entry.id === selectedTheme.id && entry.paletteDraft);
   const { managementRow, nameInput, renameBtn, removeBtn } = getCustomColorEditorElements();
 
   if (managementRow) {
@@ -1559,24 +1568,17 @@ function saveCustomColorFromEditor() {
   }
 
   const existing = pendingCustomColors.find((entry) => entry.color === color);
-  if (existing) {
+  if (existing && !existing.paletteDraft) {
     selectThemeForActiveTarget(existing.id);
     renderColorThemeOptions();
     showToast(t('Color already saved. Selected existing custom color.'), 'info', 2200);
     return true;
   }
 
-  const timestamp = new Date().toISOString();
-  const customColor = {
-    id: buildCustomColorId(color.slice(1)),
-    // Named when it is shown, in the language of the day; see isDefaultCustomColorName.
-    name: '',
-    color,
-    createdAt: timestamp,
-    updatedAt: timestamp,
-  };
-
-  pendingCustomColors = [...pendingCustomColors, customColor];
+  // Saving a palette swatch explicitly keeps its ID and promotes only that color.
+  const [customColor] = normalizeCustomColorList([{ id: existing?.id, color }]);
+  if (existing) pendingCustomColors[pendingCustomColors.indexOf(existing)] = customColor;
+  else pendingCustomColors.push(customColor);
   markSettingsTouched('ui.customColors');
   setCustomThemes(pendingCustomColors);
   persistCustomColorsImmediately();
@@ -2287,6 +2289,103 @@ function syncSegmentedIndicators(root = document) {
       control.querySelector('.segmented-option.active, .btn.btn-primary') || null
     );
   });
+}
+
+// Palette colors use the same IDs as saved custom colors. Keep new ones local to
+// this preview, including when the editor immediately persists an unrelated edit.
+let paletteOpacity = null;
+
+function previewPalette(palette) {
+  if (!previewState || isFollowingDesktopPalette()) return;
+  const slider = document.getElementById('opacity-slider');
+  const glass = document.getElementById('frosted-glass');
+  pendingCustomColors = pendingCustomColors.filter((entry) => !entry.paletteDraft);
+  setCustomThemes(pendingCustomColors);
+  const resolveColor = (color, background = false) => {
+    if (color === 'original') return 'original';
+    const existing = getAccentThemes().find(
+      (entry) =>
+        (!background || entry.id !== 'original') && normalizeHexColor(entry.color) === color
+    );
+    if (existing) return existing.id;
+    const [entry] = normalizeCustomColorList([{ color }]);
+    pendingCustomColors.push({ ...entry, paletteDraft: true });
+    setCustomThemes(pendingCustomColors);
+    return entry.id;
+  };
+
+  const accent = resolveColor(palette.accentColor);
+  const background = resolveColor(palette.backgroundColor, true);
+  markSettingsTouched('ui.theme', 'ui.accent', 'ui.background', 'opacity');
+  pendingThemeMode = palette.theme;
+  applyTheme(pendingThemeMode);
+  setCustomEditorActive(false);
+  selectAccentTheme(accent);
+  selectBackgroundTheme(background);
+  paletteOpacity = palette.opacity;
+  slider.value = opacityToSliderValue(paletteOpacity);
+  updateOpacityReadout();
+  if (!glass.disabled) {
+    glass.checked = palette.frostedGlass;
+    markSettingsTouched('frostedGlass');
+  }
+  syncWeatherEffectsAvailability();
+  updateThemeModeControl();
+  renderColorThemeOptions();
+  previewWindowEffectsNow();
+}
+
+function bindThemePalettes() {
+  const list = document.getElementById('theme-palettes');
+  if (!list) return;
+  list.replaceChildren();
+  for (const palette of themePresets) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn btn-secondary btn-sm';
+    const swatch = document.createElement('span');
+    swatch.style.backgroundColor = palette.backgroundColor;
+    swatch.style.color = palette.accentColor;
+    button.append(swatch, palette.name);
+    button.onclick = () => previewPalette(palette);
+    list.append(button);
+  }
+
+  document.getElementById('copy-theme-code').onclick = async () => {
+    const themes = getAccentThemes();
+    const color = (target) => {
+      if (hasDraftColorPreview && activeColorTarget === target)
+        return getCustomColorHexFromEditor();
+      const id = getPendingTheme(target);
+      if (target === COLOR_TARGETS.background && id === 'original') return 'original';
+      return normalizeHexColor(themes.find((entry) => entry.id === id)?.color);
+    };
+    const code = themeCode.encodeThemeCode({
+      ...getPreviewValuesFromInputs(),
+      theme: pendingThemeMode || getSavedThemeMode(),
+      accentColor: color(COLOR_TARGETS.accent),
+      backgroundColor: color(COLOR_TARGETS.background),
+    });
+    if (code && (await copyTextToClipboard(code))) showToast(t('Theme code copied'), 'success');
+    else showToast(t('Could not copy the theme code.'), 'warning');
+  };
+  document.getElementById('paste-theme-code').onclick = async () => {
+    const session = previewState;
+    let palette;
+    try {
+      palette = await window.electronAPI.readThemeCode();
+    } catch {
+      showToast(t('Could not read the clipboard.'), 'warning');
+      return;
+    }
+    if (!session || session !== previewState || isFollowingDesktopPalette()) return;
+    if (!palette) {
+      showToast(t('Copy a valid theme code first.'), 'warning');
+      return;
+    }
+    previewPalette(palette);
+    showToast(t('Theme preview applied. Save to keep it.'), 'success');
+  };
 }
 
 function normalizeThemeMode(mode) {
@@ -3571,7 +3670,10 @@ function updateOpacityReadout() {
   const slider = document.getElementById('opacity-slider');
   const readout = document.getElementById('opacity-value');
   if (!slider || !readout) return;
-  const opacity = sliderValueToOpacity(parseInt(slider.value, 10) || 90, state.CONFIG?.opacity);
+  const opacity = sliderValueToOpacity(
+    parseInt(slider.value, 10) || 90,
+    paletteOpacity ?? state.CONFIG?.opacity
+  );
   const text = formatPercent(Math.round(opacity * 100));
   readout.textContent = text;
   // The thumb's position (1 to 100) is not the opacity; a screen reader announces the percentage.
@@ -3591,7 +3693,7 @@ function getPreviewValuesFromInputs() {
   if (!opacitySlider || !frostedGlass) return null;
 
   const sliderValue = parseInt(opacitySlider.value, 10) || 90;
-  const opacity = sliderValueToOpacity(sliderValue, state.CONFIG?.opacity);
+  const opacity = sliderValueToOpacity(sliderValue, paletteOpacity ?? state.CONFIG?.opacity);
   const frostedGlassEnabled = !!frostedGlass.checked;
 
   const weatherEffectsEnabled = document.getElementById('weather-effects-enabled');
@@ -4180,20 +4282,6 @@ function updateProfileSyncStatusUi(status, { syncFormState = false } = {}) {
 }
 
 /**
- * Which sync states need a person, not just a status line: a choice to make, a failed
- * run, or a paused encryption change. Used to say so outside Settings.
- */
-function profileSyncNeedsAttention(status) {
-  return (
-    !!status?.enabled &&
-    (!!status.needsResolution ||
-      status.lastSyncStatus === 'error' ||
-      typeof status.encryptionChangePending === 'boolean' ||
-      !!status.rewriteRecoveryRequired)
-  );
-}
-
-/**
  * Keeps the passphrase fields in step with the encryption switch and the sync state: the
  * hint for a passphrase already saved, the second field that catches a typo while one is
  * being chosen, and the way out of a change that is waiting.
@@ -4648,200 +4736,6 @@ async function resolveProfileSyncFirstEnable(choice) {
     log.error('Failed to resolve profile sync conflict:', error);
     showToast(error?.message || t('Failed to resolve sync conflict.'), 'error', 3500);
   }
-}
-
-function getSelectedDonationAmount(modal) {
-  const customInput = modal.querySelector('#donate-custom-amount');
-  if (customInput && (customInput.value !== '' || customInput.validity.badInput)) {
-    const amount = customInput.valueAsNumber;
-    const valid =
-      customInput.validity.valid &&
-      Number.isInteger(amount) &&
-      amount >= 1 &&
-      amount <= GITHUB_SPONSORS_MAX_AMOUNT;
-    return valid ? { valid: true, amount } : { valid: false, amount: null };
-  }
-  const selectedChip = modal.querySelector('.donate-amount-chip.selected');
-  const chipAmount = Number(selectedChip?.dataset.amount);
-  if (Number.isFinite(chipAmount) && chipAmount >= 1) {
-    return { valid: true, amount: chipAmount };
-  }
-  return { valid: false, amount: null };
-}
-
-function buildDonationUrl(modal) {
-  const frequency =
-    modal.querySelector('input[name="donate-frequency"]:checked')?.value === 'recurring'
-      ? 'recurring'
-      : 'one-time';
-  const url = new URL(`${GITHUB_SPONSORS_URL}/sponsorships`);
-  url.searchParams.set('frequency', frequency);
-  const { amount } = getSelectedDonationAmount(modal);
-  if (amount) url.searchParams.set('amount', String(amount));
-  return url.toString();
-}
-
-// Wires the donate dialog and returns the function that opens it (null when it is not in the page).
-function bindSupportDevelopmentUi() {
-  const modal = document.getElementById('donate-modal');
-  const openBtn = document.getElementById('open-donate-modal-btn');
-  if (!modal || !openBtn) return null;
-
-  const closeDonateModal = () => closeDialog(modal);
-
-  const continueBtn = modal.querySelector('#donate-continue-btn');
-  const openDonateModal = () => {
-    resetDonation();
-    openDialog(modal, {
-      describedBy: 'donate-intro',
-      dismiss: closeDonateModal,
-      // Enter in the amount field goes on, as it does in the confirmation dialog.
-      onEnter: (event) => {
-        if (event.target === customInput) continueBtn?.click();
-      },
-    });
-  };
-  openBtn.onclick = openDonateModal;
-
-  const customInput = modal.querySelector('#donate-custom-amount');
-  const chips = [...modal.querySelectorAll('.donate-amount-chip')];
-  const amountError = modal.querySelector('#donate-amount-error');
-  // The error stays under the field until the amount changes, and the field says so: a toast gone in
-  // a few seconds is not tied to the field and covered the paragraph below it.
-  const setAmountError = (message) => {
-    if (!customInput || !amountError) return;
-    amountError.textContent = message;
-    amountError.hidden = !message;
-    if (message) {
-      customInput.setAttribute('aria-invalid', 'true');
-      customInput.setAttribute('aria-describedby', amountError.id);
-    } else {
-      customInput.removeAttribute('aria-invalid');
-      customInput.removeAttribute('aria-describedby');
-    }
-  };
-  const setChipSelected = (chip, selected) => {
-    chip.classList.toggle('selected', selected);
-    chip.setAttribute('aria-pressed', String(selected));
-  };
-  // Each visit starts at a monthly $5: the dialog is kept between visits, so without this a
-  // cancelled or failed attempt reopened on what it was left at, with a rejected amount and no chip
-  // chosen. Monthly is the default because steady support is what keeps the project going; One-time
-  // (and the card button that comes with it) is one click away.
-  function resetDonation() {
-    const monthly = modal.querySelector('input[name="donate-frequency"][value="recurring"]');
-    if (monthly) monthly.checked = true;
-    if (customInput) customInput.value = '';
-    chips.forEach((chip) => setChipSelected(chip, chip.dataset.amount === '5'));
-    setAmountError('');
-    syncFrequency();
-  }
-  // Card donations are one-time only, so Monthly trades the card button for a line saying so.
-  const cardBtn = modal.querySelector('#donate-card-btn');
-  const monthlyNote = modal.querySelector('#donate-monthly-note');
-  function syncFrequency() {
-    const recurring =
-      modal.querySelector('input[name="donate-frequency"]:checked')?.value === 'recurring';
-    if (cardBtn) cardBtn.hidden = recurring;
-    if (monthlyNote) monthlyNote.hidden = !recurring;
-  }
-  modal.querySelectorAll('input[name="donate-frequency"]').forEach((radio) => {
-    radio.onchange = syncFrequency;
-  });
-  chips.forEach((chip) => {
-    chip.onclick = () => {
-      chips.forEach((other) => setChipSelected(other, other === chip));
-      if (customInput) customInput.value = '';
-      setAmountError('');
-    };
-  });
-  if (customInput) {
-    customInput.oninput = () => {
-      setAmountError('');
-      if (customInput.value !== '' || customInput.validity.badInput) {
-        chips.forEach((chip) => setChipSelected(chip, false));
-      }
-    };
-  }
-
-  const closeBtn = modal.querySelector('#close-donate-modal');
-  if (closeBtn) closeBtn.onclick = () => closeDonateModal();
-  const cancelBtn = modal.querySelector('#donate-cancel-btn');
-  if (cancelBtn) cancelBtn.onclick = () => closeDonateModal();
-
-  const rejectInvalidAmount = () => {
-    if (getSelectedDonationAmount(modal).valid) return false;
-    setAmountError(t('Please enter a whole dollar amount between $1 and $12,000.'));
-    customInput?.focus();
-    customInput?.select();
-    return true;
-  };
-
-  if (cardBtn) {
-    cardBtn.onclick = async () => {
-      if (cardBtn.getAttribute('aria-busy') === 'true' || rejectInvalidAmount()) return;
-      const { amount } = getSelectedDonationAmount(modal);
-      if (amount < CARD_DONATION_MIN_AMOUNT) {
-        setAmountError(t('Card donations start at $3.'));
-        customInput?.focus();
-        customInput?.select();
-        return;
-      }
-      // The button stays busy while the checkout window is open, also if this dialog is closed
-      // and opened again meanwhile: a second checkout would only bring the first one forward.
-      const label = cardBtn.textContent;
-      cardBtn.textContent = t('Waiting for checkout...');
-      cardBtn.setAttribute('aria-busy', 'true');
-      const reenableCardBtn = disableControlsKeepingFocus([cardBtn]);
-      try {
-        const result = await window.electronAPI.startCardDonation(amount);
-        if (result?.status === 'complete') {
-          if (!modal.classList.contains('hidden')) await closeDonateModal();
-          showToast(t('Thank you for your donation!'), 'success', 4000);
-        } else if (result?.status === 'failed' || !result) {
-          showToast(t('Could not open card checkout. Please try again.'), 'error', 3500);
-        }
-        // Cancelled: nothing was charged, and the dialog is still here for another try.
-      } catch (error) {
-        log.error('Card donation failed:', error);
-        showToast(t('Could not open card checkout. Please try again.'), 'error', 3500);
-      } finally {
-        cardBtn.textContent = label;
-        cardBtn.removeAttribute('aria-busy');
-        reenableCardBtn();
-      }
-    };
-  }
-
-  if (continueBtn) {
-    continueBtn.onclick = async () => {
-      if (rejectInvalidAmount()) return;
-      try {
-        const result = await window.electronAPI.openExternal(buildDonationUrl(modal));
-        if (result?.success === false) {
-          throw new Error(result.error || 'Failed to open GitHub Sponsors link');
-        }
-        await closeDonateModal();
-        // Whether anything was donated is for the sponsors page to say, so this only says what
-        // happened here: it reads as neither a payment nor a thank-you for one.
-        showToast(t('Opened GitHub Sponsors in your browser.'), 'info', 3000);
-      } catch (error) {
-        log.error('Failed to open GitHub Sponsors link:', error);
-        showToast(t('Could not open GitHub Sponsors. Please try again.'), 'error', 3500);
-      }
-    };
-  }
-  return openDonateModal;
-}
-
-/**
- * Open the donate dialog from outside Settings: the tray's Support Development item and the
- * after-update notice. It is the same dialog the Support this project button opens.
- */
-function openSupportDevelopment() {
-  const open = bindSupportDevelopmentUi();
-  open?.();
-  return !!open;
 }
 
 let profileSyncBackupsCache = [];
@@ -5836,6 +5730,17 @@ async function persistLanguageSelection(nextLanguage) {
   return configStore.update({ ui: { ...state.CONFIG.ui, language: normalizedLanguage } });
 }
 
+let pageRuleEditor;
+function resetPageRuleEditor() {
+  pageRuleEditor?.dispose();
+  pageRuleEditor = createPageRuleEditor(
+    document.getElementById('page-rule-editor'),
+    state.CONFIG,
+    state.STATES,
+    () => markSettingsTouched('pageRules')
+  );
+}
+
 let draftRightNowHiddenEntities = null;
 
 function renderRightNowHiddenEntitiesSettings({ resetFromConfig = true } = {}) {
@@ -6521,6 +6426,7 @@ async function openSettings(uiHooks) {
     if (!modal) return;
     if (!modal.dataset.touchTracking) {
       modal.dataset.touchTracking = 'true';
+      modal.addEventListener('dashboard-restored', refreshRestoredDashboardSettings);
       ['input', 'change'].forEach((type) =>
         modal.addEventListener(type, trackSettingsControlInteraction, true)
       );
@@ -6537,6 +6443,7 @@ async function openSettings(uiHooks) {
     }
 
     // Populate fields
+    renderServerSettings();
     const haUrl = document.getElementById('ha-url');
     const haFallbackUrl = document.getElementById('ha-fallback-url');
     const haToken = document.getElementById('ha-token');
@@ -6627,6 +6534,7 @@ async function openSettings(uiHooks) {
     bindLanguageSettingsUi();
     bindAppearanceSettingsUi();
     syncLanguageSelectOptions();
+    resetPageRuleEditor();
     renderRightNowHiddenEntitiesSettings();
     renderLanguagePackList();
     updateLanguageSummaryText();
@@ -6649,6 +6557,7 @@ async function openSettings(uiHooks) {
     void refreshProfileSyncBackups();
     void refreshCloudSyncAccount();
 
+    paletteOpacity = null;
     const storedOpacity = Math.max(0.5, Math.min(1, state.CONFIG.opacity || 0.95));
     const sliderScale = opacityToSliderValue(storedOpacity);
     if (opacitySlider) opacitySlider.value = sliderScale;
@@ -6686,6 +6595,7 @@ async function openSettings(uiHooks) {
     renderColorThemeOptions();
     initColorTargetSelect();
     initThemeModeControl();
+    bindThemePalettes();
     setCustomEditorActive(false);
     initCustomColorEditor();
     initColorThemeSectionToggle();
@@ -7340,6 +7250,17 @@ async function persistSettings() {
   try {
     const currentConfig = state.CONFIG || {};
     const nextConfig = JSON.parse(JSON.stringify(currentConfig));
+    if (pageRuleEditor && !pageRuleEditor.save(nextConfig)) {
+      document.getElementById('settings-tab-dashboard')?.click();
+      document.getElementById('page-rule-editor')?.scrollIntoView?.({ block: 'nearest' });
+      showToast(
+        t(
+          'Check the page rules in Dashboard. Choose a page and either an entity and state or a time range with at least one day.'
+        ),
+        'error'
+      );
+      return;
+    }
     nextConfig.homeAssistant = { ...(nextConfig.homeAssistant || {}) };
     const prevAlwaysOnTop = currentConfig.alwaysOnTop;
     const prevOpacity = typeof currentConfig.opacity === 'number' ? currentConfig.opacity : 1;
@@ -7513,7 +7434,14 @@ async function persistSettings() {
     nextConfig.ui.theme = pendingThemeMode || normalizeThemeMode(nextConfig.ui.theme);
     nextConfig.ui.accent = pendingAccent || getCurrentAccentTheme();
     nextConfig.ui.background = pendingBackground || getCurrentBackgroundTheme();
-    nextConfig.ui.customColors = getCustomColorsForSave();
+    nextConfig.ui.customColors = getCustomColorsForSave(true);
+    if (
+      pendingCustomColors.some(
+        ({ paletteDraft, id }) => paletteDraft && (id === pendingAccent || id === pendingBackground)
+      )
+    ) {
+      markSettingsTouched('ui.customColors');
+    }
     const timeFormat = document.getElementById('time-format');
     nextConfig.ui.timeFormat = ['system', '12-hour', '24-hour'].includes(timeFormat?.value)
       ? timeFormat.value
@@ -7531,7 +7459,10 @@ async function persistSettings() {
 
     if (opacitySlider) {
       const sliderValue = parseInt(opacitySlider.value) || 90;
-      nextConfig.opacity = sliderValueToOpacity(sliderValue, currentConfig.opacity);
+      nextConfig.opacity = sliderValueToOpacity(
+        sliderValue,
+        paletteOpacity ?? currentConfig.opacity
+      );
     }
 
     nextConfig.globalHotkeys = nextConfig.globalHotkeys || { enabled: false, hotkeys: {} };

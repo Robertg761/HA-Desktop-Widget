@@ -244,6 +244,10 @@ function getComparisonGraphEntityIds(config) {
   }, []);
 }
 
+/**
+ * @param {import('../../../types/ha').WidgetConfig} config
+ * @param {{name?: string, entityIds?: string[], span?: number, hours?: number, tabId?: string, idFactory?: () => string}} [options]
+ */
 function addComparisonGraph(config, { name, entityIds, span, hours, tabId, idFactory } = {}) {
   const source = isObject(config) ? config : {};
   const graphs = getComparisonGraphs(source);
@@ -447,6 +451,7 @@ function toFinitePoints(series) {
  * The time axis is shared by every series so curves with different sample counts stay comparable.
  * It is anchored to the wall clock (now - windowMs .. now), not to the data, so a sensor that
  * stopped reporting visibly stops rather than being stretched across the full width.
+ * @param {{now?: number, windowMs?: number}} [options]
  */
 function computeTimeDomain({ now, windowMs } = {}) {
   const end = Number(now);
@@ -575,6 +580,8 @@ function formatCoordinate(value) {
  * Projects one series onto a shared time/value domain. Unlike buildSparklinePoints (which spaces
  * points by array index and scales each series to its own extremes), x comes from the timestamp
  * and y from the shared domain — the two properties that make overlaid series comparable.
+ * @param {{timestamp: number, value: number}[]} series
+ * @param {{timeDomain?: {start: number, end: number}, valueDomain?: {min: number, max: number}, width?: number, height?: number, maxPoints?: number}} [options]
  */
 function buildTimeSeriesPoints(series, { timeDomain, valueDomain, width, height, maxPoints } = {}) {
   const chartWidth = Number(width);
@@ -583,7 +590,9 @@ function buildTimeSeriesPoints(series, { timeDomain, valueDomain, width, height,
 
   if (
     !points.length ||
+    !timeDomain ||
     !isObject(timeDomain) ||
+    !valueDomain ||
     !isObject(valueDomain) ||
     !Number.isFinite(chartWidth) ||
     !Number.isFinite(chartHeight) ||

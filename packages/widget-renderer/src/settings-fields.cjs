@@ -33,6 +33,10 @@
 const LOOSE_IN_SYNC = Symbol('looseInSync');
 const LEGACY_KEYS = Symbol('legacyKeys');
 const oneOf = (...choices) => ({ oneOf: choices });
+/**
+ * @param {string | object} shape
+ * @param {{max?: number, unique?: boolean, keep?: string[]}} [options]
+ */
 const listOf = (shape, { max = Infinity, unique = false, keep = [] } = {}) => ({
   list: shape,
   max,
@@ -153,6 +157,8 @@ const SEASONAL = {
 // values do sync, as the scope descriptions in Settings say; Home Assistant profiles and settings
 // files leave them out.
 const FIELDS = [
+  // Read-only projection of servers.json. Only main can change it, never a profile or file.
+  { key: 'serverRegistry', shape: 'object', localOnly: true },
   // Quick Access layout
   {
     key: 'favoriteEntities',
@@ -215,6 +221,24 @@ const FIELDS = [
     file: true,
     haProfile: true,
     default: [],
+  },
+  {
+    key: 'pageRules',
+    shape: listOf({
+      kind: oneOf('schedule', 'entity'),
+      enabled: 'boolean',
+      pageId: 'string',
+      start: 'string',
+      end: 'string',
+      days: listOf('number'),
+      entityId: 'entityId',
+      state: 'text',
+    }),
+    sync: 'quickAccessLayout',
+    file: true,
+    haProfile: true,
+    default: [],
+    seeded: false,
   },
   // Where the Right now page sits among the pages: the id of the page it follows, '' before every
   // page, none after every page. It travels with the pages it names (docs/adr).
@@ -304,6 +328,15 @@ const FIELDS = [
   },
   // This machine only
   { key: 'activeTabId', shape: 'string', haProfile: true, default: '' },
+  {
+    key: 'desktopStrips',
+    shape: mapOf({
+      entityIds: listOf('entityId', { unique: true, max: 8 }),
+      orientation: oneOf('horizontal', 'vertical'),
+      bounds: 'object',
+    }),
+    default: {},
+  },
   { key: 'desktopPins', shape: entityMapOf('any'), default: {} },
   {
     key: 'globalHotkeys',
@@ -428,6 +461,30 @@ const FIELDS = [
     control: 'enable-interaction-debug-logs',
   },
   {
+    key: 'ui.allowExternalActions',
+    shape: 'boolean',
+    localOnly: true,
+    default: false,
+    seeded: false,
+    control: 'allow-external-actions',
+  },
+  {
+    key: 'ui.mobileAppEnabled',
+    shape: 'boolean',
+    localOnly: true,
+    default: false,
+    seeded: false,
+    control: 'mobile-app-enabled',
+  },
+  {
+    key: 'ui.mobileAppMediaDevices',
+    shape: 'boolean',
+    localOnly: true,
+    default: false,
+    seeded: false,
+    control: 'mobile-app-media-devices',
+  },
+  {
     key: 'ui.reportPcPresence',
     shape: 'boolean',
     localOnly: true,
@@ -442,6 +499,54 @@ const FIELDS = [
     default: false,
     seeded: false,
     control: 'report-pc-media-devices',
+  },
+  {
+    key: 'ui.reportPcSystemMetrics',
+    shape: 'boolean',
+    localOnly: true,
+    default: false,
+    seeded: false,
+    control: 'report-pc-system-metrics',
+  },
+  {
+    key: 'ui.reportPcActiveApp',
+    shape: 'boolean',
+    localOnly: true,
+    default: false,
+    seeded: false,
+    control: 'report-pc-active-app',
+  },
+  {
+    key: 'ui.allowLockScreen',
+    shape: 'boolean',
+    localOnly: true,
+    default: false,
+    seeded: false,
+    control: 'allow-lock-screen',
+  },
+  {
+    key: 'ui.allowSleepComputer',
+    shape: 'boolean',
+    localOnly: true,
+    default: false,
+    seeded: false,
+    control: 'allow-sleep-computer',
+  },
+  {
+    key: 'ui.allowMediaPlayPause',
+    shape: 'boolean',
+    localOnly: true,
+    default: false,
+    seeded: false,
+    control: 'allow-media-play-pause',
+  },
+  {
+    key: 'ui.allowMediaMute',
+    shape: 'boolean',
+    localOnly: true,
+    default: false,
+    seeded: false,
+    control: 'allow-media-mute',
   },
   { key: 'ui.scale', shape: 'number', localOnly: true, default: 1, seeded: false },
   // Only takes effect where an Omarchy palette exists.

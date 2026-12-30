@@ -78,6 +78,12 @@ describe('preload Electron API', () => {
         ['light.office', 'focus-main', objectArg],
       ],
       [
+        'publishCameraPinSignal',
+        ['camera.door', objectArg],
+        'publish-camera-pin-signal',
+        ['camera.door', objectArg],
+      ],
+      [
         'respondDesktopPinActionRequest',
         ['request-1', objectArg],
         'desktop-pin-action-response',
@@ -152,6 +158,7 @@ describe('preload Electron API', () => {
       ['showWindow', [], 'show-window', []],
       ['publishOmarchyBarTiles', [objectArg], 'publish-omarchy-bar-tiles', [objectArg]],
       ['publishTrayQuickAccess', [[objectArg]], 'publish-tray-quick-access', [[objectArg]]],
+      ['manageServer', [objectArg], 'manage-server', [objectArg]],
       ['restartApp', [], 'restart-app', []],
       [
         'registerHotkey',
@@ -182,6 +189,7 @@ describe('preload Electron API', () => {
       ['openLogs', [], 'open-logs', []],
       ['openExternal', ['https://example.test'], 'open-external', ['https://example.test']],
       ['startCardDonation', [5], 'start-card-donation', [{ amount: 5 }]],
+      ['readThemeCode', [], 'read-theme-code', []],
       ['writeClipboardText', ['report'], 'write-clipboard-text', ['report']],
       [
         'testHaConnection',
@@ -208,6 +216,8 @@ describe('preload Electron API', () => {
       ['refreshHomeAssistantOAuth', [], 'refresh-home-assistant-oauth', []],
       ['disconnectHomeAssistantOAuth', [], 'disconnect-home-assistant-oauth', []],
       ['getDesktopCompanionRegistration', [], 'get-desktop-companion-registration', []],
+      ['syncMobileApp', ['url', 'id'], 'sync-mobile-app', ['url', 'id']],
+      ['receiveMobileAppPush', ['id', objectArg], 'receive-mobile-app-push', ['id', objectArg]],
       ['getDesktopCompanionState', [], 'get-desktop-companion-state', []],
       ['applyDesktopCompanionCommand', ['toggle'], 'apply-desktop-companion-command', ['toggle']],
       ['debugLog', [objectArg], 'debug-log', [objectArg]],
@@ -226,6 +236,7 @@ describe('preload Electron API', () => {
     const api = createElectronApi(ipcRenderer, 'test-platform');
     const listeners = [
       ['onHotkeyTriggered', 'hotkey-triggered'],
+      ['onExternalControl', 'external-control'],
       ['onOmarchyBarEntityAction', 'omarchy-bar-entity-action'],
       ['onHotkeyRegistrationFailed', 'hotkey-registration-failed'],
       ['onAutoUpdate', 'auto-update'],
@@ -481,6 +492,7 @@ describe('preload Electron API', () => {
     ['disconnectHomeAssistantOAuth', [], 'disconnect-home-assistant-oauth'],
     ['getDesktopCompanionRegistration', [], 'get-desktop-companion-registration'],
     ['applyDesktopCompanionCommand', ['show'], 'apply-desktop-companion-command'],
+    ['manageServer', [{ action: 'switch', id: 'unknown' }], 'manage-server'],
     ['restartApp', [], 'restart-app'],
     ['writeClipboardText', ['report'], 'write-clipboard-text'],
   ])(

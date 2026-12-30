@@ -4,7 +4,7 @@ function createElectronApi(ipcRenderer, platform) {
     const result = await invoke(channel, ...args);
     if (result && typeof result === 'object' && result.success === false) {
       const error = new Error(result.error || `${channel} failed`);
-      error.result = result;
+      Object.assign(error, { result });
       throw error;
     }
     return result;
@@ -159,6 +159,8 @@ function createElectronApi(ipcRenderer, platform) {
     publishHaEntityUpdate: (entity) => invoke('publish-ha-entity-update', entity),
     requestDesktopPinAction: (entityId, action, payload) =>
       invoke('request-desktop-pin-action', entityId, action, payload),
+    publishCameraPinSignal: (entityId, signal) =>
+      invoke('publish-camera-pin-signal', entityId, signal),
     respondDesktopPinActionRequest: (requestId, response) =>
       invoke('desktop-pin-action-response', requestId, response),
     showEntityTileMenu: (entityId, supportInfo = null, movePages = null) =>
@@ -206,6 +208,7 @@ function createElectronApi(ipcRenderer, platform) {
     focusWindow: () => invoke('focus-window'),
     showWindow: () => invoke('show-window'),
     publishOmarchyBarTiles: (payload) => invoke('publish-omarchy-bar-tiles', payload),
+    manageServer: (request) => invokeChecked('manage-server', request),
     restartApp: () => invokeChecked('restart-app'),
 
     registerHotkey: (entityId, hotkey, action) =>
@@ -238,6 +241,7 @@ function createElectronApi(ipcRenderer, platform) {
     // Resolves with { status: 'complete' | 'cancelled' | 'failed' | 'already-open' } once the
     // checkout window is done with.
     startCardDonation: (amount) => invoke('start-card-donation', { amount }),
+    readThemeCode: () => invoke('read-theme-code'),
     writeClipboardText: (text) => invokeChecked('write-clipboard-text', text),
     testHaConnection: (url, token) => invoke('test-ha-connection', url, token),
     setActiveHomeAssistantUrl: (url) => invoke('set-active-ha-url', url),
@@ -254,12 +258,15 @@ function createElectronApi(ipcRenderer, platform) {
     disconnectHomeAssistantOAuth: () => invokeChecked('disconnect-home-assistant-oauth'),
     getDesktopCompanionRegistration: async () =>
       (await invokeChecked('get-desktop-companion-registration')).registration,
+    syncMobileApp: (url, missing) => invoke('sync-mobile-app', url, missing),
+    receiveMobileAppPush: (id, event) => invoke('receive-mobile-app-push', id, event),
     getDesktopCompanionState: () => invoke('get-desktop-companion-state'),
     applyDesktopCompanionCommand: async (action) =>
       (await invokeChecked('apply-desktop-companion-command', action)).state,
     debugLog: (payload) => invoke('debug-log', payload),
 
     onHotkeyTriggered: (callback) => subscribe('hotkey-triggered', callback),
+    onExternalControl: (callback) => subscribe('external-control', callback),
     onOmarchyBarEntityAction: (callback) => subscribe('omarchy-bar-entity-action', callback),
     onHotkeyRegistrationFailed: (callback) => subscribe('hotkey-registration-failed', callback),
     onAutoUpdate: (callback) => subscribe('auto-update', callback),

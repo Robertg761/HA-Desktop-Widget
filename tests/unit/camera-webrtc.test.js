@@ -575,6 +575,56 @@ describe('Camera WebRTC Streaming', () => {
       return tile;
     };
 
+    it('negotiates through the pin relay, enables audio on arrival and stops on hide and unload', async () => {
+      const { createCameraPinSocket, createCameraPinRelay } = require('../../src/camera-pin.js');
+      const { normalizeDesktopPinActionRequest } = require('../../src/desktop-pin-ipc.cjs');
+      const id = 'camera.front_door';
+      const tile = createPreviewTile();
+      const mute = document.createElement('button');
+      mute.className = 'desktop-pin-camera-mute';
+      mute.hidden = true;
+      tile.appendChild(mute);
+      const relay = createCameraPinRelay(mockWebSocket, (_, signal) => socket.receive(signal));
+      const socket = createCameraPinSocket(id, {
+        requestDesktopPinAction: (entityId, action, payload) =>
+          relay(entityId, normalizeDesktopPinActionRequest(entityId, action, payload).payload),
+      });
+      camera.mountCameraPreview(tile, id, 'live', socket);
+      await jest.advanceTimersByTimeAsync(0);
+      const pc = createdPeerConnections[0];
+      const sub = activeSubscriptions[0];
+      sub.onEvent({ type: 'session', session_id: 'pin' });
+      sub.onEvent({ type: 'answer', answer: 'v=0' });
+      await flushMicrotasks();
+      const video = tile.querySelector('video');
+      const track = createMockTrack('video');
+      const stream = createMockMediaStream([track]);
+      pc.ontrack({ track, streams: [stream] });
+      video.onloadeddata();
+      expect(mute.hidden).toBe(true);
+      const audio = createMockTrack('audio');
+      stream.addTrack(audio);
+      pc.ontrack({ track: audio, streams: [stream] });
+      expect(mute.hidden).toBe(false);
+      expect(video.muted).toBe(true);
+      mute.click();
+      expect(video.muted).toBe(false);
+      expect(mute.textContent).toBe('Mute');
+      visibilityState = 'hidden';
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(pc.close).toHaveBeenCalledTimes(1);
+      expect(sub.unsubscribe).toHaveBeenCalledTimes(1);
+      expect(mute.hidden).toBe(true);
+      expect(video.srcObject).toBeNull();
+      visibilityState = 'visible';
+      document.dispatchEvent(new Event('visibilitychange'));
+      await jest.advanceTimersByTimeAsync(0);
+      expect(createdPeerConnections).toHaveLength(2);
+      window.dispatchEvent(new Event('beforeunload'));
+      expect(activeSubscriptions[1].unsubscribe).toHaveBeenCalledTimes(1);
+      expect(createdPeerConnections[1].close).toHaveBeenCalledTimes(1);
+    });
+
     const startAndCompleteWebRtcTile = async (tile, { withAudio = true } = {}) => {
       const video = tile.querySelector('.camera-tile-preview-video');
       camera.mountCameraPreview(tile, 'camera.front_door', 'live');

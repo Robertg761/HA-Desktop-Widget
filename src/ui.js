@@ -1,4 +1,6 @@
+import { MANUAL_PAGE_GRACE_MS, nextPage } from './page-rules.js';
 import state from './state.js';
+import { bindQuickAdjust, syncQuickAdjust } from './quick-adjust.js';
 import alertSnooze from './alert-snooze.js';
 import { getScriptFields, getFieldInitialValue, buildScriptFieldData } from './script-fields.js';
 import {
@@ -43,7 +45,7 @@ import {
   showDeviceConnectionError,
   subscribeDeviceConnection,
 } from './device-connection.js';
-import * as camera from './camera.js';
+import * as cameraOptions from './camera-options.js';
 import {
   applyUpdateEvent,
   describeUpdateState,
@@ -401,11 +403,26 @@ const entityActions = entityActionsModule.createEntityActions({
     // A press of the power button wins over a pin's brightness drag that has not been sent.
     if (getEntityDomain(entity) === 'light') clearDesktopPinLightInteraction(entity.entity_id);
     updateEntityInUI(entity, { skipQueueReconcile: true });
+    // Send the same optimistic reading and any rollback to every strip showing this tile.
+    if (
+      Object.values(state.CONFIG?.desktopStrips || {}).some((strip) =>
+        strip.entityIds.includes(entity.entity_id)
+      )
+    ) {
+      window.electronAPI
+        ?.publishHaEntityUpdate?.(entity)
+        ?.catch((error) => console.error('Desktop strip update failed', error));
+    }
   },
   debug: emitUiDebug,
 });
 
-subscribeDeviceConnection(({ connection }) => {
+subscribeDeviceConnection(({ connection, entityId }) => {
+  if (connection || entityId) {
+    document.querySelectorAll('#quick-controls .control-item').forEach((tile) => {
+      if (!entityId || tile.dataset.entityId === entityId) syncQuickAdjust(tile);
+    });
+  }
   if (!connection) return;
   if (!hasLiveState()) {
     entityActions.cancelPending();
@@ -694,6 +711,9 @@ function renderQuickAccessConfigState() {
 
 function buildQuickAccessConfigPatch(config) {
   return {
+    ...(Array.isArray(config?.pageRules)
+      ? { pageRules: cloneConfigSnapshot(config.pageRules) }
+      : {}),
     customTabs: cloneConfigSnapshot(config?.customTabs || []),
     // Null, not left out, so moving Right now back to the end reaches main too.
     rightNowPageAfter:
@@ -944,7 +964,7 @@ function scheduleRightNowAlarmDotSync(changedEntityIds = []) {
 // window, even when Right now is already selected. Bring the tab and the alarms under it into view.
 function openRightNowAlarms() {
   exitReorganizeMode();
-  showRightNowPage();
+  void switchQuickAccessPage(RIGHT_NOW_PAGE_ID);
   const tab = document.getElementById('quick-access-tab-right-now');
   tab?.focus({ preventScroll: true });
   tab?.scrollIntoView?.({ block: 'start', inline: 'nearest' });
@@ -1382,7 +1402,25 @@ const QUICK_ACCESS_PAGE_PRESETS = [
   'Garage',
 ];
 
-async function switchQuickAccessPage(tabId) {
+let manualPagePauseUntil = 0;
+
+function applyPageRules() {
+  const config = state.CONFIG;
+  if (!config?.pageRules?.length || pendingQuickAccessWrites) return;
+  const target = nextPage({
+    rules: config.pageRules,
+    states: state.STATES,
+    pageIds: getQuickAccessPageStripIds(config),
+    current: isRightNowPageShowing() ? RIGHT_NOW_PAGE_ID : config.activeTabId,
+    now: Date.now(),
+    pausedUntil: manualPagePauseUntil,
+    blocked: isReorganizeMode || dialogs.hasOpenDialog(),
+  });
+  if (target) void switchQuickAccessPage(target, { automatic: true });
+}
+
+async function switchQuickAccessPage(tabId, { automatic = false } = {}) {
+  if (!automatic) manualPagePauseUntil = Date.now() + MANUAL_PAGE_GRACE_MS;
   if (tabId === RIGHT_NOW_PAGE_ID) return showRightNowPage();
   // Choosing the page already shown changes nothing to save and nobody to tell. From the Right now
   // page, the page that was last chosen is shown again, also without a save.
@@ -3334,6 +3372,7 @@ function tileControlSelector(control) {
     '.desktop-pin-quick-toggle',
     '.tile-reorder-button',
     '.tile-details-button',
+    '.tile-adjust',
     '.tile-primary-button',
   ].find((selector) => control.matches(selector));
 }
@@ -4166,6 +4205,7 @@ function getQuickAccessTileLabel(item) {
 // A device's controls and title keep getting refreshed while the page is being arranged.
 // Expose only the actions that work now, including on single-action tiles and placeholders.
 function syncQuickAccessMoveButton(item, name) {
+  syncQuickAdjust(item);
   let move = item.querySelector('.tile-reorder-button');
   if (!move) {
     move = document.createElement('button');
@@ -4218,6 +4258,7 @@ function restoreQuickAccessTileActions(item) {
   if (!move) return;
   if (move.dataset.deviceTitle !== undefined) item.title = move.dataset.deviceTitle;
   move.remove();
+  syncQuickAdjust(item);
   if (isComparisonGraphId(entityId)) return;
   item.querySelectorAll('.tile-primary-button, .tile-details-button').forEach((button) => {
     button.hidden = false;
@@ -4395,7 +4436,7 @@ function showRenameModal(entityId) {
     let currentPinNameSize = getDesktopPinNameSizeOverride(entityId);
     let currentPinIcon = getDesktopPinIconOverride(entityId);
     let currentValueSize = getQuickAccessTileValueSize(entityId);
-    let currentCameraPreviewRefresh = getQuickAccessCameraPreviewRefresh(entityId);
+    let currentCameraPreviewRefresh = getCameraPreviewPreference(entityId);
     let currentChartType = getQuickAccessTileChartType(entityId);
     let currentGaugeRange = getQuickAccessTileGaugeRange(entityId);
     let currentTrayEnabled = isEntityInTray(entityId);
@@ -4591,6 +4632,7 @@ function showRenameModal(entityId) {
           <div class="form-group camera-preview-setting">
             <label for="camera-preview-refresh-select">${utils.escapeHtml(t('Camera preview'))}</label>
             <select id="camera-preview-refresh-select" class="form-control">
+              <option value="">${utils.escapeHtml(t('Automatic'))}</option>
               ${cameraPreviewOptionsMarkup}
             </select>
             <div class="form-help">${utils.escapeHtml(t("Live mode uses the authenticated camera stream only while the tile and app are visible. Snapshot modes show the camera integration's latest image, which may be cached."))}</div>
@@ -4745,7 +4787,7 @@ function showRenameModal(entityId) {
       refreshQuickAccessAfterTileSettingsChange();
       const authoritativeName = utils.getEntityDisplayName(state.STATES[entityId] || entity);
       const authoritativeValueSize = getQuickAccessTileValueSize(entityId);
-      const authoritativeCameraRefresh = getQuickAccessCameraPreviewRefresh(entityId);
+      const authoritativeCameraRefresh = getCameraPreviewPreference(entityId);
       const authoritativeChartType = getQuickAccessTileChartType(entityId);
       const authoritativeGaugeRange = getQuickAccessTileGaugeRange(entityId);
       const authoritativeTrayEnabled = isEntityInTray(entityId);
@@ -4776,7 +4818,7 @@ function showRenameModal(entityId) {
         if (input) input.value = authoritativeName;
         if (valueSizeSelect) valueSizeSelect.value = authoritativeValueSize;
         if (cameraPreviewRefreshSelect) {
-          cameraPreviewRefreshSelect.value = authoritativeCameraRefresh;
+          cameraPreviewRefreshSelect.value = authoritativeCameraRefresh ?? '';
         }
         if (chartTypeSelect) chartTypeSelect.value = authoritativeChartType;
         if (gaugeMinInput) {
@@ -4869,9 +4911,7 @@ function showRenameModal(entityId) {
           changed = true;
         }
 
-        const nextCameraPreviewRefresh = hasCameraPreviewControl
-          ? camera.normalizeCameraPreviewRefresh(cameraPreviewRefreshSelect?.value || 'off')
-          : currentCameraPreviewRefresh;
+        const nextCameraPreviewRefresh = cameraPreviewRefreshSelect?.value || undefined;
         if (hasCameraPreviewControl && nextCameraPreviewRefresh !== currentCameraPreviewRefresh) {
           setQuickAccessCameraPreviewRefresh(entityId, nextCameraPreviewRefresh, nextConfig);
           changed = true;
@@ -4967,7 +5007,7 @@ function showRenameModal(entityId) {
         const hadCameraPreviewOverride =
           nextConfig.quickAccessTileOptions?.[entityId]?.cameraPreviewRefresh !== undefined;
         if (hadCameraPreviewOverride) {
-          setQuickAccessCameraPreviewRefresh(entityId, 'off', nextConfig);
+          setQuickAccessCameraPreviewRefresh(entityId, undefined, nextConfig);
           changed = true;
         }
 
@@ -6583,7 +6623,7 @@ function observeSensorTileValueFit(tile) {
  * @param {Element} tile
  */
 function releaseTile(tile) {
-  camera.disposeCameraPreview(tile);
+  camera.disposeCameraPreview?.(tile);
   releaseSensorTileValueFit(tile);
 }
 
@@ -7868,10 +7908,22 @@ function getQuickAccessTileValueSize(entityId) {
   return normalizeQuickAccessTileValueSize(getQuickAccessTileOptions(entityId).valueSize);
 }
 
+// Non-camera pin windows only need the settings vocabulary.
+let camera = cameraOptions;
+let cameraPinSocket;
+export async function loadCameraPlayback(socket) {
+  camera = await import('./camera.js');
+  cameraPinSocket = socket;
+}
+
+// Automatic keeps Quick Access static and desktop pins live. An explicit 'off' stops both.
+function getCameraPreviewPreference(entityId) {
+  const saved = getQuickAccessTileOptions(entityId).cameraPreviewRefresh;
+  return saved === undefined ? undefined : camera.normalizeCameraPreviewRefresh(saved);
+}
+
 function getQuickAccessCameraPreviewRefresh(entityId) {
-  return camera.normalizeCameraPreviewRefresh(
-    getQuickAccessTileOptions(entityId).cameraPreviewRefresh
-  );
+  return getCameraPreviewPreference(entityId) ?? 'off';
 }
 
 function ensureQuickAccessTileOptionsConfig(targetConfig = state.CONFIG) {
@@ -7910,7 +7962,7 @@ function setQuickAccessCameraPreviewRefresh(entityId, refreshValue, targetConfig
   const normalized = camera.normalizeCameraPreviewRefresh(refreshValue);
   const tileOptions = ensureQuickAccessTileOptionsConfig(targetConfig);
 
-  if (normalized === 'off') {
+  if (refreshValue === undefined) {
     if (tileOptions[entityId]) {
       delete tileOptions[entityId].cameraPreviewRefresh;
       if (Object.keys(tileOptions[entityId]).length === 0) {
@@ -10629,54 +10681,59 @@ function updateExistingDesktopPinToggleEntityControl(root, entity) {
   return true;
 }
 
+function cameraPinMode(entityId) {
+  return getCameraPreviewPreference(entityId) ?? 'live';
+}
+
 function createDesktopPinCameraControlElement(entity) {
   const root = createDesktopPinPanelRoot(entity, ['desktop-pin-camera-control'], {
     domain: 'camera',
     state: entity.state,
   });
-
+  const mode = cameraPinMode(entity.entity_id);
+  root.dataset.cameraPreviewRefresh = mode;
+  root.classList.toggle('camera-preview-tile', mode !== 'off');
   root.innerHTML = `
-    <div class="desktop-pin-panel-shell">
-      ${getDesktopPinPanelHeaderMarkup(entity, {
-        statusText: utils.getEntityDisplayState(entity),
-        asideMarkup: '',
-      })}
-      <div class="desktop-pin-panel-body">
-        <div class="desktop-pin-panel-meter desktop-pin-camera-preview">
-          <div class="desktop-pin-panel-glyph">${entityIconMarkup(entity)}</div>
-          <div class="desktop-pin-panel-caption" title="${escapeHtmlAttribute(t('Open camera feed'))}">${utils.escapeHtml(t('Open camera feed'))}</div>
-        </div>
-        <div class="desktop-pin-panel-actions">
-          <button class="desktop-pin-panel-button desktop-pin-panel-chip desktop-pin-camera-open" type="button">${desktopPinButtonLabelMarkup(translateInContext('Action: Open', 'Open'))}</button>
-        </div>
+    <div class="camera-tile-visual" aria-hidden="true">
+      ${
+        mode === 'off'
+          ? `<div class="camera-tile-fallback">${entityIconMarkup(entity)}</div>`
+          : `
+        <video class="camera-tile-preview-video" muted autoplay playsinline></video>
+        <img class="camera-tile-preview-image" alt="" decoding="async">
+        <img class="camera-tile-preview-image" alt="" decoding="async">`
+      }
+    </div>
+    <div class="desktop-pin-camera-bar">
+      <span class="desktop-pin-panel-name"></span>
+      <span class="camera-tile-preview-status" role="status"></span>
+      <div class="desktop-pin-camera-actions">
+        <button class="desktop-pin-camera-mute" type="button" hidden></button>
+        ${mode !== 'off' ? `<button class="desktop-pin-camera-reconnect" type="button" aria-label="${escapeHtmlAttribute(t('Reconnect camera'))}" title="${escapeHtmlAttribute(t('Reconnect camera'))}">${lineIconMarkup('refresh-cw')}</button>` : ''}
+        <button class="desktop-pin-camera-open" type="button" aria-label="${escapeHtmlAttribute(t('Expand'))}" title="${escapeHtmlAttribute(t('Expand'))}">${lineIconMarkup('external-link')}</button>
       </div>
     </div>
   `;
-
+  syncDesktopPinPanelName(root, entity);
   bindDesktopPinButton(root.querySelector('.desktop-pin-camera-open'), () => {
     requestDesktopPinOpenDetails(entity.entity_id);
   });
-
+  bindDesktopPinButton(root.querySelector('.desktop-pin-camera-reconnect'), () => {
+    camera.refreshCameraPreview(entity.entity_id, { force: true });
+  });
   return root;
 }
 
+function mountDesktopPinCamera(root, entity) {
+  const mode = root.dataset.cameraPreviewRefresh;
+  if (mode !== 'off') camera.mountCameraPreview?.(root, entity.entity_id, mode, cameraPinSocket);
+}
+
 function updateExistingDesktopPinCameraControl(root, entity) {
-  if (!root || !root.classList.contains('desktop-pin-camera-control') || !entity?.entity_id) {
-    return false;
-  }
-
-  syncDesktopPinPanelRootState(root, entity, {
-    domain: 'camera',
-  });
-
+  if (root.dataset.cameraPreviewRefresh !== cameraPinMode(entity.entity_id)) return false;
+  syncDesktopPinPanelRootState(root, entity, { domain: 'camera' });
   syncDesktopPinPanelName(root, entity);
-
-  const status = root.querySelector('.desktop-pin-panel-status');
-  if (status) status.textContent = utils.getEntityDisplayState(entity);
-
-  const glyph = root.querySelector('.desktop-pin-panel-glyph');
-  if (glyph) renderEntityIcon(glyph, entity);
-
+  mountDesktopPinCamera(root, entity);
   return true;
 }
 
@@ -11882,6 +11939,7 @@ function updateExistingMediaPlayerControl(item, entity) {
   applyQuickAccessTileActiveState(item, entity);
   item.title = t('Click to play/pause, hold for controls');
   setupMediaPlayerControls(item, entity);
+  syncQuickAdjust(item);
   return true;
 }
 
@@ -12190,7 +12248,7 @@ function renderQuickControls() {
       releaseTile(removed);
       container.removeChild(removed);
     });
-    camera.pruneCameraPreviews();
+    camera.pruneCameraPreviews?.();
 
     if (isReorganizeMode) {
       if (lastRenderedQuickAccessPage?.id !== config.activeTabId) setPickedUpTile(null);
@@ -12475,7 +12533,9 @@ function renderDesktopPinTileInto({
     }
   }
 
+  const previousCamera = container.querySelector('.desktop-pin-camera-control');
   if (fallback) {
+    if (previousCamera) camera.disposeCameraPreview?.(previousCamera);
     container.innerHTML = '';
     setContentVisibility(true);
     renderDesktopPinFallbackSurface(emptyState, fallback);
@@ -12500,6 +12560,7 @@ function renderDesktopPinTileInto({
     fitDesktopPinRows(container);
     return;
   }
+  if (previousCamera) camera.disposeCameraPreview?.(previousCamera);
   container.innerHTML = '';
   const control = createDesktopPinControlElement(entity);
   control.dataset.localeKey = localeKey;
@@ -12517,6 +12578,9 @@ function renderDesktopPinTileInto({
     control.style.pointerEvents = 'none';
   }
   container.appendChild(control);
+  if (interactive && control.classList.contains('desktop-pin-camera-control')) {
+    mountDesktopPinCamera(control, entity);
+  }
   fitDesktopPinRows(container);
 }
 
@@ -12531,6 +12595,64 @@ function getDesktopPinLocaleKey() {
     desktopPinLocaleKey = `${activeLocale}|${Object.keys(messages || {}).length}`;
   }
   return desktopPinLocaleKey;
+}
+
+function renderDesktopStrip(strip, options) {
+  const container = document.getElementById('desktop-pin-content');
+  if (!container) return;
+  document.getElementById('desktop-pin-empty')?.classList.add('hidden');
+  container.classList.remove('hidden');
+  container.removeAttribute('aria-hidden');
+  container.dataset.strip = strip.orientation;
+  // Keep buttons in place across live readings so a press or keyboard focus survives a refresh.
+  dialogs.renderKeepingFocus(container, () => {
+    const buttons = new Map(
+      Array.from(container.children, (child) => [child.dataset.entityId, child])
+    );
+    strip.entityIds.forEach((id, index) => {
+      let button = buttons.get(id);
+      if (!button) {
+        button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'strip-tile';
+        button.dataset.entityId = id;
+        button.dataset.focusKey = id;
+        button.innerHTML =
+          '<span class="strip-icon" aria-hidden="true"></span><span class="strip-name"></span><strong></strong>';
+        button.addEventListener('click', () => {
+          if (button.getAttribute('aria-disabled') === 'true' || container.hasAttribute('inert'))
+            return;
+          window.electronAPI
+            .requestDesktopPinAction(id, 'strip-primary')
+            .catch((error) => console.error('Desktop strip action failed', error));
+        });
+      }
+      buttons.delete(id);
+      if (container.children[index] !== button)
+        container.insertBefore(button, container.children[index] || null);
+      const entity = state.STATES?.[id];
+      const fallback = getDesktopPinFallbackDescriptor(id, entity, options);
+      const name = fallback?.label || utils.getEntityDisplayName(entity);
+      const timer = !fallback && desktopPinSupport.isTimerLikeEntity(entity);
+      button.toggleAttribute('data-strip-timer', timer);
+      const reading = fallback
+        ? fallback.kicker
+        : timer
+          ? getDesktopPinTimerDisplay(entity)
+          : utils.getEntityDisplayState(entity);
+      button.dataset.pinTextSize = getDesktopPinTextSize(id);
+      button.dataset.pinNameSize = getDesktopPinNameSize(id);
+      button.dataset.status = fallback?.state || entity.state;
+      button.setAttribute('aria-disabled', String(!!fallback));
+      button.title = [name, reading, fallback?.detail].filter(Boolean).join(' — ');
+      button.querySelector('.strip-name').textContent = name;
+      button.querySelector('strong').textContent = reading;
+      const icon = button.querySelector('.strip-icon');
+      icon.hidden = !entity || !isDesktopPinIconShown(id);
+      if (!icon.hidden) renderEntityIcon(icon, entity);
+    });
+    buttons.forEach((button) => button.remove());
+  });
 }
 
 function renderDesktopPinnedTile(entityId, entity = null, options = {}) {
@@ -12562,7 +12684,9 @@ function getDesktopPinTickTargets(entityId = '') {
   const resolvedEntityId = tile?.dataset?.entityId || entityId;
   const entity = resolvedEntityId ? state.STATES?.[resolvedEntityId] : null;
 
-  const hasTimer = !!entity && !!tile?.classList.contains('desktop-pin-timer-control');
+  const hasTimer =
+    (!!entity && !!tile?.classList.contains('desktop-pin-timer-control')) ||
+    !!document.querySelector('[data-strip-timer]');
   const mediaEntity =
     entity && tile?.classList.contains('desktop-pin-media-control') && entity.state === 'playing'
       ? entity
@@ -12582,6 +12706,10 @@ function getDesktopPinTickTargets(entityId = '') {
  */
 function updateDesktopPinLiveDisplays() {
   try {
+    document.querySelectorAll('[data-strip-timer]').forEach((button) => {
+      const timer = state.STATES?.[button.dataset.entityId];
+      if (timer) button.querySelector('strong').textContent = getDesktopPinTimerDisplay(timer);
+    });
     const tile = getRenderedDesktopPinTile();
     if (!tile) return;
 
@@ -12629,6 +12757,14 @@ function handleDesktopPinActionRequest({ entityId, action, payload = {}, request
     const supportProfile = getDesktopPinSupportProfile(entity);
 
     switch (action) {
+      case 'strip-primary':
+        if (!hasLiveState(resolvedEntityId) || !describeEntity(entity).available) break;
+        if (describeEntity(entity).click === 'none') openEntityActivityTimeline(entity);
+        else executeEntityPrimaryAction(entity, { source: 'desktop-strip' });
+        break;
+      case 'strip-controls':
+        if (!openEntityControls(entity)) openEntityActivityTimeline(entity);
+        break;
       case 'service-call': {
         const domain =
           typeof payload?.domain === 'string' && payload.domain.trim()
@@ -12812,7 +12948,12 @@ function createControlElement(entity, options = {}) {
       Promise.resolve(
         getRendererHost().showEntityContextMenu?.(
           entity.entity_id,
-          { ...supportInfo, ...rightNowContext, ...deepLinkContext },
+          {
+            ...supportInfo,
+            ...rightNowContext,
+            ...deepLinkContext,
+            ...(isQuickAccessContext ? { stripCandidates: getActiveQuickAccessEntityIds() } : {}),
+          },
           getTileMovePages(div)
         )
       ).catch((error) => {
@@ -13093,6 +13234,14 @@ function createControlElement(entity, options = {}) {
         if (!shouldBlockInteraction(div)) openEntityControls(entity);
       });
       div.appendChild(details);
+      if (isQuickAccessContext) {
+        bindQuickAdjust(div, {
+          blocked: () => isReorganizeMode,
+          run: runEntityAction,
+          flush: entityActions.flush,
+          view: getEntityForDisplay,
+        });
+      }
       applyQuickAccessTileAccessibility(div, entity);
     }
 
@@ -13523,6 +13672,7 @@ function updateExistingQuickAccessControl(div, entity, options = {}) {
   }
   if (isQuickAccessContext) {
     applyQuickAccessTileAccessibility(div, displayEntity);
+    syncQuickAdjust(div);
   }
 
   const isTimerSensor = isTimerLikeSensorEntity(displayEntity);
@@ -21129,6 +21279,7 @@ export {
   handleDesktopPinActionRequest,
   showDesktopPinnedToast,
   renderDesktopPinnedTile,
+  renderDesktopStrip,
   fitDesktopPinTexts,
   getDesktopPinTickTargets,
   updateDesktopPinLiveDisplays,
@@ -21138,6 +21289,7 @@ export {
   callMediaPlayerService,
   getMediaSeekTarget,
   getTodoActiveCount,
+  applyPageRules,
   switchQuickAccessPage,
   isRightNowPageShowing,
   refreshRightNowPage,

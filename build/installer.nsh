@@ -20,3 +20,20 @@
     !endif
   !endif
 !macroend
+
+; Leave an existing handler alone. The separator keeps URL text out of Chromium switches.
+!macro customInstall
+  ReadRegStr $0 HKCR "hadw\shell\open\command" ""
+  ${If} $0 == ""
+    WriteRegStr HKCU "Software\Classes\hadw" "" "URL:HA Desktop Widget"
+    WriteRegStr HKCU "Software\Classes\hadw" "URL Protocol" ""
+    WriteRegStr HKCU "Software\Classes\hadw\shell\open\command" "" '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" -- "%1"'
+  ${EndIf}
+!macroend
+
+!macro customUnInstall
+  ReadRegStr $0 HKCU "Software\Classes\hadw\shell\open\command" ""
+  ${If} $0 == '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" -- "%1"'
+    DeleteRegKey HKCU "Software\Classes\hadw"
+  ${EndIf}
+!macroend

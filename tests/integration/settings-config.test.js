@@ -455,6 +455,9 @@ function createSettingsModalDOM() {
       </div>
 
       <div id="personalization-tab" class="tab-content">
+        <div id="theme-palettes"></div>
+        <button id="copy-theme-code"></button>
+        <button id="paste-theme-code"></button>
         <p id="theme-mode-contrast-note" hidden></p>
         <div id="theme-mode-control" role="radiogroup">
           <button type="button" data-theme-mode="auto">Auto</button>
@@ -658,6 +661,62 @@ describe('Settings + Config Integration', () => {
       customIconsToggle.click();
     }
   };
+
+  describe('Theme palettes', () => {
+    const { themePresets } = require('../../src/theme-presets.js');
+    const { encodeThemeCode } = require('../../src/theme-code.cjs');
+    test('previews and copies the pending palette, then cancels without writing colors', async () => {
+      const saved = JSON.stringify(state.CONFIG);
+      await settings.openSettings();
+      document.querySelectorAll('#theme-palettes button')[2].click();
+      expect(mockUiUtils.applyTheme).toHaveBeenCalledWith('light');
+      expect(document.getElementById('frosted-glass').checked).toBe(false);
+      await document.getElementById('copy-theme-code').onclick();
+      expect(mockUiUtils.copyTextToClipboard).toHaveBeenCalledWith(
+        encodeThemeCode(themePresets[2])
+      );
+      settings.closeSettings();
+      expect(JSON.stringify(state.CONFIG)).toBe(saved);
+      expect(mockUiUtils.setCustomThemes).toHaveBeenLastCalledWith([]);
+      expect(window.electronAPI.updateConfig).not.toHaveBeenCalled();
+    });
+
+    test('pasting replaces a preview and saves only the selected colors through synced fields', async () => {
+      await settings.openSettings();
+      document.querySelectorAll('#theme-palettes button')[2].click();
+      window.electronAPI.readThemeCode = jest.fn().mockResolvedValue(themePresets[0]);
+      await document.getElementById('paste-theme-code').onclick();
+      await settings.saveSettings();
+      const saved = window.electronAPI.updateConfig.mock.calls.at(-1)[0];
+      expect(saved).toMatchObject({ opacity: 0.95, frostedGlass: true, ui: { theme: 'dark' } });
+      expect(saved.ui.customColors).toEqual([
+        expect.objectContaining({ id: saved.ui.accent, color: '#88C0D0' }),
+        expect.objectContaining({ id: saved.ui.background, color: '#2E3440' }),
+      ]);
+      expect(saved.profileSyncTouchedKeys).toEqual(
+        expect.arrayContaining([
+          'ui.theme',
+          'ui.accent',
+          'ui.background',
+          'ui.customColors',
+          'opacity',
+          'frostedGlass',
+        ])
+      );
+    });
+
+    test('invalid clipboard data leaves the preview alone', async () => {
+      await settings.openSettings();
+      window.electronAPI.readThemeCode = jest.fn().mockResolvedValue(null);
+      mockUiUtils.applyTheme.mockClear();
+      await document.getElementById('paste-theme-code').onclick();
+      expect(mockDialogs.showToast).toHaveBeenCalledWith(
+        'Copy a valid theme code first.',
+        'warning'
+      );
+      expect(mockUiUtils.applyTheme).not.toHaveBeenCalled();
+    });
+  });
 
   describe('Settings Open/Close Flow', () => {
     test('saves a display choice only after editing the selector', async () => {
@@ -888,6 +947,38 @@ describe('Settings + Config Integration', () => {
           hideOnBlur: false,
           // So main's stale-echo guard keeps it too.
           profileSyncTouchedKeys: expect.arrayContaining(['hideOnBlur']),
+        })
+      );
+    });
+
+    test('keeps a page rule deliberately toggled back after a profile sync pull', async () => {
+      const editor = document.createElement('div');
+      editor.id = 'page-rule-editor';
+      document.getElementById('settings-modal').append(editor);
+      const rule = {
+        kind: 'schedule',
+        enabled: true,
+        pageId: 'home',
+        start: '08:00',
+        end: '18:00',
+      };
+      state.setConfig({
+        ...state.CONFIG,
+        customTabs: [{ id: 'home', name: 'Home', entityIds: [] }],
+        pageRules: [rule],
+      });
+      await settings.openSettings();
+      state.setConfig({ ...state.CONFIG, pageRules: [{ ...rule, enabled: false }] });
+      const enabled = editor.querySelector('input[type="checkbox"]');
+      enabled.click();
+      enabled.click();
+
+      await settings.saveSettings();
+
+      expect(window.electronAPI.updateConfig).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          pageRules: [rule],
+          profileSyncTouchedKeys: expect.arrayContaining(['pageRules']),
         })
       );
     });
@@ -1910,6 +2001,16 @@ describe('Settings + Config Integration', () => {
         for (const name of paletteHelpers) delete mockUiUtils[name];
         mockUiUtils.applyTheme.mockReset();
         mockUiUtils.applyUiPreferences.mockReset();
+      });
+
+      test('a light palette stays underneath the high contrast override', async () => {
+        await settings.openSettings();
+        togglePreset(true);
+        document.querySelectorAll('#theme-palettes button')[2].click();
+        expectOverride(true);
+        togglePreset(false);
+        expect(checkedMode()).toBe('light');
+        expect(document.body.classList.contains('theme-light')).toBe(true);
       });
 
       test.each(['light', 'auto'])(

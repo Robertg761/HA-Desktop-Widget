@@ -46,7 +46,7 @@
         "name": "Which computers does it run on?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Windows: Windows 10 and 11 (x64), as an installer or a portable .exe. macOS: macOS 13 Ventura or later, on Intel and Apple Silicon, as a .dmg or .zip. Linux: 64-bit desktops, as a .deb package or an AppImage; from version 4.2.2 also as an .rpm, and for 64-bit ARM computers. Arch and Omarchy users can build a pacman package. The download page picks the right build for your computer."
+          "text": "Windows: Windows 10 and 11 on x64 (installer or portable .exe) and Windows 11 on Arm (installer). macOS: macOS 13 Ventura or later, on Intel and Apple Silicon, as a .dmg or .zip. Linux: x64 and arm64 desktops, with .deb, AppImage and .rpm downloads for both. Arch and Omarchy users can build a pacman package. The download page picks the right build for your computer."
         }
       },
       {
@@ -62,7 +62,7 @@
         "name": "How does it sign in to Home Assistant? Does it see my password?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "It never sees your password. You enter the address you use for Home Assistant, and the app opens Home Assistant's own sign-in page in your browser for you to approve it. The login it gets back is stored in your operating system's keychain when one is available. A long-lived access token still works as an advanced option."
+          "text": "It never sees your password. You can pick a server found on your local network or enter its address, and the app opens Home Assistant's own sign-in page in your browser for you to approve it. The login it gets back is stored in your operating system's keychain when one is available. You can also enter a long-lived access token during setup or in Settings."
         }
       },
       {
@@ -70,7 +70,7 @@
         "name": "Does it work away from home?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "It connects to whatever Home Assistant address you give it. A local address such as http://homeassistant.local:8123 works on your home network, and an https:// address you already use to reach Home Assistant remotely works anywhere."
+          "text": "It connects to whatever Home Assistant address you give it. A local address such as http://homeassistant.local:8123 works on your home network, and an https:// address you already use to reach Home Assistant remotely works anywhere. In Settings under General, add a fallback URL to use when the first address is unreachable."
         }
       },
       {
@@ -78,7 +78,7 @@
         "name": "What can I control with it?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Lights (with brightness), switches, fans, covers, locks, climate, media players, cameras, scenes, scripts, buttons, vacuums, helpers, timers, alarm panels, to-do lists and calendars, plus any sensor. You can compare up to seven sensors on one 24-hour graph, control devices from any app with global hotkeys, pin a tile to your desktop as its own little window, and get desktop alerts when a door stays open or a reading crosses a threshold."
+          "text": "Lights (with brightness), switches, fans, covers, locks, climate, media players, cameras, scenes, scripts, buttons, vacuums, helpers, timers, alarm panels, to-do lists and calendars, plus sensors, valves, humidifiers, sirens and water heaters. You can control devices from any app with global hotkeys, pin a tile to your desktop as its own little window, and get desktop alerts when a door stays open or a reading crosses a threshold. Compare up to seven sensors over 6 hours, 24 hours, 7 days or 30 days. For one sensor, see 30 or 90 days when Home Assistant has long-term statistics."
         }
       },
       {
@@ -86,7 +86,7 @@
         "name": "Can Home Assistant automations control the widget?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Yes, with the free companion integration. It installs through HACS and turns each desktop running the widget into a Home Assistant device that automations can show, hide, switch pages on, or push a profile to."
+          "text": "Yes, with the free companion integration. Install it through HACS to show or hide the widget, switch pages or push a profile. With a compatible version, automations can also use show_popup to display a card with a camera and up to two buttons. You can opt in to sharing computer presence separately on each desktop."
         }
       },
       {
@@ -102,7 +102,7 @@
         "name": "Does it collect any data?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "No telemetry, analytics or crash reports, and your settings and logs stay on your computer. The app talks to your own Home Assistant server and to GitHub, for update checks and language packs. Beyond that it only reaches what you use: album art a media player points to, Cloud Sync if you turn it on, and Stripe if you donate by card. An anonymous install count exists but stays off unless you turn it on. The privacy policy has the details."
+          "text": "No telemetry, analytics or crash reports, and logs stay on your computer. Settings stay local unless you sync or export them. Computer presence sharing with Home Assistant is off by default. The app talks to your own Home Assistant server and to GitHub, for update checks and language packs. Beyond that it only reaches what you use: album art a media player points to, Cloud Sync if you turn it on, and Stripe if you donate by card. An anonymous install count exists but stays off unless you turn it on. The privacy policy has the details."
         }
       },
       {
@@ -110,7 +110,7 @@
         "name": "How does it update?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "The Windows installer and the Linux AppImage update themselves. Every other build (the portable Windows build, macOS, the .deb and the Arch package) shows a notification when a new version is out. Release notes are in the changelog."
+          "text": "The Windows installer and the Linux AppImage update themselves. Every other build (the portable Windows build, macOS, the .deb, the .rpm and the Arch package) shows a notification when a new version is out. Release notes are in the changelog."
         }
       },
       {
@@ -134,7 +134,7 @@
         "name": "Should I use the AppImage on Ubuntu 23.10 or later?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Use the .deb there. Ubuntu 23.10 and later block the sandbox Chromium uses, and only the .deb can get round that. The AppImage still opens, because its start script then adds --no-sandbox, but it runs with that protection off. To remember your sign-in on Linux, the widget needs a running keyring such as GNOME Keyring or KWallet. From version 4.2.2 it can also stay signed in without one, if you choose to. An AppImage of version 4.2.1 or earlier also needs the FUSE 2 library, which current Ubuntu does not install: run sudo apt install libfuse2t64 on Ubuntu 24.04 and later, or sudo apt install libfuse2 on earlier ones. Later versions start without it."
+          "text": "Use the .deb there. Ubuntu 23.10 and later block the sandbox Chromium uses, and only the .deb can get round that. The AppImage still opens, because its start script then adds --no-sandbox, but it runs with that protection off. The widget saves your sign-in in a keyring such as GNOME Keyring or KWallet. Without one, you can choose to save it in an unencrypted file readable only by your user account. An AppImage of version 4.2.1 or earlier also needs the FUSE 2 library, which current Ubuntu does not install: run sudo apt install libfuse2t64 on Ubuntu 24.04 and later, or sudo apt install libfuse2 on earlier ones. Later versions start without it."
         }
       },
       {
@@ -239,9 +239,9 @@
 
     <h2 id="platforms">Which computers does it run on?</h2>
     <ul>
-      <li><b>Windows:</b> Windows 10 and 11 (x64), as an installer or a portable .exe.</li>
+      <li><b>Windows:</b> Windows 10 and 11 on x64 (installer or portable .exe) and Windows 11 on Arm (installer).</li>
       <li><b>macOS:</b> macOS 13 Ventura or later, on Intel and Apple Silicon, as a .dmg or .zip.</li>
-      <li><b>Linux:</b> 64-bit desktops, as a .deb package or an AppImage; from version 4.2.2 also as an .rpm, and for 64-bit ARM computers. Arch and Omarchy users can build a pacman package.</li>
+      <li><b>Linux:</b> x64 and arm64 desktops, with .deb, AppImage and .rpm downloads for both. Arch and Omarchy users can build a pacman package.</li>
     </ul>
     <p>The <a href="/download">download page</a> picks the right build for your computer.</p>
 
@@ -249,25 +249,25 @@
     <p>No. HA Desktop Widget is an independent project, made by one person. It is not affiliated with or endorsed by Home Assistant or the Open Home Foundation. It connects to your own Home Assistant server and does not need Home Assistant Cloud.</p>
 
     <h2 id="sign-in">How does it sign in to Home Assistant? Does it see my password?</h2>
-    <p>It never sees your password. You enter the address you use for Home Assistant, and the app opens Home Assistant's own sign-in page in your browser for you to approve it. The login it gets back is stored in your operating system's keychain when one is available. A long-lived access token still works as an advanced option.</p>
+    <p>It never sees your password. You can pick a server found on your local network or enter its address, and the app opens Home Assistant's own sign-in page in your browser for you to approve it. The login it gets back is stored in your operating system's keychain when one is available. You can also enter a long-lived access token during setup or in Settings.</p>
 
     <h2 id="remote">Does it work away from home?</h2>
-    <p>It connects to whatever Home Assistant address you give it. A local address such as <code>http://homeassistant.local:8123</code> works on your home network, and an <code>https://</code> address you already use to reach Home Assistant remotely works anywhere.</p>
+    <p>It connects to whatever Home Assistant address you give it. A local address such as <code>http://homeassistant.local:8123</code> works on your home network, and an <code>https://</code> address you already use to reach Home Assistant remotely works anywhere. In Settings under General, add a fallback URL to use when the first address is unreachable.</p>
 
     <h2 id="devices">What can I control with it?</h2>
-    <p>Lights (with brightness), switches, fans, covers, locks, climate, media players, cameras, scenes, scripts, buttons, vacuums, helpers, timers, alarm panels, to-do lists and calendars, plus any sensor. You can compare up to seven sensors on one 24-hour graph, control devices from any app with global hotkeys, pin a tile to your desktop as its own little window, and get desktop alerts when a door stays open or a reading crosses a threshold.</p>
+    <p>Lights (with brightness), switches, fans, covers, locks, climate, media players, cameras, scenes, scripts, buttons, vacuums, helpers, timers, alarm panels, to-do lists and calendars, plus sensors, valves, humidifiers, sirens and water heaters. You can control devices from any app with global hotkeys, pin a tile to your desktop as its own little window, and get desktop alerts when a door stays open or a reading crosses a threshold. Compare up to seven sensors over 6 hours, 24 hours, 7 days or 30 days. For one sensor, see 30 or 90 days when Home Assistant has long-term statistics.</p>
 
     <h2 id="automations">Can Home Assistant automations control the widget?</h2>
-    <p>Yes, with the free <a href="/companion">companion integration</a>. It installs through HACS and turns each desktop running the widget into a Home Assistant device that automations can show, hide, switch pages on, or push a profile to.</p>
+    <p>Yes, with the free <a href="/companion">companion integration</a>. Install it through HACS to show or hide the widget, switch pages or push a profile. With a compatible version, automations can also use show_popup to display a card with a camera and up to two buttons. You can opt in to sharing computer presence separately on each desktop.</p>
 
     <h2 id="sync">Can I use the same layout on more than one computer?</h2>
     <p>Yes. Profile Sync keeps your layout and theme in step through a folder you already sync, such as Dropbox or OneDrive, with optional passphrase encryption. Cloud Sync does the same job without a sync folder. Sign-in tokens, desktop pins, window positions and hotkeys always stay on each computer.</p>
 
     <h2 id="privacy">Does it collect any data?</h2>
-    <p>No telemetry, analytics or crash reports, and your settings and logs stay on your computer. The app talks to your own Home Assistant server and to GitHub, for update checks and language packs. Beyond that it only reaches what you use: album art a media player points to, Cloud Sync if you turn it on, and Stripe if you donate by card. An anonymous install count exists but stays off unless you turn it on. The <a href="/privacy">privacy policy</a> has the details.</p>
+    <p>No telemetry, analytics or crash reports, and logs stay on your computer. Settings stay local unless you sync or export them. Computer presence sharing with Home Assistant is off by default. The app talks to your own Home Assistant server and to GitHub, for update checks and language packs. Beyond that it only reaches what you use: album art a media player points to, Cloud Sync if you turn it on, and Stripe if you donate by card. An anonymous install count exists but stays off unless you turn it on. The <a href="/privacy">privacy policy</a> has the details.</p>
 
     <h2 id="updates">How does it update?</h2>
-    <p>The Windows installer and the Linux AppImage update themselves. Every other build (the portable Windows build, macOS, the .deb and the Arch package) shows a notification when a new version is out. Release notes are in the <a href="https://github.com/Robertg761/HA-Desktop-Widget/blob/main/CHANGELOG.md" target="_blank" rel="noopener">changelog</a>.</p>
+    <p>The Windows installer and the Linux AppImage update themselves. Every other build (the portable Windows build, macOS, the .deb, the .rpm and the Arch package) shows a notification when a new version is out. Release notes are in the <a href="https://github.com/Robertg761/HA-Desktop-Widget/blob/main/CHANGELOG.md" target="_blank" rel="noopener">changelog</a>.</p>
 
     <h2 id="windows-blocked">Windows blocks the download or the first run. What do I do?</h2>
     <p>The app is not code-signed yet, so Windows is wary of it. In Edge, if the download says the file “isn't commonly downloaded”, open the <b>…</b> (More actions) menu beside it and choose <b>Keep</b>, then <b>Show more</b> and <b>Keep anyway</b>. On the first run, SmartScreen may say “Windows protected your PC”: click <b>More info</b>, then <b>Run anyway</b>.</p>
@@ -282,7 +282,7 @@
     <p>Do not do this for a copy from anywhere else.</p>
 
     <h2 id="linux-appimage">Should I use the AppImage on Ubuntu 23.10 or later?</h2>
-    <p>Use the .deb there. Ubuntu 23.10 and later block the sandbox Chromium uses, and only the .deb can get round that. The AppImage still opens, because its start script then adds <a href="https://github.com/Robertg761/HA-Desktop-Widget/blob/main/docs/linux-appimage.md" target="_blank" rel="noopener"><code>--no-sandbox</code></a>, but it runs with that protection off. To remember your sign-in on Linux, the widget needs a running keyring such as GNOME Keyring or KWallet. From version 4.2.2 it can also stay signed in without one, if you choose to.</p>
+    <p>Use the .deb there. Ubuntu 23.10 and later block the sandbox Chromium uses, and only the .deb can get round that. The AppImage still opens, because its start script then adds <a href="https://github.com/Robertg761/HA-Desktop-Widget/blob/main/docs/linux-appimage.md" target="_blank" rel="noopener"><code>--no-sandbox</code></a>, but it runs with that protection off. The widget saves your sign-in in a keyring such as GNOME Keyring or KWallet. Without one, you can choose to save it in an unencrypted file readable only by your user account.</p>
     <p>An AppImage of version 4.2.1 or earlier also needs the FUSE 2 library, which current Ubuntu does not install: run <code>sudo apt install libfuse2t64</code> on Ubuntu 24.04 and later, or <code>sudo apt install libfuse2</code> on earlier ones. Later versions start without it.</p>
 
     <h2 id="linux-packages">How do I install, update or remove it on Linux?</h2>

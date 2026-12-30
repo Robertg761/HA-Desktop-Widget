@@ -281,7 +281,7 @@ describe('right-to-left and script-aware typography', () => {
         expect(resolvedValue(field, 'direction')).toBeNull();
       }
       // A dir attribute in the markup would beat all of that and put the hint at the left edge.
-      const html = fs.readFileSync(path.resolve(__dirname, '../../index.html'), 'utf8');
+      const html = require('../helpers/widget-html');
       for (const id of ['ha-token', 'profile-sync-folder-path']) {
         const tag = html.match(new RegExp(`<input[^>]*\\bid="${id}"[^>]*>`))?.[0];
         expect(tag).toBeTruthy();

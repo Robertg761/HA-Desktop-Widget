@@ -28,6 +28,8 @@ The app runs on Windows 10 and 11 (x64 and, from version 4.2.2, Windows on Arm),
 2. Windows: run the `.exe` installer or portable build. macOS: open the universal `.dmg` or `.zip` (older releases may be Apple Silicon-only). Linux: use the `.AppImage`, or install the `.deb` package (Debian, Ubuntu) or the `.rpm` package (Fedora, openSUSE; from version 4.2.2).
 3. Open the app and follow its setup to connect Home Assistant (see [First-Time Setup](#first-time-setup)).
 
+For Homebrew, Scoop, Flatpak or Nix, see [installing from a stable release](docs/package-managers.md). The guide covers local installation and how to generate recipes from signed checksums.
+
 > **Windows blocks the download or the first run:** The app is not code-signed yet, so Windows is
 > wary of it. In Edge, if a download is marked "isn't commonly downloaded", open the **…** (More
 > actions) menu beside it and choose **Keep**, then **Show more** and **Keep anyway**. On the first
@@ -122,6 +124,18 @@ links to the page of your Home Assistant where one is created (`/profile/securit
 entered under **Settings > General > Access token**. Browser authorization is recommended where it
 works.
 
+### Switch between homes
+
+In **Settings > General > Servers**, enter a new name and choose **Add server**. The widget
+restarts into setup. Scan your network or enter the address, then sign in through your browser
+or use an access token. Each server keeps its own sign-in, pages, alerts, pins and settings.
+Use the fallback URL for another address of the same Home Assistant instance.
+
+Switch from the header, the tray’s **Servers** menu, or Command Search (Ctrl+K or Cmd+K).
+Switching restarts the widget, so save any open edits first. To rename or remove a server,
+select it in **Settings > General > Servers**. Switch away from a server before removing it.
+Removal deletes its local sign-in and configuration and leaves Home Assistant itself unchanged.
+
 ## Features
 
 ### Smart Home Control
@@ -130,7 +144,9 @@ works.
 - **Quick Access Dashboard**: Customizable grid of your most-used entities
 - **Duplicate Pages**: In reorganize mode, use Duplicate page beside the active page name. The copy opens beside the original with the same tile order and its own copies of comparison charts. Device names and tile preferences remain shared for the same Home Assistant entity.
 - **Entity Management**: Add, remove, rename, and reorder entities with drag-and-drop
+- **Pinned Strips** — Right-click a Quick Access tile, choose **Create desktop strip with**, then choose a second tile on that page. Use **Add to desktop strip** on other tiles to add up to eight in total. Right-click a strip tile to move it earlier or later, open controls, remove it, switch between horizontal and vertical, or unpin the strip. A strip needs at least two tiles. It stays on top where the desktop allows it. Drag it in Reorganize mode or hide it with **Hide Desktop Pins** in the tray. The layout stays on this computer.
 - **Desktop Pins**: Pin selected Quick Access entities as movable, resizable desktop tiles. Your first pin opens beside the widget; later ones collect from the top-right corner of its screen, and each new pin is ringed for a few seconds so you can find it. Where the desktop places windows itself (GNOME and KDE on Wayland, and the desktop-layer widget on Sway, niri and river) the pin opens where the desktop puts it. In reorganize mode, a pin dropped within 12 px of another pin's edge snaps into line with it, and the arrow keys move a selected pin 1 px at a time (10 px with Shift) without snapping. **Settings → Appearance** has **Desktop pin names** (Left, Center, or Right) and **Snap desktop pins into line**
+- **Camera pins** open live above other windows where the desktop allows it. Drag a corner to resize, or hover or focus the pin to reconnect, toggle available audio or expand into the widget’s camera viewer. Pins start muted and pause when hidden or minimized. A saved snapshot interval or explicit static icon choice in Tile settings overrides live playback. Resetting the tile restores the live pin default.
 - **Custom Names & Icons**: Rename entities and override entity icons without changing Home Assistant
 - **Tile Options**: Adjust selected Quick Access readout sizing for dense or prominent tiles
 - **Interactive Controls**: Toggle lights, switches, scenes, and more with a single click
@@ -203,6 +219,7 @@ On Windows, macOS, and Linux X11, choose the widget's display in **Settings > Ge
 - **What to try next**: Under a new install's first page, a card names what else the widget does: right-click a tile to pin it to your desktop, press Ctrl+K (Cmd+K on a Mac) to search, the **Right now** page, and where the widget goes when you close its window. One click sets `Ctrl+Shift+Space` as the popup hotkey, which on Windows and macOS shows the widget for as long as you hold it; on a Mac that has not allowed it yet, the card says first that macOS will ask you to allow HA Desktop Widget under Accessibility. A hotkey you set in Settings instead is named on the card once Settings closes. **Start with my computer** and **Count this install (anonymous, once a day)** are both off until you turn them on. **Got it** puts the card away for good, on this computer.
 - **Build a page from a room**: Choose **Add page** beside the page tabs (after the **Quick Access** heading while there is one page and no tabs), in or out of reorganize mode. While your one page is still empty it opens the starter above, which fills that page. Rooms load automatically when connected; use **Load rooms** or **Retry** if needed. Select a Home Assistant area or one of the **Quick picks**, choose its entities, review the preview, and save. Quick picks are your home's rooms once they have loaded; before that, and in a home with no rooms, they are likely names that only name the page. Entity area overrides take precedence over device areas; hidden and disabled registry entries are omitted. Registry access requires permission from Home Assistant.
 - **Undo and restore**: The undo arrow reverses the latest dashboard edit, one edit at a time. **Settings > Advanced > Restore dashboard** lists up to 20 local restore points, retained across restarts and separated by Home Assistant server. Edits less than 30 seconds apart share one restore point, so a run of small changes does not push older layouts out of the list. The layout from before them is kept when the first edit is saved, and the layout they leave once the dashboard has been idle for 30 seconds or the app closes. The dialog leaves out a restore point that matches the layout already on screen, since restoring it would change nothing. Restoring a saved layout, an undo, or a profile applied from Home Assistant always keeps the layout it replaced as a restore point. These backups contain dashboard data, including names, icons, tile options, and comparison graphs, but exclude authorization, desktop pins, hotkeys, and connection settings. They depend on local browser storage being available.
+- **Automatic page switching** in **Settings → Dashboard** lets you show a page on a local schedule or while an entity has a particular state. For example, put a rule for a TV that is `playing` above your evening schedule to show media controls during a movie. The first matching rule wins. If none match, the current page stays open. You can choose **Right now** when enabled. Overnight schedules follow the day they start, so Friday from 22:00 to 06:00 includes Saturday morning. Choosing a page pauses switching for five minutes. Switching also waits while you reorganize pages or have a dialog open.
 - **Add devices** opens **Manage Quick Access**, where you can search for entities to add to the current page. In a narrow window, look for the grid with a plus. The page with a plus opens **Add page**.
 - **Reorder** tiles with **Edit** (the pencil). Drag a tile or select it and then select its destination. With the keyboard, focus a tile's **Move** button and press Enter or Space to pick it up. Use the arrow keys to choose a position, then press Enter or Space to drop it or Escape to cancel. To move directly from any of the tile's buttons, hold Alt (Option on a Mac) and press an arrow key. Choose **Done** (the check mark) or press Escape with no tile selected to finish.
 - **Rename**: In reorganize mode, click the edit icon to set custom display names, or right-click a tile and choose **Edit Tile Settings...**
@@ -271,6 +288,11 @@ Open **Settings > General > Connection diagnostics** to inspect connection attem
 
 Light, climate, fan, cover, and media tiles include a **Controls** button (the sliders icon in the tile corner) to open their detailed controls.
 
+On supported Quick Access tiles, click or drag the bar at the bottom to adjust brightness, fan speed,
+cover position, target temperature, or volume. You can also hold Shift and scroll over the tile,
+or Tab to the slider and use the arrow keys. Ordinary scrolling moves the dashboard. The bar is
+hidden while you reorganize tiles or wait for a live reading.
+
 Use Tab to focus a primary card or the Quick Access grid. Arrow keys move between Quick Access
 tiles; Enter or Space activates the focused device. Shift+Enter opens its available detail controls.
 With several pages, Tab reaches the page tabs once: Left and Right (or Home and End) move along them
@@ -303,6 +325,7 @@ activating a tray value toggles the widget; on macOS, clicking opens its menu.
 - **Hide on Focus Loss**: Enable “Hide to tray when focus is lost” (“Hide to menu bar when focus is lost” on macOS) under General → Window & behavior to dismiss the widget when switching apps. This is off by default. Reopen it from the tray or with the popup hotkey. Desktop pins and Linux desktop-layer mode stay visible.
 - **Updates**: Windows installer and Linux AppImage builds download and install updates themselves. Portable, macOS, Linux deb and rpm, and Arch package builds are told once per new version and open the GitHub Releases download. The app checks 30 seconds after it starts and then every six hours, and **What's new** under the update buttons opens the release notes of the running version. Turn on **Receive beta updates** under Settings → Advanced to be offered prerelease builds
 - **Start at Login**: Enable or disable startup from Settings > General
+- **[External automation](docs/external-automation.md)**: Open Command Search, switch pages or control devices with `hadw://` links and command-line flags.
 - **Start Hidden**: Add `--hide` to the launch command to start with the widget hidden in the tray. The [Omarchy guide](docs/omarchy.md) lists the related `--toggle` and `--show` actions
 - **Settings**: Access via the Settings button or right-click the tray icon
 
@@ -313,6 +336,8 @@ activating a tray value toggles the widget; on macOS, clicking opens its menu.
 Settings are organized into six pages on the left: **General** (Home Assistant connection, window behavior such as always on top and start at login, language packs), **Appearance** (light or dark theme, colors, window effects, readability), **Dashboard** (primary cards, date and time formats, weather source, media tile, custom entity icons), **Hotkeys**, **Alerts**, and **Advanced** (updates, [profile sync](#profile-sync), settings files, logs, diagnostics).
 
 Use **Search settings** at the top of Settings to find an option by its name or help text. Choose a result to open its page and any collapsed section. Press Escape in the search field to clear the search.
+
+In **Appearance → Colors → Palettes**, choose a swatch to preview a palette. **Copy theme code** shares the current mode, accent, background tint, opacity and frosted glass setting. To try someone else’s theme, copy their entire `hadw-theme:v1:` code and select **Paste theme code**. Save to keep the preview or cancel to restore your previous settings. High contrast keeps its own colors while enabled.
 
 In **Appearance → Readability**, choose **Text and control size** (100%, 115%, 130%, or 150%) to enlarge the interface, dialogs, and desktop pins. Enable **High contrast with opaque panels** for a dark, solid background and brighter text and borders. These preferences save immediately. Desktop pins grow with it, so a pin keeps showing all of its controls.
 
@@ -369,7 +394,7 @@ Each computer chooses its own **Sync scope**. Changing it on one computer never 
 
 | Section                 | Contains                                                                                                                            |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Quick Access and layout | Favorites, pages, tile options, custom names and icons, primary cards, comparison graphs, tray values                               |
+| Quick Access and layout | Favorites, pages, page rules, tile options, custom names and icons, primary cards, comparison graphs, tray values                   |
 | Appearance              | Theme, colors, density, language, date and time formats, weather effects, opacity, frosted glass, always on top, hide on focus loss |
 | Alerts                  | Entity alert notifications                                                                                                          |
 | Weather and media       | Weather source and primary media player                                                                                             |
@@ -457,6 +482,39 @@ and is never synced or exported. `DO_NOT_TRACK=1` stops the request even when th
 The counter service is in
 [`services/usage-counter`](services/usage-counter/README.md).
 
+## Built-in Home Assistant Mobile App
+
+In **Settings → Advanced → Home Assistant mobile app (built-in)**, turn on **Register this
+computer for notifications and sensors**. This uses your existing sign-in and requires Home
+Assistant's Mobile App integration and secure storage on the computer. The switch is local and
+off by default. The widget registers under the computer's hostname and stores the webhook
+encrypted on this computer, separately for each Home Assistant server.
+
+The widget shares activity, idle time, sleep state and available screen lock and battery readings.
+**Share microphone and camera activity** adds in-use indicators where supported. Each integration
+has its own switch for these indicators. If both integrations
+are enabled, only Mobile App reports sensors. The custom Companion can still control the widget.
+
+Choose the computer's `notify.mobile_app_…` action in Home Assistant. Plain messages use desktop
+notifications. For a card, include a camera entity or up to two buttons as in this example.
+
+```yaml
+action: notify.mobile_app_office_pc
+data:
+  title: Front door
+  message: Someone rang the bell
+  data:
+    camera: camera.front_door
+    actions:
+      - action: ANSWER_DOOR
+        title: Answer
+```
+
+A button press fires `mobile_app_notification_action` with `action` and `device_id` in the event
+data. Push works while the widget is connected. To remove the device, turn the switch off first,
+then delete its Mobile App entry in Home Assistant. Leaving the switch on lets the widget register
+again when Home Assistant reports that the webhook is gone.
+
 ## Home Assistant Companion Integration
 
 The optional `HA Desktop Widget Companion` custom integration makes registered desktops visible as
@@ -465,6 +523,20 @@ native Home Assistant devices and supports `show`, `hide`, `toggle`, `switch_pag
 connection for registration, state reporting, command delivery, and acknowledgements. It never
 accepts arbitrary shell commands, JavaScript, file access, URLs, or generic Electron IPC from
 Home Assistant.
+
+Under **Settings → Advanced → Companion integration**, each permission starts off and stays
+local to this computer. These features require matching support in the Companion integration.
+
+- **System metrics** reports integer percentages for `cpu_usage`, `memory_usage` and
+  `disk_usage`. CPU and memory update once a minute. CPU needs two samples. The app checks
+  filesystem counters on the system volume every 15 minutes.
+- **Active app** shares `active_app` once a minute, independently of metrics and presence.
+  It sends the application name only. Linux needs X11 and `xprop`. Wayland sessions omit it.
+- **Desktop commands** have separate permissions for `lock_screen`, `sleep_computer`,
+  `media_play_pause` and `media_mute` (toggle system mute). Enable only actions you trust
+  Home Assistant to trigger. Sleep can interrupt the connection before acknowledgement.
+  Linux uses `loginctl`, `systemctl`, `playerctl` and `pactl`, respectively. macOS may require
+  Accessibility or Automation access. The desktop logs command dispatches and refusals.
 
 The integration lives in its own repository,
 [HA-Desktop-Widget-Companion](https://github.com/Robertg761/HA-Desktop-Widget-Companion), and

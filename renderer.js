@@ -2,6 +2,7 @@ import { applyDesktopAppearance } from './src/desktop-appearance.js';
 import { installClippedTextTooltips } from './src/clipped-text-tooltips.js';
 import { installLayerDrag } from './src/layer-drag.js';
 import { installRangeProgress } from './src/range-progress.js';
+import desktopStrips from './src/desktop-strips.cjs';
 import desktopPinResize from './src/desktop-pin-resize.cjs';
 import accelerators from './src/accelerators.cjs';
 // Load all required modules (ES Modules)
@@ -11,6 +12,7 @@ import {
   recordConnectionIssue,
   refreshDashboardUndoState,
 } from './src/dashboard-tools.js';
+import { initializeServerControls, serverCommands } from './src/server-controls.js';
 import state from './src/state.js';
 import configStore from './src/config-store.js';
 import websocket from './src/websocket.js';
@@ -25,24 +27,21 @@ import * as hotkeys from './src/hotkeys.js';
 import * as alerts from './src/alerts.js';
 import * as notifications from './src/notifications.js';
 import * as ui from './src/ui.js';
-import * as settings from './src/settings.js';
+import { profileSyncNeedsAttention } from './src/profile-sync-attention.js';
+import { openSupportDevelopment } from './src/support-development.js';
+import { createSeasonalLoader } from './src/seasonal-loader.js';
 import * as uiUtils from './src/ui-utils.js';
 import * as dialogs from './src/dialogs.js';
 import * as utils from './src/utils.js';
 import { formatTime, isolateLtr, setLocaleBootstrap, t, translateDocument } from './src/i18n.js';
 import { applyCloseButtonIcons, setIconContent } from './src/icons.js';
 import { createLineIcon, lineIconMarkup, setLineIconContent } from './src/entity-icons.js';
-import { animateEnter, syncSlidingIndicator } from './src/motion.js';
-import {
-  bindTabListKeyboard,
-  bindTabListOrientation,
-  bindTabTooltips,
-  syncRovingTabIndex,
-} from './src/tab-navigation.js';
 import { BASE_RECONNECT_DELAY_MS, MAX_RECONNECT_DELAY_MS } from './src/constants.js';
 import { startUpdateStatus } from './src/update-status.js';
 import { noteStartedVersion, showUpdateThanks } from './src/update-thanks.js';
 import { bindWeatherCardPicker } from './src/weather-card.js';
+import externalControl from './src/external-control.cjs';
+import { RIGHT_NOW_PAGE_ID } from './src/right-now.js';
 import { normalizeQuickAccessConfig } from './src/quick-access-tabs.js';
 import { normalizeComparisonGraphsConfig } from './src/comparison-graphs.js';
 import {
@@ -54,6 +53,8 @@ import {
   syncTrayEntityIconsWithConfig,
 } from './src/tray-entity-icons.js';
 import trayQuickAccess from './src/tray-quick-access.cjs';
+import companionPermissions from './src/companion-permissions.cjs';
+import { createMobileAppClient } from './src/ha-mobile-app-client.js';
 import { DesktopCompanionClient } from './src/desktop-companion-client.js';
 import {
   buildConfigPatchFromApplyPayload,
@@ -112,12 +113,16 @@ const {
 } = desktopPinResize;
 const IS_SPECIAL_PIN_MODE = IS_DESKTOP_PIN_MODE || IS_ALERT_POPUP_MODE;
 const DESKTOP_PIN_ENTITY_ID = WINDOW_QUERY.get('entityId') || '';
+const isCameraPin = IS_DESKTOP_PIN_MODE && DESKTOP_PIN_ENTITY_ID.startsWith('camera.');
+let cameraPinSocket;
+let cameraRelay;
 // Only the main window renders tray entity icons; pin windows share this script but not the job.
 if (window.electronAPI && !IS_SPECIAL_PIN_MODE && getRendererHost().capabilities.supportsTray) {
   initTrayEntityIcons({ electronAPI: window.electronAPI, platform: window.electronAPI.platform });
 }
 let desktopPinEditMode = false;
 let desktopPinBounds = null;
+let desktopStrip = null;
 let desktopPinHasSnapshot = false;
 let desktopPinSupportsWindowPositioning = true;
 let desktopPinConnectionIssue = '';
@@ -283,7 +288,13 @@ let firstRunWizard = null;
 let nextStepsCard = null;
 let configuredRuntimeStarted = false;
 let climateDemoController = null;
+const mobileAppClient = createMobileAppClient({
+  websocket,
+  api: window.electronAPI,
+  enabled: () => !IS_DESKTOP_PIN_MODE && state.CONFIG?.ui?.mobileAppEnabled === true,
+});
 let desktopCompanionClient = null;
+let companionSettings = '';
 let desktopPinStatePublishingActive = false;
 // The pinned entities whose state main was sent, so a pin added later is sent too.
 let desktopPinPublishedIds = new Set();
@@ -365,7 +376,7 @@ function setDisconnectedStatus(detailMessage = '', { notSetUp = false } = {}) {
   const normalizedDetail = typeof detailMessage === 'string' ? detailMessage.trim() : '';
   if (normalizedDetail) {
     lastDisconnectReason = normalizedDetail;
-    settings.refreshHomeAssistantAuthStatus?.();
+    settings?.refreshHomeAssistantAuthStatus?.();
   }
   const detail =
     lastDisconnectReason || t('Disconnected from Home Assistant. Retrying automatically.');
@@ -583,12 +594,19 @@ function setOAuthRestoreStatus() {
 
 function hasDesktopPinsConfigured() {
   const desktopPins = state.CONFIG?.desktopPins;
-  return !!desktopPins && Object.keys(desktopPins).length > 0;
+  return !!(
+    Object.keys(desktopPins || {}).length || Object.keys(state.CONFIG?.desktopStrips || {}).length
+  );
 }
 
 function isDesktopPinEntity(entityId) {
   const desktopPins = state.CONFIG?.desktopPins;
-  return !!desktopPins && Object.prototype.hasOwnProperty.call(desktopPins, entityId);
+  return (
+    Object.hasOwn(desktopPins || {}, entityId) ||
+    Object.values(state.CONFIG?.desktopStrips || {}).some((strip) =>
+      strip.entityIds.includes(entityId)
+    )
+  );
 }
 
 // A pin window shows its own entity and main reads nothing else from what is published, so the
@@ -596,7 +614,7 @@ function isDesktopPinEntity(entityId) {
 function getDesktopPinStates() {
   const states = state.STATES || {};
   const pinned = {};
-  Object.keys(state.CONFIG?.desktopPins || {}).forEach((entityId) => {
+  desktopStrips.pinnedEntityIds(state.CONFIG).forEach((entityId) => {
     if (states[entityId]) pinned[entityId] = states[entityId];
   });
   return pinned;
@@ -604,7 +622,7 @@ function getDesktopPinStates() {
 
 let inflightDesktopPinSnapshotPublish = null;
 function publishDesktopPinSnapshotNow() {
-  desktopPinPublishedIds = new Set(Object.keys(state.CONFIG?.desktopPins || {}));
+  desktopPinPublishedIds = new Set(desktopStrips.pinnedEntityIds(state.CONFIG));
   const publish = window.electronAPI
     .publishHaSnapshot(getDesktopPinStates())
     .catch((error) => {
@@ -657,9 +675,9 @@ function refreshDesktopPinStatePublishing({ force = false, coalesce = true } = {
   desktopPinPublishedIds.forEach((entityId) => {
     if (!isDesktopPinEntity(entityId)) desktopPinPublishedIds.delete(entityId);
   });
-  const gainedPin = Object.keys(state.CONFIG?.desktopPins || {}).some(
-    (entityId) => !desktopPinPublishedIds.has(entityId)
-  );
+  const gainedPin = desktopStrips
+    .pinnedEntityIds(state.CONFIG)
+    .some((entityId) => !desktopPinPublishedIds.has(entityId));
   if (!becameActive && !force && !gainedPin) return;
   if (!active || !haStatesSnapshotReceived) return;
   // A publish already in flight was built before this pin existed, so it cannot stand in.
@@ -841,6 +859,7 @@ haSession.subscribe(drawStateChanges);
 // The Right now page is made of whatever is on or needs attention, so any change can add a tile to
 // it or take one away.
 if (!IS_SPECIAL_PIN_MODE) {
+  haSession.subscribe(() => ui.applyPageRules?.());
   haSession.subscribe((changes) =>
     ui.refreshRightNowPage?.(changes.map((change) => change.entityId))
   );
@@ -893,16 +912,45 @@ function getSettingsUiHooks() {
   };
 }
 
+let settings;
+let openingSettings;
+// An IPC request can arrive while the initial config and locale are still in flight.
+let settingsReady;
+const initialSettingsConfig = new Promise((resolve) => {
+  settingsReady = resolve;
+});
+
 function openSettingsModal() {
+  if (IS_SPECIAL_PIN_MODE) return;
+  if (openingSettings) return openingSettings;
   dismissConnectionToasts({ includeStartupWarnings: true });
-  return settings.openSettings(getSettingsUiHooks());
+  const button = document.getElementById('settings-btn');
+  button?.setAttribute('aria-busy', 'true');
+  openingSettings = (async () => {
+    if (!settings) {
+      const { mountSettings } = await import('./src/settings-dialog.js');
+      await initialSettingsConfig;
+      settings = mountSettings(applyPlatformKeyNames);
+    }
+    if (!document.querySelector('#settings-modal:not(.hidden)')) {
+      await settings.openSettings(getSettingsUiHooks());
+    }
+    return settings;
+  })()
+    .catch((error) => {
+      log.error('Failed to open Settings:', error);
+      dialogs.showToast(t('Error: {{error}}', { error: error.message }), 'error');
+    })
+    .finally(() => {
+      button?.removeAttribute('aria-busy');
+      openingSettings = null;
+    });
+  return openingSettings;
 }
 
-// Settings on General with the access token field open and the cursor in it.
 async function openTokenSettings() {
-  dismissConnectionToasts({ includeStartupWarnings: true });
-  await settings.openSettings(getSettingsUiHooks());
-  settings.revealHomeAssistantToken?.();
+  const dialog = await openSettingsModal();
+  dialog?.revealHomeAssistantToken?.();
 }
 
 function openQuickAccessModal() {
@@ -1324,7 +1372,7 @@ function getNextStepsCard() {
 
 function renderMainStatePanel() {
   // An open Settings page shows the same connection problem as the panel, so it follows it.
-  settings.refreshHomeAssistantAuthStatus?.();
+  settings?.refreshHomeAssistantAuthStatus?.();
   // Tiles keep showing what Home Assistant last said while it cannot be reached; the page dims
   // them so a lamp that has since been switched off, or a timer that stopped, does not look live.
   // Connecting counts: every retry and the wait for the first state snapshot after login still
@@ -1573,6 +1621,14 @@ async function executeDesktopCompanionCommand({ action, payload }) {
   return { ...mainState, current_page: pageId };
 }
 
+function companionSettingsKey(ui) {
+  return [
+    ui?.reportPcPresence === true,
+    ui?.reportPcMediaDevices === true,
+    ...companionPermissions.optionalCapabilities(ui),
+  ].join();
+}
+
 function ensureDesktopCompanionClient() {
   if (desktopCompanionClient) return desktopCompanionClient;
   if (
@@ -1582,6 +1638,7 @@ function ensureDesktopCompanionClient() {
   ) {
     return null;
   }
+  companionSettings = companionSettingsKey(state.CONFIG?.ui);
   desktopCompanionClient = new DesktopCompanionClient({
     websocket,
     getRegistration: () => window.electronAPI.getDesktopCompanionRegistration(),
@@ -1793,7 +1850,7 @@ function applyRendererConfig(nextConfig) {
       ui.updateWeatherEffects();
     }
     // Keep unsaved Settings previews on screen; the echo carries the saved appearance.
-    settings.reapplySettingsPreviews?.();
+    settings?.reapplySettingsPreviews?.();
   }
 
   // The first tile on a page lets a waiting holiday in (see holdsSeasonalTheme), and that edit
@@ -1935,6 +1992,16 @@ function renderCurrentMode() {
       'desktop-pin-compositor-placement',
       !desktopPinSupportsWindowPositioning && state.CONFIG?.desktopCapabilities?.canDrag !== true
     );
+    if (desktopStrip) {
+      document.body.classList.add('desktop-strip-mode');
+      pinContent?.setAttribute('data-edit-hint', t('Drag to move'));
+      pinContent?.setAttribute('data-resize-hint', '');
+      ui.renderDesktopStrip(desktopStrip, {
+        hasSnapshot: desktopPinHasSnapshot,
+        connectionIssue: desktopPinConnectionIssue,
+      });
+      return;
+    }
     ui.renderDesktopPinnedTile(DESKTOP_PIN_ENTITY_ID, entity, {
       hasSnapshot: desktopPinHasSnapshot,
       connectionIssue: desktopPinConnectionIssue,
@@ -2001,7 +2068,10 @@ async function handleDesktopPinUpdate(message = {}) {
       applyDesktopPinUnitSystem(message.unitSystem);
     }
 
-    if (Object.prototype.hasOwnProperty.call(message, 'entity')) {
+    if (message.strip) {
+      desktopStrip = message.strip;
+      state.setStates(desktopStrip.states);
+    } else if (Object.prototype.hasOwnProperty.call(message, 'entity')) {
       if (message.entity) {
         state.setEntityState(message.entity);
       } else {
@@ -2181,7 +2251,7 @@ function getNextUiTickDelay(tickTargets) {
   if (tickTargets?.hasVisibleTimers || tickTargets?.mediaEntity) {
     return UI_TICK_ACTIVE_INTERVAL_MS;
   }
-  if (tickTargets?.timeVisible) {
+  if (tickTargets?.timeVisible || (!IS_SPECIAL_PIN_MODE && state.CONFIG?.pageRules?.length)) {
     return getNextMinuteTickDelay();
   }
   return UI_TICK_IDLE_POLL_INTERVAL_MS;
@@ -2229,6 +2299,7 @@ function runUiTick() {
     return;
   }
 
+  if (!IS_SPECIAL_PIN_MODE) ui.applyPageRules?.();
   const tickTargets = ui.getTickTargets?.();
   if (!tickTargets) {
     scheduleNextUiTick(null);
@@ -2322,6 +2393,8 @@ window.addEventListener('offline', () => {
 });
 
 haSession.on('authenticated', () => {
+  mobileAppClient.stop();
+  void mobileAppClient.update();
   // reconnectAttempts is not reset here but once the states arrive: a server that accepts the
   // login and then cannot send them would otherwise be retried at the shortest delay each time.
   oauthAuthRecoveryAttempted = false;
@@ -2490,6 +2563,7 @@ haSession.on('ha-config', ({ timeZoneChanged, unitSystem }) => {
 });
 
 websocket.on('close', (closeInfo = {}) => {
+  mobileAppClient.stop();
   try {
     suspendAlertRules();
     if (!IS_DESKTOP_PIN_MODE) setTrayEntityConnectionState(false);
@@ -2612,6 +2686,27 @@ window.electronAPI.onHotkeyTriggered(({ entityId, action }) => {
   }
 });
 
+window.electronAPI.onExternalControl?.(async (command) => {
+  if (IS_SPECIAL_PIN_MODE) return;
+  if (command.kind === 'search') {
+    const palette = await import('./src/command-palette.js');
+    palette.openCommandPaletteFromButton();
+  } else if (command.kind === 'right-now') {
+    await ui.switchQuickAccessPage(RIGHT_NOW_PAGE_ID);
+  } else if (command.kind === 'page') {
+    const { customTabs } = normalizeQuickAccessConfig(state.CONFIG || {});
+    const id = externalControl.resolvePage(customTabs, command.page);
+    if (id) await ui.switchQuickAccessPage(id);
+  } else if (
+    command.kind === 'entity' &&
+    state.CONFIG?.ui?.allowExternalActions === true &&
+    mainConnectionState === 'connected'
+  ) {
+    const entity = state.STATES[command.entityId];
+    if (entity?.entity_id === command.entityId) await ui.runEntityAction(entity, command.action);
+  }
+});
+
 // A click on a tile in the Omarchy bar's panel, its adjust button, or a change in the panel's
 // controls popup: the same as that on the widget's own Quick Access tile. Main has already
 // checked the tile can do it.
@@ -2638,7 +2733,7 @@ window.electronAPI.onOpenSettings(() => {
 // The tray's Support Development item opens the donate dialog.
 window.electronAPI.onOpenSupportDevelopment?.(() => {
   if (IS_SPECIAL_PIN_MODE) return;
-  settings.openSupportDevelopment();
+  openSupportDevelopment();
 });
 
 // Update events are heard from the start, not from the first time Settings opens: the check 30 s
@@ -2648,14 +2743,7 @@ if (!IS_SPECIAL_PIN_MODE) {
   startUpdateStatus(window.electronAPI, (event) => {
     // A check asked for from the tray: its answer belongs on the Updates row.
     if (event.reveal !== true) return;
-    const settingsOpen = !document.getElementById('settings-modal')?.classList.contains('hidden');
-    void (async () => {
-      if (!settingsOpen) {
-        dismissConnectionToasts({ includeStartupWarnings: true });
-        await settings.openSettings(getSettingsUiHooks());
-      }
-      settings.revealUpdateStatus?.();
-    })();
+    void openSettingsModal().then((dialog) => dialog?.revealUpdateStatus?.());
   });
 }
 
@@ -2663,11 +2751,9 @@ if (!IS_SPECIAL_PIN_MODE) {
 // waiting for a choice or failing is also said once, wherever the person is.
 let profileSyncNeededAttention = false;
 window.electronAPI.onProfileSyncStatus((status) => {
-  if (settings.handleProfileSyncStatusUpdate) {
-    settings.handleProfileSyncStatusUpdate(status);
-  }
-  const needsAttention = settings.profileSyncNeedsAttention?.(status) === true;
-  const settingsOpen = !document.getElementById('settings-modal')?.classList.contains('hidden');
+  settings?.handleProfileSyncStatusUpdate?.(status);
+  const needsAttention = profileSyncNeedsAttention(status);
+  const settingsOpen = !!document.querySelector('#settings-modal:not(.hidden)');
   if (needsAttention && !profileSyncNeededAttention && !settingsOpen) {
     dialogs.showToast(
       t('Profile sync needs attention. Open Settings > Advanced.'),
@@ -2689,8 +2775,8 @@ window.electronAPI.onConfigUpdated(async (nextConfig) => {
     const wasSecureStoragePending = isSecureStoragePending() && !websocket.ws;
     const previousConnection = getConnectionIdentity(state.CONFIG);
     const previousToken = state.CONFIG?.homeAssistant?.token || '';
-    const sharedPcPresence = state.CONFIG?.ui?.reportPcPresence === true;
-    const sharedPcMediaDevices = state.CONFIG?.ui?.reportPcMediaDevices === true;
+    // Settings may already have adopted its save result before this echo.
+    const previousUi = lastAppliedRendererConfig?.ui || state.CONFIG?.ui;
     const applied = applyRendererConfig(nextConfig);
     if (applied === false) return;
     // A page switch or tile edit echoes back a config the renderer already holds and drew.
@@ -2700,15 +2786,29 @@ window.electronAPI.onConfigUpdated(async (nextConfig) => {
     if (!IS_DESKTOP_PIN_MODE && change.other) syncTrayEntityIconsWithConfig();
     // A favourite added or removed, or another page chosen, changes the tray's Quick Access list.
     if (!IS_DESKTOP_PIN_MODE) publishTrayQuickAccessItems();
-    // Sharing computer presence is part of what this computer registers with the Companion
-    // integration, so turning it on or off registers again.
+    const nextConnection = getConnectionIdentity(state.CONFIG);
+    const mobileAppUiChanged = [
+      'mobileAppEnabled',
+      'mobileAppMediaDevices',
+      'reportPcPresence',
+      'reportPcMediaDevices',
+    ].some((key) => (previousUi?.[key] === true) !== (state.CONFIG?.ui?.[key] === true));
+    if (nextConnection !== previousConnection) {
+      mobileAppClient.stop();
+    } else if (mobileAppUiChanged) {
+      // Presence changes the capabilities advertised to the custom integration too.
+      void mobileAppClient.update();
+    }
+    // Settings saves can update state.CONFIG optimistically before the main process echo.
+    // Compare against the last companion settings so the session still registers again.
+    const nextCompanionSettings = companionSettingsKey(nextConfig.ui);
     if (
-      (state.CONFIG?.ui?.reportPcPresence === true) !== sharedPcPresence ||
-      (state.CONFIG?.ui?.reportPcMediaDevices === true) !== sharedPcMediaDevices
+      nextCompanionSettings !== companionSettings ||
+      (nextConnection === previousConnection && mobileAppUiChanged)
     ) {
+      companionSettings = nextCompanionSettings;
       desktopCompanionClient?.restartSession();
     }
-    const nextConnection = getConnectionIdentity(state.CONFIG);
     // Apply the versioned config synchronously before yielding. The preload
     // buffers config echoes while writes are pending, and this avoids an older
     // event resuming after a newer optimistic mutation.
@@ -2763,11 +2863,11 @@ window.electronAPI.onConfigUpdated(async (nextConfig) => {
       setOAuthRestoreStatus();
       renderMainWidgetState();
     }
-    if (!IS_SPECIAL_PIN_MODE) settings.refreshHomeAssistantAuthStatus?.();
-    if (!IS_SPECIAL_PIN_MODE) settings.refreshWindowDisplaySettings?.();
+    if (!IS_SPECIAL_PIN_MODE) settings?.refreshHomeAssistantAuthStatus?.();
+    if (!IS_SPECIAL_PIN_MODE) settings?.refreshWindowDisplaySettings?.();
     // The Hyprland bindings shown in Settings follow the hotkeys, whichever control changed them.
     if (!IS_SPECIAL_PIN_MODE) {
-      void settings.refreshDesktopIntegrationIfHotkeysChanged?.().catch((error) => {
+      void settings?.refreshDesktopIntegrationIfHotkeysChanged?.().catch((error) => {
         log.warn('Failed to refresh the shortcut bindings:', error);
       });
     }
@@ -2782,6 +2882,24 @@ window.electronAPI.onConfigPersistenceWarning((warnings) => {
 
 window.electronAPI.onDesktopPinActionRequested((payload) => {
   if (IS_DESKTOP_PIN_MODE) return;
+  if (payload?.action === 'camera-signal') {
+    cameraRelay ||= import('./src/camera-pin.js').then(({ createCameraPinRelay }) =>
+      createCameraPinRelay(websocket, (entityId, signal) => {
+        window.electronAPI.publishCameraPinSignal(entityId, signal).catch((error) => {
+          log.warn('Camera pin signal delivery failed', error.message);
+        });
+      })
+    );
+    void cameraRelay
+      .then((relay) => relay(payload.entityId, payload.payload))
+      .catch(() => ({ success: false }))
+      .then((response) => {
+        if (payload.requestId)
+          return window.electronAPI.respondDesktopPinActionRequest(payload.requestId, response);
+      })
+      .catch((error) => log.warn('Camera pin response failed', error.message));
+    return;
+  }
   ui.handleDesktopPinActionRequest(payload);
 });
 
@@ -2828,6 +2946,7 @@ window.electronAPI.onTrayQuickAccessAction?.(({ entityId } = {}) => {
 });
 
 window.electronAPI.onDesktopCompanionStateChanged?.((nextState) => {
+  void mobileAppClient.update();
   void desktopCompanionClient?.reportState(null, nextState);
 });
 
@@ -2842,6 +2961,10 @@ window.addEventListener('quick-access-right-now-changed', () => {
 });
 
 window.electronAPI.onDesktopPinUpdate((payload) => {
+  if (payload?.cameraSignal) {
+    cameraPinSocket?.receive(payload.cameraSignal);
+    return;
+  }
   void handleDesktopPinUpdate(payload);
 });
 
@@ -2975,7 +3098,10 @@ async function initializeDesktopPinMode() {
       });
     }
 
-    if (bootstrap?.entity) {
+    if (bootstrap?.strip) {
+      desktopStrip = bootstrap.strip;
+      state.setStates(desktopStrip.states);
+    } else if (bootstrap?.entity) {
       state.setStates({ [DESKTOP_PIN_ENTITY_ID]: bootstrap.entity });
     } else {
       state.setStates({});
@@ -3010,7 +3136,7 @@ function scheduleUpdateThanks() {
   setTimeout(() => {
     showUpdateThanks(APP_VERSION, {
       openExternal: (url) => window.electronAPI.openExternal(url),
-      onSupport: () => settings.openSupportDevelopment(),
+      onSupport: () => openSupportDevelopment(),
     });
   }, UPDATE_THANKS_DELAY_MS);
 }
@@ -3020,6 +3146,14 @@ async function init() {
     log.info('Initializing application');
     document.body.classList.toggle('desktop-pin-mode', IS_DESKTOP_PIN_MODE);
 
+    if (isCameraPin) {
+      const { createCameraPinSocket } = await import('./src/camera-pin.js');
+      cameraPinSocket = createCameraPinSocket(DESKTOP_PIN_ENTITY_ID, window.electronAPI);
+      document.body.classList.add('desktop-camera-pin');
+    }
+    if (isCameraPin || (!IS_DESKTOP_PIN_MODE && !IS_ALERT_POPUP_MODE)) {
+      await ui.loadCameraPlayback?.(cameraPinSocket);
+    }
     await refreshLocaleBootstrap();
     uiUtils.showLoading(true);
     if (IS_DESKTOP_PIN_MODE) {
@@ -3049,13 +3183,10 @@ async function init() {
     // Seasonal themes follow every applyUiPreferences call, which covers the first config,
     // Settings previews and saves. Pin windows skip them with the weather canvas above.
     try {
-      const { SeasonalEffectsManager } = await import('./src/seasonal-effects.js');
-      window.seasonalEffects = new SeasonalEffectsManager('seasonal-effects-canvas', {
-        isHeld: holdsSeasonalTheme,
-      });
+      window.seasonalEffects = createSeasonalLoader(holdsSeasonalTheme);
       uiUtils.setUiPreferencesObserver((ui) => window.seasonalEffects.apply(ui));
-    } catch (e) {
-      log.error('Failed to initialize seasonal themes:', e);
+    } catch (error) {
+      log.error('Failed to initialize seasonal themes:', error);
     }
 
     uiUtils.initializeConnectionStatusTooltip();
@@ -3156,15 +3287,6 @@ async function init() {
   }
 }
 
-// Disabling a toggle while main applies it drops keyboard focus to the page. Put it back unless
-// the user has moved on meanwhile.
-function reenableSettingsToggle(toggle, hadFocus) {
-  toggle.disabled = false;
-  if (hadFocus && (!document.activeElement || document.activeElement === document.body)) {
-    toggle.focus();
-  }
-}
-
 /**
  * Attach event listeners and wire up interactive UI controls, modals, and settings handlers.
  *
@@ -3173,6 +3295,7 @@ function reenableSettingsToggle(toggle, hadFocus) {
  */
 function getCommandPaletteAppCommands(config = state.CONFIG) {
   const commands = [
+    ...serverCommands(),
     {
       id: 'ask-assist',
       requiresConnection: true,
@@ -3284,8 +3407,10 @@ function getCommandPaletteAppCommands(config = state.CONFIG) {
 }
 
 function wireUI() {
+  settingsReady();
   try {
     initializeDashboardTools();
+    if (!IS_DESKTOP_PIN_MODE) initializeServerControls(state.CONFIG?.serverRegistry);
     if (!IS_DESKTOP_PIN_MODE) {
       void import('./src/command-palette.js')
         .then((commandPalette) => {
@@ -3301,106 +3426,6 @@ function wireUI() {
     const settingsBtn = document.getElementById('settings-btn');
     if (settingsBtn) {
       settingsBtn.onclick = openSettingsModal;
-    }
-
-    const closeSettingsBtn = document.getElementById('close-settings');
-    if (closeSettingsBtn) closeSettingsBtn.onclick = settings.closeSettings;
-
-    const cancelSettingsBtn = document.getElementById('cancel-settings');
-    if (cancelSettingsBtn) cancelSettingsBtn.onclick = settings.closeSettings;
-
-    const saveSettingsBtn = document.getElementById('save-settings');
-    if (saveSettingsBtn) saveSettingsBtn.onclick = settings.saveSettings;
-
-    const viewLogsBtn = document.getElementById('view-logs-btn');
-    if (viewLogsBtn) {
-      viewLogsBtn.onclick = async () => {
-        try {
-          const result = await window.electronAPI.openLogs();
-          if (result.success) {
-            log.info('Log file opened successfully');
-            // The file manager opens somewhere else on the screen, or behind the widget; this says
-            // that something happened, and where the file is.
-            dialogs.showToast(
-              t('Showing the log file: {{path}}', { path: isolateLtr(result.path) }),
-              'info',
-              5000
-            );
-          } else {
-            log.error('Failed to open log file:', result.error);
-            // No file manager answered (a bare window manager), so hand over the path instead.
-            const copied = result.path ? await uiUtils.copyTextToClipboard(result.path) : false;
-            dialogs.showToast(
-              copied
-                ? t('No file manager opened. The path of the log file was copied: {{path}}', {
-                    path: isolateLtr(result.path),
-                  })
-                : t('Failed to open log file: {{error}}', { error: result.error }),
-              'error',
-              8000
-            );
-          }
-        } catch (error) {
-          log.error('Error opening log file:', error);
-          dialogs.showToast(
-            t('Error opening log file: {{error}}', { error: error.message }),
-            'error'
-          );
-        }
-      };
-    }
-
-    // Opacity slider handler with real-time preview
-    // Scale: 1-100 where 1 = 50% opacity, 100 = 100% opacity
-    const opacitySlider = document.getElementById('opacity-slider');
-    if (opacitySlider && document.getElementById('opacity-value')) {
-      opacitySlider.addEventListener('input', () => {
-        // The readout shows the opacity the position stands for (0.5-1.0), as a percentage.
-        settings.updateOpacityReadout?.();
-        // Apply preview without persisting
-        if (settings.previewWindowEffects) {
-          settings.previewWindowEffects();
-        }
-      });
-    }
-
-    const frostedGlassToggle = document.getElementById('frosted-glass');
-    if (frostedGlassToggle) {
-      frostedGlassToggle.addEventListener('change', () => {
-        if (settings.syncWeatherEffectsAvailability) {
-          settings.syncWeatherEffectsAvailability({ showWarning: true });
-        }
-        if (settings.previewWindowEffects) {
-          settings.previewWindowEffects();
-        }
-        void settings.refreshDesktopBlur?.();
-      });
-    }
-
-    const weatherEffectsToggle = document.getElementById('weather-effects-enabled');
-    const weatherOverrideSelect = document.getElementById('weather-override-select');
-    const weatherOverrideGroup = document.getElementById('weather-override-group');
-    if (weatherEffectsToggle) {
-      weatherEffectsToggle.addEventListener('change', () => {
-        const canEnableWeatherEffects = settings.syncWeatherEffectsAvailability
-          ? settings.syncWeatherEffectsAvailability({ showWarning: true })
-          : true;
-        if (weatherOverrideGroup) {
-          weatherOverrideGroup.style.display =
-            canEnableWeatherEffects && weatherEffectsToggle.checked ? '' : 'none';
-        }
-        if (settings.previewWindowEffects) {
-          settings.previewWindowEffects();
-        }
-      });
-    }
-
-    if (weatherOverrideSelect) {
-      weatherOverrideSelect.addEventListener('change', () => {
-        if (settings.previewWindowEffects) {
-          settings.previewWindowEffects();
-        }
-      });
     }
 
     // Wire up essential UI buttons
@@ -3480,32 +3505,6 @@ function wireUI() {
       });
     });
 
-    // Wire up alerts management
-    const closeAlertEntityPickerBtn = document.getElementById('close-alert-entity-picker');
-    if (closeAlertEntityPickerBtn) {
-      closeAlertEntityPickerBtn.onclick = settings.closeAlertEntityPicker;
-    }
-
-    const closeAlertConfigBtn = document.getElementById('close-alert-config');
-    if (closeAlertConfigBtn) {
-      closeAlertConfigBtn.onclick = settings.closeAlertConfigModal;
-    }
-
-    const saveAlertBtn = document.getElementById('save-alert');
-    if (saveAlertBtn) {
-      saveAlertBtn.onclick = settings.saveAlert;
-    }
-
-    const testAlertBtn = document.getElementById('test-alert');
-    if (testAlertBtn) {
-      testAlertBtn.onclick = settings.testAlert;
-    }
-
-    const cancelAlertBtn = document.getElementById('cancel-alert');
-    if (cancelAlertBtn) {
-      cancelAlertBtn.onclick = settings.closeAlertConfigModal;
-    }
-
     // Wire up media tile controls
     const mediaTilePlay = document.getElementById('media-tile-play');
     if (mediaTilePlay) {
@@ -3577,132 +3576,6 @@ function wireUI() {
       };
     }
 
-    const globalHotkeysEnabled = document.getElementById('global-hotkeys-enabled');
-    if (globalHotkeysEnabled) {
-      globalHotkeysEnabled.onchange = async (e) => {
-        const requestedEnabled = !!e.target.checked;
-        const previousEnabled = !!state.CONFIG.globalHotkeys?.enabled;
-        const hotkeysSection = document.getElementById('hotkeys-section');
-        const hadFocus = document.activeElement === e.target;
-        e.target.disabled = true;
-        try {
-          const success = await hotkeys.toggleHotkeys(requestedEnabled);
-          const appliedEnabled = success ? requestedEnabled : previousEnabled;
-          e.target.checked = appliedEnabled;
-          if (hotkeysSection) {
-            hotkeysSection.style.display = appliedEnabled ? 'block' : 'none';
-          }
-        } finally {
-          reenableSettingsToggle(e.target, hadFocus);
-        }
-      };
-    }
-
-    const entityAlertsEnabled = document.getElementById('entity-alerts-enabled');
-    if (entityAlertsEnabled) {
-      entityAlertsEnabled.onchange = async (e) => {
-        const requestedEnabled = !!e.target.checked;
-        const previousEnabled = !!state.CONFIG.entityAlerts?.enabled;
-        const alertsSection = document.getElementById('alerts-section');
-        const hadFocus = document.activeElement === e.target;
-        e.target.disabled = true;
-        try {
-          const success = await alerts.toggleAlerts(requestedEnabled);
-          const appliedEnabled = success ? requestedEnabled : previousEnabled;
-          e.target.checked = appliedEnabled;
-          if (alertsSection) {
-            alertsSection.style.display = appliedEnabled ? 'block' : 'none';
-          }
-          if (appliedEnabled) {
-            settings.renderAlertsListInline();
-          }
-        } finally {
-          reenableSettingsToggle(e.target, hadFocus);
-        }
-      };
-    }
-
-    // Home Assistant's own notifications on the desktop; its own switch, which entity alerts being
-    // off does not turn off. Applies at once, like the entity alerts switch beside it.
-    const persistentNotificationToasts = document.getElementById('persistent-notification-toasts');
-    if (persistentNotificationToasts) {
-      persistentNotificationToasts.onchange = async (e) => {
-        const requested = !!e.target.checked;
-        const previous = state.CONFIG.entityAlerts?.persistentNotifications !== false;
-        const hadFocus = document.activeElement === e.target;
-        e.target.disabled = true;
-        try {
-          const result = await window.electronAPI.setPersistentNotificationToasts(requested);
-          if (result?.success) {
-            // Main saved it; the config here says so too.
-            void configStore.update(
-              (config) => {
-                config.entityAlerts = {
-                  ...(config.entityAlerts || { enabled: false, alerts: {} }),
-                  persistentNotifications: requested,
-                };
-              },
-              { persist: false }
-            );
-          } else {
-            e.target.checked = previous;
-            dialogs.showToast(result?.error || t('Error toggling alerts'), 'error', 3000);
-          }
-        } catch (error) {
-          log.error('Failed to save the Home Assistant notifications setting:', error);
-          e.target.checked = previous;
-          dialogs.showToast(t('Error toggling alerts'), 'error', 2000);
-        } finally {
-          reenableSettingsToggle(e.target, hadFocus);
-        }
-      };
-    }
-
-    document.querySelectorAll('.modal-tabs .tab-link').forEach((button) => {
-      button.addEventListener('click', () => {
-        const tab = button.dataset.tab;
-        document.querySelectorAll('.modal-tabs .tab-link').forEach((btn) => {
-          btn.classList.remove('active');
-          btn.setAttribute('aria-selected', 'false');
-        });
-        button.classList.add('active');
-        button.setAttribute('aria-selected', 'true');
-        syncRovingTabIndex(button.closest('.modal-tabs').querySelectorAll('.tab-link'), button);
-        document
-          .querySelectorAll('.modal-body .tab-content')
-          .forEach((content) => content.classList.remove('active'));
-        const activeContent = document.getElementById(`${tab}-tab`);
-        activeContent.classList.add('active');
-        // Each page opens at its top rather than at the previous page's scroll position.
-        const settingsBody = button.closest('.modal-content')?.querySelector('.modal-body');
-        if (settingsBody) settingsBody.scrollTop = 0;
-        syncSlidingIndicator(button.closest('.modal-tabs'), button);
-        animateEnter(activeContent.children, { direction: 0, maxStagger: 5 });
-        settings.syncSegmentedIndicators(activeContent);
-        if (tab === 'personalization' || tab === 'dashboard') {
-          requestAnimationFrame(() => {
-            settings.refreshPersonalizationSectionHeights();
-          });
-        }
-        if (tab === 'hotkeys') {
-          hotkeys.renderHotkeysTab();
-        }
-      });
-    });
-
-    // The rail is a column, and a row in a narrow window: either pair of arrows moves along it,
-    // and it says which it is.
-    document.querySelectorAll('.modal-tabs').forEach((tabList) => {
-      bindTabListKeyboard(tabList, '.tab-link', { orientation: 'both' });
-      bindTabListOrientation(tabList);
-      bindTabTooltips(tabList, '.tab-link');
-    });
-
-    const hotkeySearch = document.getElementById('hotkey-entity-search');
-    if (hotkeySearch) {
-      hotkeySearch.addEventListener('input', hotkeys.scheduleHotkeysTabRender);
-    }
-
     // Add click handler to widget content to bring window to focus
     const widgetContent = document.querySelector('.widget-content');
     if (widgetContent) {
@@ -3712,40 +3585,6 @@ function wireUI() {
         window.electronAPI.focusWindow().catch((err) => {
           log.error('Failed to focus window:', err);
         });
-      });
-    }
-
-    const hotkeysList = document.getElementById('hotkeys-list');
-    if (hotkeysList) {
-      hotkeysList.addEventListener('keydown', (event) => {
-        if (event.target.classList.contains('hotkey-input') && ['Enter', ' '].includes(event.key)) {
-          event.preventDefault();
-          event.stopPropagation();
-          event.target.click();
-        }
-      });
-      hotkeysList.addEventListener('click', async (e) => {
-        const target = e.target;
-        if (target.classList.contains('hotkey-input')) {
-          // The same recorder as the tile menu's Add Hotkey, so both say the same things about a
-          // clash, a hotkey saved while the switch is off, and the action picked in this row.
-          const actionSelect = target.parentElement.querySelector('.hotkey-action-select');
-          await hotkeys.assignHotkeyToEntity(target.dataset.entityId, {
-            action: actionSelect?.value,
-          });
-        } else if (target.closest('.btn-clear-hotkey')) {
-          // The click lands on the icon inside the button as often as on the button.
-          const controls = target.closest('.hotkey-input-container');
-          const entityId = controls?.querySelector('.hotkey-input')?.dataset.entityId;
-          if (!entityId) return;
-          if (await hotkeys.clearEntityHotkey(entityId)) {
-            // The list was rebuilt under the Clear button, which is hidden now there is nothing to
-            // clear; the row's own field is where the keyboard goes on.
-            hotkeysList
-              .querySelector(`.hotkey-input[data-focus-key="hotkey-input:${entityId}"]`)
-              ?.focus();
-          }
-        }
       });
     }
   } catch (error) {
@@ -3761,7 +3600,12 @@ function wireDesktopPinUI() {
       pinShell.addEventListener('contextmenu', (event) => {
         event.preventDefault();
         window.electronAPI
-          ?.requestDesktopPinAction?.(DESKTOP_PIN_ENTITY_ID, 'show-context-menu')
+          ?.requestDesktopPinAction?.(
+            desktopStrip
+              ? event.target.closest('.strip-tile')?.dataset.entityId || desktopStrip.entityIds[0]
+              : DESKTOP_PIN_ENTITY_ID,
+            'show-context-menu'
+          )
           ?.catch?.((error) => {
             log.error('Failed to open desktop pin menu:', error);
           });
@@ -3824,7 +3668,7 @@ function wireDesktopPinUI() {
       resizeHandle.addEventListener(
         'pointerdown',
         (event) => {
-          if (!desktopPinEditMode) return;
+          if (!desktopPinEditMode && !isCameraPin) return;
 
           event.preventDefault();
           event.stopPropagation();
@@ -3929,7 +3773,7 @@ function wireDesktopPinUI() {
       // together. Once nothing is waiting the bounds Main confirmed (which it may have limited) are
       // the starting point again.
       resizeHandle.addEventListener('keydown', (event) => {
-        if (!desktopPinEditMode || !desktopPinBounds) return;
+        if ((!desktopPinEditMode && !isCameraPin) || !desktopPinBounds) return;
         const delta = getDesktopPinResizeKeyDelta(event.key, { shiftKey: event.shiftKey });
         if (!delta) return;
         event.preventDefault();

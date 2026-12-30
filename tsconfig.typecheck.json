@@ -1,0 +1,29 @@
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "strictNullChecks": true,
+    "target": "ES2022",
+    "module": "Preserve",
+    "types": ["node"],
+    "paths": { "@hadw/renderer/*": ["./packages/widget-renderer/src/*"] }
+  },
+  "include": [
+    "types/**/*.d.ts",
+    "profile-sync-core.js",
+    "src/ha-endpoints.cjs",
+    "src/address-check.cjs",
+    "src/entity-actions.cjs",
+    "src/climate-controls.cjs",
+    "src/ha-session.js",
+    "src/config-store.js",
+    "src/main-config-store.cjs",
+    "src/ipc-routes.cjs",
+    "src/color-math.js",
+    "packages/widget-renderer/src/settings-fields.cjs",
+    "packages/widget-renderer/src/format.js",
+    "packages/widget-renderer/src/profile-schema.js",
+    "packages/widget-renderer/src/state.js"
+  ]
+}

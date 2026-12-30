@@ -123,6 +123,9 @@ jobs:
       - name: Run linter
         run: npx eslint . --max-warnings=0
 
+      - name: Type check core JavaScript
+        run: npm run typecheck
+
       - name: Lint stylesheets
         run: npm run lint:css
 
@@ -208,6 +211,9 @@ jobs:
 
       - name: Run linter
         run: npx eslint . --max-warnings=0
+
+      - name: Type check core JavaScript
+        run: npm run typecheck
 
       - name: Lint stylesheets
         run: npm run lint:css

@@ -47,6 +47,7 @@ function loadPlacementRuntime({ hyprland = false } = {}) {
   const end = mainSource.indexOf('const hyprlandConfigReloadWatcher');
   expect(start).toBeGreaterThan(-1);
   expect(end).toBeGreaterThan(start);
+  require('../helpers/pin-window-context.js')(context, mainSource);
   vm.runInNewContext(mainSource.slice(start, end), context);
   return { context, pins, place, makeWindow };
 }

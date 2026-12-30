@@ -109,6 +109,7 @@ function loadPinning({
       return { success: true, runtimeWarnings: [] };
     }),
   };
+  require('../helpers/pin-window-context.js')(context, mainSource);
   vm.runInNewContext(
     sliceMain(
       'const desktopPinsToHighlight = new Set();',
@@ -349,4 +350,57 @@ describe('a tile pinned from its right-click menu', () => {
       /if \(result\?\.placement && mainWindow && !mainWindow\.isDestroyed\(\)\) \{\s*mainWindow\.webContents\.send\('desktop-pin-opened', \{\s*entityId: normalizedEntityId,\s*placement: result\.placement,\s*\}\);/
     );
   });
+});
+
+test('Quick Access creates one local strip, extends it, then edits and unpins it by its stable id', async () => {
+  const context = loadPinning();
+  let pending;
+  Object.assign(context, {
+    nodeCrypto: { randomUUID: () => 'desk' },
+    resolveDesktopPinProfile: require('../../src/desktop-pin-support.cjs').resolveDesktopPinProfile,
+    getTrayEntityDisplayName: (id) => id,
+    runBackgroundConfigMutation: (task) => {
+      pending = task();
+    },
+    normalizeDesktopPinsConfig: (current) => {
+      current.desktopStrips = context.normalizeStrips(current.desktopStrips, (bounds) => bounds);
+    },
+  });
+  vm.runInNewContext(
+    sliceMain('function changeDesktopStrip(', "ipcRoutes.handle('request-desktop-pin-action'"),
+    context
+  );
+  const menu = context.desktopStripMenuItems('light.desk', ['light.desk', 'graph:1', 'light.lamp']);
+  expect(menu[0].submenu.map((item) => item.label)).toEqual(['light.lamp']);
+  menu[0].submenu[0].click();
+  await pending;
+  const current = () => context.config.desktopStrips['strip:desk'];
+  expect(current()).toMatchObject({
+    entityIds: ['light.desk', 'light.lamp'],
+    orientation: 'horizontal',
+    bounds: { width: 296, height: 90 },
+  });
+  expect(context.desktopStripMenuItems('light.desk', [])).toHaveLength(0);
+  context.desktopStripMenuItems('switch.extra', [])[0].submenu[0].click();
+  await pending;
+  const click = async (label) => {
+    context
+      .stripTileMenu('strip:desk', current(), 'switch.extra')
+      .find((item) => item.label === label)
+      .click();
+    await pending;
+  };
+  await click('Move earlier');
+  await click('Vertical');
+  expect(current().entityIds).toEqual(['light.desk', 'switch.extra', 'light.lamp']);
+  expect(current().bounds).toMatchObject({ width: 148, height: 270 });
+  await click('Remove tile');
+  expect(current().entityIds).toEqual(['light.desk', 'light.lamp']);
+  context
+    .stripTileMenu('strip:desk', current(), 'light.desk')
+    .find((item) => item.label === 'Unpin desktop strip')
+    .click();
+  await pending;
+  expect(current()).toBeUndefined();
+  expect(context.config.desktopPins).toEqual({});
 });

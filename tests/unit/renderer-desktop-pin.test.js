@@ -42,6 +42,7 @@ describe('Renderer desktop pin waiting escape hatch', () => {
   };
 
   const createUiMock = () => ({
+    loadCameraPlayback: jest.fn(),
     initUpdateUI: jest.fn(),
     ensureEntityCacheScope: jest.fn(),
     renderActiveTab: jest.fn(() => {
@@ -74,6 +75,7 @@ describe('Renderer desktop pin waiting escape hatch', () => {
     handleDesktopPinActionRequest: jest.fn(),
     updateMediaSeekBar: jest.fn(),
     callMediaTileService: jest.fn(),
+    renderDesktopStrip: jest.fn(),
     renderDesktopPinnedTile: jest.fn((_entityId, entity, options = {}) => {
       document.body.dataset.renderedMode = 'desktop-pin';
       const emptyState = document.getElementById('desktop-pin-empty');
@@ -176,7 +178,8 @@ describe('Renderer desktop pin waiting escape hatch', () => {
     }),
   });
 
-  const loadRenderer = async ({ bootstrapOverrides = {} } = {}) => {
+  const secondaryModule = jest.fn(() => ({}));
+  const loadRenderer = async ({ bootstrapOverrides = {}, entityId = 'light.bedroom' } = {}) => {
     jest.resetModules();
     lifetime.start();
     setDesktopPinDom();
@@ -259,10 +262,9 @@ describe('Renderer desktop pin waiting escape hatch', () => {
       initializeEntityAlerts: jest.fn(),
     }));
     jest.doMock('../../src/ui.js', () => mockUi);
-    jest.doMock('../../src/settings.js', () => ({
-      __esModule: true,
-      openSettings: jest.fn(),
-    }));
+    for (const name of ['settings', 'settings-dialog', 'seasonal-effects', 'command-palette']) {
+      jest.doMock(`../../src/${name}.js`, secondaryModule);
+    }
     jest.doMock('../../src/ui-utils.js', () => mockUiUtils);
     jest.doMock('../../src/dialogs.js', () => ({ __esModule: true, showToast: jest.fn() }));
     jest.doMock('../../src/utils.js', () => ({
@@ -283,7 +285,7 @@ describe('Renderer desktop pin waiting escape hatch', () => {
     window.history.replaceState(
       {},
       '',
-      'http://localhost/?mode=desktop-pin&entityId=light.bedroom'
+      `http://localhost/?mode=desktop-pin&entityId=${bootstrapOverrides.strip ? 'strip:desk' : entityId}`
     );
     require('../../renderer.js');
     window.dispatchEvent(new Event('DOMContentLoaded'));
@@ -297,6 +299,13 @@ describe('Renderer desktop pin waiting escape hatch', () => {
     jest.clearAllMocks();
   });
   afterEach(cleanup);
+
+  it('never imports main-window dialogs or scenes, even on a tray request', async () => {
+    await loadRenderer();
+    triggerMockEvent('openSettings');
+    await flushAsync();
+    expect(secondaryModule).not.toHaveBeenCalled();
+  });
 
   it('gives the pin the Home Assistant unit system from the bootstrap and from later updates', async () => {
     await loadRenderer({ bootstrapOverrides: { unitSystem: { temperature: '°F' } } });
@@ -329,6 +338,30 @@ describe('Renderer desktop pin waiting escape hatch', () => {
     triggerMockEvent('desktopPinUpdate', { hasSnapshot: true });
     await flushAsync();
     expect(state.setUnitSystem).not.toHaveBeenCalled();
+  });
+
+  it('replaces the strip snapshot on layout changes and never opens a separate connection', async () => {
+    const light = { entity_id: 'light.bedroom', state: 'on', attributes: {} };
+    const strip = {
+      orientation: 'horizontal',
+      entityIds: ['light.bedroom', 'switch.desk'],
+      states: { 'light.bedroom': light },
+    };
+    await loadRenderer({ bootstrapOverrides: { strip, hasSnapshot: true } });
+    const state = require('../../src/state.js').default;
+    expect(state.STATES).toEqual(strip.states);
+    expect(mockUi.renderDesktopStrip).toHaveBeenCalledWith(strip, {
+      hasSnapshot: true,
+      connectionIssue: '',
+    });
+    const next = { ...strip, orientation: 'vertical', states: {} };
+    triggerMockEvent('desktopPinUpdate', { entityId: 'strip:desk', strip: next, editMode: true });
+    await flushAsync();
+    expect(state.STATES).toEqual({});
+    expect(mockUi.renderDesktopStrip).toHaveBeenLastCalledWith(next, expect.anything());
+    expect(document.getElementById('desktop-pin-content').hasAttribute('inert')).toBe(true);
+    expect(mockWebsocket.connect).not.toHaveBeenCalled();
+    expect(mockUi.renderDesktopPinnedTile).not.toHaveBeenCalled();
   });
 
   it('keeps Focus Main visible and wired during a cold desktop-pin start', async () => {
@@ -981,8 +1014,27 @@ describe('Renderer desktop pin waiting escape hatch', () => {
       });
     });
 
+    it('loads the pin socket and allows corner resizing in normal camera mode', async () => {
+      await loadRenderer({
+        entityId: 'camera.door',
+        bootstrapOverrides: { editMode: false, pinBounds: { width: 384, height: 216 } },
+      });
+      expect(mockUi.loadCameraPlayback).toHaveBeenCalledWith(
+        expect.objectContaining({ subscribeMessage: expect.any(Function) })
+      );
+      const handle = document.querySelector('[data-corner="bottom-right"]');
+      handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+      await flushAsync();
+      expect(mockElectronAPI.updateDesktopPinBounds).toHaveBeenCalledWith('camera.door', {
+        width: 392,
+        height: 216,
+        resize: { corner: 'bottom-right', final: true },
+      });
+    });
+
     it('ignores the handles outside edit mode', async () => {
       await loadRenderer({ bootstrapOverrides: { editMode: false, pinBounds: bounds } });
+      expect(mockUi.loadCameraPlayback).not.toHaveBeenCalled();
       const handle = document.querySelector('[data-corner="bottom-right"]');
       handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
       handle.dispatchEvent(pointer('pointerdown', 500, 400));

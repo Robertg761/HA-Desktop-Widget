@@ -42,6 +42,7 @@ function loadConfigNormalizers() {
     usesCompositorOwnedPlacement: false,
   };
   vm.createContext(context);
+  require('../helpers/pin-window-context.js')(context, mainSource);
   vm.runInContext(
     sliceMain('function getDesktopPinCascadeOrigin(', 'function getDesktopPinWorkArea(') +
       sliceMain('function getDesktopPinWorkArea(', '/**\n * Native window bounds for a pin') +
@@ -270,7 +271,7 @@ describe('config backups', () => {
     const context = {
       fs,
       path,
-      app: { getPath: () => userData },
+      serverDirectory: userData,
       log: { info() {}, warn() {} },
       isPlainObject: (value) => !!value && typeof value === 'object' && !Array.isArray(value),
       CONFIG_FILE_NAME: 'config.json',

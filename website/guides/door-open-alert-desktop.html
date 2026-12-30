@@ -89,7 +89,7 @@
       "@type": "HowToStep",
       "position": 8,
       "name": "Save and test",
-      "text": "Save the alert, then open the door and wait for the duration to pass."
+      "text": "Choose Test alert to preview the notification or card. Save the alert, then open the door and wait for the duration to pass."
     }
   ]
 }
@@ -136,7 +136,7 @@
       "name": "Does it work on Mac and Linux?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Yes. HA Desktop Widget runs on Windows 10 and 11, macOS 13 or later and 64-bit Linux."
+        "text": "Yes. HA Desktop Widget runs on Windows 10 and 11 on x64, Windows 11 on Arm, macOS 13 or later (Intel and Apple Silicon), Linux (x64 and arm64)."
       }
     }
   ]
@@ -198,7 +198,7 @@
       <li><b>Add a duration.</b> Set <b>Condition duration in seconds</b>, for example 300 to be told about a door left open for five minutes. Set <b>Notification cooldown in seconds</b> so it does not repeat too often.</li>
       <li><b>Optional: use a pop-up card.</b> Turn on <b>Show a pop-up card</b> to get a small card instead of a system notification. It can show a live camera and up to two buttons, such as Lock or Close.</li>
       <li><b>Optional: set quiet hours.</b> Turn on quiet hours to hold alerts overnight. Held alerts wait in the bell, and one summary notification arrives when quiet hours end.</li>
-      <li><b>Save and test.</b> Save the alert, then open the door and wait for the duration to pass.</li>
+      <li><b>Save and test.</b> Choose Test alert to preview the notification or card. Save the alert, then open the door and wait for the duration to pass.</li>
     </ol>
 
     <h2>Good to know</h2>
@@ -206,8 +206,9 @@
       <li>The app must be running and connected to Home Assistant. Alerts are rules inside the app, not Home Assistant automations.</li>
       <li>A duration only counts while the app is watching. If the connection drops, pending alerts are cancelled.</li>
       <li>The same condition does not alert again until it clears and is reached again.</li>
-      <li>Pop-up cards appear above other windows in the bottom-right corner of the screen with the mouse pointer. On Wayland, the desktop decides where a card goes.</li>
-      <li>If you want Home Assistant automations to send Windows toast notifications with action buttons, that is a job for HASS.Agent. See <a href="/vs/hass-agent">HA Desktop Widget vs HASS.Agent</a>.</li>
+      <li>Pop-up cards appear above other windows in the bottom-right corner of the screen with the mouse pointer. On Hyprland, Sway, niri and River, you get a system notification instead.</li>
+      <li>To pause a rule for an hour, choose <b>Snooze 1h</b> in the bell’s Alerts tab.</li>
+      <li>Home Assistant automations can send cards through the <a href="/companion">Companion integration</a>. For actionable Windows toast notifications, consider HASS.Agent. See <a href="/vs/hass-agent">HA Desktop Widget vs HASS.Agent</a>.</li>
     </ul>
 
     <h2>Questions</h2>
@@ -220,7 +221,7 @@
     <h3>Can the alert show my camera?</h3>
     <p>Yes. A pop-up card can show a camera live. For a doorbell or motion sensor the app suggests a camera at the same place, and you can change it.</p>
     <h3>Does it work on Mac and Linux?</h3>
-    <p>Yes. HA Desktop Widget runs on Windows 10 and 11, macOS 13 or later and 64-bit Linux.</p>
+    <p>Yes. HA Desktop Widget runs on Windows 10 and 11 on x64, Windows 11 on Arm, macOS 13 or later (Intel and Apple Silicon), Linux (x64 and arm64).</p>
 
     <p><a class="btn btn-primary" href="/download">Download HA Desktop Widget</a></p>
     <h2>Related</h2>

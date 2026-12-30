@@ -85,6 +85,7 @@ function loadResizeRuntime({ scale = 1, bounds, layer = null, compositorPlacemen
     pushConfigToRenderer: context.pushConfigToRenderer,
   });
   context.configStore = store.configStore;
+  require('../helpers/pin-window-context.js')(context, mainSource);
   vm.runInNewContext(
     [
       sliceMain(
@@ -112,6 +113,24 @@ function loadResizeRuntime({ scale = 1, bounds, layer = null, compositorPlacemen
 describe('resizing a desktop pin in the main process', () => {
   afterEach(() => {
     jest.useRealTimers();
+  });
+
+  it('allows camera corner drags outside edit mode and keeps a horizontal drag stable', async () => {
+    const { context } = loadResizeRuntime({ bounds: {} });
+    context.desktopPinEditMode = false;
+    const id = 'camera.door';
+    context.config.desktopPins[id] = { x: 100, y: 100, width: 384, height: 216 };
+    const resize = { corner: 'bottom-right', final: false };
+    expect((await context.updateDesktopPinBounds('light.office', { resize })).success).toBe(false);
+    expect((await context.updateDesktopPinBounds(id, { x: 0 })).success).toBe(false);
+    for (const width of [416, 448, 480]) {
+      const result = await context.updateDesktopPinBounds(id, {
+        width,
+        height: 216,
+        resize: { ...resize, final: width === 480 },
+      });
+      expect(result.pinBounds).toEqual({ x: 100, y: 100, width, height: (width * 9) / 16 });
+    }
   });
 
   it('applies each drag step to the window without writing config or redrawing every window', async () => {

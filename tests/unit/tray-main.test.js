@@ -46,6 +46,7 @@ function loadTrayRuntime(platform) {
       this.destroy = jest.fn();
     },
   };
+  require('../helpers/pin-window-context.js')(context, mainSource);
   const menuStart = mainSource.indexOf('function protectAutoHideDuringMenu');
   const menuEnd = mainSource.indexOf('function buildTrayContextMenu', menuStart);
   vm.runInNewContext(mainSource.slice(menuStart, menuEnd), context);
@@ -240,6 +241,7 @@ describe('owner connection lifecycle', () => {
   ])('marks cached pins and tray stale on %s', (eventName, expectedState) => {
     const runtime = loadTrayRuntime('linux');
     runtime.omarchyBarPublisher = { update: jest.fn() };
+    runtime.externalDelivery = { reset: jest.fn() };
     runtime.setHotkeyRecording = jest.fn();
     runtime.setAlwaysOnTopPreview = jest.fn();
     runtime.config.desktopPins = { 'light.office': {} };
@@ -254,6 +256,7 @@ describe('owner connection lifecycle', () => {
     vm.runInNewContext(mainSource.slice(start, end), runtime);
     handlers.get(eventName)();
     if (eventName !== 'unresponsive') {
+      expect(runtime.externalDelivery.reset).toHaveBeenCalledTimes(1);
       expect(runtime.setAlwaysOnTopPreview).toHaveBeenCalledWith(null);
     }
     expect(runtime.latestHaConnectionState).toBe(expectedState);

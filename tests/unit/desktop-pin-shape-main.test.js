@@ -5,7 +5,11 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
-const { normalizeDesktopPinScale } = require('../../src/desktop-pin-bounds.js');
+const {
+  getDesktopPinDomain,
+  normalizeDesktopPinScale,
+} = require('../../src/desktop-pin-bounds.js');
+const { isStripId } = require('../../src/desktop-strips.cjs');
 
 const mainSource = fs.readFileSync(path.resolve(__dirname, '../../main.js'), 'utf8');
 
@@ -13,10 +17,12 @@ function loadShape({ scale = 1 } = {}) {
   const context = {
     DESKTOP_PIN_WINDOW_CORNER_RADIUS: 24,
     normalizeDesktopPinScale,
+    getDesktopPinDomain,
+    isStripId,
     config: { ui: { scale } },
     log: { warn: jest.fn() },
   };
-  const start = mainSource.indexOf('function buildRoundedRectShape');
+  const start = mainSource.indexOf('function applyDesktopPinDesktopBehavior');
   const end = mainSource.indexOf('let latestHaConnectionState', start);
   expect(start).toBeGreaterThan(-1);
   expect(end).toBeGreaterThan(start);
@@ -63,4 +69,14 @@ describe('the rounded region of a desktop pin window', () => {
 
     expect(insetAt(1.5)).toBeGreaterThan(insetAt(1));
   });
+});
+
+test.each([
+  ['camera.door', true],
+  ['strip:desk', true],
+  ['light.hall', false],
+])('reapplies the right stacking level after %s loads', (entityId, onTop) => {
+  const target = { ...pinWindow({}), __desktopPinEntityId: entityId, setAlwaysOnTop: jest.fn() };
+  loadShape().applyDesktopPinDesktopBehavior(target);
+  expect(target.setAlwaysOnTop).toHaveBeenCalledWith(onTop);
 });

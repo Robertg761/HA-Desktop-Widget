@@ -89,6 +89,13 @@ function normalizeProfileDocument(document, currentConfig = {}) {
     normalized[key] = entityId.startsWith(`${domain}.`) ? entityId : null;
   }
 
+  if (Array.isArray(document.pageRules)) {
+    normalized.pageRules = settingsFields.projectPortableSettings(
+      { pageRules: document.pageRules },
+      { fromConfig: true }
+    ).pageRules;
+  }
+
   // Right now's place names a page; a page id, '' for first, or null for last.
   if ('rightNowPageAfter' in document) {
     normalized.rightNowPageAfter =
@@ -124,6 +131,7 @@ function normalizeProfileDocument(document, currentConfig = {}) {
     quickAccessDocument.activeTabId = document.activeTabId;
   }
   if (Object.keys(quickAccessDocument).length > 0) {
+    /** @type {import('../../../types/ha').WidgetConfig} */
     const source = { ...currentConfig, ...quickAccessDocument };
     if ('activeTabId' in quickAccessDocument) {
       source.activeTabId = boundedString(quickAccessDocument.activeTabId);
@@ -228,6 +236,7 @@ function buildConfigPatchFromApplyPayload(payload, currentConfig = {}) {
   }
 
   const document = normalizeProfileDocument(payload?.profile, currentConfig);
+  /** @type {import('../../../types/ha').WidgetConfig} */
   const patch = { ...document };
   if (document.ui) {
     patch.ui = { ...(isPlainObject(currentConfig?.ui) ? currentConfig.ui : {}), ...document.ui };

@@ -2,14 +2,11 @@
  * @jest-environment jsdom
  */
 
-const fs = require('fs');
-const path = require('path');
-
 const { loadAppStylesheets, resolvedValue } = require('../helpers/css-cascade.js');
 const { describeUpdateState, reduceUpdateEvent } = require('../../src/update-status.js');
 const { scenes } = require('../../scripts/visual-snapshots/scenes.cjs');
 
-const html = fs.readFileSync(path.resolve(__dirname, '../../index.html'), 'utf8');
+const html = require('../helpers/widget-html');
 
 function loadIndex() {
   const parsed = new DOMParser().parseFromString(html, 'text/html');

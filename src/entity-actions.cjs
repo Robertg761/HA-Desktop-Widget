@@ -103,6 +103,7 @@ const DIALOG_DOMAINS = new Set([
 // Kinds of entity with an adjust dialog of controls (brightness, speed, position, temperature,
 // playback) beside their click.
 const CONTROLS_DOMAINS = new Set(['climate', 'cover', 'fan', 'light', 'media_player']);
+/** @type {Set<string>} */
 const HINT_DOMAINS = new Set([]);
 const PRESS_DOMAINS = new Set(['button', 'input_button']);
 const RUN_DOMAINS = new Set(['scene', 'script']);
@@ -128,9 +129,11 @@ const HOTKEY_ACTIONS = Object.freeze({
   humidifier: Object.freeze(['toggle', 'turn_on', 'turn_off']),
   siren: Object.freeze(['toggle', 'turn_on', 'turn_off']),
 });
+/** @type {readonly string[]} */
 const NO_ACTIONS = Object.freeze([]);
 
 // The alarm modes, each with its feature flag and the state it arms to.
+/** @type {[string, number, string][]} */
 const ALARM_ARM_COMMANDS = [
   ['alarm_arm_home', FEATURES.alarm_control_panel.armHome, 'armed_home'],
   ['alarm_arm_away', FEATURES.alarm_control_panel.armAway, 'armed_away'],
@@ -191,9 +194,9 @@ function declaresFeatures(attributes) {
   return hasFiniteAttribute(attributes, 'supported_features');
 }
 
-function finiteNumber(value, fallback = null) {
+function finiteNumber(value) {
   const number = Number(value);
-  return !isBlank(value) && Number.isFinite(number) ? number : fallback;
+  return !isBlank(value) && Number.isFinite(number) ? number : null;
 }
 
 function clamp(value, min, max) {
@@ -417,14 +420,14 @@ function getCommands(domain, entity) {
     return [
       (!known || state !== 'on') && 'turn_on',
       (!known || state !== 'off') && 'turn_off',
-    ].filter(Boolean);
+    ].filter((command) => typeof command === 'string');
   }
   if (RUN_DOMAINS.has(domain)) return ['turn_on'];
   if (domain === 'lock') {
     return [
       (!known || state === 'unlocked') && 'lock',
       (!known || state === 'locked') && 'unlock',
-    ].filter(Boolean);
+    ].filter((command) => typeof command === 'string');
   }
   if (domain === 'alarm_control_panel') {
     const features = entity?.attributes?.supported_features;
@@ -439,20 +442,10 @@ function getCommands(domain, entity) {
 
 /**
  * What an entity can do. Given only an entity id, describes its kind of entity.
- * @param {Object|string} entityOrId - A Home Assistant state object, or an entity id.
+ * @param {import('../types/ha').HaEntity|string} entityOrId - A Home Assistant state object, or an entity id.
  * @param {{services?: Object}} [options] - Home Assistant's service list; when given, commands
  *   the server does not offer are left out.
- * @returns {{
- *   domain: string,
- *   available: boolean,
- *   click: 'toggle'|'activate'|'dialog'|'hint'|'none',
- *   service: string|null,
- *   confirm: boolean,
- *   controls: boolean,
- *   commands: string[],
- *   hotkeyActions: string[],
- *   capabilities: Object,
- * }}
+ * @returns {import('../types/ha').EntityActionDescription}
  *   - available: whether it takes commands now. Only `unavailable` stops it: a button or scene
  *     never pressed reports `unknown` and still works.
  *   - click: what a click on its tile does. `toggle` and `activate` run run(entity, 'toggle'),
@@ -500,11 +493,13 @@ const SUPERSEDED = Object.freeze({ ok: true, sent: false, superseded: true });
  *   before Home Assistant confirms it, or what it last reported once the change failed or lapsed.
  * @param {(error: Error, entity: Object) => void} [deps.onError] - Tell the user a command failed.
  * @param {(event: string, details: Object) => void} [deps.debug]
- * @returns {{run: Function, view: Function, observe: Function, cancelPending: Function, reset: Function}}
+ * @returns {{run: Function, flush: Function, view: Function, observe: Function, cancelPending: Function, reset: Function}}
  *   - run(entity, action, value?, {silent, onError}?) acts and resolves to {ok, sent, result?, error?,
  *     superseded?}: `sent` is false when nothing was called (the entity is unavailable or cannot
  *     do that), `superseded` when a later value of the same slider replaced this one. Failures are
  *     reported through the call's onError or the runner's default unless `silent`, and never reject.
+ *   - flush(entityId, action) sends the queued slider edit now, if one remains. A debounced
+ *     action may supply options.canSend(current) to recheck its control before dispatch.
  *   - view(entity) is the entity as it should be drawn: with the on/off state just asked for.
  *   - observe(entity) takes a state update from Home Assistant, settles the on/off change it
  *     confirms, and returns the entity to draw.
@@ -635,6 +630,7 @@ function createEntityActions({
   // folded into one follow-up, and none is sent when they end where the first call left it.
   async function sendOnOff(entityId, domain, holder, options) {
     const account = accountGeneration;
+    /** @type {{ok: boolean, sent: boolean, result?: unknown, error?: unknown}} */
     let outcome = NOT_SENT;
     try {
       for (;;) {
@@ -754,15 +750,22 @@ function createEntityActions({
     pending.resolve(SUPERSEDED);
   }
 
+  // A pointer release sends only the value still waiting in the queue. A pause during
+  // the drag may already have sent it.
+  function flush(entityId, action) {
+    debounced.get(`${entityId}:${DEBOUNCE_GROUP[action] || action}`)?.dispatch();
+  }
+
   // Sends the last of a run of values; each one it replaces resolves as superseded.
   function sendLater(entity, action, plan, options) {
     const key = `${entity.entity_id}:${DEBOUNCE_GROUP[action] || action}`;
     cancelDebounced(key);
     return new Promise((resolve) => {
-      const timer = setTimeout(() => {
+      const dispatch = () => {
+        clearTimeout(timer);
         debounced.delete(key);
         const current = live(entity);
-        if (current?.state === 'unavailable') {
+        if (current?.state === 'unavailable' || (options.canSend && !options.canSend(current))) {
           resolve(NOT_SENT);
           return;
         }
@@ -773,8 +776,9 @@ function createEntityActions({
           return;
         }
         resolve(send(current, call.domain, call.service, call.data, options));
-      }, DEBOUNCE_MS[action]);
-      debounced.set(key, { timer, resolve });
+      };
+      const timer = setTimeout(dispatch, DEBOUNCE_MS[action]);
+      debounced.set(key, { timer, resolve, dispatch });
     });
   }
 
@@ -815,7 +819,7 @@ function createEntityActions({
       case 'brightness_up':
       case 'brightness_down': {
         if (domain !== 'light') return null;
-        const brightness = finiteNumber(attributes.brightness, 0);
+        const brightness = finiteNumber(attributes.brightness) ?? 0;
         const current = brightness >= 0 ? brightness : 0;
         const step = action === 'brightness_up' ? BRIGHTNESS_STEP : -BRIGHTNESS_STEP;
         return call('turn_on', { brightness: clamp(current + step, 0, 255) });
@@ -823,7 +827,7 @@ function createEntityActions({
       case 'increase_speed':
       case 'decrease_speed': {
         if (domain !== 'fan') return null;
-        const percentage = finiteNumber(attributes.percentage, 0);
+        const percentage = finiteNumber(attributes.percentage) ?? 0;
         const current = percentage >= 0 ? percentage : 0;
         const step = action === 'increase_speed' ? SPEED_STEP : -SPEED_STEP;
         return call('set_percentage', { percentage: clamp(current + step, 0, 100) });
@@ -1132,7 +1136,7 @@ function createEntityActions({
     lastKnownBrightness.clear();
   }
 
-  return { run, view, observe, cancelPending, reset };
+  return { run, flush, view, observe, cancelPending, reset };
 }
 
 module.exports = { describeEntity, createEntityActions, getEntityDomain, hasFeature };

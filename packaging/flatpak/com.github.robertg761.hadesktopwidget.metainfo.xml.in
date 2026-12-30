@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>@APP_ID@</id>
+  <name>HA Desktop Widget</name>
+  <summary>Control Home Assistant devices from your desktop</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT AND GPL-3.0-or-later</project_license>
+  <developer id="com.github.robertg761"><name>Robertg761</name></developer>
+  <description>
+    <p>Pin your favourite Home Assistant entities to your desktop. Switch lights on and off,
+    adjust brightness and check sensors without opening a browser.</p>
+    <p>Connect to your own Home Assistant server over the local network or a remote URL.</p>
+  </description>
+  <launchable type="desktop-id">@APP_ID@.desktop</launchable>
+  <url type="homepage">https://hadesktopwidget.com/</url>
+  <url type="bugtracker">https://github.com/Robertg761/HA-Desktop-Widget/issues</url>
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/Robertg761/HA-Desktop-Widget/v@VERSION@/images/Main_View.png</image>
+    </screenshot>
+  </screenshots>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="@VERSION@" date="@DATE@"/>
+  </releases>
+</component>

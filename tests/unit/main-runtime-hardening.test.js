@@ -182,12 +182,19 @@ describe('main-process wiring safeguards', () => {
       secondInstanceStart,
       mainSource.indexOf('\n  });\n', secondInstanceStart)
     );
-    expect(secondInstanceSource).toContain('showMainWindowFromTray()');
-    // `--toggle` on a desktop layer raises or lowers the widget rather than hiding it.
     expect(secondInstanceSource).toContain(
-      "if (action === 'toggle' && isLayerShellChildProcess) {\n      toggleRaisedLayerWidget();"
+      'handleExternalCommand({ kind: getLaunchAction(argv) })'
     );
     expect(secondInstanceSource).not.toContain('createWindow()');
+    const dispatch = mainSource.slice(
+      mainSource.indexOf('function handleExternalCommand('),
+      mainSource.indexOf('function reportExternalFailure(')
+    );
+    expect(dispatch).toContain('showMainWindowFromTray()');
+    expect(dispatch).toMatch(
+      /kind === 'toggle' && isLayerShellChildProcess\) \{\s+toggleRaisedLayerWidget\(\);/
+    );
+    expect(dispatch).not.toContain('createWindow()');
     // The losing instance must not load config, take the tray, or claim the hotkeys.
     expect(mainSource).toContain('if (!gotSingleInstanceLock) return;');
     const readyStart = mainSource.indexOf('app\n  .whenReady()');
@@ -1054,7 +1061,7 @@ describe('profile sync runtime safeguards', () => {
   });
 
   it('offers the relocated providers in the settings picker', () => {
-    const html = fs.readFileSync(path.resolve(__dirname, '../../index.html'), 'utf8');
+    const html = require('../helpers/widget-html');
     ['dropbox', 'oneDrive', 'googleDrive', 'icloudDrive', 'syncthing', 'cloudFile'].forEach(
       (provider) => {
         expect(engineSource).toContain(`'${provider}'`);
@@ -1132,7 +1139,7 @@ describe('profile sync runtime safeguards', () => {
     );
     // Computer presence is registered only while its setting is on.
     expect(mainSource).toMatch(
-      /if \(config\?\.ui\?\.reportPcPresence === true\) \{\s+capabilities\.push\('pc_presence'\);/
+      /if \(config\?\.ui\?\.reportPcPresence === true && config\.ui\.mobileAppEnabled !== true\) \{\s+capabilities\.push\('pc_presence'\);/
     );
     expect(mainSource).not.toContain('os.hostname');
 

@@ -1,0 +1,49 @@
+app-id: @APP_ID@
+runtime: org.freedesktop.Platform
+runtime-version: '25.08'
+sdk: org.freedesktop.Sdk
+base: org.electronjs.Electron2.BaseApp
+base-version: '25.08'
+command: ha-desktop-widget
+finish-args:
+  - --share=network
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  - --talk-name=org.kde.StatusNotifierWatcher
+  - --talk-name=org.freedesktop.secrets
+  - --env=GTK_USE_PORTAL=1
+modules:
+  - name: ha-desktop-widget
+    buildsystem: simple
+    build-commands:
+      - ar x widget.deb
+      - tar -xf data.tar.*
+      - mkdir -p /app/bin
+      - cp -a "opt/HA Desktop Widget" /app/widget
+      - install -Dm755 launcher /app/bin/ha-desktop-widget
+      - install -Dm644 @APP_ID@.desktop /app/share/applications/@APP_ID@.desktop
+      - install -Dm644 @APP_ID@.metainfo.xml /app/share/metainfo/@APP_ID@.metainfo.xml
+      - install -Dm644 icon.png /app/share/icons/hicolor/512x512/apps/@APP_ID@.png
+    sources:
+      - type: file
+        only-arches: [x86_64]
+        url: @X64_DEB_URL@
+        sha256: '@X64_DEB_SHA256@'
+        dest-filename: widget.deb
+      - type: file
+        only-arches: [aarch64]
+        url: @ARM_DEB_URL@
+        sha256: '@ARM_DEB_SHA256@'
+        dest-filename: widget.deb
+      - type: script
+        dest-filename: launcher
+        commands:
+          - exec zypak-wrapper /app/widget/home-assistant-widget --ozone-platform-hint=auto "$@"
+      - type: file
+        path: @APP_ID@.desktop
+      - type: file
+        path: @APP_ID@.metainfo.xml
+      - type: file
+        path: icon.png

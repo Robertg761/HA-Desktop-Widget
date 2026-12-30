@@ -1,13 +1,9 @@
-const fs = require('fs');
 const { initializeSettingsSearch, settingsSearchEntries } = require('../../src/settings-search.js');
 
 describe('settings search', () => {
   let modal, input;
   beforeEach(() => {
-    document.body.innerHTML = fs.readFileSync(
-      require('path').resolve(__dirname, '../../index.html'),
-      'utf8'
-    );
+    document.body.innerHTML = require('../helpers/widget-html');
     modal = document.getElementById('settings-modal');
     modal.classList.remove('hidden');
     input = document.getElementById('settings-search');
@@ -68,8 +64,14 @@ describe('settings search', () => {
     // "theme" listed every row under Seasonal Themes, a holiday each, because the caption had the
     // word; Mode came along for the Theme caption.
     const results = search('theme');
-    expect(titles(results)).toEqual(['Theme', 'Seasonal themes', 'Appearance']);
-    expect(results[1].lastChild.textContent).toBe('Appearance');
+    expect(titles(results)).toEqual([
+      'Copy theme code',
+      'Paste theme code',
+      'Theme',
+      'Seasonal themes',
+      'Appearance',
+    ]);
+    expect(results[3].lastChild.textContent).toBe('Appearance');
   });
 
   test('a group result opens its page on the group, ringing the whole group', () => {

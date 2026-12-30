@@ -42,6 +42,7 @@ describe('desktop pin unit system relay in main', () => {
       "ipcRoutes.handle('publish-ha-unit-system'",
       "ipcRoutes.handle('publish-ha-snapshot'"
     );
+    require('../helpers/pin-window-context.js')(context, mainSource);
     vm.runInContext(
       `let latestHaUnitSystem = null;\n${sliceBetween(
         'function sendDesktopPinUpdate(',
