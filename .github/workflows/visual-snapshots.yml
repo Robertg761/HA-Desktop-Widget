@@ -24,6 +24,7 @@ name: Visual snapshots
 on:
   workflow_dispatch:
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
     paths:
       - 'index.html'
       - 'styles.css'
@@ -49,6 +50,9 @@ concurrency:
 jobs:
   snapshots:
     name: snapshots (${{ matrix.os }}, shard ${{ matrix.shard }})
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      contains(github.event.pull_request.labels.*.name, 'visual-snapshots')
     strategy:
       fail-fast: false
       matrix:
@@ -210,7 +214,11 @@ jobs:
   # on that name. The halves are downloaded into one folder and uploaded with overwrite instead.
   merge:
     needs: snapshots
-    if: always()
+    if: >-
+      always() &&
+      (github.event_name == 'workflow_dispatch' ||
+      contains(github.event.pull_request.labels.*.name, 'visual-snapshots')) &&
+      needs.snapshots.result != 'skipped'
     strategy:
       fail-fast: false
       matrix:
