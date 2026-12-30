@@ -87,7 +87,7 @@
     "regenerate-unicode-properties": "10.3.0",
     "sortablejs": "^1.15.6",
     "stylelint": "^18.2.0",
-    "typescript": "^5.9.3",
+    "typescript": "^7.1.2",
     "vite": "^8.4.4"
   },
   "dependencies": {
