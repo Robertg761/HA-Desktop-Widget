@@ -17578,6 +17578,45 @@ textarea::selection {
   margin: 0 4px 8px;
 }
 
+#theme-palettes,
+.theme-sharing {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+  gap: 6px;
+  margin-block-start: 8px;
+}
+
+#theme-palettes .btn,
+.theme-sharing .btn {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  height: auto;
+}
+
+#theme-palettes .btn {
+  justify-content: flex-start;
+  text-align: start;
+  gap: 8px;
+}
+
+#theme-palettes span {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--border-hover);
+  display: grid;
+  place-items: center;
+}
+
+#theme-palettes span::after {
+  content: '';
+  width: 12px;
+  height: 12px;
+  background: currentColor;
+  border-radius: 50%;
+}
+
 /* While the Omarchy palette is followed it sets the accent and the background, and the controls for
    them show that instead of looking live (they are also inert, see updateColorsFollowState). */
 #colors-group.is-following-palette .settings-group-body {

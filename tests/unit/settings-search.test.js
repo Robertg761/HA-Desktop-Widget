@@ -68,8 +68,14 @@ describe('settings search', () => {
     // "theme" listed every row under Seasonal Themes, a holiday each, because the caption had the
     // word; Mode came along for the Theme caption.
     const results = search('theme');
-    expect(titles(results)).toEqual(['Theme', 'Seasonal themes', 'Appearance']);
-    expect(results[1].lastChild.textContent).toBe('Appearance');
+    expect(titles(results)).toEqual([
+      'Copy theme code',
+      'Paste theme code',
+      'Theme',
+      'Seasonal themes',
+      'Appearance',
+    ]);
+    expect(results[3].lastChild.textContent).toBe('Appearance');
   });
 
   test('a group result opens its page on the group, ringing the whole group', () => {

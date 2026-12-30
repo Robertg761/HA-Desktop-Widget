@@ -1,3 +1,5 @@
+import themeCode from './theme-code.cjs';
+import { themePresets } from './theme-presets.js';
 import { applyDesktopAppearance } from './desktop-appearance.js';
 import { getAlertStateSuggestions, normalizeAlertState } from './alert-rules.js';
 import { clearAlertRuleSnooze, previewAlertRule } from './alerts.js';
@@ -808,14 +810,19 @@ function setPendingCustomColorList(customColors) {
   setCustomThemes(pendingCustomColors);
 }
 
-function getCustomColorsForSave() {
-  return pendingCustomColors.map((color) => ({
-    id: color.id,
-    name: color.name,
-    color: color.color,
-    createdAt: color.createdAt,
-    updatedAt: color.updatedAt,
-  }));
+function getCustomColorsForSave(includePalette = false) {
+  return pendingCustomColors
+    .filter(
+      ({ id, paletteDraft }) =>
+        !paletteDraft || (includePalette && (id === pendingAccent || id === pendingBackground))
+    )
+    .map((color) => ({
+      id: color.id,
+      name: color.name,
+      color: color.color,
+      createdAt: color.createdAt,
+      updatedAt: color.updatedAt,
+    }));
 }
 
 function countIconGraphemes(value) {
@@ -1498,7 +1505,9 @@ function getSelectedThemeForActiveTarget() {
 
 function updateCustomThemeManagementUI(theme = null) {
   const selectedTheme = theme || getSelectedThemeForActiveTarget();
-  const isCustomTheme = !!selectedTheme?.isCustom;
+  const isCustomTheme =
+    !!selectedTheme?.isCustom &&
+    !pendingCustomColors.some((entry) => entry.id === selectedTheme.id && entry.paletteDraft);
   const { managementRow, nameInput, renameBtn, removeBtn } = getCustomColorEditorElements();
 
   if (managementRow) {
@@ -1559,24 +1568,17 @@ function saveCustomColorFromEditor() {
   }
 
   const existing = pendingCustomColors.find((entry) => entry.color === color);
-  if (existing) {
+  if (existing && !existing.paletteDraft) {
     selectThemeForActiveTarget(existing.id);
     renderColorThemeOptions();
     showToast(t('Color already saved. Selected existing custom color.'), 'info', 2200);
     return true;
   }
 
-  const timestamp = new Date().toISOString();
-  const customColor = {
-    id: buildCustomColorId(color.slice(1)),
-    // Named when it is shown, in the language of the day; see isDefaultCustomColorName.
-    name: '',
-    color,
-    createdAt: timestamp,
-    updatedAt: timestamp,
-  };
-
-  pendingCustomColors = [...pendingCustomColors, customColor];
+  // Saving a palette swatch explicitly keeps its ID and promotes only that color.
+  const [customColor] = normalizeCustomColorList([{ id: existing?.id, color }]);
+  if (existing) pendingCustomColors[pendingCustomColors.indexOf(existing)] = customColor;
+  else pendingCustomColors.push(customColor);
   markSettingsTouched('ui.customColors');
   setCustomThemes(pendingCustomColors);
   persistCustomColorsImmediately();
@@ -2287,6 +2289,103 @@ function syncSegmentedIndicators(root = document) {
       control.querySelector('.segmented-option.active, .btn.btn-primary') || null
     );
   });
+}
+
+// Palette colors use the same IDs as saved custom colors. Keep new ones local to
+// this preview, including when the editor immediately persists an unrelated edit.
+let paletteOpacity = null;
+
+function previewPalette(palette) {
+  if (!previewState || isFollowingDesktopPalette()) return;
+  const slider = document.getElementById('opacity-slider');
+  const glass = document.getElementById('frosted-glass');
+  pendingCustomColors = pendingCustomColors.filter((entry) => !entry.paletteDraft);
+  setCustomThemes(pendingCustomColors);
+  const resolveColor = (color, background = false) => {
+    if (color === 'original') return 'original';
+    const existing = getAccentThemes().find(
+      (entry) =>
+        (!background || entry.id !== 'original') && normalizeHexColor(entry.color) === color
+    );
+    if (existing) return existing.id;
+    const [entry] = normalizeCustomColorList([{ color }]);
+    pendingCustomColors.push({ ...entry, paletteDraft: true });
+    setCustomThemes(pendingCustomColors);
+    return entry.id;
+  };
+
+  const accent = resolveColor(palette.accentColor);
+  const background = resolveColor(palette.backgroundColor, true);
+  markSettingsTouched('ui.theme', 'ui.accent', 'ui.background', 'opacity');
+  pendingThemeMode = palette.theme;
+  applyTheme(pendingThemeMode);
+  setCustomEditorActive(false);
+  selectAccentTheme(accent);
+  selectBackgroundTheme(background);
+  paletteOpacity = palette.opacity;
+  slider.value = opacityToSliderValue(paletteOpacity);
+  updateOpacityReadout();
+  if (!glass.disabled) {
+    glass.checked = palette.frostedGlass;
+    markSettingsTouched('frostedGlass');
+  }
+  syncWeatherEffectsAvailability();
+  updateThemeModeControl();
+  renderColorThemeOptions();
+  previewWindowEffectsNow();
+}
+
+function bindThemePalettes() {
+  const list = document.getElementById('theme-palettes');
+  if (!list) return;
+  list.replaceChildren();
+  for (const palette of themePresets) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn btn-secondary btn-sm';
+    const swatch = document.createElement('span');
+    swatch.style.backgroundColor = palette.backgroundColor;
+    swatch.style.color = palette.accentColor;
+    button.append(swatch, palette.name);
+    button.onclick = () => previewPalette(palette);
+    list.append(button);
+  }
+
+  document.getElementById('copy-theme-code').onclick = async () => {
+    const themes = getAccentThemes();
+    const color = (target) => {
+      if (hasDraftColorPreview && activeColorTarget === target)
+        return getCustomColorHexFromEditor();
+      const id = getPendingTheme(target);
+      if (target === COLOR_TARGETS.background && id === 'original') return 'original';
+      return normalizeHexColor(themes.find((entry) => entry.id === id)?.color);
+    };
+    const code = themeCode.encodeThemeCode({
+      ...getPreviewValuesFromInputs(),
+      theme: pendingThemeMode || getSavedThemeMode(),
+      accentColor: color(COLOR_TARGETS.accent),
+      backgroundColor: color(COLOR_TARGETS.background),
+    });
+    if (code && (await copyTextToClipboard(code))) showToast(t('Theme code copied'), 'success');
+    else showToast(t('Could not copy the theme code.'), 'warning');
+  };
+  document.getElementById('paste-theme-code').onclick = async () => {
+    const session = previewState;
+    let palette;
+    try {
+      palette = await window.electronAPI.readThemeCode();
+    } catch {
+      showToast(t('Could not read the clipboard.'), 'warning');
+      return;
+    }
+    if (!session || session !== previewState || isFollowingDesktopPalette()) return;
+    if (!palette) {
+      showToast(t('Copy a valid theme code first.'), 'warning');
+      return;
+    }
+    previewPalette(palette);
+    showToast(t('Theme preview applied. Save to keep it.'), 'success');
+  };
 }
 
 function normalizeThemeMode(mode) {
@@ -3571,7 +3670,10 @@ function updateOpacityReadout() {
   const slider = document.getElementById('opacity-slider');
   const readout = document.getElementById('opacity-value');
   if (!slider || !readout) return;
-  const opacity = sliderValueToOpacity(parseInt(slider.value, 10) || 90, state.CONFIG?.opacity);
+  const opacity = sliderValueToOpacity(
+    parseInt(slider.value, 10) || 90,
+    paletteOpacity ?? state.CONFIG?.opacity
+  );
   const text = formatPercent(Math.round(opacity * 100));
   readout.textContent = text;
   // The thumb's position (1 to 100) is not the opacity; a screen reader announces the percentage.
@@ -3591,7 +3693,7 @@ function getPreviewValuesFromInputs() {
   if (!opacitySlider || !frostedGlass) return null;
 
   const sliderValue = parseInt(opacitySlider.value, 10) || 90;
-  const opacity = sliderValueToOpacity(sliderValue, state.CONFIG?.opacity);
+  const opacity = sliderValueToOpacity(sliderValue, paletteOpacity ?? state.CONFIG?.opacity);
   const frostedGlassEnabled = !!frostedGlass.checked;
 
   const weatherEffectsEnabled = document.getElementById('weather-effects-enabled');
@@ -6649,6 +6751,7 @@ async function openSettings(uiHooks) {
     void refreshProfileSyncBackups();
     void refreshCloudSyncAccount();
 
+    paletteOpacity = null;
     const storedOpacity = Math.max(0.5, Math.min(1, state.CONFIG.opacity || 0.95));
     const sliderScale = opacityToSliderValue(storedOpacity);
     if (opacitySlider) opacitySlider.value = sliderScale;
@@ -6686,6 +6789,7 @@ async function openSettings(uiHooks) {
     renderColorThemeOptions();
     initColorTargetSelect();
     initThemeModeControl();
+    bindThemePalettes();
     setCustomEditorActive(false);
     initCustomColorEditor();
     initColorThemeSectionToggle();
@@ -7513,7 +7617,14 @@ async function persistSettings() {
     nextConfig.ui.theme = pendingThemeMode || normalizeThemeMode(nextConfig.ui.theme);
     nextConfig.ui.accent = pendingAccent || getCurrentAccentTheme();
     nextConfig.ui.background = pendingBackground || getCurrentBackgroundTheme();
-    nextConfig.ui.customColors = getCustomColorsForSave();
+    nextConfig.ui.customColors = getCustomColorsForSave(true);
+    if (
+      pendingCustomColors.some(
+        ({ paletteDraft, id }) => paletteDraft && (id === pendingAccent || id === pendingBackground)
+      )
+    ) {
+      markSettingsTouched('ui.customColors');
+    }
     const timeFormat = document.getElementById('time-format');
     nextConfig.ui.timeFormat = ['system', '12-hour', '24-hour'].includes(timeFormat?.value)
       ? timeFormat.value
@@ -7531,7 +7642,10 @@ async function persistSettings() {
 
     if (opacitySlider) {
       const sliderValue = parseInt(opacitySlider.value) || 90;
-      nextConfig.opacity = sliderValueToOpacity(sliderValue, currentConfig.opacity);
+      nextConfig.opacity = sliderValueToOpacity(
+        sliderValue,
+        paletteOpacity ?? currentConfig.opacity
+      );
     }
 
     nextConfig.globalHotkeys = nextConfig.globalHotkeys || { enabled: false, hotkeys: {} };

@@ -2,7 +2,7 @@
   "locale": "ar",
   "displayName": "العربية",
   "englishName": "Arabic",
-  "version": "1.2.134",
+  "version": "1.2.135",
   "minAppVersion": "3.4.1",
   "notes": "Arabic language pack for HA Desktop Widget.",
   "messages": {
@@ -2610,6 +2610,14 @@
     "{{name}} is now {{state}}. Choose again.": "تغيّرت حالة {{name}} إلى «{{state}}». اختر مرة أخرى.",
     "The results changed. Choose again.": "تغيّرت نتائج البحث. اختر مرة أخرى.",
     "Offline · last known value": "غير متصل · آخر قيمة معروفة",
-    "Previous attempt · {{message}}": "المحاولة السابقة · {{message}}"
+    "Previous attempt · {{message}}": "المحاولة السابقة · {{message}}",
+    "Palettes": "لوحات الألوان",
+    "Copy theme code": "نسخ رمز السمة",
+    "Paste theme code": "لصق رمز السمة",
+    "Theme code copied": "تم نسخ رمز السمة",
+    "Could not copy the theme code.": "تعذر نسخ رمز السمة.",
+    "Could not read the clipboard.": "تعذرت قراءة الحافظة.",
+    "Copy a valid theme code first.": "انسخ رمز سمة صالحًا أولًا.",
+    "Theme preview applied. Save to keep it.": "تم تطبيق معاينة السمة. احفظها للاحتفاظ بها."
   }
 }

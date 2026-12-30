@@ -57,3 +57,26 @@ describe('write-clipboard-text IPC', () => {
     });
   });
 });
+
+test('the theme clipboard route only returns decoded appearance values', async () => {
+  const start = mainSource.indexOf("ipcRoutes.handle('read-theme-code'");
+  const end = mainSource.indexOf('const MAX_CLIPBOARD_TEXT_LENGTH', start);
+  let handler;
+  const readText = jest
+    .fn()
+    .mockResolvedValueOnce('private clipboard contents')
+    .mockResolvedValueOnce('hadw-theme:v1:light:8839ef:eff1f5:1:0');
+  vm.runInNewContext(mainSource.slice(start, end), {
+    ipcRoutes: { handle: (_channel, callback) => (handler = callback) },
+    clipboard: { readText },
+    require: () => require('../../src/theme-code.cjs'),
+  });
+  await expect(handler()).resolves.toBeNull();
+  await expect(handler()).resolves.toEqual({
+    theme: 'light',
+    accentColor: '#8839EF',
+    backgroundColor: '#EFF1F5',
+    opacity: 1,
+    frostedGlass: false,
+  });
+});

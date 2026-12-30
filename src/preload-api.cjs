@@ -238,6 +238,7 @@ function createElectronApi(ipcRenderer, platform) {
     // Resolves with { status: 'complete' | 'cancelled' | 'failed' | 'already-open' } once the
     // checkout window is done with.
     startCardDonation: (amount) => invoke('start-card-donation', { amount }),
+    readThemeCode: () => invoke('read-theme-code'),
     writeClipboardText: (text) => invokeChecked('write-clipboard-text', text),
     testHaConnection: (url, token) => invoke('test-ha-connection', url, token),
     setActiveHomeAssistantUrl: (url) => invoke('set-active-ha-url', url),
