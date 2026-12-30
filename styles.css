@@ -978,11 +978,10 @@ body:not(.desktop-pin-mode):not(.frosted-glass) :is(.widget-header, .widget-cont
 }
 
 /* With bigger text, the icon sits beside the reading, as on a fan, cover or weather pin, so the
-   taller reading still fits over the pin's buttons. A sensor pin has no buttons, and a camera pin's
-   reading is a caption, so those keep the icon above. */
+   taller reading still fits over the pin's buttons. A sensor pin has no buttons and keeps the icon above. */
 .desktop-pin-shell[data-pin-text-size]
   .desktop-pin-panel-control:not(.desktop-pin-sensor-control)
-  .desktop-pin-panel-meter:not(.desktop-pin-camera-preview) {
+  .desktop-pin-panel-meter {
   grid-auto-flow: column;
   justify-content: center;
   gap: 8px;
@@ -2895,18 +2894,6 @@ body[data-pin-name-align='center'] .desktop-pin-panel-topline > :not(.desktop-pi
     rgba(var(--desktop-pin-tint-rgb), 0.28)
   );
   border-top: 1px solid rgba(255, 255, 255, 0.18);
-}
-
-.desktop-pin-camera-preview {
-  min-height: 56px;
-}
-
-/* One line, cut with an ellipsis: "Ouvrir le flux de la caméra" wrapped to two and was clipped. */
-.desktop-pin-camera-preview .desktop-pin-panel-caption {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .desktop-pin-scene-shell,
@@ -21139,4 +21126,88 @@ body:is(.high-contrast, .opaque-panels) #settings-modal .seasonal-option.is-disa
 #settings-modal .page-rule-days .page-rule-field {
   flex-direction: column;
   font-size: var(--font-size-xs);
+}
+
+/* Camera pins keep the complete frame in view, including portrait doorbells. */
+body.desktop-camera-pin .desktop-pin-resize-handle {
+  display: flex;
+}
+
+body.desktop-camera-pin:not(.desktop-pin-edit-mode)
+  .desktop-pin-resize-handle:not(:hover, :focus-visible) {
+  opacity: 0;
+}
+
+.desktop-pin-camera-control :is(.camera-tile-preview-video, .camera-tile-preview-image) {
+  object-fit: contain;
+  transform: none;
+  filter: none;
+}
+
+.desktop-pin-camera-bar {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  z-index: 2;
+  padding: 22px 24px 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 8px;
+  align-items: center;
+  background: linear-gradient(transparent, rgb(0 0 0 / 85%));
+  color: white;
+  transition: opacity var(--transition-fast);
+}
+
+.desktop-pin-camera-control[data-camera-preview-has-frame='true'][data-camera-preview-state='ready']:not(
+    :hover,
+    :focus-within
+  )
+  .desktop-pin-camera-bar {
+  opacity: 0;
+}
+
+.desktop-pin-camera-bar :is(.desktop-pin-panel-name, .camera-tile-preview-status) {
+  grid-column: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: inherit;
+  unicode-bidi: plaintext;
+}
+
+.desktop-pin-camera-actions {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  display: flex;
+  gap: 4px;
+}
+
+.desktop-pin-camera-actions button {
+  border: none;
+  border-radius: var(--radius-full);
+  background: rgb(0 0 0 / 55%);
+  color: inherit;
+  min-width: 30px;
+  height: 30px;
+  padding-inline: 7px;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+
+.desktop-pin-camera-mute {
+  max-width: 32vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.desktop-pin-camera-actions button:is(:hover, :focus-visible) {
+  background: rgb(255 255 255 / 25%);
+}
+
+.desktop-pin-camera-actions svg {
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
 }

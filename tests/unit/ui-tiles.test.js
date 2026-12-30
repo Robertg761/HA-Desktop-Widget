@@ -843,7 +843,7 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
 
       const modal = document.querySelector('.rename-modal');
       const previewSelect = modal.querySelector('#camera-preview-refresh-select');
-      expect(previewSelect.value).toBe('off');
+      expect(previewSelect.value).toBe('');
       expect(Array.from(previewSelect.options, (option) => option.value)).toContain('live');
       expect(modal.querySelector('#tile-value-size-select')).toBeNull();
       previewSelect.value = '10s';
@@ -867,6 +867,34 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
           '.control-item.camera-preview-tile[data-entity-id="camera.front_door"]'
         )
       ).toBeTruthy();
+    });
+
+    it('saves explicit static mode for a camera with no preference and stops its live pin', async () => {
+      const id = 'camera.front_door';
+      state.setConfig({ ...state.CONFIG, favoriteEntities: [id], quickAccessTileOptions: {} });
+      state.setStates({ [id]: sampleStates[id] });
+      ui.renderActiveTab();
+      ui.renderDesktopPinnedTile(id, state.STATES[id]);
+      const pin = document.querySelector('.desktop-pin-camera-control');
+      expect(pin.dataset.cameraPreviewRefresh).toBe('live');
+
+      ui.toggleReorganizeMode();
+      document.querySelector(`#quick-controls [data-entity-id="${id}"] .rename-btn`).click();
+      const select = document.querySelector('#camera-preview-refresh-select');
+      expect(select.value).toBe('');
+      select.value = 'off';
+      document.querySelector('#save-rename-btn').click();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(mockElectronAPI.updateConfig).toHaveBeenCalledWith(
+        expect.objectContaining({
+          quickAccessTileOptions: { [id]: { cameraPreviewRefresh: 'off' } },
+        })
+      );
+      ui.renderDesktopPinnedTile(id, state.STATES[id]);
+      expect(camera.disposeCameraPreview).toHaveBeenCalledWith(pin);
+      expect(document.querySelector('.desktop-pin-camera-control video')).toBeNull();
     });
 
     it('resets an enabled camera snapshot preview to the static icon', async () => {

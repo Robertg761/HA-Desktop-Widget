@@ -1009,19 +1009,54 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
       expect(buttons().map((button) => button.textContent.trim())).toEqual(['Pause', 'Return']);
     });
 
-    it('asks the main window to open the camera viewer instead of drawing it in the pin', () => {
+    it('mounts a live pin and routes Expand to the full viewer', () => {
       const camera = require('../../src/camera.js');
       camera.openCamera.mockClear();
       state.setStates({ 'camera.front_door': sampleStates['camera.front_door'] });
       ui.renderDesktopPinnedTile('camera.front_door', state.STATES['camera.front_door']);
 
-      document.querySelector('.desktop-pin-camera-open').click();
+      const root = document.querySelector('.desktop-pin-camera-control');
+      expect(root.querySelector('video').autoplay).toBe(true);
+      expect(root.querySelectorAll('.camera-tile-preview-image')).toHaveLength(2);
+      expect(root.querySelector('.desktop-pin-camera-mute').hidden).toBe(true);
+      expect(camera.mountCameraPreview).toHaveBeenCalledWith(
+        root,
+        'camera.front_door',
+        'live',
+        undefined
+      );
+      root.querySelector('.desktop-pin-camera-reconnect').click();
+      expect(camera.refreshCameraPreview).toHaveBeenCalledWith('camera.front_door', {
+        force: true,
+      });
+      root.querySelector('[aria-label="Expand"]').click();
 
       expect(mockElectronAPI.requestDesktopPinAction).toHaveBeenCalledWith(
         'camera.front_door',
         'open-details'
       );
       expect(camera.openCamera).not.toHaveBeenCalled();
+    });
+
+    it('releases replaced previews, honors static mode and stops on disconnect', () => {
+      const id = 'camera.front_door';
+      const entity = sampleStates[id];
+      state.setStates({ [id]: entity });
+      state.CONFIG.quickAccessTileOptions = { [id]: { cameraPreviewRefresh: '10s' } };
+      ui.renderDesktopPinnedTile(id, entity);
+      const root = document.querySelector('.desktop-pin-camera-control');
+      expect(camera.mountCameraPreview).toHaveBeenCalledWith(root, id, '10s', undefined);
+      state.CONFIG.quickAccessTileOptions[id].cameraPreviewRefresh = 'off';
+      camera.mountCameraPreview.mockClear();
+      ui.renderDesktopPinnedTile(id, entity);
+      expect(camera.disposeCameraPreview).toHaveBeenCalledWith(root);
+      expect(document.querySelector('.desktop-pin-camera-control video')).toBeNull();
+      expect(camera.mountCameraPreview).not.toHaveBeenCalled();
+      state.CONFIG.quickAccessTileOptions[id].cameraPreviewRefresh = 'live';
+      ui.renderDesktopPinnedTile(id, entity);
+      const live = document.querySelector('.desktop-pin-camera-control');
+      ui.renderDesktopPinnedTile(id, entity, { connectionIssue: 'Offline' });
+      expect(camera.disposeCameraPreview).toHaveBeenCalledWith(live);
     });
 
     it('says what an idle media player is instead of calling it paused', () => {
@@ -2729,9 +2764,8 @@ describe('UI Rendering - Selective Business Logic Tests (ui.js)', () => {
         selector: '.desktop-pin-camera-control',
         assertUpdated: (control) => {
           expect(control?.dataset.state).toBe('streaming');
-          expect(control?.querySelector('.desktop-pin-panel-status')?.textContent).toBe(
-            'Streaming'
-          );
+          expect(control.querySelector('video')).not.toBeNull();
+          expect(control.dataset.cameraPreviewRefresh).toBe('live');
         },
       },
       {

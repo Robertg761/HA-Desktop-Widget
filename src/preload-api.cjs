@@ -159,6 +159,8 @@ function createElectronApi(ipcRenderer, platform) {
     publishHaEntityUpdate: (entity) => invoke('publish-ha-entity-update', entity),
     requestDesktopPinAction: (entityId, action, payload) =>
       invoke('request-desktop-pin-action', entityId, action, payload),
+    publishCameraPinSignal: (entityId, signal) =>
+      invoke('publish-camera-pin-signal', entityId, signal),
     respondDesktopPinActionRequest: (requestId, response) =>
       invoke('desktop-pin-action-response', requestId, response),
     showEntityTileMenu: (entityId, supportInfo = null, movePages = null) =>

@@ -1,6 +1,7 @@
 /* global module, require */
 
 const DESKTOP_PIN_DEFAULT_BOUNDS = { width: 168, height: 148 };
+const CAMERA_RATIO = 16 / 9;
 const DESKTOP_PIN_WIDE_BOUNDS = { width: 328, height: 156 };
 const DESKTOP_PIN_TINY_MIN_BOUNDS = { width: 140, height: 110 };
 const DESKTOP_PIN_SMALL_ACTION_MIN_BOUNDS = { width: 156, height: 122 };
@@ -38,6 +39,9 @@ function getDesktopPinDomain(entityId = '') {
 }
 
 function getDesktopPinBaseBounds(entityId = '', scale = 1) {
+  if (getDesktopPinDomain(entityId) === 'camera') {
+    return scaleDesktopPinSize({ width: 384, height: 216 }, scale);
+  }
   return scaleDesktopPinSize(
     getDesktopPinDomain(entityId) === 'media_player'
       ? DESKTOP_PIN_WIDE_BOUNDS
@@ -77,9 +81,10 @@ function getUnscaledDesktopPinMinBounds(entityId = '') {
       return { ...DESKTOP_PIN_SMALL_ACTION_MIN_BOUNDS };
     case 'media':
       return { ...DESKTOP_PIN_MEDIA_MIN_BOUNDS };
+    case 'camera':
+      return { width: 240, height: 135 };
     case 'toggle':
     case 'action':
-    case 'camera':
     case 'presence':
     case 'unsupported':
     default:
@@ -175,6 +180,14 @@ function clampDesktopPinBounds(
 
   width = Math.max(minBounds.width, Math.min(width, safeWorkArea.width));
   height = Math.max(minBounds.height, Math.min(height, safeWorkArea.height));
+
+  if (getDesktopPinDomain(entityId) === 'camera') {
+    width = Math.max(
+      minBounds.width,
+      Math.min(width, Math.floor(safeWorkArea.height * CAMERA_RATIO))
+    );
+    height = Math.max(minBounds.height, Math.round(width / CAMERA_RATIO));
+  }
 
   if (anchorRight) {
     x = rawRight - width;
@@ -338,8 +351,24 @@ function resizeDesktopPinBounds(
       minimum,
       Math.min(roundFinite(requested, fallback), Math.floor((available + 1e-6) / factor))
     );
-  const width = fit(request.width, startWidth, minBounds.width, room.width);
-  const height = fit(request.height, startHeight, minBounds.height, room.height);
+  let width = fit(request.width, startWidth, minBounds.width, room.width);
+  let height = fit(request.height, startHeight, minBounds.height, room.height);
+  if (getDesktopPinDomain(entityId) === 'camera') {
+    // A vertical drag (or keyboard step) must also drive the width. Limit both axes
+    // before anchoring so the opposite corner never walks across the screen.
+    const origin = request.dragStart || startBounds;
+    const vertical =
+      Math.abs(height - roundFinite(origin.height, startHeight)) * CAMERA_RATIO >
+      Math.abs(width - roundFinite(origin.width, startWidth));
+    const maxWidth = Math.floor(Math.floor(room.height / factor) * CAMERA_RATIO);
+    width = fit(
+      vertical ? height * CAMERA_RATIO : width,
+      startWidth,
+      minBounds.width,
+      Math.min(room.width, maxWidth * factor)
+    );
+    height = Math.round(width / CAMERA_RATIO);
+  }
   const windowSize = scaleDesktopPinSize({ width, height }, factor);
 
   return {

@@ -440,14 +440,19 @@ describe('ui.js translations and number formatting', () => {
     expect(actions()).toEqual(['Schließen', 'Stopp', 'Öffnen']);
   });
 
-  it('labels the camera desktop pin button with the verb, not the Open state', () => {
-    useGerman({ Open: 'Offen', 'Action: Open': 'Öffnen' });
+  it('localizes the accessible names and tooltips of camera pin actions', () => {
+    useGerman({ Expand: 'Erweitern', 'Reconnect camera': 'Kamera neu verbinden' });
     const cam = entity('camera.porch', 'idle');
     state.setStates({ [cam.entity_id]: cam });
     ui.renderDesktopPinnedTile(cam.entity_id, cam);
-    expect(
-      document.querySelector('#desktop-pin-content .desktop-pin-camera-open').textContent
-    ).toBe('Öffnen');
+    for (const [action, label] of [
+      ['open', 'Erweitern'],
+      ['reconnect', 'Kamera neu verbinden'],
+    ]) {
+      const button = document.querySelector(`#desktop-pin-content .desktop-pin-camera-${action}`);
+      expect(button.getAttribute('aria-label')).toBe(label);
+      expect(button.title).toBe(label);
+    }
   });
 
   it('keeps the current temperature readable inside an Arabic climate pin sentence', () => {

@@ -462,3 +462,38 @@ describe('opening the first pin beside the widget', () => {
     ).toBeNull();
   });
 });
+
+describe('camera PiP bounds', () => {
+  const entityId = 'camera.door';
+  test('uses a landscape default and rescales legacy cards and short work areas', () => {
+    expect(getDesktopPinBaseBounds(entityId)).toEqual({ width: 384, height: 216 });
+    expect(getDesktopPinMinBounds(entityId, 1.5)).toEqual({ width: 360, height: 203 });
+    expect(clampDesktopPinBounds({ width: 168, height: 148 }, { entityId })).toMatchObject({
+      width: 240,
+      height: 135,
+    });
+    expect(
+      getDesktopPinWindowBounds(
+        { width: 800, height: 450 },
+        {
+          entityId,
+          workArea: { width: 900, height: 270 },
+        }
+      )
+    ).toMatchObject({ width: 480, height: 270 });
+  });
+  test.each([{ width: 480 }, { height: 270 }])('anchors a zoomed corner for %j', (request) => {
+    expect(
+      resizeDesktopPinBounds(
+        { x: 180, y: 120, width: 384, height: 216 },
+        { ...request, corner: 'top-left' },
+        { entityId, scale: 1.5 }
+      )
+    ).toEqual({
+      x: 36,
+      y: 39,
+      width: 480,
+      height: 270,
+    });
+  });
+});

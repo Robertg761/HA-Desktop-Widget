@@ -2528,9 +2528,11 @@ function applyDesktopPinDesktopBehavior(targetWindow) {
   if (!targetWindow || targetWindow.isDestroyed()) return;
 
   try {
-    targetWindow.setAlwaysOnTop(false);
+    targetWindow.setAlwaysOnTop(
+      getDesktopPinDomain(targetWindow.__desktopPinEntityId) === 'camera'
+    );
   } catch (error) {
-    log.warn('Failed to clear always-on-top for desktop pin window:', error.message);
+    log.warn('Failed to set always-on-top for desktop pin window:', error.message);
   }
 }
 
@@ -2999,7 +3001,9 @@ async function updateDesktopPinBounds(entityId, nextBounds = {}) {
     return { success: false, error: 'Invalid entity ID' };
   }
 
-  if (!desktopPinEditMode) {
+  const { resize, ...requestedBounds } = isPlainObject(nextBounds) ? nextBounds : {};
+  const resizeRequest = normalizeDesktopPinResizeRequest(resize);
+  if (!desktopPinEditMode && !(normalizedEntityId.startsWith('camera.') && resizeRequest)) {
     return { success: false, error: 'Desktop pin edit mode is not active' };
   }
 
@@ -3007,8 +3011,6 @@ async function updateDesktopPinBounds(entityId, nextBounds = {}) {
     return { success: false, error: 'Desktop pin does not exist' };
   }
 
-  const { resize, ...requestedBounds } = isPlainObject(nextBounds) ? nextBounds : {};
-  const resizeRequest = normalizeDesktopPinResizeRequest(resize);
   const previousBounds = config.desktopPins[normalizedEntityId];
   const layerPlacement = resizeRequest ? getDesktopPinLayerPlacement(normalizedEntityId) : null;
   const resizeSession = resizeRequest
@@ -3027,7 +3029,11 @@ async function updateDesktopPinBounds(entityId, nextBounds = {}) {
               y: layerPlacement.monitor.y + layerPlacement.origin.y,
             }
           : previousBounds,
-        { ...requestedBounds, corner: resizeRequest.corner },
+        {
+          ...requestedBounds,
+          corner: resizeRequest.corner,
+          dragStart: resizeSession.persisted.bounds,
+        },
         {
           entityId: normalizedEntityId,
           contentMinBounds: desktopPinContentMinBounds.get(normalizedEntityId) || null,
@@ -3235,6 +3241,7 @@ function createDesktopPinWindow(entityId, options = {}) {
   const pinPositionOptions = usesCompositorOwnedPlacement
     ? {}
     : { x: windowBounds.x, y: windowBounds.y };
+  const isCameraPin = getDesktopPinDomain(normalizedEntityId) === 'camera';
   const windowOptions = {
     ...pinPositionOptions,
     width: windowBounds.width,
@@ -3246,11 +3253,12 @@ function createDesktopPinWindow(entityId, options = {}) {
     // (see docs/linux-wayland-notes.md for the KWin rule that keeps a position on Wayland).
     title: getDesktopPinWindowTitle(normalizedEntityId),
     hasShadow: false,
-    alwaysOnTop: false,
+    alwaysOnTop: isCameraPin,
     skipTaskbar: true,
+    // Frameless pins resize through the four custom handles, including outside edit mode for PiP.
     resizable: false,
     maximizable: false,
-    minimizable: false,
+    minimizable: isCameraPin,
     fullscreenable: false,
     movable: desktopPinEditMode,
     icon: iconPath,
@@ -3371,6 +3379,18 @@ function createDesktopPinWindow(entityId, options = {}) {
     }
   });
 
+  if (isCameraPin) {
+    // A crashed renderer cannot run its beforeunload hook.
+    const stopSignaling = () => {
+      if (!isQuitting && desktopPinWindows.get(normalizedEntityId) === pinWindow) {
+        void forwardDesktopPinActionToMainWindow(normalizedEntityId, 'camera-signal', {
+          type: 'stop',
+        });
+      }
+    };
+    pinWindow.webContents.on('render-process-gone', stopSignaling);
+    pinWindow.on('closed', stopSignaling);
+  }
   rendererRecovery.watchDesktopPin(normalizedEntityId, pinWindow);
 
   pinWindow.on('closed', () => {
@@ -7774,6 +7794,13 @@ ipcRoutes.handle('publish-ha-entity-update', (_sender, entity) => {
   return { success: true };
 });
 
+ipcRoutes.handle('publish-camera-pin-signal', (_sender, entityId, signal) => {
+  const pin = desktopPinWindows.get(entityId);
+  if (pin && !pin.isDestroyed() && getDesktopPinDomain(entityId) === 'camera') {
+    pin.webContents.send('desktop-pin-update', { entityId, cameraSignal: signal });
+  }
+});
+
 ipcRoutes.handle('request-desktop-pin-action', (sender, entityId, action, payload = {}) => {
   let normalizedEntityId = normalizeEntityId(entityId);
   let normalizedAction = typeof action === 'string' ? action.trim() : '';
@@ -7869,7 +7896,7 @@ ipcRoutes.handle('request-desktop-pin-action', (sender, entityId, action, payloa
     normalizedEntityId,
     normalizedAction,
     normalizedPayload,
-    { awaitResponse: normalizedAction === 'service-call' }
+    { awaitResponse: normalizedAction === 'service-call' || normalizedAction === 'camera-signal' }
   );
 });
 

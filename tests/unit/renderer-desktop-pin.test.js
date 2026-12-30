@@ -42,6 +42,7 @@ describe('Renderer desktop pin waiting escape hatch', () => {
   };
 
   const createUiMock = () => ({
+    loadCameraPlayback: jest.fn(),
     initUpdateUI: jest.fn(),
     ensureEntityCacheScope: jest.fn(),
     renderActiveTab: jest.fn(() => {
@@ -176,7 +177,7 @@ describe('Renderer desktop pin waiting escape hatch', () => {
     }),
   });
 
-  const loadRenderer = async ({ bootstrapOverrides = {} } = {}) => {
+  const loadRenderer = async ({ bootstrapOverrides = {}, entityId = 'light.bedroom' } = {}) => {
     jest.resetModules();
     lifetime.start();
     setDesktopPinDom();
@@ -280,11 +281,7 @@ describe('Renderer desktop pin waiting escape hatch', () => {
       MAX_RECONNECT_DELAY_MS: 8000,
     }));
 
-    window.history.replaceState(
-      {},
-      '',
-      'http://localhost/?mode=desktop-pin&entityId=light.bedroom'
-    );
+    window.history.replaceState({}, '', `http://localhost/?mode=desktop-pin&entityId=${entityId}`);
     require('../../renderer.js');
     window.dispatchEvent(new Event('DOMContentLoaded'));
     await flushAsync();
@@ -981,8 +978,27 @@ describe('Renderer desktop pin waiting escape hatch', () => {
       });
     });
 
+    it('loads the pin socket and allows corner resizing in normal camera mode', async () => {
+      await loadRenderer({
+        entityId: 'camera.door',
+        bootstrapOverrides: { editMode: false, pinBounds: { width: 384, height: 216 } },
+      });
+      expect(mockUi.loadCameraPlayback).toHaveBeenCalledWith(
+        expect.objectContaining({ subscribeMessage: expect.any(Function) })
+      );
+      const handle = document.querySelector('[data-corner="bottom-right"]');
+      handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+      await flushAsync();
+      expect(mockElectronAPI.updateDesktopPinBounds).toHaveBeenCalledWith('camera.door', {
+        width: 392,
+        height: 216,
+        resize: { corner: 'bottom-right', final: true },
+      });
+    });
+
     it('ignores the handles outside edit mode', async () => {
       await loadRenderer({ bootstrapOverrides: { editMode: false, pinBounds: bounds } });
+      expect(mockUi.loadCameraPlayback).not.toHaveBeenCalled();
       const handle = document.querySelector('[data-corner="bottom-right"]');
       handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
       handle.dispatchEvent(pointer('pointerdown', 500, 400));
