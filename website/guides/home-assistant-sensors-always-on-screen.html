@@ -77,13 +77,13 @@
       "@type": "HowToStep",
       "position": 6,
       "name": "Optional: compare sensors on one graph",
-      "text": "Click the + button, then Add comparison graph. Add up to seven numeric sensors to plot them on one 24-hour chart."
+      "text": "Click the + button, then Add comparison graph. Pick up to seven numeric sensors and choose 6 hours, 24 hours, 7 days or 30 days."
     },
     {
       "@type": "HowToStep",
       "position": 7,
       "name": "Optional: show a value in the tray",
-      "text": "Right-click a tile and choose Show in Tray for a live value in the system tray or macOS menu bar. This is available in beta builds only."
+      "text": "Right-click a tile and choose Show in Tray for a live value in the system tray or macOS menu bar."
     }
   ]
 }
@@ -114,7 +114,7 @@
       "name": "Can I see several sensors on one graph?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Yes. A comparison graph plots up to seven numeric sensors on one 24-hour chart, for example every room temperature against the outside temperature."
+        "text": "Yes. A comparison graph plots up to seven numeric sensors over 6 hours, 24 hours, 7 days or 30 days. For example, compare every room temperature against the outside temperature."
       }
     },
     {
@@ -130,7 +130,7 @@
       "name": "Does it work on Mac and Linux?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Yes. It runs on Windows 10 and 11, macOS 13 or later and 64-bit Linux."
+        "text": "Yes. It runs on Windows 10 and 11 on x64, Windows 11 on Arm, macOS 13 or later (Intel and Apple Silicon), Linux (x64 and arm64)."
       }
     }
   ]
@@ -190,14 +190,14 @@
       <li><b>Pin them to the desktop.</b> Right-click a tile and choose <b>Pin to Desktop</b>. Move and resize the pin. In reorganize mode pins snap into line with each other.</li>
       <li><b>Optional: keep the main panel on top.</b> Open Settings, General, Window and behavior and turn on <b>Always on top</b>. The app may ask to restart.</li>
       <li><b>Check focus behaviour.</b> In the same section, leave <b>Hide to tray when focus is lost</b> off (it is off by default) so the panel does not hide when you switch apps. Desktop pins stay visible either way.</li>
-      <li><b>Optional: compare sensors on one graph.</b> Click the + button, then <b>Add comparison graph</b>. Add up to seven numeric sensors to plot them on one 24-hour chart.</li>
-      <li><b>Optional: show a value in the tray.</b> Right-click a tile and choose <b>Show in Tray</b> for a live value in the system tray or macOS menu bar. This is available in beta builds only.</li>
+      <li><b>Optional: compare sensors on one graph.</b> Click the + button, then <b>Add comparison graph</b>. Pick up to seven numeric sensors and choose 6 hours, 24 hours, 7 days or 30 days.</li>
+      <li><b>Optional: show a value in the tray.</b> Right-click a tile and choose <b>Show in Tray</b> for a live value in the system tray or macOS menu bar.</li>
     </ol>
 
     <h2>Good to know</h2>
     <ul>
-      <li>Click a numeric sensor tile to open a larger chart with 1 hour, 6 hour, 24 hour and 7 day history, plus minimum, maximum and average. History depends on your Home Assistant recorder settings.</li>
-      <li>In Appearance, Readability, you can raise the text and control size to 130% or 150%. Pins grow with it.</li>
+      <li>Click a numeric sensor tile to open a larger chart for 1 hour, 6 hours, 24 hours or 7 days. The 30-day and 90-day views use Home Assistant’s long-term statistics where available. The average accounts for how long each reading lasted and excludes unavailable periods. Energy sensors also show a total.</li>
+      <li>In Settings under Readability, adjust the size of pin readings and names separately or hide the icons. Long readings shrink to keep the unit visible. Use Edit Tile Settings to override these choices for one pin.</li>
       <li>On Hyprland, Sway, niri and river the widget sits on the desktop under your windows. Use the popup hotkey or the tray to bring it forward.</li>
       <li>Desktop pins stay on each computer and are not part of settings export or profile sync.</li>
     </ul>
@@ -208,11 +208,11 @@
     <h3>Can the widget stay on top of other windows?</h3>
     <p>Yes. Turn on Always on top in Settings, General, Window and behavior. Changing it may need a restart.</p>
     <h3>Can I see several sensors on one graph?</h3>
-    <p>Yes. A comparison graph plots up to seven numeric sensors on one 24-hour chart, for example every room temperature against the outside temperature.</p>
+    <p>Yes. A comparison graph plots up to seven numeric sensors over 6 hours, 24 hours, 7 days or 30 days. For example, compare every room temperature against the outside temperature.</p>
     <h3>Does the widget hide when I click another window?</h3>
     <p>Only if you turn on Hide to tray when focus is lost, which is off by default. Desktop pins stay visible either way.</p>
     <h3>Does it work on Mac and Linux?</h3>
-    <p>Yes. It runs on Windows 10 and 11, macOS 13 or later and 64-bit Linux.</p>
+    <p>Yes. It runs on Windows 10 and 11 on x64, Windows 11 on Arm, macOS 13 or later (Intel and Apple Silicon), Linux (x64 and arm64).</p>
 
     <p><a class="btn btn-primary" href="/download">Download HA Desktop Widget</a></p>
     <h2>Related</h2>

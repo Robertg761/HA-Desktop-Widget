@@ -4,14 +4,14 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Home Assistant app for Windows 10 and 11 | HA Desktop Widget</title>
-  <meta name="description" content="Home Assistant has no official Windows app. HA Desktop Widget is a free, open-source Home Assistant app for Windows 10 and 11 that puts your lights, climate, cameras and sensors on the desktop.">
+  <meta name="description" content="Home Assistant has no official Windows app. HA Desktop Widget is a free, open-source Home Assistant app for Windows 10 and 11, including Windows 11 on Arm, that puts your lights, climate, cameras and sensors on the desktop.">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#0a0c10">
   <link rel="canonical" href="https://hadesktopwidget.com/windows">
   <link rel="icon" type="image/png" href="/assets/icon.png">
   <link rel="apple-touch-icon" href="/assets/icon-180.png">
   <meta property="og:title" content="Home Assistant app for Windows 10 and 11 | HA Desktop Widget">
-  <meta property="og:description" content="Home Assistant has no official Windows app. HA Desktop Widget is a free, open-source Home Assistant app for Windows 10 and 11 that puts your lights, climate, cameras and sensors on the desktop.">
+  <meta property="og:description" content="Home Assistant has no official Windows app. HA Desktop Widget is a free, open-source Home Assistant app for Windows 10 and 11, including Windows 11 on Arm, that puts your lights, climate, cameras and sensors on the desktop.">
   <meta property="og:image" content="https://hadesktopwidget.com/assets/og.png?v=20261004">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -21,7 +21,7 @@
   <meta property="og:type" content="website">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Home Assistant app for Windows 10 and 11 | HA Desktop Widget">
-  <meta name="twitter:description" content="Home Assistant has no official Windows app. HA Desktop Widget is a free, open-source Home Assistant app for Windows 10 and 11 that puts your lights, climate, cameras and sensors on the desktop.">
+  <meta name="twitter:description" content="Home Assistant has no official Windows app. HA Desktop Widget is a free, open-source Home Assistant app for Windows 10 and 11, including Windows 11 on Arm, that puts your lights, climate, cameras and sensors on the desktop.">
   <meta name="twitter:image" content="https://hadesktopwidget.com/assets/og.png?v=20261004">
   <meta name="twitter:image:alt" content="HA Desktop Widget: Home Assistant, without the browser tab.">
   <link rel="preload" href="/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -83,15 +83,15 @@
       <li>Pin any tile to the desktop as its own small window</li>
       <li>Global hotkeys and Ctrl+K search</li>
       <li>Desktop alerts for a door left open, a reading over a threshold or a device that goes offline</li>
-      <li>Live camera feeds on a tile</li>
+      <li>Live camera tiles with WebRTC when available</li>
       <li>Sign-in on Home Assistant's own page. The app never sees your password, and the login is kept in your operating system's keychain.</li>
     </ul>
 
-    <h2>What it does not do</h2>
-    <p>It does not send your PC's sensors to Home Assistant, and it does not let Home Assistant run commands on the PC. That is the job of HASS.Agent, and the two work fine together. See <a href="/vs/hass-agent">HA Desktop Widget vs HASS.Agent</a>.</p>
+    <h2>Computer presence and automation</h2>
+    <p>With a compatible <a href="/companion">Companion integration</a>, you can share active or idle status, screen lock, battery level and charging, and sleep and wake events. Microphone and camera activity require a separate opt-in. Home Assistant automations can use <code>show_popup</code> to display a card with a camera and up to two buttons. For CPU, GPU or disk readings or to run Windows commands, you can use HASS.Agent alongside the widget. See <a href="/vs/hass-agent">HA Desktop Widget vs HASS.Agent</a>.</p>
 
     <h2>Requirements</h2>
-    <p>Windows 10 or 11 (x64) and a Home Assistant install you can reach by URL: a local address such as <code>http://homeassistant.local:8123</code>, or a remote <code>https://</code> address. You do not need Home Assistant Cloud.</p>
+    <p>Windows 10 or 11 on x64 (installer or portable .exe) or Windows 11 on Arm (installer), and a Home Assistant install you can reach by URL: a local address such as <code>http://homeassistant.local:8123</code>, or a remote <code>https://</code> address. You do not need Home Assistant Cloud.</p>
 
     <p><a class="btn btn-primary" href="/download">Download HA Desktop Widget</a></p>
     <p>Also for <a href="/mac">macOS</a> and <a href="/linux">Linux</a>. Questions? See the <a href="/faq">FAQ</a>. Comparing options? See <a href="/home-assistant-desktop-apps">Home Assistant desktop apps compared</a> and <a href="/home-assistant-tray-app">tray apps</a>.</p>

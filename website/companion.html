@@ -4,14 +4,14 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Companion integration | HA Desktop Widget</title>
-  <meta name="description" content="A Home Assistant integration that turns each desktop running HA Desktop Widget into a device automations can show, hide, switch pages on, or push profiles to.">
+  <meta name="description" content="Control the widget from Home Assistant automations, show pop-up cards on your desktop and optionally share computer presence and battery status.">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#0a0c10">
   <link rel="canonical" href="https://hadesktopwidget.com/companion">
   <link rel="icon" type="image/png" href="/assets/icon.png">
   <link rel="apple-touch-icon" href="/assets/icon-180.png">
   <meta property="og:title" content="Companion integration | HA Desktop Widget">
-  <meta property="og:description" content="A Home Assistant integration that turns each desktop running HA Desktop Widget into a device automations can show, hide, switch pages on, or push profiles to.">
+  <meta property="og:description" content="Control the widget from Home Assistant automations, show pop-up cards on your desktop and optionally share computer presence and battery status.">
   <meta property="og:image" content="https://hadesktopwidget.com/assets/og.png?v=20261004">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -21,7 +21,7 @@
   <meta property="og:type" content="website">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Companion integration | HA Desktop Widget">
-  <meta name="twitter:description" content="A Home Assistant integration that turns each desktop running HA Desktop Widget into a device automations can show, hide, switch pages on, or push profiles to.">
+  <meta name="twitter:description" content="Control the widget from Home Assistant automations, show pop-up cards on your desktop and optionally share computer presence and battery status.">
   <meta name="twitter:image" content="https://hadesktopwidget.com/assets/og.png?v=20261004">
   <meta name="twitter:image:alt" content="HA Desktop Widget: Home Assistant, without the browser tab.">
   <link rel="preconnect" href="https://api.github.com" crossorigin>
@@ -111,7 +111,7 @@
         <article class="tile t-half reveal">
           <span class="tile-icon"><svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-zap"/></svg></span>
           <h3>Automate it</h3>
-          <p>Show, hide or switch pages from any automation, on one desktop or all of them.</p>
+          <p>Show or hide the widget, switch pages or send a pop-up card from an automation.</p>
         </article>
         <article class="tile t-half reveal">
           <span class="tile-icon"><svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-palette"/></svg></span>
@@ -120,8 +120,18 @@
         </article>
         <article class="tile t-half reveal">
           <span class="tile-icon"><svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-shield"/></svg></span>
+          <h3>Computer presence</h3>
+          <p>In Settings → Advanced → Companion integration, turn on sharing for this computer to report active or idle status, screen lock, battery level and charging, and sleep and wake events. On Linux, lock detection depends on the desktop. Sharing whether the microphone or camera is in use is a separate opt-in.</p>
+        </article>
+        <article class="tile t-half reveal">
+          <span class="tile-icon"><svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-eye"/></svg></span>
+          <h3>Pop-up cards</h3>
+          <p>Use <code>show_popup</code> to send a title, message, camera and up to two buttons. Cards stay hidden while the screen is locked or the entity is snoozed or in quiet hours. Cards and presence need a compatible integration version.</p>
+        </article>
+        <article class="tile t-half reveal">
+          <span class="tile-icon"><svg class="ico" aria-hidden="true"><use href="/assets/icons.svg#i-shield"/></svg></span>
           <h3>Safe by design</h3>
-          <p>Home Assistant can only send those few actions. Never commands, files or links.</p>
+          <p>Automations can control the widget without access to arbitrary shell commands or files.</p>
         </article>
       </div>
     </section>

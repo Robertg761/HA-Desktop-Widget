@@ -37,7 +37,7 @@
   "url": "https://hadesktopwidget.com/vs/snapdash",
   "name": "HA Desktop Widget vs Snapdash for Home Assistant",
   "description": "HA Desktop Widget compared with Snapdash: platforms, sign-in, features and where each is ahead. First-party comparison, facts from each README.",
-  "dateModified": "2026-12-08",
+  "dateModified": "2026-12-29",
   "inLanguage": "en",
   "isPartOf": {
     "@id": "https://hadesktopwidget.com/#website"
@@ -57,7 +57,7 @@
       "name": "What is the difference between HA Desktop Widget and Snapdash?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Both are free, open-source Home Assistant desktop apps with pinned desktop widgets. Snapdash is written in Rust, is early development, and asks for a long-lived access token. HA Desktop Widget signs in through your browser, ships installers for all three systems (a Windows installer, a macOS .dmg and a Linux AppImage and .deb), and has a longer release history."
+        "text": "Both are free, open-source Home Assistant desktop apps with pinned desktop widgets. Snapdash is written in Rust, is in early development, and asks for a long-lived access token. HA Desktop Widget signs in through your browser, ships installers for all three systems (a Windows installer, a macOS .dmg and Linux AppImage, .deb and .rpm downloads), and has a longer release history."
       }
     },
     {
@@ -124,20 +124,20 @@
       <div class="eyebrow"><a href="/alternatives">← Compare apps</a></div>
       <h1>HA Desktop Widget vs Snapdash</h1>
     </header>
-    <p><a href="/">HA Desktop Widget</a> and <a href="https://github.com/schizza/snapdash" target="_blank" rel="noopener">Snapdash</a> both put Home Assistant entities on your desktop as widgets. Snapdash is a young Rust project that calls itself early development, and its macOS build is Apple Silicon only. HA Desktop Widget is a more established Electron app with installers for all three systems. Last updated December 8, 2026.</p>
+    <p><a href="/">HA Desktop Widget</a> and <a href="https://github.com/schizza/snapdash" target="_blank" rel="noopener">Snapdash</a> both put Home Assistant entities on your desktop as widgets. Snapdash is a young Rust project that calls itself early development, and its macOS build is Apple Silicon only. HA Desktop Widget is a more established Electron app with installers for all three systems. Last updated December 29, 2026.</p>
     <p class="fine-print">Written by the HA Desktop Widget project, so it is a first-party comparison, not an independent review. Other apps are described from their own README or documentation, read on December 8, 2026. Check them for the latest. Corrections are welcome in the <a href="https://github.com/Robertg761/HA-Desktop-Widget/issues" target="_blank" rel="noopener">issue tracker</a>.</p>
 
     <h2>At a glance</h2>
     <table>
       <thead><tr><th></th><th>HA Desktop Widget</th><th>Snapdash</th></tr></thead>
       <tbody>
-        <tr><th scope="row">Platforms</th><td>Windows 10 and 11 (x64), macOS 13 or later (Intel and Apple Silicon), 64-bit Linux</td><td>Windows (portable .exe), macOS (Apple Silicon), Linux (x86_64)</td></tr>
+        <tr><th scope="row">Platforms</th><td>Windows 10 and 11 on x64, Windows 11 on Arm, macOS 13 or later (Intel and Apple Silicon), Linux (x64 and arm64)</td><td>Windows (portable .exe), macOS (Apple Silicon), Linux (x86_64)</td></tr>
         <tr><th scope="row">Built with</th><td>Electron</td><td>Rust</td></tr>
         <tr><th scope="row">License and price</th><td>Free, MIT. Optional Cloud Sync is USD 24 a year; folder sync is free.</td><td>Free, Apache-2.0</td></tr>
-        <tr><th scope="row">Sign-in</th><td>Home Assistant's own page in your browser; token is an advanced option</td><td>Long-lived access token, kept in the OS keychain</td></tr>
+        <tr><th scope="row">Sign-in</th><td>Browser sign-in or a long-lived access token</td><td>Long-lived access token, kept in the OS keychain</td></tr>
         <tr><th scope="row">Desktop widgets</th><td>Tiles can be pinned to the desktop as movable, resizable windows</td><td>Frameless widgets pinned to the desktop, in Small, Normal and Large presets</td></tr>
         <tr><th scope="row">Themes</th><td>Dark, light, accent colors, seasonal themes</td><td>Bundled themes and a community theme gallery</td></tr>
-        <tr><th scope="row">Install</th><td>Windows installer or portable .exe, macOS .dmg or .zip, Linux AppImage or .deb, winget</td><td>Portable archives, and a Homebrew tap on macOS</td></tr>
+        <tr><th scope="row">Install</th><td>Windows installer or x64 portable .exe, macOS .dmg or .zip, Linux AppImage, .deb or .rpm, winget</td><td>Portable archives, and a Homebrew tap on macOS</td></tr>
         <tr><th scope="row">Maturity</th><td>More than 100 releases since August 2025</td><td>v0.0.13 (November 23, 2026); README says early development</td></tr>
       </tbody>
     </table>
@@ -147,7 +147,7 @@
     <ul>
       <li>you want browser sign-in without creating a token</li>
       <li>you are on an Intel Mac</li>
-      <li>you want an installer, auto-update on Windows and Linux AppImage, and winget</li>
+      <li>you want an installer, automatic updates for the Windows installer and Linux AppImage, and winget</li>
       <li>you want hotkeys, alerts, graphs and camera previews</li>
     </ul>
 
@@ -159,7 +159,7 @@
 
     <h2>Questions</h2>
     <h3>What is the difference between HA Desktop Widget and Snapdash?</h3>
-    <p>Both are free, open-source Home Assistant desktop apps with pinned desktop widgets. Snapdash is written in Rust, is early development, and asks for a long-lived access token. HA Desktop Widget signs in through your browser, ships installers for all three systems (a Windows installer, a macOS .dmg and a Linux AppImage and .deb), and has a longer release history.</p>
+    <p>Both are free, open-source Home Assistant desktop apps with pinned desktop widgets. Snapdash is written in Rust, is in early development, and asks for a long-lived access token. HA Desktop Widget signs in through your browser, ships installers for all three systems (a Windows installer, a macOS .dmg and Linux AppImage, .deb and .rpm downloads), and has a longer release history.</p>
     <h3>Does Snapdash need a long-lived token?</h3>
     <p>Yes. Its README tells you to paste a long-lived access token from your Home Assistant profile.</p>
     <h3>Can I run HA Desktop Widget and Snapdash together?</h3>
