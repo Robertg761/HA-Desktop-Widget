@@ -4,6 +4,7 @@ const { execFileSync } = require('node:child_process');
 
 const required = {
   audit: ['Audit dependency tree'],
+  changes: ['Reject placeholder authors and committers'],
   'lint-and-test': ['Require both Windows jobs'],
   'windows-coverage': ['Run tests with coverage'],
   'windows-package': [

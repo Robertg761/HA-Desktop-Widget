@@ -185,6 +185,12 @@ cannot start while a copy of the widget is already running — quit that one fir
 
 ## 📋 Pull Request Guidelines
 
+Pull requests that change only Markdown files or PNG screenshots directly under `images/`
+run the dependency audit, commit identity checks, formatting, repository hygiene checks and
+tests on Linux. They skip Windows, Linux and macOS packaging. Any other file change runs
+the full suite. Pushes to `main` and manual CI runs always build all three platforms so a
+release can verify the exact commit it ships.
+
 ### Before Submitting
 
 - [ ] Code follows the project's coding standards

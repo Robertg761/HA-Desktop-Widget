@@ -32,6 +32,8 @@ on:
       - scripts/release-file-table.cjs
       - scripts/smoke-launch-release.cjs
       - src/smoke-test-profile.cjs
+      # The packaging and vendored source trees also contain documentation.
+      - '!**/*.md'
   workflow_dispatch:
     inputs:
       rehearsal:

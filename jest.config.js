@@ -6,7 +6,7 @@ module.exports = {
   collectCoverageFrom: [
     // main.js is the Electron composition root. Its security-sensitive behavior
     // lives in covered src/* helpers, while process wiring is checked separately
-    // and every CI run now performs an Electron package smoke build.
+    // and CI smoke tests the packaged app on every change to code.
     'renderer.js',
     'preload.js',
     'profile-sync-core.js',
