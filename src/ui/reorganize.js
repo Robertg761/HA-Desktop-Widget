@@ -116,7 +116,6 @@ function tileControlSelector(control) {
     '.desktop-pin-quick-toggle',
     '.tile-reorder-button',
     '.tile-details-button',
-    '.tile-adjust',
     '.tile-primary-button',
   ].find((selector) => control.matches(selector));
 }

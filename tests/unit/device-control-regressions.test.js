@@ -141,15 +141,12 @@ describe('device control and live data regressions', () => {
     jest.clearAllTimers();
     jest.useRealTimers();
   });
-  describe('inline Quick Access adjustment', () => {
+  describe('Quick Access Shift-scroll', () => {
     const lamp = entity('light.desk', 'on', { brightness: 128 });
-    const slider = (device) => tile(device.entity_id).querySelector('.tile-adjust');
+    const readout = () => tile(lamp.entity_id).querySelector('.tile-adjust-value');
+    const adjust = (device) => wheel(tile(device.entity_id), { shiftKey: true });
     const pointer = (target, type) =>
       target.dispatchEvent(new MouseEvent(type, { bubbles: true, detail: 1 }));
-    const edit = (input, value) => {
-      input.value = String(value);
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-    };
     const wheel = (target, options = {}) => {
       const event = new WheelEvent('wheel', {
         bubbles: true,
@@ -162,27 +159,21 @@ describe('device control and live data regressions', () => {
     };
 
     test.each([
-      [lamp, 50, 70, 'turn_on', { brightness_pct: 70 }],
+      [lamp, 'turn_on', { brightness_pct: 55 }],
       [
         entity('fan.desk', 'on', { percentage: 25, percentage_step: 25 }),
-        25,
-        75,
         'set_percentage',
-        { percentage: 75 },
+        { percentage: 50 },
       ],
       [
         entity('cover.desk', 'closed', { current_position: 0 }),
-        0,
-        40,
         'set_cover_position',
-        { position: 40 },
+        { position: 5 },
       ],
       [
         entity('media_player.desk', 'playing', { volume_level: 0.1, supported_features: 4 }),
-        10,
-        65,
         'volume_set',
-        { volume_level: 0.65 },
+        { volume_level: 0.15 },
       ],
       [
         entity('climate.desk', 'heat', {
@@ -191,48 +182,33 @@ describe('device control and live data regressions', () => {
           max_temp: 30,
           target_temp_step: 0.5,
         }),
-        20,
-        21.5,
         'set_temperature',
-        { temperature: 21.5 },
+        { temperature: 20.5 },
       ],
-    ])(
-      'scrubbing %j flushes the final value without toggling or opening Controls',
-      (device, start, end, service, data) => {
-        renderTiles([device]);
-        const input = slider(device);
-        expect(input.type).toBe('range');
-        expect(input.valueAsNumber).toBe(start);
-        expect(input.getAttribute('aria-label')).toBeTruthy();
-        pointer(input, 'pointerdown');
-        pointer(input, 'mousedown');
-        jest.advanceTimersByTime(600);
-        expect(document.querySelector('.modal')).toBeNull();
-        edit(input, start);
-        edit(input, end);
-        expect(mockCallService).not.toHaveBeenCalled();
-        pointer(input, 'pointerup');
-        expect(mockCallService).toHaveBeenCalledWith(device.entity_id.split('.')[0], service, {
-          entity_id: device.entity_id,
-          ...data,
-        });
-        pointer(tile(device.entity_id), 'click');
-        jest.advanceTimersByTime(500);
-        expect(mockCallService).toHaveBeenCalledTimes(1);
-      }
-    );
+    ])('adjusts %j without adding a slider or toggling the tile', (device, service, data) => {
+      renderTiles([device]);
+      const item = tile(device.entity_id);
+      expect(item.querySelector('input[type="range"], [role="slider"]')).toBeNull();
+      expect(item.querySelector('.tile-details-button')).toBeTruthy();
+      expect(adjust(device)).toBe(true);
+      jest.advanceTimersByTime(500);
+      expect(mockCallService).toHaveBeenCalledWith(device.entity_id.split('.')[0], service, {
+        entity_id: device.entity_id,
+        ...data,
+      });
+      expect(mockCallService).toHaveBeenCalledTimes(1);
+    });
 
     test('ordinary scrolling, gestures and the Controls button stay independent', () => {
       renderTiles([lamp]);
       const item = tile(lamp.entity_id);
       expect(wheel(item)).toBe(false);
-      expect(wheel(slider(lamp))).toBe(false);
       expect(wheel(item, { shiftKey: true, ctrlKey: true })).toBe(false);
       expect(wheel(item, { shiftKey: true, deltaX: 4 })).toBe(false);
       expect(wheel(item.querySelector('.tile-details-button'), { shiftKey: true })).toBe(false);
       expect(wheel(item, { shiftKey: true })).toBe(true);
       expect(wheel(item, { shiftKey: true })).toBe(true);
-      expect(slider(lamp).getAttribute('aria-valuetext')).toBe('60%');
+      expect(readout().textContent).toBe('60%');
       expect(mockCallService).not.toHaveBeenCalled();
       jest.advanceTimersByTime(200);
       expect(mockCallService).toHaveBeenCalledTimes(1);
@@ -242,38 +218,18 @@ describe('device control and live data regressions', () => {
       });
     });
 
-    test('a held thumb ignores reports, then follows confirmation and later updates even with focus', () => {
+    test('confirmation or timeout clears the preview and adjustments use live values', () => {
       renderTiles([lamp]);
-      const input = slider(lamp);
-      input.focus();
-      pointer(input, 'pointerdown');
-      edit(input, 80);
+      adjust(lamp);
+      expect(readout().hidden).toBe(false);
       jest.advanceTimersByTime(300);
-      liveUpdate(entity(lamp.entity_id, 'on', { brightness: 75 }));
-      pointer(input, 'pointerup');
-      expect(input.value).toBe('80');
-      expect(mockCallService).toHaveBeenCalledTimes(1);
-      liveUpdate(entity(lamp.entity_id, 'on', { brightness: 204 }));
+      liveUpdate(entity(lamp.entity_id, 'on', { brightness: 140 }));
+      expect(readout().hidden).toBe(true);
       liveUpdate(lamp);
-      expect(input.value).toBe('50');
-      expect(document.activeElement).toBe(input);
-    });
-
-    test('range keys stay local and a missing echo falls back to the latest report', () => {
-      renderTiles([lamp]);
-      const input = slider(lamp);
-      input.focus();
-      const key = new KeyboardEvent('keydown', {
-        key: 'ArrowRight',
-        bubbles: true,
-        cancelable: true,
-      });
-      input.dispatchEvent(key);
-      expect(key.defaultPrevented).toBe(false);
-      expect(document.activeElement).toBe(input);
-      edit(input, 85);
+      adjust(lamp);
+      expect(readout().textContent).toBe('55%');
       jest.advanceTimersByTime(8100);
-      expect(input.value).toBe('50');
+      expect(readout().hidden).toBe(true);
     });
 
     test('disconnect cancels queued changes and retained favorites wait for a live report', () => {
@@ -283,18 +239,12 @@ describe('device control and live data regressions', () => {
         deviceServicesReceived,
       } = require('../../src/device-connection.js');
       renderTiles([lamp]);
-      const input = slider(lamp);
       try {
-        pointer(input, 'pointerdown');
-        edit(input, 80);
+        adjust(lamp);
         setDeviceConnection(false);
-        expect(slider(lamp)).toBeNull();
         setDeviceConnection(true, [lamp.entity_id]);
         expect(wheel(tile(lamp.entity_id), { shiftKey: true })).toBe(false);
-        edit(input, 40);
         deviceReported(lamp.entity_id);
-        pointer(input, 'pointerup');
-        expect(slider(lamp).value).toBe('50');
         jest.advanceTimersByTime(500);
         expect(mockCallService).not.toHaveBeenCalled();
       } finally {
@@ -305,14 +255,10 @@ describe('device control and live data regressions', () => {
 
     test('a rejected edit rolls back and the next primary click still works', async () => {
       renderTiles([lamp]);
-      const input = slider(lamp);
       mockCallService.mockRejectedValueOnce(new Error('rejected'));
-      pointer(input, 'pointerdown');
-      edit(input, 80);
-      pointer(input, 'pointerup');
-      pointer(input, 'click');
-      await jest.advanceTimersByTimeAsync(10);
-      expect(input.value).toBe('50');
+      adjust(lamp);
+      await jest.advanceTimersByTimeAsync(500);
+      expect(readout().hidden).toBe(true);
       const primary = tile(lamp.entity_id).querySelector('.tile-primary-button');
       pointer(primary, 'pointerdown');
       pointer(primary, 'pointerup');
@@ -329,28 +275,27 @@ describe('device control and live data regressions', () => {
         max_temp: 30,
       });
       renderTiles([thermostat]);
-      edit(slider(thermostat), 28);
+      adjust(thermostat);
       liveUpdate(
         entity(thermostat.entity_id, 'heat', { temperature: 21, min_temp: 10, max_temp: 25 })
       );
       jest.advanceTimersByTime(500);
       expect(mockCallService).not.toHaveBeenCalled();
-      expect(slider(thermostat).value).toBe('21');
+      expect(tile(thermostat.entity_id).querySelector('.tile-adjust-value').hidden).toBe(true);
     });
 
-    test('Reorganize isolates edits and restores the range on Done', () => {
+    test('Reorganize isolates edits and restores Shift-scroll on Done', () => {
       renderTiles([lamp]);
-      edit(slider(lamp), 80);
+      adjust(lamp);
       ui.toggleReorganizeMode();
       try {
-        expect(slider(lamp)).toBeNull();
         expect(wheel(tile(lamp.entity_id), { shiftKey: true })).toBe(false);
         jest.advanceTimersByTime(500);
         expect(mockCallService).not.toHaveBeenCalled();
       } finally {
         ui.toggleReorganizeMode();
       }
-      expect(slider(lamp).value).toBe('50');
+      expect(adjust(lamp)).toBe(true);
     });
 
     test('no fabricated reading, unsupported action or dual thermostat target', () => {
@@ -362,7 +307,7 @@ describe('device control and live data regressions', () => {
         entity('climate.desk', 'heat_cool', { temperature: 20, min_temp: 10, max_temp: 30 }),
       ];
       renderTiles(devices);
-      for (const device of devices) expect(slider(device)).toBeNull();
+      for (const device of devices) expect(adjust(device)).toBe(false);
     });
   });
   test('media detail disables all controls when player becomes unavailable', () => {
