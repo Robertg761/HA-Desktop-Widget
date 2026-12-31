@@ -13,7 +13,6 @@ import {
   getEntityDomain,
   sensorHistoryCache,
   emitUiDebug,
-  entityActions,
   runEntityAction,
   getEntityForDisplay,
   shouldBlockInteraction,
@@ -441,7 +440,6 @@ function createControlElement(entity, options = {}) {
         bindQuickAdjust(div, {
           blocked: () => editState.isReorganizeMode,
           run: runEntityAction,
-          flush: entityActions.flush,
           view: getEntityForDisplay,
         });
       }
