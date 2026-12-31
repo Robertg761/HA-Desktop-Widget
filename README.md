@@ -689,6 +689,10 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ## Acknowledgments
 
+[![Greptile](https://img.shields.io/badge/Code_review-Greptile-36A269)](https://www.greptile.com/)
+
+Thanks to [Greptile](https://www.greptile.com/) for supporting HA Desktop Widget with code review credits through its open-source program.
+
 - Built with [Electron](https://electronjs.org/) for cross-platform desktop apps
 - Uses [Home Assistant WebSocket API](https://developers.home-assistant.io/docs/api/websocket) for real-time updates
 - Inspired by the clean aesthetic of [Rainmeter](https://www.rainmeter.net/) desktop widgets
