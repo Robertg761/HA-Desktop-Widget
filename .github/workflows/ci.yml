@@ -39,20 +39,35 @@ jobs:
         # has a narrow, unexpired entry for them (see SECURITY.md).
         run: node scripts/check-audit.cjs
 
-  # Preserve the existing required check. A skipped, failed or cancelled Windows job
-  # must fail the gate, even when the other job completed successfully.
+  # This required check also covers the path and identity checks. Only a
+  # verified docs-only PR may skip the two Windows jobs.
   lint-and-test:
-    needs: [windows-coverage, windows-package]
+    needs: [changes, windows-coverage, windows-package]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - name: Require both Windows jobs
         env:
+          CHANGES: ${{ needs.changes.result }}
+          EXPECTED: ${{ needs.changes.outputs.docs_only == 'true' && 'skipped' || 'success' }}
           COVERAGE: ${{ needs.windows-coverage.result }}
           PACKAGE: ${{ needs.windows-package.result }}
-        run: test "$COVERAGE" = success && test "$PACKAGE" = success
+        run: |
+          test "$CHANGES" = success
+          test "$COVERAGE" = "$EXPECTED"
+          test "$PACKAGE" = "$EXPECTED"
 
-      - name: Fetch commit history for identity checks
+  # Keep the workflow running so required checks report a result. Releases need
+  # actual builds for the exact main commit, including after a docs-only merge.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      docs_only: ${{ steps.diff.outputs.docs_only }}
+    env:
+      BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+      TIP: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - name: Fetch commit history
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -61,9 +76,6 @@ jobs:
 
       - name: Reject placeholder authors and committers
         shell: bash
-        env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-          TIP: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           # Manual runs and the first push to a new branch have no prior tip.
           if [[ -z "$BASE" || "$BASE" =~ ^0+$ ]]; then
@@ -79,7 +91,36 @@ jobs:
             END { exit failed }
           '
 
+      - name: Check for a documentation-only pull request
+        id: diff
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          # Compare the base with GitHub's test merge, including both paths of
+          # a rename. Only a successful comparison can skip the platform jobs.
+          if git diff --quiet --no-renames "$BASE" "$GITHUB_SHA" -- . \
+            ':(exclude,glob)**/*.md' ':(exclude,glob)images/*.png'; then
+            echo "docs_only=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Use Node.js for documentation checks
+        if: steps.diff.outputs.docs_only == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Check documentation without building the app
+        if: steps.diff.outputs.docs_only == 'true'
+        run: |
+          npm ci --ignore-scripts --no-audit
+          npm run format:check
+          npm run repo:check
+          npm test -- --maxWorkers=3
+
   windows-coverage:
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
     runs-on: windows-latest
     steps:
       - name: Checkout
@@ -100,6 +141,8 @@ jobs:
         run: npm run test:coverage -- --maxWorkers=3
 
   windows-package:
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
     runs-on: windows-latest
     permissions:
       contents: read
@@ -184,6 +227,8 @@ jobs:
         run: gh run cancel ${{ github.run_id }} --repo ${{ github.repository }}
 
   lint-and-test-linux:
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -272,6 +317,8 @@ jobs:
         run: gh run cancel ${{ github.run_id }} --repo ${{ github.repository }}
 
   package-macos:
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
     runs-on: macos-latest
     permissions:
       contents: read
