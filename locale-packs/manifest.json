@@ -22,7 +22,7 @@
       "version": "1.2.135",
       "minAppVersion": "3.4.1",
       "downloadUrl": "https://raw.githubusercontent.com/Robertg761/HA-Desktop-Widget/main/locale-packs/zh.json",
-      "sha256": "36c9a1f1b8fed6b8b11b868ea3b6252c217e0bd52e936583cfface70eea8cd84",
+      "sha256": "2e82e57ec1827f022010fac0be2dd313a160dfbe1fe73e89e4af0029a8942754",
       "notes": "Simplified Chinese language pack for HA Desktop Widget.",
       "offer": {
         "text": "HA Desktop Widget 提供简体中文版本。",
@@ -64,7 +64,7 @@
       "version": "1.2.135",
       "minAppVersion": "3.4.1",
       "downloadUrl": "https://raw.githubusercontent.com/Robertg761/HA-Desktop-Widget/main/locale-packs/fr.json",
-      "sha256": "2d4cba2abb22152e2fc0285ca1df8c573559b806180c1cf866bb217581459d9d",
+      "sha256": "1afbebd52d596fba510a0a42879a0ddb807f5507cb361fed346b84ccc8f0b161",
       "notes": "French language pack for HA Desktop Widget.",
       "offer": {
         "text": "HA Desktop Widget est disponible en français.",

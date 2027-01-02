@@ -2654,7 +2654,7 @@
     "Copy a valid theme code first.": "请先复制有效的主题代码。",
     "Theme preview applied. Save to keep it.": "已应用主题预览。请保存以保留更改。",
     "Start here for PC sensors and notify.mobile_app_* notifications, including pop-up cards. No custom integration needed.": "从这里开始共享电脑传感器并接收 notify.mobile_app_* 通知（包括弹出卡片）。无需自定义集成。",
-    "This optional custom integration lets Home Assistant show or hide the widget, switch pages and push profiles. Lock, sleep and media keys require your permission.": "此可选的自定义集成可让 Home Assistant 显示或隐藏小组件、切换页面和推送配置文件。锁屏、睡眠和媒体键操作需要您的许可。",
+    "This optional custom integration lets Home Assistant show or hide the widget, switch pages and push profiles. Lock, sleep and media keys require your permission.": "此可选的自定义集成可让 Home Assistant 显示或隐藏小组件、切换页面和推送配置文件。锁屏、睡眠和媒体键操作需要你的许可。",
     "The built-in mobile app handles presence on this computer. Use its switch above to share microphone and camera activity.": "内置移动应用负责上报此电脑的在线状态。请使用上方该应用的开关来共享麦克风和摄像头活动。"
   }
 }
