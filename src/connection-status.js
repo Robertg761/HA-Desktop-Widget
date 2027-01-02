@@ -26,6 +26,7 @@ function createProgressTrack() {
   return track;
 }
 
+/** @param {HTMLElement} status */
 function syncProgressIndicator(status) {
   const shouldShow =
     status.dataset.busy === 'true' && !status.classList.contains('connection-status-empty');

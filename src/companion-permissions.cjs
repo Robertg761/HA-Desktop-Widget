@@ -7,6 +7,10 @@ const commandPermissions = Object.freeze({
   media_mute: 'allowMediaMute',
 });
 
+/**
+ * @param {import('../types/ha').WidgetConfig['ui'] | null} ui
+ * @returns {string[]}
+ */
 function optionalCapabilities(ui) {
   const capabilities = [];
   if (ui?.reportPcSystemMetrics === true) capabilities.push('system_metrics');

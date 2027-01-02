@@ -8,7 +8,14 @@ export interface HaEntity {
 }
 
 export interface WidgetConfig {
-  homeAssistant?: { url?: string; fallbackUrl?: string; token?: string; authMethod?: string };
+  homeAssistant?: {
+    url?: string;
+    fallbackUrl?: string;
+    token?: string;
+    authMethod?: string;
+    oauthStatus?: string;
+    oauthExpiresAt?: number;
+  };
   ui?: {
     timeFormat?: string;
     dateFormat?: string;
@@ -34,7 +41,13 @@ export interface EntityActionDescription {
   controls: boolean;
   commands: string[];
   hotkeyActions: readonly string[];
-  capabilities: object;
+  capabilities: { [feature: `can${string}`]: boolean | undefined };
+}
+
+export interface QuietHours {
+  enabled?: boolean;
+  start?: string;
+  end?: string;
 }
 
 export interface SyncSection {

@@ -17,6 +17,11 @@ function getQuietWindow(quietHours) {
 
 // The local weekday a matching window started on, or null outside the window.
 // For an overnight schedule the part before the end belongs to yesterday.
+/**
+ * @param {import('../types/ha').QuietHours | null | undefined} schedule
+ * @param {Date} date
+ * @returns {number | null}
+ */
 function localWindowStartDay(schedule, date) {
   const hours = getQuietWindow(schedule);
   if (!hours) return null;
@@ -56,6 +61,9 @@ function getQuietHoursAfter(quietHours, at) {
 /**
  * A state as Home Assistant spells it. People type "Not home" or "Armed Away", Home Assistant says
  * `not_home` and `armed_away`; case, spaces and underscores are not what an alert is about.
+ */
+/**
+ * @param {unknown} value
  */
 function normalizeAlertState(value) {
   return String(value ?? '')

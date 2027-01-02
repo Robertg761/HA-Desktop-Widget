@@ -46,13 +46,14 @@ function getDesktopPinServiceProxyContext(serviceData = {}) {
   const entityId = requestedEntityId || fallbackEntityId;
 
   if (!entityId) return null;
-  return { entityId };
+  return { entityId, api: window.electronAPI };
 }
 
 function throwForFailedServiceResponse(response, fallbackMessage) {
   if (response && response.success === false) {
     const details = response.error || {};
     const message = details.message || fallbackMessage;
+    /** @type {Error & {code?: string, details?: unknown}} */
     const serviceError = new Error(message);
     if (details.code) serviceError.code = details.code;
     serviceError.details = details;
@@ -249,6 +250,7 @@ class WebSocketManager extends EventEmitter {
       this.activeUrl = haUrl;
       const wsUrl = haUrl.replace(/^http/, 'ws') + '/api/websocket';
       log.debug(`Connecting to WebSocket URL: ${wsUrl}`);
+      /** @type {WebSocket & {__intentionalClose?: boolean, __haUrl?: string}} */
       const ws = new WebSocket(wsUrl);
       ws.__intentionalClose = false;
       ws.__haUrl = haUrl;
@@ -436,7 +438,7 @@ class WebSocketManager extends EventEmitter {
           resolve,
           reject,
           socket,
-          timeoutId: null,
+          timeoutId: /** @type {ReturnType<typeof setTimeout> | null} */ (null),
           // The heartbeat waits for such a request: see scheduleHeartbeat.
           outlastsHeartbeat: timeoutMs > HEARTBEAT_INTERVAL_MS + CONNECTION_TIMEOUT_MS,
         };
@@ -445,6 +447,7 @@ class WebSocketManager extends EventEmitter {
           const timedOut = this.clearPendingRequest(id);
           if (!timedOut) return;
           // Reject without emitting a global error to avoid log spam for optional calls
+          /** @type {Error & {code?: string}} */
           const timeoutError = new Error('WebSocket request timeout');
           timeoutError.code = 'timeout';
           timedOut.reject(timeoutError);
@@ -461,8 +464,7 @@ class WebSocketManager extends EventEmitter {
       }
     });
     // Attach the ID to the promise for tracking
-    promise.id = id;
-    return promise;
+    return Object.assign(promise, { id });
   }
 
   sendMessageSubscription(subscription) {
@@ -527,7 +529,7 @@ class WebSocketManager extends EventEmitter {
    * @param {Object} payload - The subscribe message, without its id.
    * @param {Function} onEvent - Called with (event, message) for each event.
    * @param {Object} [options]
-   * @param {Function} [options.onResult] - Called with `{success: true}` each time Home Assistant
+   * @param {Function | null} [options.onResult] - Called with `{success: true}` each time Home Assistant
    *   accepts the subscription, or `{success: false, error}` each time it refuses it or the request
    *   fails. Without it a failure is only logged, and the subscription waits for the next login.
    * @returns {Function} Unsubscribes.
@@ -599,7 +601,7 @@ class WebSocketManager extends EventEmitter {
       // auth_ok the socket is OPEN but not yet authenticated, and a
       // call_service sent in that window would go out unauthenticated.
       if (!this.isConnected() && proxyContext) {
-        const proxiedPromise = window.electronAPI
+        const proxiedPromise = proxyContext.api
           .requestDesktopPinAction(proxyContext.entityId, 'service-call', {
             domain,
             service,
@@ -627,14 +629,12 @@ class WebSocketManager extends EventEmitter {
               checkedResponse
             );
           });
-        proxiedPromise.id = null;
-        return proxiedPromise;
+        return Object.assign(proxiedPromise, { id: null });
       }
 
       if (this.ws && this.ws.readyState === WebSocket.OPEN && !this.isAuthenticated) {
         const rejected = Promise.reject(new Error('WebSocket not authenticated'));
-        rejected.id = null;
-        return rejected;
+        return Object.assign(rejected, { id: null });
       }
 
       const payload = {
@@ -662,8 +662,7 @@ class WebSocketManager extends EventEmitter {
       });
 
       // Preserve request ID for tests and callers that correlate responses
-      servicePromise.id = requestPromise.id;
-      return servicePromise;
+      return Object.assign(servicePromise, { id: requestPromise.id });
     } catch (error) {
       log.error('Error calling service:', error);
       return Promise.reject(error);
@@ -744,6 +743,7 @@ class WebSocketManager extends EventEmitter {
           if (event.type === 'intent-end') {
             intentOutput = event.data?.intent_output || null;
           } else if (event.type === 'error') {
+            /** @type {Error & {code?: string}} */
             const err = new Error(
               event.data?.message || event.data?.code || 'Assist command failed'
             );
@@ -766,6 +766,7 @@ class WebSocketManager extends EventEmitter {
           onResult: (result) => {
             if (result && result.success === false) {
               const rawError = result.error;
+              /** @type {Error & {code?: string}} */
               const err =
                 rawError instanceof Error
                   ? rawError

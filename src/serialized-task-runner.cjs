@@ -16,15 +16,24 @@ function createSerializedTaskRunner() {
   };
 }
 
+/**
+ * @template {unknown[]} Args
+ * @template Result
+ * @param {(...args: Args) => Promise<Result>} execute
+ * @param {{getPriority?: (args: Args) => number}} [options]
+ */
 function createLatestTaskCoalescer(execute, options = {}) {
   if (typeof execute !== 'function') {
     throw new TypeError('Coalesced task executor must be a function');
   }
 
+  /** @type {Promise<Result> | null} */
   let activePromise = null;
+  /** @type {Args | null} */
   let pendingArgs = null;
   const getPriority = typeof options.getPriority === 'function' ? options.getPriority : () => 0;
 
+  /** @param {Args} args */
   const run = (...args) => {
     if (getPriority(args) > 0) {
       // Priority calls are explicit requests whose caller needs the result of
@@ -41,22 +50,18 @@ function createLatestTaskCoalescer(execute, options = {}) {
     }
 
     const drain = async () => {
-      /** @type {unknown[] | null} */
       let nextArgs = args;
-      let result;
-      let finalError = null;
-      while (nextArgs) {
+      while (true) {
         pendingArgs = null;
         try {
-          result = await execute(...nextArgs);
-          finalError = null;
+          const result = await execute(...nextArgs);
+          if (!pendingArgs) return result;
         } catch (error) {
-          finalError = error;
+          // Only a newer request can supersede a rejection, even when its reason is null.
+          if (!pendingArgs) throw error;
         }
         nextArgs = pendingArgs;
       }
-      if (finalError) throw finalError;
-      return result;
     };
 
     const pending = drain();

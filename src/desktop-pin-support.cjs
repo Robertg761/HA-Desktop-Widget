@@ -25,6 +25,9 @@ function normalizeEntityId(entityId) {
   return entityId.trim();
 }
 
+/**
+ * @param {string | import('../types/ha').HaEntity | null} [entityOrEntityId]
+ */
 function getDesktopPinDomain(entityOrEntityId = '') {
   const entityId =
     typeof entityOrEntityId === 'object' && entityOrEntityId?.entity_id
@@ -67,6 +70,9 @@ function sanitizeDesktopPinSupportInfo(input = {}, fallbackEntityId = '') {
   };
 }
 
+/**
+ * @param {string | import('../types/ha').HaEntity | null} [entityOrEntityId]
+ */
 function resolveDesktopPinProfile(entityOrEntityId = null) {
   const entity =
     typeof entityOrEntityId === 'object' && entityOrEntityId?.entity_id ? entityOrEntityId : null;

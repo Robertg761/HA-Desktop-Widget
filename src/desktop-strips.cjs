@@ -2,6 +2,10 @@
 const MAX_TILES = 8;
 const isStripId = (id) => /^strip:[a-z0-9-]+$/.test(id);
 
+/**
+ * @param {unknown} ids
+ * @returns {string[]}
+ */
 function stripMembers(ids) {
   if (!Array.isArray(ids)) return [];
   return [
@@ -13,6 +17,10 @@ function stripMembers(ids) {
   ].slice(0, MAX_TILES);
 }
 
+/**
+ * @typedef {{entityIds: string[], orientation: 'horizontal' | 'vertical'}} Strip
+ * @param {Strip} strip
+ */
 function stripSize({ entityIds, orientation }) {
   const vertical = orientation === 'vertical';
   return {
@@ -26,6 +34,7 @@ function normalizeStrips(strips, clamp) {
   for (const [id, value] of Object.entries(strips || {})) {
     const entityIds = stripMembers(value?.entityIds);
     if (!isStripId(id) || entityIds.length < 2) continue;
+    /** @type {Strip & {bounds?: object}} */
     const strip = {
       entityIds,
       orientation: value.orientation === 'vertical' ? 'vertical' : 'horizontal',
@@ -60,6 +69,10 @@ function pinnedEntityIds(config) {
   ];
 }
 
+/**
+ * @param {Strip | null} strip
+ * @param {ReadonlyMap<string, import('../types/ha').HaEntity>} states
+ */
 function stripSnapshot(strip, states) {
   if (!strip) return {};
   const { entityIds, orientation } = strip;

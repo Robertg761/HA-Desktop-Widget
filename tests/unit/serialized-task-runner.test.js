@@ -97,6 +97,21 @@ describe('latest task coalescer', () => {
     expect(calls).toEqual(['initial', 'recovery']);
   });
 
+  it.each([null, undefined, false, 0, ''])(
+    'preserves a final rejection with %p',
+    async (reason) => {
+      const run = createLatestTaskCoalescer(async (value) => {
+        if (value === 'latest') throw reason;
+        return value;
+      });
+
+      const result = run('initial');
+      run('latest');
+      await expect(result).rejects.toBe(reason);
+      expect(run.isActive()).toBe(false);
+    }
+  );
+
   it('returns each explicit request its exact result while coalescing background work', async () => {
     let releaseFirst;
     const firstGate = new Promise((resolve) => {

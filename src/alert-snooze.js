@@ -28,6 +28,7 @@ function createAlertSnoozeStore({
   const fallback = new Map();
 
   const prune = (entries, timestamp) => {
+    /** @type {Record<string, number>} */
     const cleaned = {};
     Object.entries(entries || {}).forEach(([entityId, until]) => {
       if (typeof entityId === 'string' && entityId && Number.isFinite(until) && until > timestamp) {

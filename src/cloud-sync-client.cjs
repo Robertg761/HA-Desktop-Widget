@@ -21,6 +21,7 @@ const CLOUD_SYNC_MAX_RESPONSE_BYTES = 600 * 1024;
 const CLOUD_SYNC_PROVIDERS = new Set(['google', 'github']);
 
 function createCloudSyncError(message, code, status = 0) {
+  /** @type {Error & {code?: string, status?: number}} */
   const error = new Error(message);
   error.code = code;
   if (status) error.status = status;
@@ -165,7 +166,7 @@ function listenForLoopbackCallback({
     server.once('error', reject);
     server.listen(0, '127.0.0.1', () => {
       server.removeListener('error', reject);
-      resolve();
+      resolve(undefined);
     });
   });
   const timeoutId = setTimeout(
@@ -182,7 +183,7 @@ function listenForLoopbackCallback({
       clearTimeout(timeoutId);
       signal?.removeEventListener('abort', onAbort);
       server.closeAllConnections?.();
-      await new Promise((resolve) => server.close(() => resolve()));
+      await new Promise((resolve) => server.close(() => resolve(undefined)));
     },
   };
 }
@@ -388,8 +389,13 @@ class CloudSyncClient {
     return account.id || account.email ? account : null;
   }
 
+  /**
+   * @param {string} pathname
+   * @param {{method?: string, token?: string | null, body?: unknown, headers?: Record<string, string>}} [options]
+   */
   async request(pathname, { method = 'GET', token = null, body, headers = {} } = {}) {
     this.assertAvailable();
+    /** @type {RequestInit & {headers: Record<string, string>}} */
     const init = {
       method,
       headers: { Accept: 'application/json', ...headers },
