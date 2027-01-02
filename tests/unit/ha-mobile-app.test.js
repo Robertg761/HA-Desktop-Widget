@@ -250,3 +250,31 @@ test('a server cannot supply a webhook that changes the request path', async () 
   expect(await app.sync(url)).toBeNull();
   expect(fetchImpl).toHaveBeenCalledTimes(1);
 });
+
+test('a failed channel cannot deliver pushes or cancel its replacement on the same webhook', async () => {
+  jest.useFakeTimers();
+  const unsubscribe = jest.fn();
+  const websocket = {
+    isConnected: () => true,
+    getActiveUrl: () => url,
+    subscribeMessage: jest.fn(() => unsubscribe),
+  };
+  const api = { syncMobileApp: async () => 'hook', receiveMobileAppPush: jest.fn(async () => {}) };
+  const client = createMobileAppClient({ websocket, api, enabled: () => true });
+  try {
+    await client.update();
+    const [, stalePush, { onResult }] = websocket.subscribeMessage.mock.calls[0];
+    onResult({ success: false });
+    await client.update();
+    stalePush({});
+    onResult({ success: false });
+    expect(api.receiveMobileAppPush).not.toHaveBeenCalled();
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
+    expect(jest.getTimerCount()).toBe(1);
+    client.stop();
+    expect(jest.getTimerCount()).toBe(0);
+    expect(unsubscribe).toHaveBeenCalledTimes(2);
+  } finally {
+    jest.useRealTimers();
+  }
+});

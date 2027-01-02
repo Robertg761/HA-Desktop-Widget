@@ -38,21 +38,25 @@ export function createMobileAppClient({ websocket, api, enabled }) {
         url !== websocket.getActiveUrl()
       )
         return;
-      if (id === hook && unsubscribe) return;
+      if (id === hook?.id && unsubscribe) return;
       unsubscribe?.();
       unsubscribe = null;
-      hook = id;
+      hook = null;
       if (typeof id !== 'string' || !id) return;
+      // A retry can reuse the same webhook. Only its own callbacks may tear it down.
+      const channel = { id };
+      hook = channel;
       unsubscribe = websocket.subscribeMessage(
         { type: 'mobile_app/push_notification_channel', webhook_id: id },
         (event) => {
-          if (epoch === generation && hook === id && enabled()) {
+          if (epoch === generation && hook === channel && enabled()) {
             void api.receiveMobileAppPush(id, event).catch(() => {});
           }
         },
         {
           onResult: (result) => {
-            if (epoch !== generation || hook !== id || result.success) return;
+            if (epoch !== generation || hook !== channel || result.success) return;
+            hook = null;
             unsubscribe?.();
             unsubscribe = null;
             if (result.error?.code === 'not_found') missing = id;

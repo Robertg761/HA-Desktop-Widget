@@ -207,6 +207,37 @@ describe('PC presence monitor', () => {
     monitor.dispose();
   });
 
+  it('coalesces wake and re-enable behind a stale probe and drops it on disposal', async () => {
+    const pm = createFakePowerMonitor();
+    let release;
+    const batteryProbe = jest.fn(
+      () =>
+        new Promise((resolve) => {
+          release = resolve;
+        })
+    );
+    const monitor = createPcPresenceMonitor({ powerMonitor: pm, platform: 'win32', batteryProbe });
+    monitor.setEnabled(true);
+    await Promise.resolve();
+    pm.emit('suspend');
+    monitor.setEnabled(false);
+    monitor.setEnabled(true);
+    pm.emit('suspend');
+    pm.emit('resume');
+    await Promise.resolve();
+    expect(batteryProbe).toHaveBeenCalledTimes(1);
+    release({ battery_level: 12 });
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(batteryProbe).toHaveBeenCalledTimes(2);
+    expect(monitor.getSnapshot().battery_level).not.toBe(12);
+    monitor.pollIdle();
+    monitor.dispose();
+    release({ battery_level: 22 });
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(batteryProbe).toHaveBeenCalledTimes(2);
+    expect(pm.listenerCount('resume')).toBe(0);
+  });
+
   it('re-probes immediately when media devices are enabled while an initial battery poll is in flight', async () => {
     const pm = createFakePowerMonitor({ idleSeconds: 1, onBattery: false });
     let releaseFirstBattery;

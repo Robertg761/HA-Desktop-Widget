@@ -2479,6 +2479,17 @@ describe('Camera Module', () => {
       expect(img.getAttribute('src')).toContain('ha://camera_stream/');
     });
 
+    it('releases a playing viewer removed by a re-render without waiting for visibility', async () => {
+      const { modal, video } = await openAndGoLive();
+      video.dispatchEvent(new Event('playing'));
+      modal.remove();
+      await settle();
+      expect(mockHlsInstance.destroy).toHaveBeenCalledTimes(1);
+      expect(mockState.ACTIVE_HLS.size).toBe(0);
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(mockWebSocketRequest).toHaveBeenCalledTimes(1);
+    });
+
     it('stops the stream while the window is hidden and starts it again when it is back', async () => {
       const { video } = await openAndGoLive();
       video.dispatchEvent(new Event('playing'));

@@ -1,4 +1,5 @@
 /** Preview readability preferences, holiday decorations and window appearance. */
+import { bindIntegrationGuidance } from './integration-guidance.js';
 import state from '../state.js';
 import settingsFields from '@hadw/renderer/settings-fields.cjs';
 import { applyUiPreferences, suspendSeasonalColors, isFrostedGlassAvailable } from '../ui-utils.js';
@@ -282,6 +283,7 @@ function bindAppearanceSettingsUi() {
   if (scale) scale.value = String(ui.scale || 1);
   if (preset) preset.checked = !!ui.highContrast && !!ui.opaquePanels;
   fillSettingControls(state.CONFIG || {});
+  bindIntegrationGuidance();
   const pinNameAlign = document.getElementById('pin-name-align-select');
   inputsDraft.pinNameAlignTouched = false;
   if (pinNameAlign) {

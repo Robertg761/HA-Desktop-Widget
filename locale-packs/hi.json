@@ -2,7 +2,7 @@
   "locale": "hi",
   "displayName": "हिन्दी",
   "englishName": "Hindi",
-  "version": "1.2.135",
+  "version": "1.2.136",
   "minAppVersion": "3.4.1",
   "notes": "Hindi language pack for HA Desktop Widget.",
   "messages": {
@@ -2652,6 +2652,9 @@
     "Could not copy the theme code.": "थीम कोड कॉपी नहीं हो सका।",
     "Could not read the clipboard.": "क्लिपबोर्ड पढ़ा नहीं जा सका।",
     "Copy a valid theme code first.": "पहले कोई मान्य थीम कोड कॉपी करें।",
-    "Theme preview applied. Save to keep it.": "थीम का पूर्वावलोकन लागू हुआ। इसे रखने के लिए सहेजें।"
+    "Theme preview applied. Save to keep it.": "थीम का पूर्वावलोकन लागू हुआ। इसे रखने के लिए सहेजें।",
+    "Start here for PC sensors and notify.mobile_app_* notifications, including pop-up cards. No custom integration needed.": "पीसी सेंसर साझा करने और पॉप-अप कार्ड सहित notify.mobile_app_* सूचनाएँ पाने के लिए यहाँ से शुरू करें। किसी कस्टम इंटीग्रेशन की ज़रूरत नहीं है।",
+    "This optional custom integration lets Home Assistant show or hide the widget, switch pages and push profiles. Lock, sleep and media keys require your permission.": "इस वैकल्पिक कस्टम इंटीग्रेशन से Home Assistant विजेट दिखा या छिपा सकता है, पेज बदल सकता है और प्रोफ़ाइल भेज सकता है। लॉक, स्लीप और मीडिया कुंजियों के लिए आपकी अनुमति ज़रूरी है।",
+    "The built-in mobile app handles presence on this computer. Use its switch above to share microphone and camera activity.": "इस कंप्यूटर की उपस्थिति की जानकारी बिल्ट-इन मोबाइल ऐप देता है। माइक्रोफ़ोन और कैमरे की गतिविधि साझा करने के लिए ऊपर दिए गए उसके स्विच का उपयोग करें।"
   }
 }
