@@ -2,6 +2,7 @@
 const { EventEmitter } = require('node:events');
 const fs = require('node:fs');
 const {
+  floatingDisplays,
   appBarRect,
   createWindowDock,
   dockCapabilities,
@@ -89,7 +90,8 @@ test('AppBar failure restores floating bounds once and ignores stale replies', (
     win,
     screen: { dipToScreenPoint: () => physicalOrigin, screenToDipRect: (_, rect) => rect },
     log: { warn: jest.fn() },
-    onFailure: () => {
+    onFailure: (reservation) => {
+      expect(reservation.bounds).toEqual(docked);
       expect(dock.active).toBe(false);
       win.setBounds(floating);
     },
@@ -182,20 +184,31 @@ test.each(['left', 'right', 'none', 'bad'])('layer placement %s', (edge) => {
   }
 });
 
-test.each([true, false])(
-  'undocking after display removal restores visible floating bounds (preferred display %s)',
-  (preferred) => {
+test.each([
+  [true, false],
+  [false, false],
+  [true, true],
+  [false, true],
+])(
+  'undocking restores floating bounds (preferred display %s, stale reservation %s)',
+  (preferred, stale) => {
     const source = fs.readFileSync(require.resolve('../../main.js'), 'utf8');
     const dock = { active: true, update: jest.fn() };
     const primary = { id: 1, workArea: { x: 0, y: 40, width: 1280, height: 720 } };
+    if (stale) {
+      primary.workArea.x = 420;
+      primary.workArea.width -= 420;
+      dock.update.mockReturnValue({ displayId: 1, edge: 'left', bounds: { x: 0, width: 420 } });
+    }
     const config = {
       ui: { dockEdge: 'none' },
-      windowPosition: { x: 2020, y: 100 },
-      windowSize: { width: 500, height: 600 },
+      windowPosition: { x: stale ? 0 : 2020, y: 100 },
+      windowSize: { width: stale ? 420 : 500, height: 600 },
       windowDisplay: preferred ? { id: '2', label: 'Desk', offset: { x: 100, y: 100 } } : null,
     };
     const moveMainWindowToPosition = jest.fn();
     const runtime = {
+      floatingDisplays,
       config,
       moveMainWindowToPosition,
       settingsFields: { settingValue },
@@ -211,9 +224,36 @@ test.each([true, false])(
     );
     runtime.applyDock();
     expect(dock.update).toHaveBeenCalledWith(null);
-    const expected = preferred ? { x: 100, y: 140 } : { x: 780, y: 100 };
+    const expected = preferred ? { x: 100, y: 140 } : { x: stale ? 0 : 780, y: 100 };
     expect(moveMainWindowToPosition).toHaveBeenCalledWith(expected, config.windowSize);
     expect(config.windowPosition).toEqual(expected);
     if (preferred) expect(config.windowDisplay.id).toBe('2');
+  }
+);
+
+test.each(['left', 'right'])(
+  'undocking restores the %s strip only while still reserved',
+  (edge) => {
+    const win = mockWindow();
+    let reply;
+    const dock = createWindowDock({
+      win,
+      screen: { dipToScreenPoint: () => physicalOrigin, screenToDipRect: (_, rect) => rect },
+      start: (fn) => {
+        reply = fn;
+        return { send: jest.fn(), close: jest.fn() };
+      },
+    });
+    dock.update({ edge, display: { ...display, id: 1 }, width: 420, minimum: 320 });
+    reply(1, { x: edge === 'left' ? 0 : 1500, y: 40, width: 420, height: 1000 });
+    const released = dock.update(null);
+    const full = { id: 1, workArea: { x: 0, y: 40, width: 1920, height: 1000 } };
+    const stale = {
+      id: 1,
+      workArea: { ...full.workArea, x: edge === 'left' ? 420 : 0, width: 1500 },
+    };
+    const other = { ...stale, id: 2 };
+    expect(floatingDisplays([stale, other], released)).toEqual([full, other]);
+    expect(floatingDisplays([full], released)).toEqual([full]);
   }
 );

@@ -59,7 +59,27 @@ function startAppBar(onBounds, onFailure) {
   };
 }
 
+// ABM_REMOVE is asynchronous. Electron can still report the negotiated strip
+// as unavailable. Reclaim only our adjacent strip, preserving other AppBars.
+function floatingDisplays(displays, reservation) {
+  if (!reservation) return displays;
+  const { displayId, edge, bounds } = reservation;
+  return displays.map((display) => {
+    if (display.id !== displayId) return display;
+    const area = display.workArea;
+    const left = edge === 'left';
+    const boundary = left ? area.x : area.x + area.width;
+    const inner = left ? bounds.x + bounds.width : bounds.x;
+    // Physical-to-logical conversion can round the two edges independently.
+    if (Math.abs(boundary - inner) > 1) return display;
+    const x = left ? bounds.x : area.x;
+    const right = left ? area.x + area.width : bounds.x + bounds.width;
+    return { ...display, workArea: { ...area, x, width: right - x } };
+  });
+}
+
 function createWindowDock({ win, screen, log, onFailure, start = startAppBar }) {
+  let reservation = null;
   let helper,
     target,
     revision = 0;
@@ -79,12 +99,13 @@ function createWindowDock({ win, screen, log, onFailure, start = startAppBar }) 
         log.warn('Could not reserve screen space:', error.message);
         helper = null;
         session.close();
-        update(null);
-        if (!stopped && !win.isDestroyed()) onFailure();
+        const released = update(null);
+        if (!stopped && !win.isDestroyed()) onFailure(released);
       };
       const session = start((id, rect) => {
         if (id !== revision || !target || win.isDestroyed()) return;
         const bounds = screen.screenToDipRect(null, rect);
+        reservation = { displayId: target.display.id, edge: target.edge, bounds };
         const current = win.getBounds();
         if (Object.keys(bounds).some((key) => bounds[key] !== current[key])) win.setBounds(bounds);
       }, fail);
@@ -115,6 +136,11 @@ function createWindowDock({ win, screen, log, onFailure, start = startAppBar }) 
     }
     target = next;
     reserve();
+    if (!next) {
+      const released = reservation;
+      reservation = null;
+      return released;
+    }
   }
   function hide() {
     visible = false;
@@ -154,4 +180,4 @@ function createWindowDock({ win, screen, log, onFailure, start = startAppBar }) 
     },
   };
 }
-module.exports = { dockCapabilities, dockWidth, appBarRect, createWindowDock };
+module.exports = { floatingDisplays, dockCapabilities, dockWidth, appBarRect, createWindowDock };

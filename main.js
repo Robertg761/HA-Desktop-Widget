@@ -723,7 +723,7 @@ const hasLegacyGlobalShortcutFallback = hasGlobalShortcutFallback({
 });
 
 let mainWindow;
-const { createWindowDock, dockCapabilities } = require('./src/window-dock.cjs');
+const { createWindowDock, dockCapabilities, floatingDisplays } = require('./src/window-dock.cjs');
 const layerDocked =
   isLayerShellChildProcess && ['left', 'right'].includes(process.env.HA_WIDGET_DOCK_EDGE);
 function applyDock() {
@@ -732,8 +732,7 @@ function applyDock() {
   const edge = settingsFields.settingValue(config, 'ui.dockEdge');
   if (edge === 'none') {
     if (windowDock.active) {
-      windowDock.update(null);
-      restoreFloatingBounds();
+      restoreFloatingBounds(windowDock.update(null));
     }
     return;
   }
@@ -750,12 +749,17 @@ function applyDock() {
     minimum: getMainWindowMinimumSizeForConfig(config).width,
   });
 }
-function restoreFloatingBounds() {
+function restoreFloatingBounds(reservation) {
+  const displays = floatingDisplays(electronScreen.getAllDisplays(), reservation);
   // The floating monitor may have disappeared while the AppBar owned placement.
-  const saved = resolveWindowDisplayPosition(config, electronScreen) || config.windowPosition;
+  const saved =
+    resolveWindowDisplayPosition(config, {
+      getAllDisplays: () => displays,
+      getPrimaryDisplay: () => electronScreen.getPrimaryDisplay(),
+    }) || config.windowPosition;
   config.windowPosition = clampPositionToWorkAreas(
     { ...saved, ...config.windowSize },
-    electronScreen.getAllDisplays().map((display) => display.workArea)
+    displays.map((display) => display.workArea)
   );
   moveMainWindowToPosition(config.windowPosition, config.windowSize);
 }
@@ -4077,8 +4081,8 @@ function createWindow() {
       win: mainWindow,
       screen: electronScreen,
       log,
-      onFailure: () => {
-        restoreFloatingBounds();
+      onFailure: (reservation) => {
+        restoreFloatingBounds(reservation);
         refreshTrayMenu();
       },
     });
