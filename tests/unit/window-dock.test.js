@@ -149,3 +149,39 @@ test.each(['left', 'right', 'none', 'bad'])('layer placement %s', (edge) => {
     expect(args).toContain('--position-file');
   }
 });
+
+test.each([true, false])(
+  'undocking after display removal restores visible floating bounds (preferred display %s)',
+  (preferred) => {
+    const source = fs.readFileSync(require.resolve('../../main.js'), 'utf8');
+    const dock = { active: true, update: jest.fn() };
+    const primary = { id: 1, workArea: { x: 0, y: 40, width: 1280, height: 720 } };
+    const config = {
+      ui: { dockEdge: 'none' },
+      windowPosition: { x: 2020, y: 100 },
+      windowSize: { width: 500, height: 600 },
+      windowDisplay: preferred ? { id: '2', label: 'Desk', offset: { x: 100, y: 100 } } : null,
+    };
+    const moveMainWindowToPosition = jest.fn();
+    const runtime = {
+      config,
+      moveMainWindowToPosition,
+      settingsFields: { settingValue },
+      mainWindow: { __dock: dock, isDestroyed: () => false },
+      electronScreen: { getAllDisplays: () => [primary], getPrimaryDisplay: () => primary },
+      resolveWindowDisplayPosition: require('../../src/window-display.cjs')
+        .resolveWindowDisplayPosition,
+      clampPositionToWorkAreas: require('../../src/window-placement.cjs').clampPositionToWorkAreas,
+    };
+    require('vm').runInNewContext(
+      source.slice(source.indexOf('function applyDock()'), source.indexOf('let tray;')),
+      runtime
+    );
+    runtime.applyDock();
+    expect(dock.update).toHaveBeenCalledWith(null);
+    const expected = preferred ? { x: 100, y: 140 } : { x: 780, y: 100 };
+    expect(moveMainWindowToPosition).toHaveBeenCalledWith(expected, config.windowSize);
+    expect(config.windowPosition).toEqual(expected);
+    if (preferred) expect(config.windowDisplay.id).toBe('2');
+  }
+);

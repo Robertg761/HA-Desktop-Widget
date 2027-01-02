@@ -634,7 +634,8 @@ function buildLayerShellSpawnPlan({
   argv = process.argv,
   env = process.env,
   dockEdge = 'none',
-  monitorWidth = 1920,
+  // The helper measures the actual output before reserving space, even for automatic placement.
+  monitorWidth = Infinity,
   windowSize = DEFAULT_WINDOW_SIZE,
   // Saved monitor choice (wl_output name) from config; '' lets the compositor
   // decide. The env override below wins over it, keeping the debugging knob.

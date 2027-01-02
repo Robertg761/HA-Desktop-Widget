@@ -733,6 +733,12 @@ function applyDock() {
   if (edge === 'none') {
     if (windowDock.active) {
       windowDock.update(null);
+      // The floating monitor may have disappeared while the AppBar owned placement.
+      const saved = resolveWindowDisplayPosition(config, electronScreen) || config.windowPosition;
+      config.windowPosition = clampPositionToWorkAreas(
+        { ...saved, ...config.windowSize },
+        electronScreen.getAllDisplays().map((display) => display.workArea)
+      );
       moveMainWindowToPosition(config.windowPosition, config.windowSize);
     }
     return;
@@ -6714,6 +6720,7 @@ async function flushConfigForBoundedExit(actionLabel, afterFlush) {
 
 function shutDownRuntimeAfterConfigFlush() {
   isQuitting = true;
+  mainWindow?.__dock?.stop();
   destroyTrayEntityIcons();
   hyprlandConfigReloadWatcher?.stop();
   omarchyThemeWatcher?.stop();
@@ -6770,7 +6777,6 @@ const QUIT_WAIT_NOTICE_MS = 1000;
 
 app.on('before-quit', (event) => {
   if (!gotSingleInstanceLock || !config) return;
-  mainWindow?.__dock?.stop();
   if (quitFinalized) return;
   event.preventDefault();
   if (quitFinalizationStarted) return;
