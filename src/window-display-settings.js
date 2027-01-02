@@ -71,3 +71,14 @@ export function createWindowDisplaySettings({ document, getDisplays, t, layerMod
     relocalize: () => render(select?.value),
   };
 }
+
+export function configureDockControl(document, capabilities) {
+  const dock = document.getElementById('dock-edge');
+  if (dock) {
+    dock.disabled = !capabilities?.dockSupported;
+    const help = dock.disabled ? 'dock-unavailable' : 'dock-help';
+    dock.setAttribute('aria-describedby', help);
+    document.getElementById('dock-help').hidden = dock.disabled;
+    document.getElementById('dock-unavailable').hidden = !dock.disabled;
+  }
+}

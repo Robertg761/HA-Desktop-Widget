@@ -6,7 +6,7 @@ use crate::wayland::*;
 use crate::wayland_util::*;
 use arrayvec::ArrayVec;
 use log::{debug, warn};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::os::fd::OwnedFd;
 
 struct OutputInfo {
@@ -39,6 +39,7 @@ struct PointerDrag {
 pub struct WindowToLayer<'a> {
     objs: ObjectTracker,
     titles: BTreeMap<DownstreamID, String>,
+    measuring_docks: BTreeSet<DownstreamID>,
     placements: BTreeMap<String, (i32, i32)>,
 
     /** Map xdg_surface objects to the wl_surface they extend. Mappings removed
@@ -167,6 +168,7 @@ impl<'a> WindowToLayer<'a> {
         WindowToLayer {
             objs: ObjectTracker::default(),
             titles: BTreeMap::new(),
+            measuring_docks: BTreeSet::new(),
             placements: BTreeMap::new(),
             xdg_to_wl_surface_map: BTreeMap::new(),
             wl_to_xdg_surface_map: BTreeMap::new(),
@@ -461,7 +463,26 @@ impl MessageRewriter for WindowToLayer<'_> {
     }
 }
 
+// All Electron toplevels share the helper. Only the main title gets the
+// exclusive strip, never a pin or a transient window.
+fn widget_dock(state: &WindowToLayer) -> bool {
+    let vertical = ZwlrLayerSurfaceV1Anchor::Top as u32 | ZwlrLayerSurfaceV1Anchor::Bottom as u32;
+    state.namespace == "ha-widget"
+        && state.zone > 0
+        && state.anchor.is_some_and(|a| a & vertical == vertical)
+}
+
+// Match dockWidth in src/window-dock.cjs, in compositor logical pixels.
+fn dock_width(requested: i32, output: i32) -> i32 {
+    requested.min(output / 2).clamp(320, 960).min(output)
+}
+
 fn apply_named_placement(state: &WindowToLayer, id: DownstreamID, dst: &mut OutputQueue) {
+    // A saved floating placement must not replace the measurement or dock anchors.
+    if widget_dock(state) && state.titles.get(&id).map(String::as_str) == Some("HA Desktop Widget")
+    {
+        return;
+    }
     let Some((x, y)) = state
         .titles
         .get(&id)
@@ -846,6 +867,33 @@ fn process_event_w2l(
                         uwidth, uheight
                     )));
                 };
+
+                if width > 0 && state.measuring_docks.contains(&toplevel_id) {
+                    let replies = length_zwlr_layer_surface_v1_req_set_anchor()
+                        + length_zwlr_layer_surface_v1_req_set_size()
+                        + length_zwlr_layer_surface_v1_req_set_exclusive_zone();
+                    check_space!((length, 0), (replies, 0), dst, reverse_dst);
+                    state.measuring_docks.remove(&toplevel_id);
+                    width = dock_width(state.zone, width);
+                    // Apply together with the client's next commit and give Electron
+                    // only the final strip dimensions, never the measurement size.
+                    write_zwlr_layer_surface_v1_req_set_anchor(
+                        reverse_dst,
+                        object_id,
+                        state.anchor.unwrap(),
+                    );
+                    write_zwlr_layer_surface_v1_req_set_size(
+                        reverse_dst,
+                        object_id,
+                        width as u32,
+                        0,
+                    );
+                    write_zwlr_layer_surface_v1_req_set_exclusive_zone(
+                        reverse_dst,
+                        object_id,
+                        width,
+                    );
+                }
 
                 // A compositor can temporarily report zero dimensions while an
                 // output disappears. Keep anchored windows at their last valid
@@ -1717,7 +1765,7 @@ fn process_request_w2l(
                 write_zwlr_layer_surface_v1_req_set_exclusive_zone(
                     dst,
                     layer_surface_id,
-                    state.zone,
+                    if widget_dock(state) { -1 } else { state.zone },
                 );
                 if state.kbd_interactive {
                     write_zwlr_layer_surface_v1_req_set_keyboard_interactivity(
@@ -1876,6 +1924,12 @@ fn process_request_w2l(
                      * keeps controlling its own dimensions like an xdg_toplevel would. */
                     let (_x, _y, width, height) = parse_xdg_surface_req_set_window_geometry(msg)?;
                     if let Some(toplevel) = state.surface_to_toplevel_map.get(&object_id).copied() {
+                        if widget_dock(state)
+                            && state.titles.get(&toplevel).map(String::as_str)
+                                == Some("HA Desktop Widget")
+                        {
+                            return Ok(Done);
+                        }
                         if let Some((uwidth, uheight)) = i32_to_u32_size(width, height) {
                             if uwidth > 0
                                 && uheight > 0
@@ -1983,6 +2037,7 @@ fn process_request_w2l(
                 write_zwlr_layer_surface_v1_req_destroy(dst, alt_id.unwrap());
                 generic_destroy_object(&mut state.objs, alt_id.unwrap(), object_id)?;
                 state.titles.remove(&object_id);
+                state.measuring_docks.remove(&object_id);
                 if let Some(xdg_surface_id) = state.toplevel_to_surface_map.remove(&object_id) {
                     state.surface_to_toplevel_map.remove(&xdg_surface_id);
                     state.anchored_sizes.remove(&xdg_surface_id);
@@ -2003,9 +2058,30 @@ fn process_request_w2l(
                 let length = length_zwlr_layer_surface_v1_req_set_anchor()
                     + length_zwlr_layer_surface_v1_req_set_margin()
                     + length_wl_surface_req_commit()
+                    + length_zwlr_layer_surface_v1_req_set_exclusive_zone()
+                    + length_zwlr_layer_surface_v1_req_set_size()
                     + length_zwlr_layer_surface_v1_req_set_layer();
                 check_space!((length, 0), (0, 0), dst, reverse_dst);
-                state.titles.insert(object_id, title.clone());
+                let previous = state.titles.insert(object_id, title.clone());
+                if widget_dock(state) && previous.as_deref() != Some(title.as_str()) {
+                    if let Some(layer) = alt_id {
+                        write_zwlr_layer_surface_v1_req_set_exclusive_zone(dst, layer, -1);
+                        if title == "HA Desktop Widget" {
+                            // Stretch without reserving space for the first configure.
+                            // This measures the selected output even when the compositor
+                            // chooses it, and already accounts for rotation and scaling.
+                            state.measuring_docks.insert(object_id);
+                            let all = ZwlrLayerSurfaceV1Anchor::Top as u32
+                                | ZwlrLayerSurfaceV1Anchor::Bottom as u32
+                                | ZwlrLayerSurfaceV1Anchor::Left as u32
+                                | ZwlrLayerSurfaceV1Anchor::Right as u32;
+                            write_zwlr_layer_surface_v1_req_set_anchor(dst, layer, all);
+                            write_zwlr_layer_surface_v1_req_set_size(dst, layer, 0, 0);
+                        } else {
+                            state.measuring_docks.remove(&object_id);
+                        }
+                    }
+                }
                 apply_named_placement(state, object_id, dst);
                 if state.namespace == "ha-widget" && title == "HA Desktop Widget" {
                     if let Some(layer_id) = alt_id {
@@ -2034,6 +2110,11 @@ fn process_request_w2l(
                  * wl_pointer event handling then follows the pointer by
                  * adjusting the margins. */
                 let (_seat, _serial) = parse_xdg_toplevel_req_move(msg)?;
+                if widget_dock(state)
+                    && state.titles.get(&object_id).map(String::as_str) == Some("HA Desktop Widget")
+                {
+                    return Ok(Done);
+                }
                 let Some(anchor) = state.anchor else {
                     /* The surface fills the output; there is nothing to move */
                     return Ok(Done);
@@ -2400,6 +2481,114 @@ mod desktop_tests {
             offset += length;
         }
         result
+    }
+    #[test]
+    fn only_the_widget_reserves_the_strip_and_stretches_vertically() {
+        let mut state = desktop();
+        state.zone = 900;
+        state.anchor = Some(7);
+        for id in [12, 22] {
+            let mut input = [0u8; 128];
+            let mut input_fds = ArrayVec::new();
+            let mut iq = OutputQueue {
+                data: &mut input,
+                endpoint: 128,
+                fds: &mut input_fds,
+            };
+            write_xdg_toplevel_req_set_title(
+                &mut iq,
+                UpstreamID(id),
+                state.titles.remove(&DownstreamID(id)).unwrap().as_bytes(),
+            );
+            let len = 128 - iq.data.len();
+            let mut data = [0u8; 1024];
+            let mut fds = ArrayVec::new();
+            let mut rfds = ArrayVec::new();
+            let mut incoming = ArrayVec::new();
+            let mut q = OutputQueue {
+                data: &mut data,
+                endpoint: 1024,
+                fds: &mut fds,
+            };
+            let mut rq = OutputQueue {
+                data: &mut [],
+                endpoint: 0,
+                fds: &mut rfds,
+            };
+            assert!(state
+                .process_message(false, &input[..len], &mut incoming, &mut q, &mut rq)
+                .is_ok());
+            let n = 1024 - q.data.len();
+            let msgs = messages(&data[..n]);
+            assert_eq!(
+                parse_zwlr_layer_surface_v1_req_set_exclusive_zone(msgs[0]).ok(),
+                Some(-1)
+            );
+            if id == 12 {
+                assert_eq!(
+                    parse_zwlr_layer_surface_v1_req_set_size(msgs[2]).ok(),
+                    Some((0, 0))
+                );
+            } else {
+                assert_eq!(msgs.len(), 1);
+            }
+        }
+        assert_eq!(state.measuring_docks, BTreeSet::from([DownstreamID(12)]));
+        let mut input = [0u8; 20];
+        let mut input_fds = ArrayVec::new();
+        let mut iq = OutputQueue {
+            data: &mut input,
+            endpoint: 20,
+            fds: &mut input_fds,
+        };
+        write_zwlr_layer_surface_v1_evt_configure(&mut iq, DownstreamID(112), 45, 800, 600);
+        let mut data = [0u8; 1024];
+        let mut reverse = [0u8; 1024];
+        let mut fds = ArrayVec::new();
+        let mut rfds = ArrayVec::new();
+        let mut incoming = ArrayVec::new();
+        let mut q = OutputQueue {
+            data: &mut data,
+            endpoint: 1024,
+            fds: &mut fds,
+        };
+        let mut rq = OutputQueue {
+            data: &mut reverse,
+            endpoint: 1024,
+            fds: &mut rfds,
+        };
+        assert!(state
+            .process_message(true, &input, &mut incoming, &mut q, &mut rq)
+            .is_ok());
+        assert!(state.measuring_docks.is_empty());
+        let n = 1024 - rq.data.len();
+        let msgs = messages(&reverse[..n]);
+        assert_eq!(
+            parse_zwlr_layer_surface_v1_req_set_anchor(msgs[0]).ok(),
+            Some(7)
+        );
+        assert_eq!(
+            parse_zwlr_layer_surface_v1_req_set_size(msgs[1]).ok(),
+            Some((400, 0))
+        );
+        assert_eq!(
+            parse_zwlr_layer_surface_v1_req_set_exclusive_zone(msgs[2]).ok(),
+            Some(400)
+        );
+        let n = 1024 - q.data.len();
+        let msgs = messages(&data[..n]);
+        let (w, h, _) = parse_xdg_toplevel_evt_configure(msgs[msgs.len() - 2])
+            .ok()
+            .unwrap();
+        assert_eq!((w, h), (400, 600));
+    }
+    #[test]
+    fn dock_width_respects_output_and_widget_limits() {
+        assert_eq!(dock_width(900, 800), 400);
+        assert_eq!(dock_width(900, 500), 320);
+        assert_eq!(dock_width(900, 280), 280);
+        assert_eq!(dock_width(1600, 3840), 960);
+        assert_eq!(dock_width(420, 1600), 420);
     }
     #[test]
     fn popup_changes_only_the_main_layer_and_commits_it() {

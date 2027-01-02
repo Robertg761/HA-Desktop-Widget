@@ -393,7 +393,7 @@ function createTrayController(runtime) {
         // In layer-shell mode the position is the helper's saved margins (written
         // when the widget is dragged); resetting means deleting that file and
         // relaunching so the helper starts from the configured defaults.
-        enabled: !usesCompositorOwnedPlacement || isLayerShellChildProcess,
+        enabled: !runtime.docked && (!usesCompositorOwnedPlacement || isLayerShellChildProcess),
         click: () => {
           if (isLayerShellChildProcess) {
             if (isHyprland()) {

@@ -178,6 +178,12 @@ unconditionally above tiled ones. See issue #79 and
     listeners from surviving application restarts. These changes were added
     September 14, 2026, with protocol/control regression tests.
 
+12. For a positive vertical ha-widget dock zone, reserve space and request
+    compositor-managed height only for the main title. Ignore its move and
+    geometry requests while keeping pins independently placeable. Measure the
+    selected output with an unreserved, stretched configure before clamping
+    the sidebar width and setting the exclusive zone.
+
 These changes are intended to be submitted upstream. If upstream gains
 equivalent functionality, prefer depending on an upstream release and drop
 this vendored copy.

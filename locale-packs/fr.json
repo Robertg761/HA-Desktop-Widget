@@ -2,7 +2,7 @@
   "locale": "fr",
   "displayName": "Français",
   "englishName": "French",
-  "version": "1.2.135",
+  "version": "1.2.136",
   "minAppVersion": "3.4.1",
   "notes": "French language pack for HA Desktop Widget.",
   "messages": {
@@ -2655,6 +2655,10 @@
     "Theme preview applied. Save to keep it.": "Aperçu du thème activé. Enregistrez pour le conserver.",
     "Start here for PC sensors and notify.mobile_app_* notifications, including pop-up cards. No custom integration needed.": "Commencez ici pour partager les capteurs du PC et recevoir les notifications notify.mobile_app_*, y compris les cartes contextuelles. Aucune intégration personnalisée requise.",
     "This optional custom integration lets Home Assistant show or hide the widget, switch pages and push profiles. Lock, sleep and media keys require your permission.": "Cette intégration personnalisée facultative permet à Home Assistant d'afficher ou de masquer le widget, de changer de page et d'envoyer des profils. Le verrouillage, la mise en veille et les touches multimédias nécessitent votre autorisation.",
-    "The built-in mobile app handles presence on this computer. Use its switch above to share microphone and camera activity.": "L'application mobile intégrée signale la présence sur cet ordinateur. Utilisez son interrupteur ci-dessus pour partager l'activité du microphone et de la caméra."
+    "The built-in mobile app handles presence on this computer. Use its switch above to share microphone and camera activity.": "L'application mobile intégrée signale la présence sur cet ordinateur. Utilisez son interrupteur ci-dessus pour partager l'activité du microphone et de la caméra.",
+    "Dock to screen edge": "Ancrer au bord de l'écran",
+    "Reserve space on the selected display. Resize the widget before docking.": "Réserve de l'espace sur l'écran choisi. Redimensionnez le widget avant de l'ancrer.",
+    "Docking requires Windows or Wayland layer shell.": "L'ancrage nécessite Windows ou Wayland avec Layer Shell.",
+    "Changing the dock edge requires a restart. Restart now?": "Changer le bord d'ancrage nécessite un redémarrage. Redémarrer maintenant ?"
   }
 }

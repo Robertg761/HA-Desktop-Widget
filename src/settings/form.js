@@ -6,7 +6,7 @@ import { applyDesktopAppearance } from '../desktop-appearance.js';
 import { initializeSettingsSearch } from '../settings-search.js';
 import { renderLocalDiscovery } from '../local-discovery.js';
 import { initializeSettingsFiles } from '../settings-files-ui.js';
-import { createWindowDisplaySettings } from '../window-display-settings.js';
+import { createWindowDisplaySettings, configureDockControl } from '../window-display-settings.js';
 import { clearFieldErrors, showFieldError } from '../field-errors.js';
 import { linkSettingsHelpText } from '../settings-help-links.js';
 import state from '../state.js';
@@ -497,6 +497,7 @@ async function openSettings(uiHooks) {
       layerMode: !!state.CONFIG.desktopCapabilities?.layerMode,
     });
     void windowDisplaySettings.load();
+    configureDockControl(document, state.CONFIG.desktopCapabilities);
     if (alwaysOnTop) {
       previewAlwaysOnTop(null);
       alwaysOnTop.checked =
@@ -890,6 +891,7 @@ async function persistSettings() {
       return;
     }
     nextConfig.homeAssistant = { ...(nextConfig.homeAssistant || {}) };
+    const previousDock = currentConfig.ui?.dockEdge || 'none';
     const prevAlwaysOnTop = currentConfig.alwaysOnTop;
     const prevOpacity = typeof currentConfig.opacity === 'number' ? currentConfig.opacity : 1;
     const prevProfileSync = { ...(currentConfig.profileSync || {}) };
@@ -1512,7 +1514,15 @@ async function persistSettings() {
         confirmClass: 'btn-primary',
       });
 
-    if (opacityNeedsRestart) {
+    if (
+      state.CONFIG.desktopCapabilities?.layerMode &&
+      previousDock !== (state.CONFIG.ui?.dockEdge || 'none')
+    ) {
+      if (await askToRestart(t('Changing the dock edge requires a restart. Restart now?'))) {
+        await window.electronAPI.restartApp();
+        return;
+      }
+    } else if (opacityNeedsRestart) {
       const restartForOpacity = await askToRestart(
         t(
           'Changing opacity between 100% and transparent on Linux requires an app restart. Restart now?'

@@ -2,9 +2,10 @@
 const vm = require('vm');
 const source = require('../helpers/main-source');
 const { chooseLayerMonitor, clampLayerPosition } = require('../../src/layer-placement.cjs');
-function fixture() {
+function fixture(hyprland = true) {
   const a = {
     name: 'DP-1',
+    width: 1920,
     x: 0,
     y: 0,
     focused: true,
@@ -19,7 +20,11 @@ function fixture() {
   };
   const context = {
     isLayerShellChildProcess: true,
-    isHyprland: () => true,
+    isHyprland: () => hyprland,
+    electronScreen: {
+      getAllDisplays: () =>
+        monitors.map((m) => ({ id: m.name, bounds: { width: m.width }, workArea: m.workArea })),
+    },
     mainWindow,
     config: {
       layerShellOutputName: 'DP-1',
@@ -91,3 +96,19 @@ test('an explicit output override stays authoritative after configuration reload
   f.refresh();
   expect(vm.runInContext('layerActualMonitor.name', f.context)).toBe('HDMI-A-1');
 });
+
+test.each([true, false])(
+  'docked width changes request one fresh measurement (Hyprland %s)',
+  (hyprland) => {
+    const f = fixture(hyprland);
+    f.mainWindow.__layerDocked = true;
+    f.refresh();
+    f.setMonitors([f.b, { ...f.a, workArea: { ...f.a.workArea, width: 1020 } }]);
+    f.refresh();
+    expect(f.restartApplication).not.toHaveBeenCalled();
+    f.setMonitors([{ ...f.a, width: 800 }, f.b]);
+    f.refresh();
+    f.refresh();
+    expect(f.restartApplication).toHaveBeenCalledTimes(1);
+  }
+);

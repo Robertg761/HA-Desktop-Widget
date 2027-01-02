@@ -455,6 +455,31 @@
           </div>
           <div class="form-group setting-row">
             <div class="setting-text">
+              <label for="dock-edge" data-i18n="Dock to screen edge">Dock to screen edge</label>
+              <p
+                class="form-help"
+                id="dock-help"
+                data-i18n="Reserve space on the selected display. Resize the widget before docking."
+              >
+                Reserve space on the selected display. Resize the widget before docking.
+              </p>
+              <p
+                class="form-help"
+                id="dock-unavailable"
+                hidden
+                data-i18n="Docking requires Windows or Wayland layer shell."
+              >
+                Docking requires Windows or Wayland layer shell.
+              </p>
+            </div>
+            <select id="dock-edge" aria-describedby="dock-help dock-unavailable" disabled>
+              <option value="none" data-i18n="Off">Off</option>
+              <option value="left" data-i18n="Left">Left</option>
+              <option value="right" data-i18n="Right">Right</option>
+            </select>
+          </div>
+          <div class="form-group setting-row">
+            <div class="setting-text">
               <label for="always-on-top"
                 ><span data-i18n="Always on top">Always on top</span></label
               >

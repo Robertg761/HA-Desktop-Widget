@@ -2,7 +2,7 @@
   "locale": "de",
   "displayName": "Deutsch",
   "englishName": "German",
-  "version": "1.2.135",
+  "version": "1.2.136",
   "minAppVersion": "3.4.1",
   "notes": "German language pack for HA Desktop Widget.",
   "messages": {
@@ -2655,6 +2655,10 @@
     "Theme preview applied. Save to keep it.": "Themenvorschau aktiviert. Speichere das Thema, um es zu behalten.",
     "Start here for PC sensors and notify.mobile_app_* notifications, including pop-up cards. No custom integration needed.": "Hier geht es los mit PC-Sensoren und Benachrichtigungen über notify.mobile_app_* einschließlich Pop-up-Karten. Keine benutzerdefinierte Integration nötig.",
     "This optional custom integration lets Home Assistant show or hide the widget, switch pages and push profiles. Lock, sleep and media keys require your permission.": "Mit dieser optionalen benutzerdefinierten Integration kann Home Assistant das Widget ein- oder ausblenden, Seiten wechseln und Profile senden. Sperren, Energiesparmodus und Medientasten erfordern deine Erlaubnis.",
-    "The built-in mobile app handles presence on this computer. Use its switch above to share microphone and camera activity.": "Die integrierte mobile App meldet die Anwesenheit auf diesem Computer. Mit ihrem Schalter oben kannst du Mikrofon- und Kameraaktivität teilen."
+    "The built-in mobile app handles presence on this computer. Use its switch above to share microphone and camera activity.": "Die integrierte mobile App meldet die Anwesenheit auf diesem Computer. Mit ihrem Schalter oben kannst du Mikrofon- und Kameraaktivität teilen.",
+    "Dock to screen edge": "Am Bildschirmrand andocken",
+    "Reserve space on the selected display. Resize the widget before docking.": "Reserviert Platz auf dem gewählten Bildschirm. Passe die Widget-Größe vor dem Andocken an.",
+    "Docking requires Windows or Wayland layer shell.": "Andocken erfordert Windows oder Wayland mit Layer Shell.",
+    "Changing the dock edge requires a restart. Restart now?": "Das Ändern der Andockposition erfordert einen Neustart. Jetzt neu starten?"
   }
 }

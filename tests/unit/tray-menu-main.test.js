@@ -47,6 +47,7 @@ function loadTrayMenu({
     configStore: store.configStore,
     failNextWrite: store.failNextWrite,
     isLayerShellChildProcess: false,
+    docked: false,
     usesCompositorOwnedPlacement: false,
     layerShellRaiser: null,
     layerShellMonitors: [],

@@ -1,5 +1,6 @@
 /* global console, process, Buffer, setTimeout, clearTimeout */
 
+const { dockWidth } = require('./window-dock.cjs');
 const path = require('path');
 const {
   getExplicitOzonePlatform,
@@ -239,6 +240,15 @@ function normalizeWindowSize(windowSize) {
     width: clamp(windowSize?.width, DEFAULT_WINDOW_SIZE.width, MIN_WINDOW_SIZE.width),
     height: clamp(windowSize?.height, DEFAULT_WINDOW_SIZE.height, MIN_WINDOW_SIZE.height),
   };
+}
+
+function readInitialDockEdge(userDataPath, { readFileSync = require('fs').readFileSync } = {}) {
+  try {
+    return JSON.parse(readFileSync(path.join(userDataPath, CONFIG_FILE_NAME), 'utf8'))?.ui
+      ?.dockEdge;
+  } catch {
+    return 'none';
+  }
 }
 
 /**
@@ -623,6 +633,9 @@ function buildLayerShellSpawnPlan({
   execPath = process.execPath,
   argv = process.argv,
   env = process.env,
+  dockEdge = 'none',
+  // The helper measures the actual output before reserving space, even for automatic placement.
+  monitorWidth = Infinity,
   windowSize = DEFAULT_WINDOW_SIZE,
   // Saved monitor choice (wl_output name) from config; '' lets the compositor
   // decide. The env override below wins over it, keeping the debugging knob.
@@ -636,6 +649,8 @@ function buildLayerShellSpawnPlan({
   onInvalidOverride = null,
 } = {}) {
   const size = normalizeWindowSize(windowSize);
+  const docked = dockEdge === 'left' || dockEdge === 'right';
+  if (docked) size.width = dockWidth(size.width, monitorWidth);
   const layerRaw = String(env?.[LAYER_SHELL_LAYER_ENV] || '')
     .trim()
     .toLowerCase();
@@ -652,18 +667,23 @@ function buildLayerShellSpawnPlan({
     '--interactivity',
     'all',
     '--anchor',
-    normalizeAnchor(env?.[LAYER_SHELL_ANCHOR_ENV], (raw, fallback) =>
-      onInvalidOverride?.(LAYER_SHELL_ANCHOR_ENV, raw, fallback)
-    ),
+    docked
+      ? `top,bottom,${dockEdge}`
+      : normalizeAnchor(env?.[LAYER_SHELL_ANCHOR_ENV], (raw, fallback) =>
+          onInvalidOverride?.(LAYER_SHELL_ANCHOR_ENV, raw, fallback)
+        ),
     '--size',
     `${size.width}x${size.height}`,
     '--margin',
-    normalizeMargin(env?.[LAYER_SHELL_MARGIN_ENV], (raw, fallback) =>
-      onInvalidOverride?.(LAYER_SHELL_MARGIN_ENV, raw, fallback)
-    ),
+    docked
+      ? '0'
+      : normalizeMargin(env?.[LAYER_SHELL_MARGIN_ENV], (raw, fallback) =>
+          onInvalidOverride?.(LAYER_SHELL_MARGIN_ENV, raw, fallback)
+        ),
     '--namespace',
     'ha-widget',
   ];
+  if (docked) helperArgs.push('--exclusive-zone', String(size.width));
   const chosenOutput =
     String(resolvedOutputName || '').trim() ||
     String(env?.[LAYER_SHELL_OUTPUT_ENV] || '').trim() ||
@@ -678,7 +698,8 @@ function buildLayerShellSpawnPlan({
     String(env?.[LAYER_SHELL_ANCHOR_ENV] || '').trim()
   );
   const positionPath = String(positionFilePath || '').trim();
-  if (positionPath && !placementOverridden) helperArgs.push('--position-file', positionPath);
+  if (!docked && positionPath && !placementOverridden)
+    helperArgs.push('--position-file', positionPath);
 
   const childArgv = (argv || []).slice(1).filter((arg) => typeof arg === 'string');
   if (!getOzonePlatformArgvValue(childArgv)) {
@@ -703,6 +724,8 @@ function buildLayerShellSpawnPlan({
     spawnEnv[LAYER_SHELL_UPSTREAM_DISPLAY_ENV] = upstreamDisplay;
   }
   spawnEnv[LAYER_SHELL_CHILD_ENV] = '1';
+  if (docked) spawnEnv.HA_WIDGET_DOCK_EDGE = dockEdge;
+  else delete spawnEnv.HA_WIDGET_DOCK_EDGE;
 
   return {
     command: helperPath,
@@ -740,6 +763,7 @@ module.exports = {
   layerShellSocketName,
   materializeLayerShellHelper,
   readInitialLayerShellOutputName,
+  readInitialDockEdge,
   readInitialLayerShellWindowSize,
   resolveLayerShellHelperPath,
   restoreLayerShellParentEnv,

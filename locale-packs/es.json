@@ -2,7 +2,7 @@
   "locale": "es",
   "displayName": "Español",
   "englishName": "Spanish",
-  "version": "1.2.135",
+  "version": "1.2.136",
   "minAppVersion": "3.4.1",
   "notes": "Spanish language pack for HA Desktop Widget.",
   "messages": {
@@ -2655,6 +2655,10 @@
     "Theme preview applied. Save to keep it.": "Vista previa aplicada. Guarda el tema para conservarlo.",
     "Start here for PC sensors and notify.mobile_app_* notifications, including pop-up cards. No custom integration needed.": "Empieza aquí para compartir sensores del PC y recibir notificaciones de notify.mobile_app_*, incluidas tarjetas emergentes. No necesitas una integración personalizada.",
     "This optional custom integration lets Home Assistant show or hide the widget, switch pages and push profiles. Lock, sleep and media keys require your permission.": "Esta integración personalizada opcional permite a Home Assistant mostrar u ocultar el widget, cambiar de página y enviar perfiles. El bloqueo, la suspensión y las teclas multimedia requieren tu permiso.",
-    "The built-in mobile app handles presence on this computer. Use its switch above to share microphone and camera activity.": "La aplicación móvil integrada informa de la presencia en este equipo. Usa su interruptor de arriba para compartir la actividad del micrófono y la cámara."
+    "The built-in mobile app handles presence on this computer. Use its switch above to share microphone and camera activity.": "La aplicación móvil integrada informa de la presencia en este equipo. Usa su interruptor de arriba para compartir la actividad del micrófono y la cámara.",
+    "Dock to screen edge": "Acoplar al borde de la pantalla",
+    "Reserve space on the selected display. Resize the widget before docking.": "Reserva espacio en la pantalla seleccionada. Ajusta el tamaño del widget antes de acoplarlo.",
+    "Docking requires Windows or Wayland layer shell.": "Se requiere Windows o Wayland con Layer Shell para acoplar.",
+    "Changing the dock edge requires a restart. Restart now?": "Cambiar el borde de acoplamiento requiere reiniciar. ¿Reiniciar ahora?"
   }
 }
