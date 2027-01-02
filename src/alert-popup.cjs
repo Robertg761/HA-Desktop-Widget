@@ -413,8 +413,8 @@ function buildCompanionPopupRequest(
   {
     states = {},
     getEntityName = (entity) => entity?.attributes?.friendly_name || entity?.entity_id || '',
-    getTileColor = () => '',
-    translateLabel = (label) => label,
+    getTileColor = /** @type {(id: string) => string} */ (() => ''),
+    translateLabel = /** @type {(label: string, context?: string) => string} */ ((label) => label),
     now = Date.now(),
   } = {}
 ) {
@@ -589,6 +589,14 @@ function buildCompanionPopupRequest(
  * Quiet/focus safety check for Home Assistant Companion pop-up cards: suppresses pop-ups while the
  * screen is locked or the computer is suspended, or while the referenced entity is snoozed or in
  * its alert rule's quiet hours.
+ *
+ * @param {object} [options]
+ * @param {string} [options.entityId]
+ * @param {{entityAlerts?: {alerts?: Record<string, {quietHours?: import('../types/ha').QuietHours}>}} | null} [options.config]
+ * @param {((id: string, now: number) => boolean) | null} [options.isSnoozed]
+ * @param {((hours: import('../types/ha').QuietHours, date: Date) => boolean) | null} [options.isInQuietHours]
+ * @param {{screen_locked?: boolean, suspended?: boolean} | null} [options.mainState]
+ * @param {number} [options.now]
  */
 function shouldSuppressCompanionPopup({
   entityId = '',

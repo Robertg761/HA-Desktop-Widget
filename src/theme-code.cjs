@@ -3,6 +3,9 @@
 const FORMAT =
   /^hadw-theme:v1:(auto|light|dark):([\da-fA-F]{6}):(original|[\da-fA-F]{6}):(0\.[5-9]\d{0,16}|1):([01])$/;
 
+/**
+ * @param {unknown} text
+ */
 function decodeThemeCode(text) {
   if (typeof text !== 'string' || text.length > 128) return null;
   const match = FORMAT.exec(text.trim());
@@ -17,6 +20,10 @@ function decodeThemeCode(text) {
   };
 }
 
+/**
+ * @param {NonNullable<ReturnType<typeof decodeThemeCode>>} colors
+ * @returns {string | null}
+ */
 function encodeThemeCode({ theme, accentColor, backgroundColor, opacity, frostedGlass }) {
   const validColor = (value) => typeof value === 'string' && /^#[\da-fA-F]{6}$/.test(value);
   if (

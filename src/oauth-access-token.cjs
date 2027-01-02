@@ -13,6 +13,9 @@ const OAUTH_ACCESS_TOKEN_EXPIRY_MARGIN_MS = 30 * 1000;
 /**
  * Whether the configured OAuth access token is known to have expired (or to be about to).
  * A legacy long-lived token, or an OAuth token without a recorded expiry, never counts as expired.
+ *
+ * @param {import('../types/ha').WidgetConfig | null | undefined} config
+ * @param {number} [now]
  */
 function isOAuthAccessTokenExpired(config, now = Date.now()) {
   const homeAssistant = config?.homeAssistant;

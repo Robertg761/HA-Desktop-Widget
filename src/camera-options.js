@@ -9,6 +9,10 @@ const CAMERA_PREVIEW_REFRESH_VALUES = new Set(
   CAMERA_PREVIEW_REFRESH_OPTIONS.map((option) => option.value)
 );
 
+/**
+ * @param {unknown} value
+ * @returns {string}
+ */
 export function normalizeCameraPreviewRefresh(value) {
   if (typeof value !== 'string') return 'off';
   const normalized = value.trim().toLowerCase();

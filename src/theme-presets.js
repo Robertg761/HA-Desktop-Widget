@@ -1,5 +1,13 @@
 import { contrastBetween, hexToRgb } from './color-math.js';
 
+/**
+ * @param {string} name
+ * @param {'light' | 'dark'} theme
+ * @param {string} accentColor
+ * @param {string} backgroundColor
+ * @param {number} opacity
+ * @param {boolean} frostedGlass
+ */
 function palette(name, theme, accentColor, backgroundColor, opacity, frostedGlass) {
   if (contrastBetween(hexToRgb(accentColor), hexToRgb(backgroundColor)) < 4.5) {
     throw new Error(`Insufficient palette contrast for ${name}`);

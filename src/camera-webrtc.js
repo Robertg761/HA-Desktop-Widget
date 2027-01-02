@@ -20,7 +20,7 @@ let webrtcServerUnsupported = false;
 /**
  * Whether this runtime and WebSocket transport have the primitives needed for WebRTC streaming.
  *
- * @param {Object} [ws=websocket]
+ * @param {Partial<Pick<typeof websocket, 'request' | 'subscribeMessage'>>} [ws=websocket]
  * @returns {boolean}
  */
 function isWebRtcSupported(ws = websocket) {
@@ -46,7 +46,7 @@ function isWebRtcUnsupported(entityId) {
  * Whether a live camera attempt should try WebRTC before falling back to HLS.
  *
  * @param {string} entityId
- * @param {Object} [ws=websocket]
+ * @param {Partial<Pick<typeof websocket, 'request' | 'subscribeMessage'>>} [ws=websocket]
  * @returns {boolean}
  */
 function canTryWebRtc(entityId, ws = websocket) {

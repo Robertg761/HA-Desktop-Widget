@@ -27,6 +27,9 @@ function pageCommand(page) {
 
 // Parse the original segments. URL normalisation would silently remove dot segments,
 // tabs and newlines before we could reject them. Only a page name needs decoding.
+/**
+ * @param {unknown} raw
+ */
 function parseUrl(raw) {
   if (typeof raw !== 'string' || raw.length > 4096 || !/^hadw:\/\//i.test(raw)) return null;
   if (/[\s\\?#]/u.test(raw)) return null;
@@ -44,6 +47,9 @@ function parseUrl(raw) {
 
 // undefined leaves a normal launch (including Omarchy's legacy bare entity id)
 // alone. null consumes a malformed or ambiguous request without falling back to show.
+/**
+ * @param {string[]} argv
+ */
 function parseArgv(argv) {
   const args = argv.filter(
     (arg) =>

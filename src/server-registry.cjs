@@ -20,6 +20,9 @@ const validId = (id) =>
   (id === ORIGINAL || /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id));
 const validName = (name) => typeof name === 'string' && name.trim() && name.length <= 64;
 
+/**
+ * @param {string} root
+ */
 function openServerRegistry(root) {
   const file = path.join(root, 'servers.json');
   let pendingRemoval;

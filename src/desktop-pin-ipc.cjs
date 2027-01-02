@@ -12,6 +12,10 @@ const DESKTOP_PIN_ALLOWED_ACTIONS = new Set([
 // that: a camera pin's Expand button opens the full viewer there.
 const DESKTOP_PIN_OPEN_DETAILS_DOMAINS = new Set(['camera']);
 
+/**
+ * @param {unknown} value
+ * @returns {value is Record<string, unknown>}
+ */
 function isPlainObject(value) {
   return !!value && typeof value === 'object' && !Array.isArray(value);
 }
@@ -53,6 +57,10 @@ function normalizeHaUnitSystem(value) {
   return Object.keys(normalized).length > 0 ? normalized : null;
 }
 
+/**
+ * @param {import('../types/ha').WidgetConfig | null} inputConfig
+ * @param {{secureStoragePending?: boolean, runtimeState?: unknown}} [options]
+ */
 function createDesktopPinConnectionState(
   inputConfig,
   { secureStoragePending = false, runtimeState } = {}

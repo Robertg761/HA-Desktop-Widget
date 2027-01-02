@@ -99,6 +99,11 @@ function roundFinite(value, fallback) {
   return Number.isFinite(number) ? Math.round(number) : fallback;
 }
 
+/**
+ * @typedef {{width: number, height: number}} PinSize
+ * @typedef {PinSize & {x: number, y: number}} PinRect
+ * @param {Partial<PinSize> | null} [bounds]
+ */
 function normalizeDesktopPinContentMinBounds(bounds = null) {
   if (!bounds || typeof bounds !== 'object') return null;
   const width = roundFinite(bounds.width, NaN);
@@ -212,7 +217,7 @@ function clampDesktopPinBounds(
  * the work area, that no other pin and not the main widget covers. Null when the screen is full,
  * so the caller can fall back to cascading from the corner.
  *
- * @param {{size: {width: number, height: number}, workArea: Object, occupied?: Object[], gap?: number}} options
+ * @param {{size?: PinSize, workArea?: PinRect, occupied?: PinRect[], gap?: number}} options
  *   `size` and `occupied` are window sizes and rectangles on screen.
  */
 function findFreeDesktopPinOrigin({ size, workArea, occupied = [], gap = 16 } = {}) {
@@ -255,7 +260,7 @@ function findFreeDesktopPinOrigin({ size, workArea, occupied = [], gap = 16 } = 
  * it appear. It goes on the side with more room. Null when the pin fits on neither side (the
  * widget fills a small screen), so the caller can use the corner instead.
  *
- * @param {{size: {width: number, height: number}, workArea: Object, beside: Object, gap?: number}} options
+ * @param {{size?: PinSize, workArea?: PinRect, beside?: PinRect, gap?: number}} options
  *   `beside` is the widget's rectangle on screen; like `size`, in window pixels.
  */
 function findDesktopPinOriginBeside({ size, workArea, beside, gap = 16 } = {}) {
@@ -304,9 +309,9 @@ function findDesktopPinOriginBeside({ size, workArea, beside, gap = 16 } = {}) {
  * was nudged back inside the work area is resized from where it appears, so it never jumps back to
  * its saved origin once it shrinks enough to fit there. The returned position is that on-screen one.
  *
- * @param {{x: number, y: number, width: number, height: number}} startBounds - Saved bounds before
+ * @param {Partial<PinRect>} startBounds - Saved bounds before
  *   this step; sizes are at 100%, the position is the saved one, before any nudge back on screen.
- * @param {{width: number, height: number, corner?: string}} request - The size asked for.
+ * @param {Partial<PinSize> & {corner?: string, dragStart?: PinSize}} request - The size asked for.
  * @returns {{x: number, y: number, width: number, height: number}}
  */
 function resizeDesktopPinBounds(

@@ -35,6 +35,7 @@ const OAUTH_PROBE_MAX_REDIRECTS = 5;
 const UNKNOWN_HOST = /ERR_NAME_NOT_RESOLVED\b/i;
 
 function createOAuthError(message, code, status = 0) {
+  /** @type {Error & {code?: string, status?: number}} */
   const error = new Error(message);
   error.code = code;
   if (status) error.status = status;
@@ -110,7 +111,7 @@ async function authorizeWithLoopback({
   baseUrl,
   openExternal,
   exchangeCode,
-  signal = null,
+  signal = /** @type {AbortSignal | null} */ (null),
   timeoutMs = OAUTH_PAIRING_TIMEOUT_MS,
   createServer = http.createServer,
   randomBytes = nodeCrypto.randomBytes,
@@ -120,7 +121,9 @@ async function authorizeWithLoopback({
   getLocale = () => 'en',
   // Told the sign-in address once the browser has been asked to open it, so the app can offer to
   // open it again or copy it.
-  onBrowserOpened = () => {},
+  onBrowserOpened = /** @type {(url: string, info: {browserFailed?: boolean}) => void} */ (
+    () => {}
+  ),
   expiredPageMs = OAUTH_EXPIRED_PAGE_MS,
   log = console,
 }) {
@@ -260,7 +263,7 @@ async function authorizeWithLoopback({
       server.once('error', onError);
       server.listen(0, '127.0.0.1', () => {
         server.removeListener('error', onError);
-        resolve();
+        resolve(undefined);
       });
     });
   } catch (error) {
@@ -289,7 +292,8 @@ async function authorizeWithLoopback({
     );
   }, timeoutMs);
   timeoutId.unref?.();
-  let browserSlowTimer = null;
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let browserSlowTimer;
 
   try {
     // Not awaited before waiting for the code: an operating system that only resolves once the
@@ -341,7 +345,7 @@ async function authorizeWithLoopback({
       // A cancelled pairing may still hold an idle keep-alive socket, which would
       // otherwise keep server.close() from ever calling back.
       if (signal?.aborted) server.closeAllConnections?.();
-      await new Promise((resolve) => server.close(() => resolve()));
+      await new Promise((resolve) => server.close(() => resolve(undefined)));
     }
   }
 }
@@ -732,7 +736,9 @@ class HomeAssistantOAuthClient {
     // Told how a pairing is getting on, as { stage, authorizationUrl? }: 'checking-address', then
     // 'waiting-for-approval' once the browser was asked to open the sign-in address, then
     // 'finishing' once Home Assistant sent the browser back with a code.
-    onPairingProgress = () => {},
+    onPairingProgress = /** @type {(progress: {stage: string, authorizationUrl?: string, browserFailed?: boolean}) => void} */ (
+      () => {}
+    ),
     // The Unprotected sign-in (unprotected-sign-in.cjs), and whether this setup chose to keep its
     // sign-in there while no keyring is available. Without both, no keyring means nothing is kept.
     unprotectedSignIn = null,
@@ -1204,6 +1210,10 @@ class HomeAssistantOAuthClient {
     return true;
   }
 
+  /**
+   * @param {ReturnType<HomeAssistantOAuthClient['credentialsToRefresh']>} [credentials]
+   * @param {{fallbackUrls?: string[]}} [options]
+   */
   async refresh(credentials = null, { fallbackUrls = [] } = {}) {
     if (this.refreshPromise) return this.refreshPromise;
     const resolvedCredentials = credentials || this.credentialsToRefresh();
