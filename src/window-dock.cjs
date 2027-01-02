@@ -59,7 +59,7 @@ function startAppBar(onBounds, onFailure) {
   };
 }
 
-function createWindowDock({ win, screen, log, start = startAppBar }) {
+function createWindowDock({ win, screen, log, onFailure, start = startAppBar }) {
   let helper,
     target,
     revision = 0;
@@ -80,6 +80,7 @@ function createWindowDock({ win, screen, log, start = startAppBar }) {
         helper = null;
         session.close();
         update(null);
+        if (!stopped && !win.isDestroyed()) onFailure();
       };
       const session = start((id, rect) => {
         if (id !== revision || !target || win.isDestroyed()) return;

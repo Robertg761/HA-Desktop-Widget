@@ -67,8 +67,8 @@ test('physical proposals use the monitor origin and logical size, not a previous
   expect(dockWidth(400, 280)).toBe(280);
 });
 
-test('Windows session releases on hide, monitor replacement, crash, undock and quit, and ignores stale replies', () => {
-  const win = Object.assign(new EventEmitter(), {
+function mockWindow() {
+  return Object.assign(new EventEmitter(), {
     webContents: new EventEmitter(),
     isVisible: () => true,
     isDestroyed: () => false,
@@ -78,6 +78,38 @@ test('Windows session releases on hide, monitor replacement, crash, undock and q
     hookWindowMessage: jest.fn(),
     setMovable: jest.fn(),
   });
+}
+
+test('AppBar failure restores floating bounds once and ignores stale replies', () => {
+  const win = mockWindow();
+  const floating = { x: 100, y: 80, width: 420, height: 520 };
+  const docked = { x: 0, y: 0, width: 420, height: 1040 };
+  let reply, fail;
+  const dock = createWindowDock({
+    win,
+    screen: { dipToScreenPoint: () => physicalOrigin, screenToDipRect: (_, rect) => rect },
+    log: { warn: jest.fn() },
+    onFailure: () => {
+      expect(dock.active).toBe(false);
+      win.setBounds(floating);
+    },
+    start: (onBounds, onError) => {
+      reply = onBounds;
+      fail = onError;
+      return { send: jest.fn(), close: jest.fn() };
+    },
+  });
+  dock.update({ edge: 'left', display, width: 420, minimum: 320 });
+  reply(1, docked);
+  fail(new Error('pipe closed'));
+  fail(new Error('helper exited'));
+  reply(1, docked);
+  expect(win.setMovable).toHaveBeenLastCalledWith(true);
+  expect(win.setBounds.mock.calls).toEqual([[docked], [floating]]);
+});
+
+test('Windows session releases on hide, monitor replacement, crash, undock and quit, and ignores stale replies', () => {
+  const win = mockWindow();
   const commands = [],
     close = jest.fn();
   let reply;

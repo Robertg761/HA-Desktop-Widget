@@ -733,13 +733,7 @@ function applyDock() {
   if (edge === 'none') {
     if (windowDock.active) {
       windowDock.update(null);
-      // The floating monitor may have disappeared while the AppBar owned placement.
-      const saved = resolveWindowDisplayPosition(config, electronScreen) || config.windowPosition;
-      config.windowPosition = clampPositionToWorkAreas(
-        { ...saved, ...config.windowSize },
-        electronScreen.getAllDisplays().map((display) => display.workArea)
-      );
-      moveMainWindowToPosition(config.windowPosition, config.windowSize);
+      restoreFloatingBounds();
     }
     return;
   }
@@ -755,6 +749,15 @@ function applyDock() {
     width: config.windowSize.width,
     minimum: getMainWindowMinimumSizeForConfig(config).width,
   });
+}
+function restoreFloatingBounds() {
+  // The floating monitor may have disappeared while the AppBar owned placement.
+  const saved = resolveWindowDisplayPosition(config, electronScreen) || config.windowPosition;
+  config.windowPosition = clampPositionToWorkAreas(
+    { ...saved, ...config.windowSize },
+    electronScreen.getAllDisplays().map((display) => display.workArea)
+  );
+  moveMainWindowToPosition(config.windowPosition, config.windowSize);
 }
 let tray;
 const trayEntityIcons = new Map();
@@ -4070,7 +4073,15 @@ function createWindow() {
     moveMainWindowToPosition(config.windowPosition, config.windowSize);
   }
   if (process.platform === 'win32') {
-    mainWindow.__dock = createWindowDock({ win: mainWindow, screen: electronScreen, log });
+    mainWindow.__dock = createWindowDock({
+      win: mainWindow,
+      screen: electronScreen,
+      log,
+      onFailure: () => {
+        restoreFloatingBounds();
+        refreshTrayMenu();
+      },
+    });
     applyDock();
   }
   watchMainWindowBounds(mainWindow);
