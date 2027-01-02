@@ -921,11 +921,13 @@ function createPcPresenceMonitor({
   };
   const handleSuspend = () => {
     suspended = true;
+    probeGeneration += 1;
     emitChange();
   };
   const handleResume = () => {
     suspended = false;
     emitChange();
+    void pollSensors();
   };
   const handleOnBattery = () => {
     onBattery = true;
@@ -952,7 +954,7 @@ function createPcPresenceMonitor({
   ];
 
   async function pollSensors() {
-    if (!enabled) return;
+    if (!enabled || suspended) return;
     if (probeInFlight) {
       reprobeRequested = true;
       return;
@@ -1007,7 +1009,8 @@ function createPcPresenceMonitor({
       if (changed) emitChange();
     } finally {
       probeInFlight = false;
-      if (reprobeRequested && enabled && generation === probeGeneration) {
+      // A new session may have queued its first sample behind the old one.
+      if (reprobeRequested && enabled && !suspended) {
         reprobeRequested = false;
         void pollSensors();
       }
@@ -1084,6 +1087,7 @@ function createPcPresenceMonitor({
   };
 
   const detach = () => {
+    suspended = false;
     probeGeneration += 1;
     reprobeRequested = false;
     if (pollTimer) {

@@ -1499,15 +1499,14 @@ async function getHlsStreamUrl(entityId, socket = websocket) {
   return null;
 }
 
-function stopHlsStream(entityId) {
-  if (state.ACTIVE_HLS.has(entityId)) {
-    const hls = state.ACTIVE_HLS.get(entityId);
-    state.ACTIVE_HLS.delete(entityId);
-    try {
-      hls?.destroy();
-    } catch (error) {
-      console.warn('Failed to destroy HLS instance:', error);
-    }
+function stopHlsStream(entityId, hls = state.ACTIVE_HLS.get(entityId)) {
+  if (!hls) return;
+  // A replacement viewer may already own the entry when the old viewer is removed.
+  if (state.ACTIVE_HLS.get(entityId) === hls) state.ACTIVE_HLS.delete(entityId);
+  try {
+    hls.destroy();
+  } catch (error) {
+    console.warn('Failed to destroy HLS instance:', error);
   }
 }
 
@@ -1607,6 +1606,7 @@ async function openCamera(cameraId, options = {}) {
     let isStartingLive = false;
     let streamGeneration = 0;
     let closed = false;
+    let activeHls = null;
     let activeWebRtc = null;
     // Sound is off until asked for: a stream that starts talking is a surprise, and the player
     // would not be allowed to autoplay with sound anyway.
@@ -1669,7 +1669,8 @@ async function openCamera(cameraId, options = {}) {
       // Every new snapshot or live attempt starts from a clean frame; its own handlers decide.
       showFrameMessage(false);
       stopActiveWebRtc();
-      stopHlsStream(cameraId);
+      stopHlsStream(cameraId, activeHls);
+      activeHls = null;
 
       const video = modal.querySelector('video.camera-video');
       if (video) {
@@ -1855,17 +1856,9 @@ async function openCamera(cameraId, options = {}) {
             },
           });
         };
-        let activeHls = null;
         const abandonHls = () => {
-          if (activeHls) {
-            try {
-              activeHls.destroy();
-            } catch (error) {
-              console.warn('Failed to destroy HLS instance:', error);
-            }
-            if (state.ACTIVE_HLS.get(cameraId) === activeHls) state.ACTIVE_HLS.delete(cameraId);
-            activeHls = null;
-          }
+          stopHlsStream(cameraId, activeHls);
+          activeHls = null;
           useMjpegStream(generation);
         };
         const videoListeners = [
@@ -1910,6 +1903,7 @@ async function openCamera(cameraId, options = {}) {
               if (data?.fatal) abandonHls();
             });
           } catch (error) {
+            activeHls = null;
             if (state.ACTIVE_HLS.get(cameraId) === hls) {
               state.ACTIVE_HLS.delete(cameraId);
             }
@@ -2088,11 +2082,7 @@ async function openCamera(cameraId, options = {}) {
     // A stream left running while the window is hidden to the tray keeps downloading and decoding
     // for nobody. It stops with the window and starts again when the window is back.
     const handleVisibilityChange = () => {
-      // A viewer taken out of the page without closing it (a re-render) has nothing to stop.
-      if (closed || !modal.isConnected) {
-        document.removeEventListener('visibilitychange', handleVisibilityChange);
-        return;
-      }
+      if (closed || !modal.isConnected) return;
       if (document.visibilityState === 'hidden') {
         if (!isLive && !isStartingLive) return;
         stopLive();
@@ -2128,9 +2118,16 @@ async function openCamera(cameraId, options = {}) {
       };
     }
 
+    // A re-render can remove the viewer without going through its close button.
+    const removalObserver = new MutationObserver(() => {
+      if (!modal.isConnected) closeModal();
+    });
+    removalObserver.observe(document.body, { childList: true });
+
     const closeModal = () => {
       if (closed) return;
       closed = true;
+      removalObserver.disconnect();
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       stopLive();
       // Focus goes back to the tile (or its replacement) that opened the viewer.

@@ -2827,6 +2827,13 @@
         <h4 class="settings-group-caption" data-i18n="Home Assistant mobile app (built-in)">
           Home Assistant mobile app (built-in)
         </h4>
+        <p
+          class="form-help integration-guide"
+          data-i18n="Start here for PC sensors and notify.mobile_app_* notifications, including pop-up cards. No custom integration needed."
+        >
+          Start here for PC sensors and notify.mobile_app_* notifications, including pop-up cards.
+          No custom integration needed.
+        </p>
         <div class="settings-group-body">
           <div class="form-group setting-row">
             <div class="setting-text">
@@ -2874,6 +2881,13 @@
         <h4 class="settings-group-caption" data-i18n="Companion integration">
           Companion integration
         </h4>
+        <p
+          class="form-help integration-guide"
+          data-i18n="This optional custom integration lets Home Assistant show or hide the widget, switch pages and push profiles. Lock, sleep and media keys require your permission."
+        >
+          This optional custom integration lets Home Assistant show or hide the widget, switch pages
+          and push profiles. Lock, sleep and media keys require your permission.
+        </p>
         <div class="settings-group-body">
           <div class="form-group setting-row">
             <div class="setting-text">
@@ -2891,10 +2905,21 @@
                 computer to the optional Companion integration. Off by default and never synced to
                 other devices.
               </p>
+              <p
+                class="form-help"
+                id="mobile-app-takeover"
+                role="status"
+                hidden
+                data-i18n="The built-in mobile app handles presence on this computer. Use its switch above to share microphone and camera activity."
+              >
+                The built-in mobile app handles presence on this computer. Use its switch above to
+                share microphone and camera activity.
+              </p>
             </div>
             <input
               type="checkbox"
               id="report-pc-presence"
+              data-preserve-disabled-value
               aria-describedby="report-pc-presence-help"
             />
           </div>
@@ -2916,6 +2941,7 @@
             <input
               type="checkbox"
               id="report-pc-media-devices"
+              data-preserve-disabled-value
               aria-describedby="report-pc-media-devices-help"
             />
           </div>

@@ -614,3 +614,14 @@ button.recent-alert-item:focus-visible {
   color: var(--warning-text);
   font-size: var(--font-size-xs-plus);
 }
+
+#settings-modal .integration-guide {
+  margin-block: 0 8px;
+  overflow-wrap: anywhere;
+}
+
+#settings-modal #mobile-app-takeover {
+  border-inline-start: 2px solid var(--focus-ring);
+  padding-inline-start: 8px;
+  color: var(--text-primary);
+}
