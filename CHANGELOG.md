@@ -7,6 +7,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.2.6] - 2027-01-02
+
+### Added
+
+- Watch cameras live in desktop pins. Camera pins now open above other windows where the desktop allows, stream live by default (starting muted and pausing when hidden or minimized), and let you drag a corner to resize outside reorganize mode. Hover or focus a camera pin to reconnect, toggle available audio, or expand into the full camera viewer. A saved snapshot interval or explicit static icon choice in Tile settings overrides live playback, and resetting the tile restores the live default ([#456](https://github.com/Robertg761/HA-Desktop-Widget/issues/456)).
+- Combine up to eight Quick Access tiles into a pinned desktop strip. Right-click a tile and choose **Create desktop strip with**, then pick a second tile on that page, and use **Add to desktop strip** for more. Right-click a strip tile to reorder, open controls, remove it, switch between horizontal and vertical layouts, or unpin the strip. Strips stay on top where supported, move in Reorganize mode, and hide with **Hide Desktop Pins**.
+- Switch between multiple Home Assistant servers or homes. Add, rename, or remove servers in **Settings > General > Servers**, and switch from the header, the tray's **Servers** menu, or Command Search (`Ctrl+K` or `Cmd+K`). Each server keeps its own sign-in, pages, alerts, pins, and settings.
+- Switch Quick Access pages automatically by local schedule or entity state under **Settings > Dashboard**. Rules follow priority order (including **Right now** when enabled), support overnight schedules, and pause for five minutes after you pick a page by hand.
+- Pick from curated color palettes and share themes in **Settings > Appearance > Colors > Palettes** with live preview, **Copy theme code**, and **Paste theme code** (`hadw-theme:v1:` codes).
+- Open Command Search, switch pages, show or hide the widget, or run opt-in device actions from external tools using `hadw://` links and command-line flags (see `docs/external-automation.md`).
+- Register this computer with Home Assistant's built-in **Mobile App** integration under **Settings > Advanced > Home Assistant mobile app (built-in)** to share computer sensors and receive `notify.mobile_app_…` push alerts as desktop notifications or pop-up cards with a camera and action buttons.
+- Share optional computer metrics (`cpu_usage`, `memory_usage`, `disk_usage`), the active application name, and individually gated desktop commands (`lock_screen`, `sleep_computer`, `media_play_pause`, `media_mute`) through **Settings > Advanced > Companion integration**. Every permission starts off and stays on this computer.
+- Adjust supported Quick Access tiles directly with **Shift+scroll** for brightness, fan speed, cover position, target temperature, or volume while ordinary scrolling moves the dashboard.
+- Generate Homebrew, Scoop, Flatpak, and Nix package manager recipes from signed stable releases (see `docs/package-managers.md`).
+
+### Changed
+
+- Load Settings, seasonal scenes, and HLS camera playback on demand to reduce startup work and memory usage.
+- Distinguish **Add page** from **Add devices** in Quick Access with separate icons and labels, pair Reorganize mode with a **Done** check mark, add a keyboard **Move** action to tiles alongside Alt+arrow movement, and tighten compact layouts so the first row of devices fits in short, narrow windows.
+- Show **Settings** section names beside their icons when the window is wide enough, and keep the dashboard from showing through the Settings panel.
+- Name and count the exact lights and fans the **Right now** page's bulk shutoff button will turn off, and show a header shortcut when an active alarm dot is scrolled out of view or hidden in Reorganize mode.
+- Report **Start at login** as unsupported inside Flatpak.
+- Updated Electron to 45.8.2 and refreshed dependencies.
+
+### Fixed
+
+- Keep device controls read-only until Home Assistant reports fresh state after a reconnect, discard stale queued updates when a fresh snapshot arrives, restore last-known tiles across disconnects, and report interrupted toggles clearly.
+- Keep Command Search in sync with live device changes while open, and distinguish entities with the same name by room or entity ID.
+- Require a fresh Enter press to confirm lock unlocks and alert card actions so a held key cannot confirm them by accident, and keep keyboard focus trapped inside the top dialog.
+- Keep Settings controls clear of the **Save** and **Cancel** footer row, keep persistent error notices reachable inside Settings, anchor the custom icon picker without scrolling the entity list away, keep focus clear of wrapped Settings pagers, and keep rejected Home Assistant addresses in view during first-run setup.
+
 ## [4.2.5] - 2026-12-26
 
 ### Desktop pins
