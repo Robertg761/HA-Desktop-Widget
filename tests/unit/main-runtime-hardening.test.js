@@ -3,11 +3,14 @@ const path = require('path');
 
 const mainSource = require('../helpers/main-source');
 const stylesSource = require('../helpers/read-styles').readStyles();
-// Profile sync lives in its own module; main.js only wires it.
-const engineSource = fs.readFileSync(
-  path.resolve(__dirname, '../../src/profile-sync-engine.cjs'),
-  'utf8'
-);
+const engineSource = [
+  'profile-sync-engine.cjs',
+  'profile-sync/backups.cjs',
+  'profile-sync/conflicts.cjs',
+  'profile-sync/secrets.cjs',
+]
+  .map((file) => fs.readFileSync(path.resolve(__dirname, '../../src', file), 'utf8'))
+  .join('\n');
 
 /** One function of the sync engine, from its declaration to its closing brace. */
 function engineFunction(name) {
