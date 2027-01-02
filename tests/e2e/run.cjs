@@ -40,6 +40,15 @@ test('connected widget', async (t) => {
     await page.wait(`document.querySelector('${tile}${active}')`);
   }
   await page.wait(`document.querySelector('${tile}[data-active="true"]')`, 45000);
+
+  // A clicked tile can update optimistically. Only the server changes the shelf LEDs.
+  const shelf = states.find((entity) => entity.entity_id === 'light.shelf_leds');
+  const shelfTile = '#quick-controls .control-item[data-entity-id="light.shelf_leds"]';
+  await page.wait(`document.querySelector('${shelfTile}:not([data-active])')`);
+  const now = new Date().toISOString();
+  server.changeStates({ add: [{ ...shelf, state: 'on', last_changed: now, last_updated: now }] });
+  await page.wait(`document.querySelector('${shelfTile}[data-active="true"]')`);
+
   await page.click(tile);
   await expectCall('turn_off', 'off');
   t.diagnostic('Quick Access hydrated and toggled the desk lamp');
