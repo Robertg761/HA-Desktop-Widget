@@ -32,6 +32,7 @@
     "format:check": "prettier --check .",
     "repo:check": "node scripts/check-repo-hygiene.cjs",
     "test": "jest",
+    "test:e2e": "node tests/e2e/run.cjs",
     "test:coverage": "jest --coverage",
     "snapshots": "npm run build:renderer && node scripts/visual-snapshots/run.cjs",
     "build:preload": "vite build --config vite.preload.config.js",

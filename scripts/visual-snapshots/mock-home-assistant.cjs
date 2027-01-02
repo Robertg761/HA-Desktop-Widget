@@ -345,6 +345,7 @@ function startMockHomeAssistant({
               },
             });
           } else if (typeof item.id === 'number') {
+            if (item.type === 'call_service') server.emit('serviceCall', item);
             send({
               id: item.id,
               type: 'result',
