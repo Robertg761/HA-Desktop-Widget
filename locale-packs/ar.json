@@ -2,7 +2,7 @@
   "locale": "ar",
   "displayName": "العربية",
   "englishName": "Arabic",
-  "version": "1.2.136",
+  "version": "1.2.137",
   "minAppVersion": "3.4.1",
   "notes": "Arabic language pack for HA Desktop Widget.",
   "messages": {
@@ -2655,6 +2655,10 @@
     "Theme preview applied. Save to keep it.": "تم تطبيق معاينة السمة. احفظها للاحتفاظ بها.",
     "Start here for PC sensors and notify.mobile_app_* notifications, including pop-up cards. No custom integration needed.": "ابدأ هنا لمشاركة مستشعرات الكمبيوتر وتلقّي إشعارات notify.mobile_app_* بما فيها البطاقات المنبثقة. لا يلزم تكامل مخصص.",
     "This optional custom integration lets Home Assistant show or hide the widget, switch pages and push profiles. Lock, sleep and media keys require your permission.": "يتيح هذا التكامل المخصص الاختياري لـ Home Assistant إظهار الأداة أو إخفاءها وتبديل الصفحات وإرسال الملفات الشخصية. يتطلب القفل والسكون ومفاتيح الوسائط إذنك.",
-    "The built-in mobile app handles presence on this computer. Use its switch above to share microphone and camera activity.": "يتولى تطبيق الهاتف المدمج الإبلاغ عن الحضور على هذا الكمبيوتر. استخدم مفتاحه أعلاه لمشاركة نشاط الميكروفون والكاميرا."
+    "The built-in mobile app handles presence on this computer. Use its switch above to share microphone and camera activity.": "يتولى تطبيق الهاتف المدمج الإبلاغ عن الحضور على هذا الكمبيوتر. استخدم مفتاحه أعلاه لمشاركة نشاط الميكروفون والكاميرا.",
+    "Dock to screen edge": "تثبيت على حافة الشاشة",
+    "Reserve space on the selected display. Resize the widget before docking.": "احجز مساحة على الشاشة المحددة. غيّر حجم الأداة قبل تثبيتها.",
+    "Docking requires Windows or Wayland layer shell.": "يتطلب التثبيت Windows أو Wayland مع Layer Shell.",
+    "Changing the dock edge requires a restart. Restart now?": "يتطلب تغيير حافة التثبيت إعادة التشغيل. هل تريد إعادة التشغيل الآن؟"
   }
 }

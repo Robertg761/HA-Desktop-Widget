@@ -3,6 +3,7 @@ const {
   buildLayerShellSpawnPlan,
   materializeLayerShellHelper,
   readInitialLayerShellOutputName,
+  readInitialDockEdge,
   readInitialLayerShellWindowSize,
   resolveLayerShellHelperPath,
   waitForLayerShellHelperReady,
@@ -45,6 +46,8 @@ function createLayerLauncher(runtime) {
       : null;
     const plan = buildLayerShellSpawnPlan({
       helperPath,
+      dockEdge: readInitialDockEdge(nextDirectory),
+      monitorWidth: startupMonitor?.width,
       windowSize: readInitialLayerShellWindowSize(nextDirectory),
       outputName: preferredOutput,
       resolvedOutputName: startupMonitor?.name,
@@ -202,7 +205,7 @@ function createLayerPlacement(runtime) {
     const id = targetWindow.__desktopPinEntityId || 'main';
     // Hyprland reports its monitors and cursor, which placing the main widget and dragging need. On
     // the other compositors only the pins are placed, so they stop piling up in one corner.
-    if (!isHyprland() && id === 'main') return;
+    if (id === 'main' && (!isHyprland() || targetWindow.__layerDocked)) return;
     const monitor = getLayerPlacementMonitor();
     const saved = runtime.config.layerPositions?.[id]?.[monitor?.name];
     const pin = savedPinBounds(id);

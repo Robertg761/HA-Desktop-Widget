@@ -548,6 +548,13 @@ const FIELDS = [
     seeded: false,
     control: 'allow-media-mute',
   },
+  {
+    key: 'ui.dockEdge',
+    shape: oneOf('none', 'left', 'right'),
+    localOnly: true,
+    default: 'none',
+    control: 'dock-edge',
+  },
   { key: 'ui.scale', shape: 'number', localOnly: true, default: 1, seeded: false },
   // Only takes effect where an Omarchy palette exists.
   { key: 'ui.followOmarchy', shape: 'boolean', localOnly: true, default: true },

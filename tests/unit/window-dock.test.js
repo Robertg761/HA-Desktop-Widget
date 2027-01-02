@@ -1,0 +1,151 @@
+/** @jest-environment jsdom */
+const { EventEmitter } = require('node:events');
+const fs = require('node:fs');
+const {
+  appBarRect,
+  createWindowDock,
+  dockCapabilities,
+  dockWidth,
+} = require('../../src/window-dock.cjs');
+const { configureDockControl } = require('../../src/window-display-settings.js');
+const { buildLayerShellSpawnPlan, readInitialDockEdge } = require('../../src/layer-shell.cjs');
+const {
+  settingValue,
+  storeSetting,
+  LOCAL_ONLY_UI_KEYS,
+  SHARED_UI_KEYS,
+} = require('../../packages/widget-renderer/src/settings-fields.cjs');
+const { buildLocalSections } = require('../../profile-sync-core.js');
+
+test.each(['none', 'left', 'right', 'top', null])('local preference %p', (value) => {
+  const config = {};
+  storeSetting(config, 'ui.dockEdge', value);
+  expect(settingValue(config, 'ui.dockEdge')).toBe(
+    ['left', 'right'].includes(value) ? value : 'none'
+  );
+  expect(LOCAL_ONLY_UI_KEYS).toContain('dockEdge');
+  expect(SHARED_UI_KEYS).not.toContain('dockEdge');
+  expect(JSON.stringify(buildLocalSections(config))).not.toContain('dockEdge');
+});
+
+test.each([
+  ['linux', true, true],
+  ['win32', false, true],
+  ['darwin', false, false],
+  ['linux', false, false],
+])('%s layer mode %s', (platform, layer, enabled) => {
+  document.body.innerHTML =
+    '<select id="dock-edge"></select><p id="dock-help"></p><p id="dock-unavailable"></p>';
+  const caps = dockCapabilities(platform, layer);
+  configureDockControl(document, caps);
+  expect(document.querySelector('select').disabled).toBe(!enabled);
+  expect(document.querySelector('#dock-unavailable').hidden).toBe(enabled);
+  expect(document.querySelector('select').getAttribute('aria-describedby')).toBe(
+    enabled ? 'dock-help' : 'dock-unavailable'
+  );
+  expect(!!caps.dockReason).toBe(!enabled);
+});
+
+const display = { scaleFactor: 1.5, bounds: { x: -1280, y: 0, width: 1280, height: 800 } };
+const physicalOrigin = { x: -1920, y: 0 };
+test('physical proposals use the monitor origin and logical size, not a previously reduced work area', () => {
+  expect(appBarRect(display, physicalOrigin, 400, 320, 'left')).toEqual({
+    x: -1920,
+    y: 0,
+    width: 600,
+    height: 1200,
+  });
+  expect(appBarRect(display, physicalOrigin, 400, 320, 'right')).toEqual({
+    x: -600,
+    y: 0,
+    width: 600,
+    height: 1200,
+  });
+  expect(dockWidth(1, 1280, 360)).toBe(360);
+  expect(dockWidth(2000, 1280)).toBe(640);
+  expect(dockWidth(2000, 3840)).toBe(960);
+  expect(dockWidth(400, 280)).toBe(280);
+});
+
+test('Windows session releases on hide, monitor replacement, crash, undock and quit, and ignores stale replies', () => {
+  const win = Object.assign(new EventEmitter(), {
+    webContents: new EventEmitter(),
+    isVisible: () => true,
+    isDestroyed: () => false,
+    getBounds: () => ({}),
+    setBounds: jest.fn(),
+    getNativeWindowHandle: () => Buffer.from([42, 0, 0, 0]),
+    hookWindowMessage: jest.fn(),
+    setMovable: jest.fn(),
+  });
+  const commands = [],
+    close = jest.fn();
+  let reply;
+  const screen = {
+    dipToScreenPoint: () => physicalOrigin,
+    screenToDipRect: jest.fn(() => ({ x: -1280, y: 40, width: 400, height: 760 })),
+  };
+  const dock = createWindowDock({
+    win,
+    screen,
+    start: (fn) => {
+      reply = fn;
+      return { send: (...args) => commands.push(args), close };
+    },
+  });
+  const target = { edge: 'left', display, width: 400, minimum: 320 };
+  dock.update(target);
+  expect(commands[1]).toEqual(['ABM_NEW', 1, 0, -1920, 0, 600, 1200]);
+  const clipped = { x: -1920, y: 60, width: 600, height: 1140 };
+  reply(1, clipped);
+  expect(screen.screenToDipRect).toHaveBeenCalledWith(null, clipped);
+  expect(win.setBounds).toHaveBeenCalledWith({ x: -1280, y: 40, width: 400, height: 760 });
+  win.emit('hide');
+  reply(1, clipped);
+  expect(win.setBounds).toHaveBeenCalledTimes(1);
+  win.emit('show');
+  dock.update({ ...target, display: { ...display, id: 2 } });
+  win.webContents.emit('render-process-gone');
+  win.webContents.emit('did-finish-load');
+  dock.update(null);
+  dock.update(target);
+  dock.stop();
+  expect(commands.map(([name]) => name)).toEqual([
+    'INIT',
+    ...Array(4).fill(['ABM_NEW', 'ABM_REMOVE']).flat(),
+    'INIT',
+    'ABM_NEW',
+    'ABM_REMOVE',
+  ]);
+  expect(close).toHaveBeenCalledTimes(2);
+});
+test('native bridge negotiates before committing and removes on EOF', () => {
+  const script = fs.readFileSync(require.resolve('../../src/window-dock.ps1'), 'utf8');
+  expect(script).toMatch(
+    /SHAppBarMessage\(ABM_NEW[^]*SHAppBarMessage\(ABM_QUERYPOS[^]*SHAppBarMessage\(ABM_SETPOS/
+  );
+  expect(script).toContain('finally { [WidgetBar]::Remove() }');
+});
+
+test.each(['left', 'right', 'none', 'bad'])('layer placement %s', (edge) => {
+  const dockEdge = readInitialDockEdge('/test', {
+    readFileSync: () => JSON.stringify({ ui: { dockEdge: edge } }),
+  });
+  const { args } = buildLayerShellSpawnPlan({
+    dockEdge,
+    windowSize: { width: 700, height: 500 },
+    monitorWidth: 1200,
+    positionFilePath: '/position',
+    env: {},
+    argv: [],
+  });
+  if (['left', 'right'].includes(edge)) {
+    expect(args[args.indexOf('--anchor') + 1]).toBe('top,bottom,' + edge);
+    expect(args[args.indexOf('--exclusive-zone') + 1]).toBe('600');
+    expect(args).toContain('600x500');
+    expect(args).not.toContain('--position-file');
+  } else {
+    expect(args).not.toContain('--exclusive-zone');
+    expect(args).toContain('--position-file');
+  }
+});

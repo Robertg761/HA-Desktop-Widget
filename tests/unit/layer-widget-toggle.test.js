@@ -107,6 +107,18 @@ describe('showing the widget from the tray, launcher or --toggle', () => {
     expect(raised.popupWindowPresenter.showAboveFullScreen).not.toHaveBeenCalled();
   });
 
+  it('unmaps the sidebar on toggle and leaves its size to the compositor on show', () => {
+    const runtime = loadShowRuntime({ layerMode: true });
+    runtime.mainWindow.__layerDocked = true;
+    runtime.hideMainWindowToTray = jest.fn();
+    runtime.toggleRaisedLayerWidget();
+    expect(runtime.hideMainWindowToTray).toHaveBeenCalledTimes(1);
+    runtime.mainWindow.isVisible = () => false;
+    runtime.toggleRaisedLayerWidget();
+    expect(runtime.mainWindow.setSize).not.toHaveBeenCalled();
+    expect(runtime.popupWindowPresenter.showAboveFullScreen).toHaveBeenCalledTimes(1);
+  });
+
   it('shows a hidden desktop-layer widget raised', () => {
     const runtime = loadShowRuntime({ layerMode: true, visible: false, elevated: false });
     runtime.toggleRaisedLayerWidget();

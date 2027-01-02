@@ -723,6 +723,33 @@ const hasLegacyGlobalShortcutFallback = hasGlobalShortcutFallback({
 });
 
 let mainWindow;
+const { createWindowDock, dockCapabilities } = require('./src/window-dock.cjs');
+const layerDocked =
+  isLayerShellChildProcess && ['left', 'right'].includes(process.env.HA_WIDGET_DOCK_EDGE);
+function applyDock() {
+  const windowDock = mainWindow?.__dock;
+  if (!windowDock || mainWindow.isDestroyed()) return;
+  const edge = settingsFields.settingValue(config, 'ui.dockEdge');
+  if (edge === 'none') {
+    if (windowDock.active) {
+      windowDock.update(null);
+      moveMainWindowToPosition(config.windowPosition, config.windowSize);
+    }
+    return;
+  }
+  clearTimeout(windowStateSaveTimer);
+  windowStateSaveTimer = null;
+  pendingWindowBounds = null;
+  const display =
+    findPreferredWindowDisplay(config, electronScreen) ||
+    electronScreen.getDisplayMatching(mainWindow.getBounds());
+  windowDock.update({
+    edge,
+    display,
+    width: config.windowSize.width,
+    minimum: getMainWindowMinimumSizeForConfig(config).width,
+  });
+}
 let tray;
 const trayEntityIcons = new Map();
 const { createTrayEntityTicker } = require('./src/tray-entity-ticker.cjs');
@@ -960,6 +987,7 @@ const popupWindowPresenter = createPopupWindowPresenter({
     // The presenter restores the resting window level when a raise ends, so it has to be told
     // when that level is suspended (see suspendAlwaysOnTop).
     const alwaysOnTop = wantsAlwaysOnTop();
+    if (mainWindow?.__dock?.active) return { ...config, alwaysOnTop, windowPosition: null };
     if (!position && alwaysOnTop === !!config.alwaysOnTop) return config;
     return { ...config, alwaysOnTop, ...(position ? { windowPosition: position } : {}) };
   },
@@ -1018,9 +1046,15 @@ function openedAtLogin() {
 
 // Where the main widget is on screen, in Hyprland's global coordinates, while it is a layer.
 function getMainLayerRect() {
-  const position = layerPositions.get('main');
-  if (!layerActualMonitor || !position || !mainWindow || mainWindow.isDestroyed()) return null;
+  if (!layerActualMonitor || !mainWindow || mainWindow.isDestroyed()) return null;
   const { width, height } = mainWindow.getBounds();
+  const position = mainWindow.__layerDocked
+    ? {
+        x: process.env.HA_WIDGET_DOCK_EDGE === 'right' ? layerActualMonitor.width - width : 0,
+        y: layerActualMonitor.workArea.y,
+      }
+    : layerPositions.get('main');
+  if (!position) return null;
   return {
     x: layerActualMonitor.x + position.x,
     y: layerActualMonitor.y + position.y,
@@ -1494,8 +1528,9 @@ function sanitizeConfigForRenderer(inputConfig) {
   cloned.desktopAppearance = omarchyThemeWatcher?.get() || null;
   cloned.omarchyBarEntities = getOmarchyBarEntities().all;
   cloned.desktopCapabilities = {
+    ...dockCapabilities(process.platform, isLayerShellChildProcess),
     layerMode: isLayerShellChildProcess,
-    canDrag: isLayerShellChildProcess && isHyprland(),
+    canDrag: !layerDocked && isLayerShellChildProcess && isHyprland(),
     hyprland: isHyprland(),
     alwaysTransparentWindows: windowsAreAlwaysTransparent(),
     isolatedProfile: IS_ISOLATED_PROFILE,
@@ -1914,7 +1949,12 @@ function focusMainWindow({ keepElevated = false } = {}) {
  * cannot open behind a full-screen window either.
  */
 function showMainWindowFromTray() {
-  if (mainWindow && !mainWindow.isDestroyed()) {
+  if (
+    mainWindow &&
+    !mainWindow.isDestroyed() &&
+    !mainWindow.__dock?.active &&
+    !mainWindow.__layerDocked
+  ) {
     try {
       // Restore the configured size before showing; a hide can leave a stale size behind.
       mainWindow.setSize(
@@ -1958,6 +1998,8 @@ function toggleRaisedLayerWidget(now = Date.now()) {
     layerBlurReleasedAt !== null && now - layerBlurReleasedAt < LAYER_BLUR_TOGGLE_GRACE_MS;
   layerBlurReleasedAt = null;
   if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible()) {
+    // A dock has its own space. Unmap it to give that space back on toggle.
+    if (mainWindow.__layerDocked) return hideMainWindowToTray();
     if (popupWindowPresenter.isElevated()) {
       popupWindowPresenter.releaseElevation(mainWindow);
       return;
@@ -2127,6 +2169,13 @@ const {
 function applyMainWindowSettingSideEffects(previousConfig, nextConfig, displayChoiceState) {
   if (JSON.stringify(previousConfig?.windowDisplay) !== JSON.stringify(nextConfig?.windowDisplay)) {
     applyPreferredWindowDisplay(displayChoiceState);
+    refreshTrayMenu();
+  }
+  if (
+    previousConfig?.ui?.dockEdge !== nextConfig?.ui?.dockEdge ||
+    previousConfig?.ui?.scale !== nextConfig?.ui?.scale
+  ) {
+    applyDock();
     refreshTrayMenu();
   }
   // Config mutations stage values before disk writes finish. Activate this
@@ -3584,6 +3633,7 @@ function clampToMinimumWindowSize({ width, height }, targetConfig = config) {
 function watchMainWindowBounds(targetWindow) {
   targetWindow.__lastObservedBounds = targetWindow.getBounds();
   const changeWin = () => {
+    if (targetWindow.__dock?.active) return;
     const previousBounds = targetWindow.__lastObservedBounds;
     const bounds = targetWindow.getBounds();
     const movedWithoutResizing =
@@ -3714,7 +3764,8 @@ function recoverWindowsAfterDisplayChange() {
   const userBounds = mainWindow?.__displayRecoveryUserBounds;
   if (mainWindow) delete mainWindow.__displayRecoveryUserBounds;
   if (usesCompositorOwnedPlacement || isQuitting) return;
-  if (
+  if (mainWindow?.__dock?.active) applyDock();
+  else if (
     mainWindow &&
     !mainWindow.isDestroyed() &&
     !mainWindow.isMaximized() &&
@@ -3780,7 +3831,14 @@ function recoverWindowsAfterDisplayChange() {
 
 function watchDisplayChanges() {
   ['display-added', 'display-removed', 'display-metrics-changed'].forEach((eventName) => {
-    electronScreen.on(eventName, () => {
+    electronScreen.on(eventName, (_event, _display, metrics) => {
+      // AppBar negotiation itself changes workArea. The shell sends ABN_POSCHANGED.
+      if (
+        mainWindow?.__dock?.active &&
+        metrics?.length &&
+        metrics.every((metric) => metric === 'workArea')
+      )
+        return;
       if (process.platform === 'win32' || process.platform === 'darwin')
         invalidateDisplayIdentities();
       if (config.windowDisplay) {
@@ -3921,6 +3979,7 @@ function createWindow() {
 
   mainWindow = new BrowserWindow(windowOptions);
   keepOutOfTaskbarWhenShown(mainWindow);
+  mainWindow.__layerDocked = layerDocked;
   popupWindowPresenter.syncWorkspaceVisibility(mainWindow);
   // A launch that was asked to stay hidden never shows; every other launch shows at ready-to-go.
   if (!isLayerShellChildProcess && initialLaunchAction !== 'hide') mainWindowReveal.hold();
@@ -4003,6 +4062,10 @@ function createWindow() {
     // Native construction can round the size repeatedly on fractional DPI displays.
     // Reapply the saved logical size before the window is revealed or its bounds watched.
     moveMainWindowToPosition(config.windowPosition, config.windowSize);
+  }
+  if (process.platform === 'win32') {
+    mainWindow.__dock = createWindowDock({ win: mainWindow, screen: electronScreen, log });
+    applyDock();
   }
   watchMainWindowBounds(mainWindow);
 
@@ -4125,7 +4188,11 @@ function getWindowDisplaySettings() {
 
 function getWindowDisplayChoicePatch(id) {
   if (usesCompositorOwnedPlacement) throw new Error('Display selection is managed by the desktop');
-  const bounds = mainWindow && !mainWindow.isDestroyed() ? mainWindow.getBounds() : undefined;
+  const bounds = mainWindow?.__dock?.active
+    ? { ...config.windowPosition, ...config.windowSize }
+    : mainWindow && !mainWindow.isDestroyed()
+      ? mainWindow.getBounds()
+      : undefined;
   // Windows does not emit settled user events for app-driven placement. Refresh
   // the baseline before a choice so a prior DPI-rounded move is not a user resize.
   if (bounds) mainWindow.__lastObservedBounds = { ...bounds };
@@ -4147,6 +4214,10 @@ function getWindowDisplayChoicePatch(id) {
 }
 
 function applyPreferredWindowDisplay(displayChoiceState) {
+  if (mainWindow?.__dock?.active) {
+    applyDock();
+    return;
+  }
   if (usesCompositorOwnedPlacement || !mainWindow || mainWindow.isDestroyed()) return;
   mainWindow.__displayPlacementRevision = (mainWindow.__displayPlacementRevision || 0) + 1;
   const bounds = mainWindow.getBounds();
@@ -4270,6 +4341,9 @@ const trayController = createTrayController({
   IS_SOURCE_DEV_RUN,
   serverRegistry,
   isLayerShellChildProcess,
+  get docked() {
+    return mainWindow?.__layerDocked || !!mainWindow?.__dock?.active;
+  },
   layerShellPositionFilePath,
   APP_DISPLAY_NAME,
   usesCompositorOwnedPlacement,
@@ -5948,6 +6022,7 @@ function snapLayerPinPosition(drag) {
   layerShellRaiser.place(drag.window.getTitle(), snapped);
 }
 ipcRoutes.handle('begin-layer-drag', async (sender) => {
+  if (sender.role === 'main' && sender.window?.__layerDocked) return { success: false };
   if (!isLayerShellChildProcess || !isHyprland() || (sender.role !== 'main' && !desktopPinEditMode))
     return { success: false };
   if (layerDrag) return { success: false };
@@ -6695,6 +6770,7 @@ const QUIT_WAIT_NOTICE_MS = 1000;
 
 app.on('before-quit', (event) => {
   if (!gotSingleInstanceLock || !config) return;
+  mainWindow?.__dock?.stop();
   if (quitFinalized) return;
   event.preventDefault();
   if (quitFinalizationStarted) return;

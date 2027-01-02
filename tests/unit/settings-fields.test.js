@@ -120,6 +120,7 @@ const SAMPLES = {
   'ui.allowMediaPlayPause': true,
   'ui.allowMediaMute': true,
   'ui.scale': 1.3,
+  'ui.dockEdge': 'right',
   'ui.followOmarchy': false,
 };
 // The test sample of `sensor.t_old` is an entity id too.

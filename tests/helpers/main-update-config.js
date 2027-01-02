@@ -66,6 +66,8 @@ function useMainUpdateConfig(device) {
     IS_CLIMATE_DEMO_OVERLAY_MODE: false,
     IS_ISOLATED_PROFILE: false,
     isLayerShellChildProcess: false,
+    dockCapabilities: require('../../src/window-dock.cjs').dockCapabilities,
+    layerDocked: false,
     configRecoveryNotice: null,
     NATIVE_GLASS_SUPPORTED: true,
     serverRegistry: {

@@ -421,7 +421,9 @@ describe('main-process wiring safeguards', () => {
     const trayStart = mainSource.indexOf('function buildTrayContextMenu');
     const trayEnd = mainSource.indexOf('function createTray', trayStart);
     const traySource = mainSource.slice(trayStart, trayEnd);
-    expect(traySource).toContain('enabled: !usesCompositorOwnedPlacement');
+    expect(traySource).toContain(
+      'enabled: !docked && (!usesCompositorOwnedPlacement || isLayerShellChildProcess)'
+    );
     expect(traySource).toContain('if (usesCompositorOwnedPlacement) return;');
 
     const clampStart = mainSource.indexOf('function clampDesktopPinBounds(');
