@@ -2,8 +2,6 @@
  * @jest-environment node
  */
 
-const fs = require('fs');
-const path = require('path');
 const vm = require('vm');
 const {
   getDesktopPinDomain,
@@ -11,7 +9,7 @@ const {
 } = require('../../src/desktop-pin-bounds.js');
 const { isStripId } = require('../../src/desktop-strips.cjs');
 
-const mainSource = fs.readFileSync(path.resolve(__dirname, '../../main.js'), 'utf8');
+const mainSource = require('../helpers/main-source');
 
 function loadShape({ scale = 1 } = {}) {
   const context = {

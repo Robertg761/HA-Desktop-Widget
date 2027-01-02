@@ -89,7 +89,6 @@ const omarchyBarIcons = new Map();
 let pendingOmarchyBarAction = null;
 const {
   readHyprlandMonitors,
-  chooseLayerMonitor,
   clampLayerPosition,
   readHyprlandCursor,
 } = require('./src/layer-placement.cjs');
@@ -112,20 +111,14 @@ const {
 const { cloneProductionProfile } = require('./src/dev-profile-clone.cjs');
 const {
   DEFAULT_WINDOW_SIZE,
-  buildLayerShellSpawnPlan,
   createLayerShellRaiser,
   detectTilingLayerShellCompositor,
   watchHyprlandConfigReloads,
   getLayerShellControlSocketPath,
   getMainWindowMinimumSize,
   isLayerShellChild,
-  materializeLayerShellHelper,
-  readInitialLayerShellOutputName,
-  readInitialLayerShellWindowSize,
-  resolveLayerShellHelperPath,
   restoreLayerShellParentEnv,
   shouldRelaunchIntoLayerShell,
-  waitForLayerShellHelperReady,
 } = require('./src/layer-shell.cjs');
 const { isWaylandSession } = require('./src/portal-global-shortcuts.cjs');
 
@@ -212,95 +205,19 @@ const layerShellControlSocketPath = getLayerShellControlSocketPath();
 // Where the helper saves the widget's margins when it is dragged; deleted by
 // the tray "Reset Position" to return to the configured default placement.
 const layerShellPositionFilePath = path.join(userDataPath, 'layer-shell-position');
-function spawnLayerShellHelper() {
-  const resolvedHelperPath = resolveLayerShellHelperPath({
-    isPackaged: app.isPackaged,
-    appDir: __dirname,
-  });
-  if (!resolvedHelperPath) return false;
-  // Inside an AppImage the resolved helper lives in the runtime's FUSE mount, which
-  // dies with this process; the helper must run from a copy in the profile instead.
-  const helperPath = materializeLayerShellHelper(resolvedHelperPath, {
-    targetDir: path.join(userDataPath, 'helpers'),
-    onError: (error) =>
-      log.warn('Could not copy the layer-shell helper out of the AppImage:', error.message),
-  });
-  const nextDirectory = serverRegistry.selectedDirectory();
-  const preferredOutput = readInitialLayerShellOutputName(nextDirectory);
-  const startupMonitor = isHyprland()
-    ? chooseLayerMonitor(
-        readHyprlandMonitors(),
-        process.env.HA_WIDGET_LAYER_SHELL_OUTPUT || preferredOutput
-      )
-    : null;
-  const plan = buildLayerShellSpawnPlan({
-    helperPath,
-    windowSize: readInitialLayerShellWindowSize(nextDirectory),
-    outputName: preferredOutput,
-    resolvedOutputName: startupMonitor?.name,
-    positionFilePath: layerShellPositionFilePath,
-    onInvalidOverride: (name, raw, fallback) =>
-      log.warn(`Ignoring invalid ${name}=${JSON.stringify(raw)}; using "${fallback}"`),
-  });
-  if (startupMonitor) plan.env.HA_WIDGET_LAYER_ACTUAL_OUTPUT = startupMonitor.name;
-  // The helper's stderr is the only diagnostic when it cannot bind its socket or
-  // reach the compositor, so keep it out of the void. Rotate once past ~1MB so a
-  // failure that repeats on every start cannot grow the file without bound.
-  const helperLogPath = path.join(userDataPath, 'layer-shell-helper.log');
-  try {
-    if (fs.statSync(helperLogPath).size > 1024 * 1024) {
-      fs.renameSync(helperLogPath, `${helperLogPath}.old`);
-    }
-  } catch {
-    /* no log file yet, or rotation failed: append to whatever is there */
-  }
-  let helperStdio = 'ignore';
-  let helperLogFd = null;
-  try {
-    helperLogFd = fs.openSync(helperLogPath, 'a');
-    helperStdio = ['ignore', helperLogFd, helperLogFd];
-  } catch {
-    /* no log file, keep stdio ignored */
-  }
-  try {
-    const helper = require('child_process').spawn(plan.command, plan.args, {
-      env: plan.env,
-      detached: true,
-      stdio: helperStdio,
-    });
-    helper.on('error', (error) => {
-      log.warn('Layer-shell helper failed after spawn:', error.message);
-    });
-    // A successful handoff exits this process in the same tick as returning, so wait
-    // here — synchronously — until the helper writes its pid-stamped ready marker
-    // (bound, listening, child spawned). The helper preflights the upstream display
-    // (reachable, advertises wlr-layer-shell) before binding and exits nonzero when
-    // it cannot serve, so a failure here means "keep running as a normal window",
-    // never "exit into nothing".
-    if (!waitForLayerShellHelperReady(helper, plan.readyPath)) {
-      log.warn(`Layer-shell helper did not become ready (see ${helperLogPath}); not handing off`);
-      try {
-        helper.kill();
-      } catch {
-        /* already dead */
-      }
-      return false;
-    }
-    helper.unref();
-    return true;
-  } catch (error) {
-    log.warn('Failed to launch the layer-shell helper:', error.message);
-    return false;
-  } finally {
-    if (helperLogFd !== null) {
-      try {
-        fs.closeSync(helperLogFd);
-      } catch {
-        /* already closed with the spawn */
-      }
-    }
-  }
-}
+const { createLayerLauncher } = require('./src/main/layer-shell.cjs');
+const { spawnLayerShellHelper } = createLayerLauncher({
+  app,
+  path,
+  fs,
+  log,
+  isHyprland,
+  readHyprlandMonitors,
+  userDataPath,
+  serverRegistry,
+  layerShellPositionFilePath,
+  appDir: __dirname,
+});
 const layerShellCompositor = detectTilingLayerShellCompositor();
 if (
   shouldRelaunchIntoLayerShell({
@@ -341,12 +258,8 @@ const {
   normalizeEntityId,
   getDesktopPinBaseBounds,
   getDesktopPinDomain,
-  normalizeDesktopPinContentMinBounds,
-  normalizeDesktopPinScale,
-  clampDesktopPinBounds: clampDesktopPinBoundsWithWorkArea,
   findFreeDesktopPinOrigin,
   findDesktopPinOriginBeside,
-  getDesktopPinWindowBounds: getDesktopPinWindowBoundsInWorkArea,
 } = require('./src/desktop-pin-bounds.js');
 const {
   resolveDesktopPinProfile,
@@ -354,7 +267,6 @@ const {
 } = require('./src/desktop-pin-support.cjs');
 const {
   isStripId,
-  normalizeStrips,
   stripSnapshot,
   stripSize,
   editStrip,
@@ -414,7 +326,6 @@ const { createStillRunningNotice } = require('./src/still-running-notice.cjs');
 const { createApplicationsFolderOffer } = require('./src/applications-folder-offer.cjs');
 const { supportsNativeGlass } = require('./src/window-glass.cjs');
 const {
-  boundsVisibleOnAnyWorkArea,
   centerPositionInWorkArea,
   clampPositionToWorkAreas,
 } = require('./src/window-placement.cjs');
@@ -428,60 +339,20 @@ const {
 } = require('./src/window-display.cjs');
 const { loadWindowsDisplayIdentities } = require('./src/windows-display-identity.cjs');
 const { loadMacOSDisplayIdentities } = require('./src/macos-display-identity.cjs');
-const loadPlatformDisplayIdentities =
-  process.platform === 'darwin' ? loadMacOSDisplayIdentities : loadWindowsDisplayIdentities;
-let displayIdentities = {};
-let displayIdentityRevision = 0;
-let displayIdentityRead = null;
-const electronScreen =
-  process.platform === 'win32' || process.platform === 'darwin'
-    ? createDisplayIdentityScreen(
-        nativeElectronScreen,
-        () => displayIdentities,
-        ensureDisplayIdentities
-      )
-    : nativeElectronScreen;
-
-function invalidateDisplayIdentities() {
-  displayIdentityRevision += 1;
-  displayIdentities = {};
-}
-
-async function refreshDisplayIdentities() {
-  if (process.platform !== 'win32' && process.platform !== 'darwin') return;
-  const revision = ++displayIdentityRevision;
-  const read = loadPlatformDisplayIdentities()
-    .then((identities) => {
-      if (revision === displayIdentityRevision) displayIdentities = identities;
-    })
-    .catch((error) => {
-      log.warn('Could not read persistent monitor identities:', error.message);
-    })
-    .finally(() => {
-      if (displayIdentityRead === read) displayIdentityRead = null;
-    });
-  displayIdentityRead = read;
-  return read;
-}
-
-async function ensureDisplayIdentities(id) {
-  if ((process.platform !== 'win32' && process.platform !== 'darwin') || id === '') return;
-  const ready = () => {
-    const ids = id
-      ? [id]
-      : nativeElectronScreen
-          .getAllDisplays()
-          .filter((display) => display.id >= 0)
-          .map((display) => String(display.id));
-    return ids.every((key) => displayIdentities[key]);
-  };
-  // An event may invalidate an in-flight query. Await a fresh inventory rather
-  // than downgrading a persistent preference to an ephemeral runtime ID.
-  for (let attempt = 0; attempt < 2 && !ready(); attempt += 1) {
-    await (displayIdentityRead || refreshDisplayIdentities());
-  }
-  if (!ready()) throw new Error('Could not load displays. Reopen Settings to try again.');
-}
+const { createDisplayIdentities } = require('./src/main/display-identities.cjs');
+const {
+  electronScreen,
+  invalidateDisplayIdentities,
+  refreshDisplayIdentities,
+  ensureDisplayIdentities,
+} = createDisplayIdentities({
+  process,
+  nativeElectronScreen,
+  log,
+  createDisplayIdentityScreen,
+  loadWindowsDisplayIdentities,
+  loadMacOSDisplayIdentities,
+});
 
 const { onWindowBoundsChanged } = require('./src/window-bounds-events.cjs');
 const { attachEditHandlers, installApplicationMenu } = require('./src/application-menu.cjs');
@@ -983,118 +854,67 @@ let layerMonitors = [];
 let layerActualMonitor = null;
 let layerRefreshTimer = null;
 let layerOutputWasRemoved = false;
-let layerRecoveryPending = false;
-const layerPositions = new Map();
+const { createLayerPlacement } = require('./src/main/layer-shell.cjs');
+const {
+  layerPositions,
+  refreshLayerPlacement,
+  getLayerPlacementMonitor,
+  placeLayerWindow,
+  refreshLayerShellMonitors,
+} = createLayerPlacement({
+  log,
+  isHyprland,
+  readHyprlandMonitors,
+  clampLayerPosition,
+  isLayerShellChildProcess,
+  electronScreen,
+  get mainWindow() {
+    return mainWindow;
+  },
+  get tray() {
+    return tray;
+  },
+  get config() {
+    return config;
+  },
+  get isQuitting() {
+    return isQuitting;
+  },
+  layerShellRaiser,
+  get layerMonitors() {
+    return layerMonitors;
+  },
+  set layerMonitors(value) {
+    layerMonitors = value;
+  },
+  get layerActualMonitor() {
+    return layerActualMonitor;
+  },
+  get layerOutputWasRemoved() {
+    return layerOutputWasRemoved;
+  },
+  get layerShellMonitors() {
+    return layerShellMonitors;
+  },
+  get desktopPinWindows() {
+    return desktopPinWindows;
+  },
+  savedPinBounds,
+  get createTray() {
+    return createTray;
+  },
+  restartApplication,
+  set layerActualMonitor(value) {
+    layerActualMonitor = value;
+  },
+  set layerOutputWasRemoved(value) {
+    layerOutputWasRemoved = value;
+  },
+  set layerShellMonitors(value) {
+    layerShellMonitors = value;
+  },
+});
 let layerDrag = null;
-function refreshLayerPlacement() {
-  if (!isLayerShellChildProcess || !isHyprland() || !mainWindow) return;
-  layerMonitors = readHyprlandMonitors();
-  const preferredOutput = process.env.HA_WIDGET_LAYER_SHELL_OUTPUT || config.layerShellOutputName;
-  const placementOutput = layerMonitors.some((monitor) => monitor.name === preferredOutput)
-    ? preferredOutput
-    : layerActualMonitor?.name || process.env.HA_WIDGET_LAYER_ACTUAL_OUTPUT;
-  const next = chooseLayerMonitor(layerMonitors, placementOutput);
-  if (!next) {
-    layerOutputWasRemoved = true;
-    return;
-  }
-  // An output change needs fresh layer roles. The helper resolves the original
-  // preferred output again, falling back if it is no longer available.
-  const changedOutput =
-    layerOutputWasRemoved || (layerActualMonitor && layerActualMonitor.name !== next.name);
-  layerOutputWasRemoved = false;
-  layerActualMonitor = next;
-  if (changedOutput && !isQuitting && !layerRecoveryPending) {
-    layerRecoveryPending = true;
-    void restartApplication().catch((error) => {
-      layerRecoveryPending = false;
-      log.warn('Monitor recovery failed:', error.message);
-    });
-    return;
-  }
-  placeLayerWindow(mainWindow);
-  desktopPinWindows.forEach((pinWindow) => placeLayerWindow(pinWindow));
-}
-// The monitor surfaces are placed on, from Electron's own display layout, where there is no
-// Hyprland to ask: Sway, niri and river. The surface lands on the compositor's chosen output, which
-// this cannot know, so the primary display stands in for it.
-function getElectronLayerMonitor() {
-  try {
-    const display = electronScreen.getPrimaryDisplay();
-    const { bounds, workArea } = display;
-    return {
-      name: String(display.label || display.id),
-      x: bounds.x,
-      y: bounds.y,
-      width: bounds.width,
-      height: bounds.height,
-      workArea: {
-        x: workArea.x - bounds.x,
-        y: workArea.y - bounds.y,
-        width: workArea.width,
-        height: workArea.height,
-      },
-    };
-  } catch (error) {
-    log.warn('Could not read the display layout for layer placement:', error.message);
-    return null;
-  }
-}
-
-// The monitor layer surfaces are placed on.
-function getLayerPlacementMonitor() {
-  return isHyprland() ? layerActualMonitor : getElectronLayerMonitor();
-}
-
-// `windowSize` is the size the surface is being given, which getBounds may not report yet.
-// `fixedOrigin` is where to put a surface that has no saved position when it has to stay where it
-// was drawn, instead of being placed from the pin's saved x and y and the search for a free spot.
-function placeLayerWindow(targetWindow, windowSize = null, fixedOrigin = null) {
-  if (!layerShellRaiser || !targetWindow || targetWindow.isDestroyed()) return;
-  const id = targetWindow.__desktopPinEntityId || 'main';
-  // Hyprland reports its monitors and cursor, which placing the main widget and dragging need. On
-  // the other compositors only the pins are placed, so they stop piling up in one corner.
-  if (!isHyprland() && id === 'main') return;
-  const monitor = getLayerPlacementMonitor();
-  const saved = config.layerPositions?.[id]?.[monitor?.name];
-  const pin = savedPinBounds(id);
-  const initial =
-    saved ||
-    fixedOrigin ||
-    (pin ? { x: pin.x - (monitor?.x || 0), y: pin.y - (monitor?.y || 0) } : null);
-  const size = windowSize || targetWindow.getBounds();
-  let position = clampLayerPosition(initial, size, monitor);
-  if (pin && !saved && !fixedOrigin && monitor) {
-    const occupied = [...desktopPinWindows.entries()]
-      .filter(([entityId]) => entityId !== id)
-      .map(([entityId, win]) => ({ ...win.getBounds(), ...layerPositions.get(entityId) }));
-    const overlaps = (p) =>
-      occupied.some(
-        (other) =>
-          p.x < other.x + other.width + 8 &&
-          p.x + size.width + 8 > other.x &&
-          p.y < other.y + other.height + 8 &&
-          p.y + size.height + 8 > other.y
-      );
-    if (overlaps(position)) {
-      const area = monitor.workArea;
-      search: for (
-        let y = area.y + 24;
-        y + size.height <= area.y + area.height;
-        y += size.height + 16
-      ) {
-        for (let x = area.x + 24; x + size.width <= area.x + area.width; x += size.width + 16) {
-          if (!overlaps({ x, y })) {
-            position = { x, y };
-            break search;
-          }
-        }
-      }
-    }
-  }
-  layerPositions.set(id, position);
-  layerShellRaiser.place(targetWindow.getTitle(), position);
-}
 const hyprlandConfigReloadWatcher =
   isLayerShellChildProcess || (process.platform === 'linux' && isHyprland())
     ? watchHyprlandConfigReloads({
@@ -1117,23 +937,6 @@ const hyprlandConfigReloadWatcher =
 // tray menus are built synchronously; createTray() refreshes it and rebuilds
 // the menu when the answer differs.
 let layerShellMonitors = [];
-let layerShellMonitorRefreshInFlight = false;
-function refreshLayerShellMonitors() {
-  if (!layerShellRaiser || layerShellMonitorRefreshInFlight) return;
-  layerShellMonitorRefreshInFlight = true;
-  layerShellRaiser
-    .listOutputs()
-    .then((outputs) => {
-      layerShellMonitorRefreshInFlight = false;
-      if (JSON.stringify(outputs) === JSON.stringify(layerShellMonitors)) return;
-      layerShellMonitors = outputs;
-      if (tray && !tray.isDestroyed?.()) createTray();
-    })
-    .catch((error) => {
-      layerShellMonitorRefreshInFlight = false;
-      log.debug?.('Layer-shell monitor refresh failed:', error?.message || error);
-    });
-}
 let appliedHideOnBlur = false;
 const windowAutoHide = createWindowAutoHideController({
   getWindow: () => mainWindow,
@@ -1391,11 +1194,27 @@ const NATIVE_GLASS_SUPPORTED = supportsNativeGlass({
   release: os.release(),
 });
 
-function resolveFrostedGlassConfig(currentConfig = config, overrideFrostedGlass) {
-  return typeof overrideFrostedGlass === 'boolean'
-    ? overrideFrostedGlass
-    : !!currentConfig?.frostedGlass;
-}
+const { createWindowTransparency } = require('./src/main/window-effects.cjs');
+const {
+  resolveFrostedGlassConfig,
+  windowsAreAlwaysTransparent,
+  getWindowTransparencyOptions,
+  applyWindowOpacity,
+  applyWindowOpacityToAll,
+} = createWindowTransparency({
+  log,
+  isLayerShellChildProcess,
+  shouldUseTransparentWindow,
+  usesCompositorOwnedPlacement,
+  get mainWindow() {
+    return mainWindow;
+  },
+  get config() {
+    return config;
+  },
+  desktopPinWindows,
+  OPAQUE_WINDOW_BACKGROUND_COLOR,
+});
 
 // Whether Chromium draws the windows on the CPU (no GPU, or one its blocklist turns off). The
 // renderer then holds the seasonal art still, which would otherwise keep a core busy all month.
@@ -1411,71 +1230,6 @@ function rendersInSoftware() {
   } catch {
     return false;
   }
-}
-
-// On native Wayland (and as a layer surface) an opaque window is given a larger surface and no
-// shape, which leaves a square plate behind the rounded pins and shifts the widget; the windows
-// are transparent there whatever the opacity, and CSS draws it.
-function windowsAreAlwaysTransparent() {
-  return (
-    shouldUseTransparentWindow(process.platform, process.env) ||
-    (process.platform === 'linux' && (usesCompositorOwnedPlacement || isLayerShellChildProcess))
-  );
-}
-
-function getWindowTransparencyOptions(currentConfig = config) {
-  let transparent = windowsAreAlwaysTransparent();
-
-  // Windows keeps a transparent window in both glass and non-glass modes so
-  // opacity can be applied to background surfaces without fading tiles/controls.
-  if (process.platform === 'win32') {
-    transparent = true;
-  }
-
-  // On Linux, if transparency is not already enabled via env override, but the user
-  // has configured an opacity less than 1.0, we must enable transparent window
-  // to allow CSS-based transparency to render. Otherwise, the window is opaque
-  // and native opacity adjustments are ignored/unsupported by the compositor.
-  if (
-    process.platform === 'linux' &&
-    !transparent &&
-    currentConfig &&
-    typeof currentConfig.opacity === 'number' &&
-    currentConfig.opacity < 1
-  ) {
-    transparent = true;
-  }
-
-  return {
-    transparent,
-    backgroundColor: transparent ? '#00000000' : OPAQUE_WINDOW_BACKGROUND_COLOR,
-  };
-}
-
-function shouldUseNativeWindowOpacity(currentConfig = config) {
-  const transparencyOptions = getWindowTransparencyOptions(currentConfig);
-  return !currentConfig?.ui?.opaquePanels && !transparencyOptions.transparent;
-}
-
-function applyWindowOpacity(targetWindow, opacity, currentConfig = config) {
-  if (!targetWindow || targetWindow.isDestroyed()) return Math.max(0.5, Math.min(1, opacity || 1));
-  const safeOpacity = Math.max(0.5, Math.min(1, opacity || 1));
-  targetWindow.setOpacity(shouldUseNativeWindowOpacity(currentConfig) ? safeOpacity : 1);
-  return safeOpacity;
-}
-
-// Use the same effective opacity for the widget and pins, including slider previews.
-// The return value stays the user's preference so an opaque preset never overwrites it.
-function applyWindowOpacityToAll(opacity, currentConfig = config) {
-  const safeOpacity = Math.max(0.5, Math.min(1, opacity || 1));
-  for (const target of [mainWindow, ...desktopPinWindows.values()]) {
-    try {
-      applyWindowOpacity(target, safeOpacity, currentConfig);
-    } catch (error) {
-      log.warn('Failed to apply window opacity:', error.message);
-    }
-  }
-  return safeOpacity;
 }
 
 function mainT(key, vars = {}) {
@@ -1794,259 +1548,44 @@ const {
   isPlainObject,
 });
 
-function getDesktopPinCascadeOrigin(index = 0) {
-  const primaryDisplay = electronScreen.getPrimaryDisplay();
-  const workArea = primaryDisplay?.workArea || { x: 0, y: 0, width: 1280, height: 720 };
-  return {
-    x: workArea.x + 24 + (index % 4) * 28,
-    y: workArea.y + 24 + (index % 6) * 28,
-  };
-}
-
-/**
- * A pin's saved bounds, held to its minimum and maximum size and to a work area.
- *
- * The position is held to the screen only when the caller says `clampPosition` (a pin the user just
- * moved). Any other caller is reading what is saved, and a saved position on a monitor that is not
- * connected right now must survive that: the monitor may only be late to enumerate at login, or
- * unplugged for a trip, and the pin should come back to it. The window itself is always placed on
- * screen (see getDesktopPinWindowBounds), so the pin stays reachable meanwhile.
- */
-function clampDesktopPinBounds(
-  bounds = {},
-  entityId = '',
-  fallbackIndex = 0,
-  previousBounds = null,
-  { clampPosition = false } = {}
-) {
-  // A default parameter does not cover null, and a pin saved as null or text would throw below.
-  if (!isPlainObject(bounds)) bounds = {};
-  const baseBounds = getDesktopPinBaseBounds(entityId);
-  const cascadeOrigin = getDesktopPinCascadeOrigin(fallbackIndex);
-
-  const width = Number.isFinite(Number(bounds.width))
-    ? Math.round(Number(bounds.width))
-    : baseBounds.width;
-  const height = Number.isFinite(Number(bounds.height))
-    ? Math.round(Number(bounds.height))
-    : baseBounds.height;
-  const x = Number.isFinite(Number(bounds.x)) ? Math.round(Number(bounds.x)) : cascadeOrigin.x;
-  const y = Number.isFinite(Number(bounds.y)) ? Math.round(Number(bounds.y)) : cascadeOrigin.y;
-
-  const clampedBounds = clampDesktopPinBoundsWithWorkArea(bounds, {
-    entityId,
-    contentMinBounds: desktopPinContentMinBounds.get(entityId) || null,
-    fallbackOrigin: cascadeOrigin,
-    workArea: getDesktopPinWorkArea({ x, y, width, height }),
-    previousBounds,
-  });
-  const savedPositionIsOffScreen =
-    !clampPosition &&
-    !boundsVisibleOnAnyWorkArea(
-      { x, y, width: clampedBounds.width, height: clampedBounds.height },
-      electronScreen.getAllDisplays().map((display) => display.workArea)
-    );
-  if (usesCompositorOwnedPlacement || savedPositionIsOffScreen) {
-    // Native Wayland owns placement. Keep valid coordinates as opaque
-    // persisted metadata so an unrelated save cannot replace an X11 or
-    // multi-monitor position that Electron cannot apply in this session.
-    // A position on no connected monitor is kept the same way (see above).
-    if (Number.isFinite(Number(bounds.x))) {
-      clampedBounds.x = Math.round(Number(bounds.x));
-    }
-    if (Number.isFinite(Number(bounds.y))) {
-      clampedBounds.y = Math.round(Number(bounds.y));
-    }
-  }
-  return clampedBounds;
-}
-
-function getDesktopPinWorkArea(bounds) {
-  const display = electronScreen.getDisplayMatching(bounds);
-  return (
-    display?.workArea ||
-    electronScreen.getPrimaryDisplay()?.workArea || { x: 0, y: 0, width: 1280, height: 720 }
-  );
-}
-
-/**
- * Native window bounds for a pin's saved bounds. Saved sizes are at 100% "Text and control
- * size"; the window is scaled by the current setting so the zoomed content still fits.
- */
-function getDesktopPinWindowBounds(entityId, pinBounds, workArea = null) {
-  const scale = config?.ui?.scale;
-  const windowBounds = getDesktopPinWindowBoundsInWorkArea(pinBounds, {
-    entityId,
-    contentMinBounds: desktopPinContentMinBounds.get(entityId) || null,
-    fallbackOrigin: getDesktopPinCascadeOrigin(0),
-    workArea: workArea || getDesktopPinWorkArea(pinBounds),
-    scale,
-  });
-  if (usesCompositorOwnedPlacement) {
-    windowBounds.x = pinBounds.x;
-    windowBounds.y = pinBounds.y;
-  }
-  return windowBounds;
-}
-
-// Moving a pin only changes its position; its saved size stays the 100% size.
-function getDesktopPinBoundsFromWindow(entityId, pinWindow) {
-  const { x, y } = pinWindow.getBounds();
-  return getDesktopPinBounds(
-    entityId,
-    { ...savedPinBounds(entityId), x, y },
-    { clampPosition: true }
-  );
-}
-
-function applyDesktopPinBoundsToWindow(
-  targetWindow,
-  nextBounds,
-  workArea = null,
-  layerOrigin = null
-) {
-  if (!targetWindow || targetWindow.isDestroyed() || !nextBounds) return;
-  try {
-    targetWindow.__desktopPinApplyingBounds = true;
-    const windowBounds = getDesktopPinWindowBounds(
-      targetWindow.__desktopPinEntityId,
-      nextBounds,
-      workArea
-    );
-    if (usesCompositorOwnedPlacement) {
-      targetWindow.setSize(windowBounds.width, windowBounds.height);
-    } else {
-      targetWindow.setBounds(windowBounds);
-    }
-    applyDesktopPinWindowShape(targetWindow, windowBounds);
-    if (isLayerShellChildProcess) {
-      placeLayerWindow(
-        targetWindow,
-        { width: windowBounds.width, height: windowBounds.height },
-        layerOrigin
-      );
-    }
-    targetWindow.__desktopPinApplyingBounds = false;
-  } catch (error) {
-    targetWindow.__desktopPinApplyingBounds = false;
-    log.warn('Failed to apply desktop pin bounds update:', error.message);
-  }
-}
-
-/** Does the pin's window sit where its saved bounds put it? */
-function desktopPinWindowIsPlaced(window, entityId, bounds) {
-  const current = window.getBounds();
-  const placed = getDesktopPinWindowBounds(entityId, bounds);
-  return (
-    current.x === placed.x &&
-    current.y === placed.y &&
-    current.width === placed.width &&
-    current.height === placed.height
-  );
-}
-
-function applyDesktopPinBoundsToWindowIfMoved(window, entityId, bounds) {
-  if (desktopPinWindowIsPlaced(window, entityId, bounds)) return false;
-  applyDesktopPinBoundsToWindow(window, bounds);
-  return true;
-}
-
-async function syncDesktopPinContentMinBounds(entityId, minBounds = {}) {
-  const normalizedEntityId = normalizeEntityId(entityId);
-  if (!normalizedEntityId) {
-    return { success: false, error: 'Invalid entity ID' };
-  }
-
-  if (getDesktopPinDomain(normalizedEntityId) !== 'scene') {
-    return { success: false, error: 'Content-aware minimums only apply to scene desktop pins' };
-  }
-
-  if (!config?.desktopPins?.[normalizedEntityId]) {
-    return { success: false, error: 'Desktop pin does not exist' };
-  }
-
-  const normalizedMinBounds = normalizeDesktopPinContentMinBounds(minBounds);
-  if (!normalizedMinBounds) {
-    return { success: false, error: 'Invalid content minimum bounds' };
-  }
-
-  const previousMinBounds = desktopPinContentMinBounds.get(normalizedEntityId);
-  desktopPinContentMinBounds.set(normalizedEntityId, normalizedMinBounds);
-
-  const currentBounds = config.desktopPins[normalizedEntityId];
-  const clampedBounds = clampDesktopPinBounds(currentBounds, normalizedEntityId, 0, currentBounds);
-  if (usesCompositorOwnedPlacement) {
-    clampedBounds.x = currentBounds.x;
-    clampedBounds.y = currentBounds.y;
-  }
-  const boundsChanged =
-    clampedBounds.x !== currentBounds.x ||
-    clampedBounds.y !== currentBounds.y ||
-    clampedBounds.width !== currentBounds.width ||
-    clampedBounds.height !== currentBounds.height;
-
-  if (boundsChanged) {
-    const persistence = await configStore.apply(
-      (current) => {
-        current.desktopPins[normalizedEntityId] = clampedBounds;
-      },
-      { origin: 'desktop-pin-bounds' }
-    );
-    if (!persistence.success) {
-      if (previousMinBounds) {
-        desktopPinContentMinBounds.set(normalizedEntityId, previousMinBounds);
-      } else {
-        desktopPinContentMinBounds.delete(normalizedEntityId);
-      }
-      return {
-        success: false,
-        error: mainT('Failed to save desktop pin size: {{error}}', { error: persistence.error }),
-      };
-    }
-    const { runtimeWarnings } = persistence;
-    await runPostSaveSideEffect(runtimeWarnings, 'desktop pin minimum bounds', () =>
-      applyDesktopPinBoundsToWindow(desktopPinWindows.get(normalizedEntityId), clampedBounds)
-    );
-    await runPostSaveSideEffect(runtimeWarnings, 'desktop pin bounds update', () =>
-      sendDesktopPinUpdate(normalizedEntityId, { type: 'bounds' })
-    );
-    return {
-      success: true,
-      minBounds: normalizedMinBounds,
-      pinBounds: config.desktopPins[normalizedEntityId],
-      resized: true,
-      ...(runtimeWarnings.length ? { runtimeWarnings } : {}),
-    };
-  }
-
-  return {
-    success: true,
-    minBounds: normalizedMinBounds,
-    pinBounds: config.desktopPins[normalizedEntityId],
-    resized: boundsChanged,
-  };
-}
-
-function normalizeDesktopPinsConfig(targetConfig) {
-  if (!isPlainObject(targetConfig)) return targetConfig;
-  const sourcePins = isPlainObject(targetConfig.desktopPins) ? targetConfig.desktopPins : {};
-  const nextPins = {};
-  let index = 0;
-
-  Object.entries(sourcePins).forEach(([entityId, bounds]) => {
-    const normalizedEntityId = normalizeEntityId(entityId);
-    // An entry that is not an object holds nothing to restore, so it is dropped rather than
-    // failing the whole config (which would reset every setting and block every save).
-    if (!normalizedEntityId || isStripId(normalizedEntityId) || !isPlainObject(bounds)) return;
-    nextPins[normalizedEntityId] = clampDesktopPinBounds(bounds, normalizedEntityId, index++);
-  });
-
-  targetConfig.desktopPins = nextPins;
-  targetConfig.desktopStrips = normalizeStrips(targetConfig.desktopStrips, (bounds, id) =>
-    clampDesktopPinBounds(bounds, id, index++)
-  );
-  return targetConfig;
-}
+const { createPinGeometry } = require('./src/main/pin-geometry.cjs');
+const {
+  clampDesktopPinBounds,
+  getDesktopPinWorkArea,
+  getDesktopPinWindowBounds,
+  getDesktopPinBoundsFromWindow,
+  applyDesktopPinBoundsToWindow,
+  desktopPinWindowIsPlaced,
+  applyDesktopPinBoundsToWindowIfMoved,
+  syncDesktopPinContentMinBounds,
+  normalizeDesktopPinsConfig,
+  getDesktopPinBounds,
+  applyDesktopPinDesktopBehavior,
+  applyDesktopPinWindowShape,
+} = createPinGeometry({
+  log,
+  isLayerShellChildProcess,
+  normalizeEntityId,
+  getDesktopPinBaseBounds,
+  getDesktopPinDomain,
+  isStripId,
+  electronScreen,
+  DESKTOP_PIN_WINDOW_CORNER_RADIUS,
+  usesCompositorOwnedPlacement,
+  get config() {
+    return config;
+  },
+  configStore,
+  placeLayerWindow,
+  desktopPinWindows,
+  pinWindowIds,
+  savedPinBounds,
+  desktopPinContentMinBounds,
+  mainT,
+  isPlainObject,
+  sendDesktopPinUpdate,
+  runPostSaveSideEffect,
+});
 
 /**
  * The window's saved size and position go straight into its options. A hand-edited or damaged
@@ -2284,164 +1823,23 @@ async function unpinEntityFromDesktopInternal(entityId) {
   };
 }
 
-function applyWindowEffectsToWindow(targetWindow, currentConfig, overrideFrostedGlass) {
-  if (!targetWindow || targetWindow.isDestroyed()) return;
-  const transparencyOptions = getWindowTransparencyOptions(currentConfig);
-  const enabled = resolveFrostedGlassConfig(currentConfig, overrideFrostedGlass);
-
-  if (
-    process.platform === 'win32' &&
-    NATIVE_GLASS_SUPPORTED &&
-    typeof targetWindow.setBackgroundMaterial === 'function'
-  ) {
-    try {
-      targetWindow.setBackgroundMaterial(enabled ? 'acrylic' : 'none');
-    } catch (error) {
-      log.warn('Failed to set background material:', error.message);
-    }
-  } else if (process.platform === 'darwin') {
-    if (typeof targetWindow.setVibrancy === 'function') {
-      try {
-        targetWindow.setVibrancy(enabled ? 'sidebar' : null);
-      } catch (error) {
-        log.warn('Failed to set vibrancy:', error.message);
-      }
-    }
-    if (typeof targetWindow.setVisualEffectState === 'function') {
-      try {
-        targetWindow.setVisualEffectState(enabled ? 'active' : 'inactive');
-      } catch (error) {
-        log.warn('Failed to set visual effect state:', error.message);
-      }
-    }
-  }
-
-  try {
-    targetWindow.setBackgroundColor(transparencyOptions.backgroundColor);
-  } catch (error) {
-    log.warn('Failed to set background color:', error.message);
-  }
-}
-
-function wireWindowEffectsRefresh(targetWindow, currentConfigProvider, overrideFrostedGlass) {
-  // The refresh only exists to keep acrylic painted; without it there is nothing to refresh.
-  if (!targetWindow || process.platform !== 'win32' || !NATIVE_GLASS_SUPPORTED) return;
-
-  const refreshEffects = () => {
-    const currentConfig =
-      typeof currentConfigProvider === 'function' ? currentConfigProvider() : currentConfigProvider;
-    // A function reads the override at refresh time: a Settings preview of the frosted glass
-    // switch is not saved, and the saved value must not replace it on the next focus change.
-    const override =
-      typeof overrideFrostedGlass === 'function' ? overrideFrostedGlass() : overrideFrostedGlass;
-    applyWindowEffectsToWindow(targetWindow, currentConfig, override);
-  };
-
-  let followUpTimers = [];
-  const scheduleRefresh = () => {
-    // Focus, blur, show and restore arrive together; one burst needs one set of follow-ups.
-    followUpTimers.forEach(clearTimeout);
-    refreshEffects();
-    followUpTimers = [setTimeout(refreshEffects, 50), setTimeout(refreshEffects, 250)];
-  };
-
-  ['focus', 'blur', 'show', 'restore', 'enter-full-screen', 'leave-full-screen'].forEach(
-    (eventName) => {
-      targetWindow.on(eventName, scheduleRefresh);
-    }
-  );
-}
-
-function applyDesktopPinWindowEffects(targetWindow, currentConfig) {
-  // Desktop pins intentionally keep native acrylic/vibrancy disabled so the
-  // rounded CSS shape does not reveal a square backdrop during refreshes.
-  applyWindowEffectsToWindow(targetWindow, currentConfig, false);
-}
-
-function getDesktopPinBounds(entityId, existingBounds = null, options = {}) {
-  const fallbackIndex = pinWindowIds().length;
-  return clampDesktopPinBounds(existingBounds || {}, entityId, fallbackIndex, null, options);
-}
-
-function applyDesktopPinDesktopBehavior(targetWindow) {
-  if (!targetWindow || targetWindow.isDestroyed()) return;
-
-  try {
-    targetWindow.setAlwaysOnTop(
-      getDesktopPinDomain(targetWindow.__desktopPinEntityId) === 'camera' ||
-        isStripId(targetWindow.__desktopPinEntityId)
-    );
-  } catch (error) {
-    log.warn('Failed to set always-on-top for desktop pin window:', error.message);
-  }
-}
-
-function buildRoundedRectShape(width, height, radius = DESKTOP_PIN_WINDOW_CORNER_RADIUS) {
-  const safeWidth = Math.max(1, Math.floor(Number(width) || 0));
-  const safeHeight = Math.max(1, Math.floor(Number(height) || 0));
-  const safeRadius = Math.max(
-    0,
-    Math.min(Math.floor(radius), Math.floor(safeWidth / 2), Math.floor(safeHeight / 2))
-  );
-
-  if (safeRadius <= 0) {
-    return [{ x: 0, y: 0, width: safeWidth, height: safeHeight }];
-  }
-
-  const rects = [];
-  for (let y = 0; y < safeHeight; y += 1) {
-    const topDistance = y;
-    const bottomDistance = safeHeight - 1 - y;
-    let inset = 0;
-
-    if (topDistance < safeRadius) {
-      const dy = safeRadius - topDistance - 1;
-      inset = Math.max(
-        inset,
-        Math.ceil(safeRadius - Math.sqrt(Math.max(0, safeRadius * safeRadius - dy * dy)))
-      );
-    }
-
-    if (bottomDistance < safeRadius) {
-      const dy = safeRadius - bottomDistance - 1;
-      inset = Math.max(
-        inset,
-        Math.ceil(safeRadius - Math.sqrt(Math.max(0, safeRadius * safeRadius - dy * dy)))
-      );
-    }
-
-    const rowWidth = Math.max(1, safeWidth - inset * 2);
-    rects.push({ x: inset, y, width: rowWidth, height: 1 });
-  }
-
-  return rects;
-}
-
-function applyDesktopPinWindowShape(targetWindow, bounds = null) {
-  if (!targetWindow || targetWindow.isDestroyed() || typeof targetWindow.setShape !== 'function')
-    return;
-  // A transparent window is rounded by the page's own clip-path, which is antialiased. This region
-  // has hard 1 px steps, so on top of that it only adds a jagged edge. An opaque window (the Linux
-  // default at full opacity) has nothing else to round its corners. On X11 with no compositing
-  // manager a transparent pin's corners are drawn black, and nothing the app can read says whether
-  // one runs, so that case keeps the clean edge and the README points those users to 100% opacity,
-  // which makes the pins opaque and brings this region back.
-  if (targetWindow.__desktopPinTransparent) return;
-
-  const nextBounds = bounds || targetWindow.getBounds();
-  // The page zooms with "Text and control size", and so does its corner radius.
-  const shape = buildRoundedRectShape(
-    nextBounds.width,
-    nextBounds.height,
-    Math.round(DESKTOP_PIN_WINDOW_CORNER_RADIUS * normalizeDesktopPinScale(config?.ui?.scale))
-  );
-
-  try {
-    targetWindow.setShape(shape);
-  } catch (error) {
-    log.warn('Failed to apply rounded shape to desktop pin window:', error.message);
-  }
-}
+const { createWindowEffects } = require('./src/main/window-effects.cjs');
+const {
+  wireWindowEffectsRefresh,
+  applyDesktopPinWindowEffects,
+  applyWindowEffectsToWindow,
+  applyHyprlandWidgetBlur,
+} = createWindowEffects({
+  log,
+  isHyprland,
+  hyprlandBlur,
+  get config() {
+    return config;
+  },
+  NATIVE_GLASS_SUPPORTED,
+  resolveFrostedGlassConfig,
+  getWindowTransparencyOptions,
+});
 
 let latestHaConnectionState = 'connecting';
 
@@ -4082,17 +3480,6 @@ function applyFrostedGlass(override) {
   if (!mainWindow) return;
   applyWindowEffectsToWindow(mainWindow, config, override);
   applyHyprlandWidgetBlur(override);
-}
-
-// Chromium cannot blur the desktop behind a Linux window, so on Hyprland the compositor does it
-// for the widget's own surface (src/hyprland-blur.cjs).
-function applyHyprlandWidgetBlur(override) {
-  if (process.platform !== 'linux' || !isHyprland()) return;
-  const enabled = resolveFrostedGlassConfig(config, override);
-  hyprlandBlur.applyWidgetBlur(enabled).then((accepted) => {
-    if (accepted) return;
-    log.debug('Hyprland did not accept the widget blur rule');
-  });
 }
 
 /**

@@ -1,8 +1,6 @@
-const fs = require('fs');
-const path = require('path');
 const vm = require('vm');
 const { createMainConfigStore } = require('../helpers/main-config-store');
-const source = fs.readFileSync(path.join(__dirname, '../../main.js'), 'utf8');
+const source = require('../helpers/main-source');
 
 function windowMock() {
   return { isDestroyed: () => false, setOpacity: jest.fn() };
