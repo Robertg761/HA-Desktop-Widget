@@ -132,9 +132,36 @@ function createLayerPlacement(runtime) {
   } = runtime;
   let layerRecoveryPending = false;
   const layerPositions = new Map();
+  let dockOutputWidths;
+
+  function recoverLayerOutput() {
+    if (runtime.isQuitting || layerRecoveryPending) return;
+    layerRecoveryPending = true;
+    void restartApplication().catch((error) => {
+      layerRecoveryPending = false;
+      log.warn('Monitor recovery failed:', error.message);
+    });
+  }
 
   function refreshLayerPlacement() {
-    if (!isLayerShellChildProcess || !isHyprland() || !runtime.mainWindow) return;
+    if (!isLayerShellChildProcess || !runtime.mainWindow) return;
+    const docked = runtime.mainWindow.__layerDocked;
+    if (!isHyprland()) {
+      if (!docked) return;
+      // The compositor picks the output. Track logical widths independently
+      // of workArea, which changes when our own exclusive zone takes effect.
+      const widths = electronScreen
+        .getAllDisplays()
+        .filter(({ bounds }) => bounds.width > 0)
+        .map(({ id, bounds }) => id + ':' + bounds.width)
+        .sort()
+        .join(',');
+      if (!widths) return;
+      const changed = dockOutputWidths !== undefined && widths !== dockOutputWidths;
+      dockOutputWidths = widths;
+      if (changed) recoverLayerOutput();
+      return;
+    }
     runtime.layerMonitors = readHyprlandMonitors();
     const preferredOutput =
       process.env.HA_WIDGET_LAYER_SHELL_OUTPUT || runtime.config.layerShellOutputName;
@@ -152,17 +179,12 @@ function createLayerPlacement(runtime) {
     // preferred output again, falling back if it is no longer available.
     const changedOutput =
       runtime.layerOutputWasRemoved ||
-      (runtime.layerActualMonitor && runtime.layerActualMonitor.name !== next.name);
+      (runtime.layerActualMonitor &&
+        (runtime.layerActualMonitor.name !== next.name ||
+          (docked && runtime.layerActualMonitor.width !== next.width)));
     runtime.layerOutputWasRemoved = false;
     runtime.layerActualMonitor = next;
-    if (changedOutput && !runtime.isQuitting && !layerRecoveryPending) {
-      layerRecoveryPending = true;
-      void restartApplication().catch((error) => {
-        layerRecoveryPending = false;
-        log.warn('Monitor recovery failed:', error.message);
-      });
-      return;
-    }
+    if (changedOutput) return recoverLayerOutput();
     placeLayerWindow(runtime.mainWindow);
     runtime.desktopPinWindows.forEach((pinWindow) => placeLayerWindow(pinWindow));
   }

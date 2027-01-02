@@ -3776,7 +3776,9 @@ function getDefaultMainWindowBounds() {
 function recoverWindowsAfterDisplayChange() {
   const userBounds = mainWindow?.__displayRecoveryUserBounds;
   if (mainWindow) delete mainWindow.__displayRecoveryUserBounds;
-  if (usesCompositorOwnedPlacement || isQuitting) return;
+  if (isQuitting) return;
+  if (mainWindow?.__layerDocked) return refreshLayerPlacement();
+  if (usesCompositorOwnedPlacement) return;
   if (mainWindow?.__dock?.active) applyDock();
   else if (
     mainWindow &&
