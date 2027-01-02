@@ -29,6 +29,7 @@ module.exports = [
       'jest.config.js',
       'babel.config.js',
       'scripts/*.cjs',
+      'tests/e2e/*.cjs',
       'scripts/**/*.cjs',
     ],
     languageOptions: {

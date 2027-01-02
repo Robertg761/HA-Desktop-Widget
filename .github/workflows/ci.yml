@@ -269,6 +269,15 @@ jobs:
       - name: Build renderer
         run: npm run build:renderer
 
+      - name: Run interactive Electron tests
+        timeout-minutes: 4
+        run: |
+          # Download Electron before setting up its Chromium sandbox on Ubuntu.
+          node -e "require('electron')"
+          sudo chown root:root node_modules/electron/dist/chrome-sandbox
+          sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
+          xvfb-run -a npm run test:e2e
+
       # The Linux package ships the windowtolayer layer-shell helper as an extra
       # resource (electron-builder.yml), so it must exist before packaging. Pin the
       # toolchain to the same version as .mise.toml so CI verifies what a release
