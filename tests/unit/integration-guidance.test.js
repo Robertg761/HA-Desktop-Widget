@@ -1,3 +1,4 @@
+const { readSettingControls } = require('../../src/settings/inputs');
 const { bindIntegrationGuidance } = require('../../src/settings/integration-guidance');
 const html = require('../helpers/settings-content');
 
@@ -42,3 +43,32 @@ test('built-in reporting explains the override and preserves independent Compani
   bindIntegrationGuidance();
   expect(presence.disabled).toBe(false);
 });
+
+test.each([true, false])(
+  'Save retains Companion edits from %s after enabling built-in reporting',
+  (initial) => {
+    document.body.innerHTML = html;
+    const presence = document.getElementById('report-pc-presence');
+    const media = document.getElementById('report-pc-media-devices');
+    const lock = document.getElementById('allow-lock-screen');
+    lock.disabled = true;
+    presence.checked = media.checked = initial;
+    bindIntegrationGuidance();
+
+    presence.click();
+    media.click();
+    document.getElementById('mobile-app-enabled').click();
+    expect(presence.disabled).toBe(true);
+    expect(media.disabled).toBe(true);
+
+    const saved = readSettingControls({
+      ui: { reportPcPresence: initial, reportPcMediaDevices: initial, allowLockScreen: true },
+    });
+    expect(saved.ui).toMatchObject({
+      mobileAppEnabled: true,
+      reportPcPresence: !initial,
+      reportPcMediaDevices: !initial,
+      allowLockScreen: true,
+    });
+  }
+);

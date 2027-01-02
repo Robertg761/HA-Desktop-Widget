@@ -79,11 +79,12 @@ function getPreviewValuesFromInputs() {
   };
 }
 
-/** Reads every bound control that is there and enabled into `config`, and returns it. */
+/** Read bound controls, including pending edits on switches temporarily overridden by another setting. */
 function readSettingControls(config) {
   settingsFields.SETTING_CONTROLS.forEach(({ path, id }) => {
     const control = document.getElementById(id);
-    if (!control || control.disabled) return;
+    if (!control || (control.disabled && !control.hasAttribute('data-preserve-disabled-value')))
+      return;
     settingsFields.storeSetting(
       config,
       path,
